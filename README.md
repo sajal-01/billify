@@ -66,6 +66,12 @@ Offline-first GST billing, invoicing and inventory management desktop app for In
 - 🟡 Batch / serial / expiry tracking (optional per-item flags & movement metadata implemented; per-invoice batch picking deferred)
 - ✅ Stock reports (on-hand, low-stock alerts, weighted average cost valuation, configurable negative-stock policy)
 
+### Manufacturing (Light)
+- ✅ Single-level BOMs with auto-versioning on referenced edits, basis-point scrap allowances, and self-reference prevention
+- ✅ Read-only production feasibility & material requirement calculator with estimated vs WAC costing
+- ✅ Production orders (`draft` → `in_progress` → `completed` / governed `cancelled`) with atomic batch stock consumption/output, labour & overhead roll-up, and wastage notes
+- ⏹️ Job-work challans (documented future work)
+
 ### Payments & Ledgers
 - ✅ Receipts and payments with allocation (multi-invoice, partial/advance, TDS & discount adjustments, cheque tracking, governed reversals)
 - ✅ Party ledgers and ageing reports (running balance oracle, historical as-of ageing buckets, printable A4 ledger statement)

@@ -299,3 +299,36 @@ mod tests {
         assert_eq!(err, ManufacturingMathError::ZeroComponentCost { index: 1 });
     }
 }
+
+#[cfg(test)]
+mod proptests {
+    use super::*;
+    use proptest::prelude::*;
+
+    proptest! {
+        #[test]
+        fn rollup_value_always_reconciles_with_remainder(
+            bom_qty in 1i64..50_000,
+            produced_qty in 1i64..50_000,
+            scrap_bp in 0u32..=10_000,
+            wac_paise in 1i64..100_000,
+            labour in 0i64..50_000,
+            overhead in 0i64..50_000,
+        ) {
+            let res = calculate_production_cost_rollup(
+                produced_qty,
+                labour,
+                overhead,
+                &[BomCostComponentInput {
+                    bom_qty_thou: bom_qty,
+                    scrap_bp,
+                    wac_paise,
+                    purchase_price_paise: wac_paise,
+                }],
+            ).unwrap();
+            let valued = stock_valuation_paise(produced_qty, res.unit_cost_paise);
+            prop_assert_eq!(valued + res.rounding_remainder_paise, res.total_cost_paise);
+            prop_assert!(res.lines[0].consumed_qty_thou >= 0);
+        }
+    }
+}

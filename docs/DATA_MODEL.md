@@ -1,6 +1,6 @@
 # Billify Data Model (Master Data Foundation)
 
-This document captures the SQLite relational schema introduced in migrations `0001.sql` through `0007.sql`. All tables use `STRICT` typing, UUIDv7 `TEXT` primary keys for business records, UTC ISO-8601 `created_at`/`updated_at` timestamps, and `device_id` provenance (`docs/ARCHITECTURE.md`).
+This document captures the SQLite relational schema introduced in migrations `0001.sql` through `0008.sql`. All tables use `STRICT` typing, UUIDv7 `TEXT` primary keys for business records, UTC ISO-8601 `created_at`/`updated_at` timestamps, and `device_id` provenance (`docs/ARCHITECTURE.md`).
 
 ## Entity-Relationship Diagram
 
@@ -311,6 +311,90 @@ erDiagram
 
     items ||--o{ stock_movements : "item_id"
     warehouses ||--o{ stock_movements : "warehouse_id"
+
+    boms {
+        TEXT id PK
+        TEXT finished_item_id FK
+        INTEGER version
+        INTEGER is_active
+        TEXT notes
+        TEXT device_id
+        TEXT created_at
+        TEXT updated_at
+    }
+
+    bom_components {
+        TEXT id PK
+        TEXT bom_id FK
+        INTEGER line_no
+        TEXT component_item_id FK
+        INTEGER qty_thousandths
+        INTEGER scrap_bp
+        TEXT device_id
+        TEXT created_at
+        TEXT updated_at
+    }
+
+    production_orders {
+        TEXT id PK
+        TEXT series_id FK
+        TEXT doc_number UK
+        TEXT status
+        TEXT bom_id FK
+        INTEGER bom_version
+        TEXT finished_item_id FK
+        TEXT financial_year_id FK
+        INTEGER planned_qty_thousandths
+        INTEGER produced_qty_thousandths
+        TEXT start_date
+        TEXT completion_date
+        INTEGER labour_cost_paise
+        INTEGER overhead_cost_paise
+        INTEGER total_cost_paise
+        INTEGER unit_cost_paise
+        INTEGER rounding_remainder_paise
+        INTEGER cost_estimated
+        INTEGER wastage_qty_thousandths
+        TEXT wastage_notes
+        TEXT notes
+        TEXT cancel_reason
+        TEXT started_at
+        TEXT completed_at
+        TEXT cancelled_at
+        TEXT idempotency_key UK
+        TEXT device_id
+        TEXT created_at
+        TEXT updated_at
+    }
+
+    production_order_components {
+        TEXT id PK
+        TEXT production_order_id FK
+        INTEGER line_no
+        TEXT component_item_id FK
+        TEXT item_name_snapshot
+        TEXT unit_code_snapshot
+        INTEGER bom_qty_thousandths
+        INTEGER scrap_bp
+        INTEGER required_qty_thousandths
+        INTEGER consumed_qty_thousandths
+        INTEGER unit_cost_paise
+        INTEGER line_cost_paise
+        INTEGER is_cost_estimated
+        TEXT device_id
+        TEXT created_at
+        TEXT updated_at
+    }
+
+    items ||--o{ boms : "finished_item_id"
+    boms ||--o{ bom_components : "bom_id"
+    items ||--o{ bom_components : "component_item_id"
+    document_series ||--o{ production_orders : "series_id"
+    boms ||--o{ production_orders : "bom_id"
+    items ||--o{ production_orders : "finished_item_id"
+    financial_years ||--o{ production_orders : "financial_year_id"
+    production_orders ||--o{ production_order_components : "production_order_id"
+    items ||--o{ production_order_components : "component_item_id"
 ```
 
 ## Key Invariants & Policies
@@ -362,5 +446,11 @@ erDiagram
      - `'purchase_bill'`, `'purchase_bill_cancel'`
      - `'purchase_return'`, `'purchase_return_cancel'`
      - `'adjustment'`
+     - `'production_consume'`, `'production_output'`, `'production_reversal'`
    - Financial-year lock (`financial_years.is_locked = 1`) and `audit_log` (`entity = 'stock_movements'`) are enforced on every stock mutation inside `inventory::record_stock_movement_tx`.
    - `items` adds optional `track_batch`, `track_serial`, and `has_expiry` flags (`0` by default); `business_profile` adds `negative_stock_policy` (`'block' | 'warn' | 'allow'`, defaulting to `'warn'`).
+12. **Light Manufacturing, BOMs & Production Orders (`0008.sql`)**:
+   - `document_series` is rebuilt to allow `'production'` and backfills `'PROD'` per existing `financial_year`; `stock_movements` is rebuilt preserving all triggers and indexes to add `'production_consume'`, `'production_output'`, and `'production_reversal'`.
+   - `boms` & `bom_components`: single-level BOM (`component_item_id != finished_item_id` enforced by `bom_components_no_self_reference_insert/update` triggers), one active BOM per finished item (`idx_boms_one_active_per_item`), `scrap_bp` (`0..10000` basis points), and immutability once referenced by any production order (`bom_components_no_update_when_used`, `bom_components_no_delete_when_used`; editing creates a new version). Hard deletes are blocked by `boms_no_delete`.
+   - `production_orders` & `production_order_components`: `draft -> in_progress -> completed`, or `cancelled` from `draft` / `in_progress` / `completed`. Starting verifies component shortages per `business_profile.negative_stock_policy` without moving stock. Completing atomically posts all `production_consume` and `production_output` ledger entries via `inventory::post_stock_movements`, snapshots line costs (`WAC -> purchase_price_paise` fallback setting `cost_estimated = 1`; blocks if both `0`), adds optional `labour_cost_paise` and `overhead_cost_paise`, and computes integer `unit_cost_paise` (rounded half-up) plus exact `rounding_remainder_paise = total_cost_paise - stock_valuation_paise(produced_qty_thousandths, unit_cost_paise)`.
+   - Completed orders only allow governed transition to `cancelled` (with non-empty `cancel_reason`, preserving `doc_number`, posting compensating `production_reversal` movements); cancelled orders and all `production_order_components` rows are frozen by SQLite triggers. All write commands refuse locked financial years.
