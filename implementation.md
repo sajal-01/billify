@@ -25,7 +25,7 @@ No database, accounting engine, inventory system, navigation, report generator, 
 - Windows desktop first; local-first operation with one active operator per business database.
 - One business/GST registration per database initially. Include business and financial-year scope in records so future expansion does not require rewriting identifiers.
 - INR and Indian GST first; financial year normally April–March, with configurable accounting periods.
-- Trading and service billing, purchases, expenses, and batch stock management. Factory expenses do **not** imply manufacturing/BOM/production support.
+- Trading and service billing, purchases, expenses, stock management, and light single-level manufacturing (BOM and production orders; no job work or consignment).
 - Internet is unnecessary for ordinary document creation, stock, ledgers, reports, and PDF generation.
 - Internet is required for government/provider submission, live verification, and external message delivery.
 - Local financial statements support bookkeeping and CA review; they are not a substitute for statutory review or certification.
@@ -35,7 +35,7 @@ No database, accounting engine, inventory system, navigation, report generator, 
 1. Windows only at launch, or Android too? If Android is mandatory, validate storage, PDF rendering, printing, and attachment sharing on both platforms immediately.
 2. Regular GST, composition, unregistered, or multiple supported business categories? Are exports, SEZ supplies, reverse charge, cess, and e-invoicing required at launch?
 3. Number of companies, GST registrations, warehouses, operators, and expected invoices/items per year.
-4. Is manufacturing, job work, consignment, or negative stock required? These materially change scope.
+4. Is manufacturing, job work, consignment, or negative stock required? **Resolved (2026-12-01):** Manufacturing: **YES** (single-level BOM and production orders). Job work: **NO** (future work). Consignment: **NO**. Negative stock: per `business_profile.negative_stock_policy` (`block` | `warn` | `allow`, default `warn`).
 5. Required invoice paper sizes, languages, thermal printers, branding, and existing sample invoices.
 6. Required imports from Excel or existing software, opening balances, and historical data depth.
 7. Preferred e-way bill/e-invoice provider, available credentials, onboarding requirements, and budget.
@@ -44,9 +44,9 @@ No database, accounting engine, inventory system, navigation, report generator, 
 
 ### Delivery boundaries
 
-- **Operational MVP:** setup, parties/items, GST/non-GST sales, purchases/expenses, basic batch inventory, receipts/payments, outstanding balances, local PDFs, manual sharing, backup/restore.
+- **Operational MVP:** setup, parties/items, GST/non-GST sales, purchases/expenses, basic stock ledger, light single-level manufacturing (BOM and production orders), receipts/payments, outstanding balances, local PDFs, manual sharing, backup/restore.
 - **Complete requested v1:** linked sales documents, partial fulfilment, credit/debit notes, complete reports, e-way bill integration, and validated sharing workflows.
-- **Later unless explicitly required:** multi-device synchronization, concurrent multi-user access, manufacturing, payroll, bank feeds, full statutory return filing, and automated WhatsApp/email delivery.
+- **Later unless explicitly required:** multi-device synchronization, concurrent multi-user access, sub-assembly/multi-level manufacturing, job work, consignment, payroll, bank feeds, full statutory return filing, and automated WhatsApp/email delivery.
 - E-invoicing is a separate applicability gate: if legally required for the intended business, it becomes a release prerequisite rather than an optional later feature.
 
 ## 3. Architecture and technology choices
@@ -191,7 +191,7 @@ Eligible movement document -> e-way bill workflow
 - Keep source/target line links and converted quantities; support partial conversion, multiple challans per order, and consolidated invoices where allowed.
 - Quotation/proforma do not post revenue, tax, or stock. Sales orders may reserve stock, but reservations are not stock movements.
 - A goods-dispatch challan may reduce physical stock before invoicing. An invoice linked to that dispatch must not decrement stock again. Define stock/COGS timing with the CA.
-- Non-sale challans, such as job work or transfers, need their own movement purpose and accounting treatment; do not treat every challan as a sale.
+- Non-sale challans, such as job work or transfers, need their own movement purpose and accounting treatment; do not treat every challan as a sale. *(Job-work flags and challans remain documented future work beyond v1 light manufacturing.)*
 - Credit/debit notes distinguish commercial adjustments from GST adjustments. Credit notes restock only when goods are actually returned and accepted. Never assume every credit note is a physical return.
 - Recheck fulfilment quantities inside posting transactions to prevent over-conversion and duplicate fulfilment.
 
@@ -213,6 +213,15 @@ Eligible movement document -> e-way bill workflow
 - Choose FIFO or weighted-average valuation with the CA; do not conflate stock picking method, sale pricing, and valuation method.
 - Define negative-stock policy, expired-batch warnings, reservation handling, backdated transactions, and valuation recalculation/period locks.
 - Ship stock-on-hand, stock movement, low-stock, batch availability, and valuation reports.
+
+### E2. Manufacturing (v1, light)
+
+- **Single-level BOM only**: finished item → raw components (`qty > 0`, `scrap_bp` 0..10000 basis points, component != finished item). One active BOM version per finished item; editing a BOM referenced by any production order creates a new version. No sub-assemblies, no by-products, no job work, no consignment.
+- **Scrap & consumption math**: `consumed_qty = bom_qty * produced_qty * (1 + scrap_bp / 10000)` computed with integer arithmetic at the 3-decimal integer-thousandths quantity scale and rounded half-up, applied to actual `produced_qty` at completion. Full consumed cost (including scrap) rolls into finished-goods value.
+- **Costing & roll-up**: component cost uses current WAC (`get_current_wac`); if WAC is `0`, falls back to item `purchase_price_paise` and sets `production_orders.cost_estimated = true` (surfaced in UI); if both are `0`, completion fails with a field error naming the component. Optional `labour_cost_paise` and `overhead_cost_paise` on the order add to finished-goods total cost on completion (no GL/CoA). Finished-goods `unit_cost_paise = (total_component_cost + labour + overhead) / produced_qty`, integer paise, rounded half-up, with documented rounding remainder (`total_cost_paise - stock_valuation_paise(produced_qty, unit_cost_paise)`) for exact value reconciliation.
+- **Wastage**: optional note fields only (`wastage_qty`, `wastage_notes`); no stock movement.
+- **Lifecycle & atomicity**: `draft` → `in_progress` → `completed`, or `cancelled` from `draft` / `in_progress` / `completed`. Starting runs a shortage check without stock movement. All stock movements (`production_consume`, `production_output`) occur atomically at completion in a single transaction via `post_stock_movements`. Shortage enforcement follows `business_profile.negative_stock_policy` (`block`: reject start/complete; `warn`: require explicit UI confirmation flag verified in Rust; `allow`: proceed). Cancelling a `completed` order posts compensating `production_reversal` movements obeying `negative_stock_policy`, preserves `doc_number`, and leaves the row immutable. Completed and cancelled orders are immutable (service checks + SQLite triggers), and locked FY writes are refused.
+- **Feasibility & job work**: read-only `check_production_feasibility(finished_item_id, qty)` calculator always displays exact shortfalls regardless of policy. Job-work flags and challans remain documented future work.
 
 ### F. Party ledgers and payments
 

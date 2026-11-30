@@ -150,3 +150,15 @@ very large supported values recursively group crore rather than adding new units
   - Migration `0007.sql` seeds a single default warehouse (`wh-main` / `MAIN`) while keeping `warehouse_id` FK foreign-keyed on every `stock_movements` row for multi-location readiness.
   - `items` carries `track_batch`, `track_serial`, and `has_expiry` flags, and `stock_movements` records optional `batch_no`, `serial_no`, and `expiry_date` on opening stock and adjustments; per-line batch allocation during sales/purchase entry remains deferred to a future batch-picking pass.
 
+## Step 12 Scope Amendment — Light Manufacturing (BOM and Production Orders) (2026-12-01)
+
+- **Scope amendment reason**: Explicit user scope decision elevating light manufacturing (`# 12: Manufacturing (BOM and production)`) into v1 for Indian SME manufacturers.
+- **Amended `implementation.md`**:
+  - Resolved Phase 0 Question #4: Manufacturing **YES** (single-level BOM + production orders); Job work **NO**; Consignment **NO**; Negative stock per `business_profile.negative_stock_policy`.
+  - Removed manufacturing from baseline exclusions and "Later unless explicitly required", added `Section 5.E2 Manufacturing (v1, light)`, and kept job-work challans under Section 5.C explicitly marked as **documented future work** (requiring dedicated movement types and GST Section 143 / ITC-04 compliance workflows outside v1 scope).
+- **Documented rounding remainder rule for finished-goods unit cost**:
+  - Total finished-goods value is `total_cost_paise = sum(component_line_cost_paise) + labour_cost_paise + overhead_cost_paise`.
+  - Per-unit finished-goods cost is `unit_cost_paise = round_half_up((total_cost_paise * 1000) / produced_qty_thou)` (integer paise).
+  - Because inventory valuation is `(produced_qty_thou * unit_cost_paise) / 1000`, any per-unit integer rounding difference (`rounding_remainder_paise = total_cost_paise - stock_valuation_paise(produced_qty_thou, unit_cost_paise)`) is explicitly bounded and reconcilable (`|remainder| <= produced_qty / 2` paise, typically `<= 1` paisa for whole units).
+
+
