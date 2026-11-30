@@ -1,6 +1,8 @@
 # Billing Software — Implementation Roadmap
 
-## 1. Starter assessment
+## 1. Starter assessment *(Historical baseline — superseded by repo build through migration `0008.sql`)*
+
+> **Status (`2026-12-01` spec sync):** This section preserves the initial starter-template audit for historical traceability. All rows below regarding missing database, routing, CSP, test scripts, and demo `greet` placeholder are now **`[CONTRADICTED]`** by the active codebase (`src/app/router/routes.tsx`, `src-tauri/tauri.conf.json`, `package.json`, migrations `0001.sql`–`0008.sql`). See `docs/SPEC_DRIFT.md`.
 
 This roadmap is based on inspection of the starter's application code, manifests, TypeScript/Vite configuration, Tauri configuration, and capability file. Versions below are declared dependency ranges, not a claim about exact installed versions.
 
@@ -44,10 +46,15 @@ No database, accounting engine, inventory system, navigation, report generator, 
 
 ### Delivery boundaries
 
-- **Operational MVP:** setup, parties/items, GST/non-GST sales, purchases/expenses, basic stock ledger, light single-level manufacturing (BOM and production orders), receipts/payments, outstanding balances, local PDFs, manual sharing, backup/restore.
-- **Complete requested v1:** linked sales documents, partial fulfilment, credit/debit notes, complete reports, e-way bill integration, and validated sharing workflows.
-- **Later unless explicitly required:** multi-device synchronization, concurrent multi-user access, sub-assembly/multi-level manufacturing, job work, consignment, payroll, bank feeds, full statutory return filing, and automated WhatsApp/email delivery.
-- E-invoicing is a separate applicability gate: if legally required for the intended business, it becomes a release prerequisite rather than an optional later feature.
+- **Operational MVP:**
+  - `[IMPLEMENTED — v1]` setup, parties/items, GST/non-GST sales, vendor bills & purchase returns, append-only stock ledger (basic stock + negative-stock policy), light single-level manufacturing (BOM and production orders), receipts/payments, party ledgers & outstanding ageing balances, local offline PDFs (`pdfmake` + UPI QR).
+  - `[NOT BUILT — v1 (planned in prompts 13-18)]` expenses, double-entry accounting (CoA, journals, opening balance import), user-triggered backup/restore workflow, manual WhatsApp/email sharing actions. *(Internal SQLite pre-migration online backup/restore already `[IMPLEMENTED]` in `db/mod.rs`.)*
+- **Complete requested v1:**
+  - `[IMPLEMENTED — v1]` credit/debit notes.
+  - `[NOT BUILT — v1 (planned in prompts 13-18)]` linked sales/purchase documents (quotations, proforma, sales orders, delivery challans, purchase orders, GRNs) and partial fulfilment, complete CA/GST reports (day book, trial balance, P&L, GSTR-1/3B summaries, standalone HSN summary, exports), and validated sharing workflows.
+  - `[NOT BUILT — v1.1]` e-way bill integration (and standalone Android parity verification beyond desktop).
+- **Later (`[DEFERRED — later]` unless explicitly required):** multi-device synchronization, concurrent multi-user access, full batch management (batch master, batch-specific prices, stock reservations, multi-batch invoice allocation, expiry alerts, batch availability reports), multi-location warehouse transfers, item-specific unit conversion tables, sub-assembly/by-product/multi-level manufacturing, job work, consignment, payroll, bank feeds, full statutory return filing, and automated WhatsApp/email delivery.
+- E-invoicing (IRP) `[NOT BUILT — v1.1 / applicability gate]` is a separate applicability gate: if legally required for the intended business, it becomes a release prerequisite rather than an optional later feature.
 
 ## 3. Architecture and technology choices
 
@@ -69,22 +76,22 @@ SQLite repositories and migrations
 Separate adapters: PDF, filesystem, backup, sharing, GST providers
 ```
 
-### Proposed additions — not currently installed
+### Library & platform status (synced `2026-12-01` — originally *"Proposed additions — not currently installed"*)
 
-| Concern | Recommendation | Reason |
-| --- | --- | --- |
-| Navigation | React Router | Clear feature routes and document detail navigation. |
-| Forms | React Hook Form + Zod | Large invoice forms, typed validation, useful field errors. Rust must revalidate every command. |
-| Data fetching | TanStack Query over Tauri commands | Cache invalidation and loading/error handling; not a replacement for database transactions. |
-| Tables | TanStack Table when advanced lists are needed | Sorting, filtering, pagination, and keyboard-friendly record views. |
-| UI | Accessible primitives with CSS variables and existing CSS | Avoid a large styling migration; choose one component approach during the shell phase. |
-| Database | SQLite via Rust `rusqlite`, bundled SQLite | Local relational storage, explicit transactions, straightforward migrations. No frontend SQL access. |
-| Numbers | Rust `rust_decimal` with explicit rounding | Exact financial arithmetic; serialize decimal values as strings across IPC. |
-| IDs/dates/errors | UUID, a Rust date library, structured error types | Stable internal identities independent of invoice numbers and readable errors. |
-| PDF | Local `pdfmake` renderer, subject to a Phase 0 spike | Structured multipage tables and embedded fonts without shipping Chromium. Render only authoritative document snapshots. |
-| QR | Local QR library | Encode validated UPI payment URIs without remote QR services. |
-| Native access | Narrow Rust commands; Tauri dialog plugin if needed | User-approved export locations, printing/opening files, and backups. |
-| Tests | Rust unit/integration tests, Vitest + Testing Library, native smoke tests | Financial correctness, UI workflows, and installed-app behavior. |
+| Concern | Recommendation / Installed Library | Status | Notes & Evidence |
+| --- | --- | --- | --- |
+| Navigation | React Router (`"react-router": "^8.5.3"`) | `[IMPLEMENTED — v1]` | Clear feature routes and document detail navigation (`src/app/router/routes.tsx`). |
+| Forms | React Hook Form + Zod (`"react-hook-form": "^7.92.0"`, `"zod": "^4.6.7"`, `"@hookform/resolvers": "^7.0.10"`) | `[IMPLEMENTED — v1]` | Large invoice forms, typed validation, useful field errors. Rust revalidates every command. |
+| Data fetching & UI state | TanStack Query (`"@tanstack/react-query": "^5.108.4"`) + Zustand (`"zustand": "^5.1.0"`) | `[IMPLEMENTED — v1]` | Cache invalidation and loading/error handling over Tauri commands; Zustand holds ephemeral UI state only. |
+| Tables | TanStack Table (`"@tanstack/react-table": "^9.3.1"`, `"@tanstack/react-virtual": "^3.14.31"`) | `[IMPLEMENTED — v1]` | Sorting, filtering, pagination, and keyboard-friendly record views. |
+| UI | Tailwind CSS 4 (`"^4.3.5"`), `shadcn` (`"^4.23.1"`), `@base-ui/react` (`"^1.9.0"`), `radix-ui` (`"^1.8.1"`), `cmdk` (`"^1.1.1"`), `lucide-react` (`"^1.84.0"`) | `[IMPLEMENTED — v1]` | Accessible primitives with CSS custom-property tokens (`src/styles/`). |
+| Database | SQLite via Rust `rusqlite` (`"=0.43.0"`, bundled + backup) + `rusqlite_migration` (`"2.9.0"`) | `[IMPLEMENTED — v1]` | Local relational storage (`0001.sql`–`0008.sql`), explicit `Immediate` transactions, migrations, pre-migration backup. No frontend SQL access. |
+| Numbers | `billing-core` integer paise (`i64`/`i128`) + Rust `rust_decimal` (`"1.43.0"`) | `[IMPLEMENTED — v1]` | Exact financial arithmetic; decimal values serialize as strings across IPC; `tauri-specta` (`"=2.0.0-rc.29"`) generates `bindings.ts`. |
+| IDs/dates/errors | `uuid` (`"1.29.3"`, `v7`), `chrono` (`"=0.4.45"`), `thiserror` (`"2.0.21"`) | `[IMPLEMENTED — v1]` | Stable UUIDv7 internal identities independent of invoice numbers and structured `AppError` types. |
+| PDF | Local `pdfmake` (`"^0.3.15"`) + bundled Noto Sans / Devanagari fonts | `[IMPLEMENTED — v1]` | Multipage A4/A5/thermal tables and embedded offline fonts rendered from authoritative document snapshots (`src/features/sales/pdf/`). |
+| QR | Local `qrcode` (`"^1.5.4"`) library | `[IMPLEMENTED — v1]` | Encodes validated UPI payment URIs offline without remote QR services. |
+| Native access | Narrow Rust commands (`pdf_export.rs`); Tauri dialog/opener plugins if needed | `[PARTIAL — v1 / v1 (planned in prompts 13-18)]` | App-controlled `<app_data_dir>/exports/` PDF export `[IMPLEMENTED]`; `tauri-plugin-dialog` / OS file-opener / user backup file picker `[NOT BUILT — v1 (planned in prompts 13-18)]` (`capabilities/default.json` has `permissions: []`). |
+| Tests | Rust unit/integration/proptest tests, Vitest (`"^5.1.2"`) + Testing Library (`"^16.3.3"`), native smoke tests | `[PARTIAL — v1 / v1 (planned in prompts 13-18)]` | Rust (`billing-core` + `src-tauri/tests/*.rs`) and Vitest suites `[IMPLEMENTED]`; native installed-app Windows smoke tests `[NOT BUILT — v1 (planned in prompts 13-18)]`. |
 
 Check current package compatibility and maintenance before installing. Avoid adding a web server, cloud backend, ORM, or broad global state library until there is a concrete requirement.
 
@@ -96,17 +103,18 @@ src/
   components/          shared accessible UI
   features/
     setup/ parties/ catalog/ sales/ purchases/
-    inventory/ payments/ reports/ settings/
+    inventory/ production/ payments/ reports/ (placeholder) settings/
   lib/                 typed invoke wrappers, formatting, PDF rendering
-  types/               command contracts
-src-tauri/src/
-  commands/            thin IPC handlers
-  domain/              GST, money, documents, accounting, inventory
-  services/            transactional workflows
-  db/                  connection management, repositories, migrations
-  integrations/        GST provider, sharing, PDF/file adapters
-  lib.rs
-src-tauri/tests/        integration tests and fixtures
+  types/               generated tauri-specta command contracts
+src-tauri/
+  crates/billing-core/ GST, money, ITC, ledger, stock, manufacturing pure logic
+  src/
+    commands/          thin IPC handlers
+    services/          transactional workflows
+    db/                connection management, online backup, migrations (0001..0008)
+    integrations/      [NOT BUILT — v1.1] GST provider, sharing adapters
+    lib.rs
+src-tauri/tests/       integration tests and fixtures
 ```
 
 Keep IPC handlers thin, reject invalid input in Rust, use parameterized SQL, and avoid exposing arbitrary paths or arbitrary SQL commands to the frontend. Perform blocking database/file work away from the UI thread.
@@ -117,15 +125,15 @@ Keep IPC handlers thin, reject invalid input in Rust, use parameterized SQL, and
 
 Use SQLite foreign keys, versioned migrations, indexes, an explicit busy timeout, and a controlled write path. WAL mode is useful, but backup must use a consistent SQLite backup mechanism rather than copying a live database file without its associated state.
 
-| Area | Main records |
-| --- | --- |
-| Business | Business profile, GST registration, addresses, financial years, settings, bank/UPI details, document series |
-| Masters | Parties, party addresses, items/services, HSN/SAC, effective-dated tax rates, units, item-specific conversions, warehouses |
-| Documents | Headers, lines, tax components, line-level links, immutable posted snapshots, attachments |
-| Inventory | Batches, batch prices, reservations, stock movements, valuation layers, opening stock |
-| Accounting | Accounts, journal headers/lines, receipts/payments, allocations, opening balances |
-| Compliance | GST classification, ITC assessments/adjustments, return-period snapshots, provider requests/statuses |
-| Operations | Audit events, schema version, backups, integration outbox |
+| Area | Main records | Status & Milestone |
+| --- | --- | --- |
+| Business | Business profile, GST registration, addresses, financial years, settings, bank/UPI details, document series | `[IMPLEMENTED — v1]` |
+| Masters | Parties, party addresses, items/services, HSN/SAC, effective-dated tax rates, units, item-specific conversions, warehouses | `[PARTIAL — v1 / DEFERRED — later]` (Core masters + single `wh-main` `[IMPLEMENTED — v1]`; multi-warehouse & item-specific unit conversions `[DEFERRED — later]`) |
+| Documents | Headers, lines, tax components, line-level links, immutable posted snapshots, attachments | `[PARTIAL — v1 / v1 (planned in prompts 13-18)]` (Sales/Purchase headers, lines, tax/ITC, snapshots `[IMPLEMENTED — v1]`; quote/SO/challan/PO links & attachments `[NOT BUILT — v1 (planned in prompts 13-18)]`) |
+| Inventory | Batches, batch prices, reservations, stock movements, valuation layers, opening stock | `[PARTIAL — v1 / DEFERRED — later]` (`stock_movements`, WAC valuation, opening stock, tracking flags `[IMPLEMENTED — v1]`; batch master, batch prices, reservations, valuation layers `[DEFERRED — later]`) |
+| Accounting | Accounts, journal headers/lines, receipts/payments, allocations, opening balances | `[PARTIAL — v1 (planned in prompts 13-18)]` (Receipts/payments & allocations `[IMPLEMENTED — v1]`; `accounts`, `journal_headers`/`journal_lines`, balanced opening balances `[NOT BUILT — v1 (planned in prompts 13-18)]`) |
+| Compliance | GST classification, ITC assessments/adjustments, return-period snapshots, provider requests/statuses | `[PARTIAL — v1 / v1.1]` (GST classification & Section 17(5) ITC `[IMPLEMENTED — v1]`; return snapshots `[NOT BUILT — v1 (planned in prompts 13-18)]`, provider jobs/statuses `[NOT BUILT — v1.1]`) |
+| Operations | Audit events, schema version, backups, integration outbox | `[PARTIAL — v1 / v1.1]` (Audit log, schema version, pre-migration online backup `[IMPLEMENTED — v1]`; user backup/restore UI `[NOT BUILT — v1 (planned in prompts 13-18)]`, integration outbox `[NOT BUILT — v1.1]`) |
 
 - Store totals in integer paise where appropriate; use fixed-scale decimal strings or scaled integers for quantities, rates, and intermediate calculations. Never use binary floating point for money or SQL `REAL` for authoritative values.
 - Define rounding precision and order: line discount, taxable value, tax components, document charges, total, and explicit round-off account. Test with CA-approved examples.
@@ -133,12 +141,12 @@ Use SQLite foreign keys, versioned migrations, indexes, an explicit busy timeout
 - Allocate unique document numbers atomically by business, financial year, document type, and series. Preserve cancelled numbers and enforce applicable numbering constraints.
 - Keep document lifecycle, fulfilment, settlement, and government submission statuses separate. For example, a posted invoice can be partially paid and awaiting provider submission.
 - Drafts are editable; posted documents are immutable. Corrections use governed cancellation/reversal or credit/debit notes, with reason and audit history. Do not delete posted records.
-- Posting must atomically write the document, journal, stock movements, allocations where applicable, and audit event. Idempotency keys prevent repeated clicks from duplicating transactions.
-- Government API calls cannot share a SQLite transaction. Persist a submission job first, then use a recoverable state machine with retry and status reconciliation.
+- Posting must atomically write the document, journal *(double-entry journal entries `[NOT BUILT — v1 (planned in prompts 13-18)]`)*, stock movements, allocations where applicable, and audit event. Idempotency keys prevent repeated clicks from duplicating transactions.
+- `[NOT BUILT — v1.1]` Government API calls cannot share a SQLite transaction. Persist a submission job first, then use a recoverable state machine with retry and status reconciliation.
 
-### Double-entry accounting from day one
+### Double-entry accounting (`[NOT BUILT — v1 (planned in prompts 13-18)]` — deferred from initial slices, in `v1` scope)
 
-Party totals alone are insufficient for credible P&L and GST reporting. Create a small chart of accounts: receivables, payables, cash/bank, sales, stock, cost of goods sold, expenses, input/output GST, advances, equity, and rounding.
+Party totals alone are insufficient for credible P&L and GST reporting. Create a small chart of accounts: receivables, payables, cash/bank, sales, stock, cost of goods sold, expenses, input/output GST, advances, equity, and rounding. *(CoA, journal tables, and automated ledger posting remain `[NOT BUILT — v1 (planned in prompts 13-18)]` and will be added in a follow-up `v1` task, including GL integration for sales, purchases, payments, and manufacturing.)*
 
 Typical regular taxable sale: debit receivables, credit revenue and output GST; separately debit cost of goods sold and credit inventory when goods leave stock. Receipt: debit cash/bank and credit receivables. Purchase: debit inventory/expense and eligible input GST, credit payables. Ineligible tax treatment depends on the asset/expense and accounting policy.
 
@@ -146,138 +154,138 @@ Every posted journal must balance. Reconcile party subledgers to control account
 
 ### GST policy engine
 
-- Model supplier location, place of supply, recipient registration, goods/services classification, transaction category, and registration type explicitly.
-- Ordinary intra-state supplies generally use CGST + SGST, or UTGST where applicable; inter-state supplies generally use IGST. Do not derive this solely from shipping address or the customer's GSTIN prefix.
-- Keep taxable, exempt, nil-rated, zero-rated, and non-GST supplies distinct. Support appropriate tax invoice, bill of supply, and non-GST invoice behavior; do not simply hide GST columns.
-- Require HSN/SAC on taxable catalog records as the requested product policy, and validate invoice disclosures/code precision against applicable rules. Do not claim a single universal legal digit requirement.
-- Support tax-inclusive/exclusive rates, discounts, charges, mixed tax rates, and effective-dated rates. Specify allocation of document-level discounts/charges.
-- Track reverse charge, cess, export/SEZ treatment, service advances, and relevant adjustments explicitly if included. Block unsupported cases rather than silently calculating ordinary GST.
-- ITC is not just a checkbox. Track eligible/ineligible/pending assessment, reason, tax component, claim period, reversal/reclaim, and reconciliation status. Item eligibility alone does not establish legal entitlement.
-- Confirm all rules, applicability thresholds, schemas, and report mappings against current CBIC/GST/e-way bill documentation and CA review before release. This plan does not assert current legal thresholds or certify compliance.
+- `[IMPLEMENTED — v1]` Model supplier location, place of supply, recipient registration, goods/services classification, transaction category, and registration type explicitly.
+- `[IMPLEMENTED — v1]` Ordinary intra-state supplies generally use CGST + SGST, or UTGST where applicable; inter-state supplies generally use IGST. Do not derive this solely from shipping address or the customer's GSTIN prefix.
+- `[IMPLEMENTED — v1]` Keep taxable, exempt, nil-rated, zero-rated, and non-GST supplies distinct. Support appropriate tax invoice, bill of supply, and non-GST invoice behavior; do not simply hide GST columns.
+- `[IMPLEMENTED — v1]` Require HSN/SAC on taxable catalog records as the requested product policy, and validate invoice disclosures/code precision against applicable rules. Do not claim a single universal legal digit requirement.
+- `[IMPLEMENTED — v1]` Support tax-inclusive/exclusive rates, discounts, charges, mixed tax rates, and effective-dated rates. Specify allocation of document-level discounts/charges.
+- `[PARTIAL — v1 / v1 (planned in prompts 13-18)]` Track reverse charge, cess, export/SEZ treatment (`[IMPLEMENTED — v1]`), service advances (`[NOT BUILT — v1 (planned in prompts 13-18)]`), and relevant adjustments explicitly if included. Block unsupported cases rather than silently calculating ordinary GST.
+- `[PARTIAL — v1 / v1.1]` ITC is not just a checkbox. Track eligible/ineligible/pending assessment, reason, tax component (`[IMPLEMENTED — v1]` for Section 17(5)/eligible/ineligible), claim period, reversal/reclaim, and reconciliation status (`[NOT BUILT — v1 (planned in prompts 13-18) / v1.1]`). Item eligibility alone does not establish legal entitlement.
+- `[PARTIAL — v1 / v1 (planned in prompts 13-18)]` Confirm all rules, applicability thresholds, schemas, and report mappings against current CBIC/GST/e-way bill documentation and CA review before release. This plan does not assert current legal thresholds or certify compliance.
 
 ## 5. Feature implementation plan
 
 ### A. Business setup, parties, and catalog
 
-- Setup wizard: registration category, GSTIN where applicable, legal/trade name, state, addresses, financial year, bank/UPI details, invoice series, logo, terms, and opening balances.
-- Parties can be customers, vendors, or both; store multiple addresses, GSTIN, contact details, credit terms, and opening receivable/payable balances.
-- Validate GSTIN format/checksum locally. Live registration verification is a separate provider-dependent capability.
-- Items/services: HSN/SAC, tax classification, base unit, allowed billing units, conversion factors, purchase/sale price, stock-tracked flag, and batch flag.
-- Unit conversion is item-specific. Do not assume a universal kg-to-pieces conversion. Decide whether variable-weight/dual-unit stock is needed.
-- CSV import should preview, validate, report row errors, and commit atomically or in explicitly reported batches.
+- Setup wizard (`[IMPLEMENTED — v1]` except opening balances `[NOT BUILT — v1 (planned in prompts 13-18)]`): registration category, GSTIN where applicable, legal/trade name, state, addresses, financial year, bank/UPI details, invoice series, logo, terms, and opening balances.
+- Parties (`[IMPLEMENTED — v1]` except opening balances `[NOT BUILT — v1 (planned in prompts 13-18)]`): can be customers, vendors, or both; store multiple addresses, GSTIN, contact details, credit terms, and opening receivable/payable balances.
+- `[IMPLEMENTED — v1]` Validate GSTIN format/checksum locally. `[NOT BUILT — later]` Live registration verification is a separate provider-dependent capability.
+- Items/services (`[IMPLEMENTED — v1]` for core catalog & `track_batch`/`track_serial`/`has_expiry` flags in Inventory; `[DEFERRED — later]` multi-unit billing conversions): HSN/SAC, tax classification, base unit, allowed billing units, conversion factors (`[DEFERRED — later]`), purchase/sale price, stock-tracked flag, and batch flag.
+- `[DEFERRED — later]` Unit conversion is item-specific. Do not assume a universal kg-to-pieces conversion. Decide whether variable-weight/dual-unit stock is needed.
+- `[IMPLEMENTED — v1]` CSV import should preview, validate, report row errors, and commit atomically or in explicitly reported batches.
 
 ### B. GST and non-GST invoicing
 
-- Searchable, keyboard-friendly line editor with quantity, unit, batch, price, discount, tax, and stock availability.
-- Billing/shipping address, place of supply, due date, references, notes, freight/charges, and payment terms.
-- Server-authoritative preview, draft autosave, validation summary, final posting, print/download, and payment capture.
-- Branded invoice with required disclosures, HSN/SAC, component-wise tax totals, bank details, signature area, and embedded UPI QR.
-- UPI QR uses a validated payee VPA, payee name, INR amount, and reference. A QR scan or opening a payment app is **not** proof of payment; record a receipt only after confirmation/reconciliation.
-- Payment QR, e-invoice signed QR, and any mandated B2C dynamic QR requirements are separate concepts.
+- Searchable, keyboard-friendly line editor (`[IMPLEMENTED — v1]`; line `batch` selector `[DEFERRED — later]`) with quantity, unit, batch, price, discount, tax, and stock availability.
+- `[IMPLEMENTED — v1]` Billing/shipping address, place of supply, due date, references, notes, freight/charges, and payment terms.
+- `[IMPLEMENTED — v1]` Server-authoritative preview, draft autosave, validation summary, final posting, print/download, and payment capture.
+- `[IMPLEMENTED — v1]` Branded invoice with required disclosures, HSN/SAC, component-wise tax totals, bank details, signature area, and embedded UPI QR.
+- `[IMPLEMENTED — v1]` UPI QR uses a validated payee VPA, payee name, INR amount, and reference. A QR scan or opening a payment app is **not** proof of payment; record a receipt only after confirmation/reconciliation.
+- `[NOT BUILT — v1.1]` Payment QR, e-invoice signed QR, and any mandated B2C dynamic QR requirements are separate concepts.
 
 ### C. Connected sales documents
 
 Typical flow, allowing direct invoicing and branch paths:
 
 ```text
-Quotation -> Sales Order -> Delivery Challan -> Sales Invoice
+Quotation -> Sales Order -> Delivery Challan -> Sales Invoice   [NOT BUILT — v1 (planned in prompts 13-18)]
      \             \
-      -> Proforma Invoice -> Sales Invoice
-Sales Invoice -> Credit Note / Debit Note
-Eligible movement document -> e-way bill workflow
+      -> Proforma Invoice -> Sales Invoice                    [NOT BUILT — v1 (planned in prompts 13-18)]
+Sales Invoice -> Credit Note / Debit Note                     [IMPLEMENTED — v1]
+Eligible movement document -> e-way bill workflow             [NOT BUILT — v1.1]
 ```
 
-- Conversion creates a linked target draft, not an automatic legally posted document.
-- Keep source/target line links and converted quantities; support partial conversion, multiple challans per order, and consolidated invoices where allowed.
-- Quotation/proforma do not post revenue, tax, or stock. Sales orders may reserve stock, but reservations are not stock movements.
-- A goods-dispatch challan may reduce physical stock before invoicing. An invoice linked to that dispatch must not decrement stock again. Define stock/COGS timing with the CA.
-- Non-sale challans, such as job work or transfers, need their own movement purpose and accounting treatment; do not treat every challan as a sale. *(Job-work flags and challans remain documented future work beyond v1 light manufacturing.)*
-- Credit/debit notes distinguish commercial adjustments from GST adjustments. Credit notes restock only when goods are actually returned and accepted. Never assume every credit note is a physical return.
-- Recheck fulfilment quantities inside posting transactions to prevent over-conversion and duplicate fulfilment.
+- `[NOT BUILT — v1 (planned in prompts 13-18)]` Conversion creates a linked target draft, not an automatic legally posted document.
+- `[NOT BUILT — v1 (planned in prompts 13-18)]` Keep source/target line links and converted quantities; support partial conversion, multiple challans per order, and consolidated invoices where allowed.
+- `[NOT BUILT — v1 (planned in prompts 13-18) / DEFERRED — later for reservations]` Quotation/proforma do not post revenue, tax, or stock. Sales orders may reserve stock (`[DEFERRED — later]`), but reservations are not stock movements.
+- `[NOT BUILT — v1 (planned in prompts 13-18)]` A goods-dispatch challan may reduce physical stock before invoicing. An invoice linked to that dispatch must not decrement stock again. Define stock/COGS timing with the CA.
+- `[DEFERRED — later]` Non-sale challans, such as job work or transfers, need their own movement purpose and accounting treatment; do not treat every challan as a sale. *(Job-work flags and challans remain documented future work (`later`) beyond v1 light manufacturing.)*
+- `[IMPLEMENTED — v1]` Credit/debit notes distinguish commercial adjustments from GST adjustments. Credit notes restock only when goods are actually returned and accepted. Never assume every credit note is a physical return.
+- `[NOT BUILT — v1 (planned in prompts 13-18)]` Recheck fulfilment quantities inside posting transactions to prevent over-conversion and duplicate fulfilment.
 
 ### D. Purchases and expenses
 
-- Purchase order -> goods receipt -> vendor bill, with direct vendor bills supported for simpler workflows.
-- Goods receipt and subsequent billing must not duplicate stock. Add receipt/bill matching and accrued-receipt accounting if receiving before billing is enabled.
-- Capture vendor invoice number/date, GSTIN, line-level tax and ITC assessment, due dates, and payment allocations; warn about duplicate vendor invoices.
-- Factory/admin expense categories, receipt attachments, cash/bank purchases, and taxable/non-taxable expenses.
-- Purchase returns and supplier adjustments reverse appropriate inventory, payable, and input-tax effects. Supplier-issued GST notes and buyer commercial notes must not be conflated.
-- Report booked input tax separately from claimable/claimed ITC; add GSTR-2B reconciliation before claiming automated compliance readiness.
+- `[PARTIAL — v1 / v1 (planned in prompts 13-18)]` Purchase order -> goods receipt -> vendor bill (`[NOT BUILT — v1 (planned in prompts 13-18)]`), with direct vendor bills supported for simpler workflows (`[IMPLEMENTED — v1]`).
+- `[NOT BUILT — v1 (planned in prompts 13-18)]` Goods receipt and subsequent billing must not duplicate stock. Add receipt/bill matching and accrued-receipt accounting if receiving before billing is enabled.
+- `[IMPLEMENTED — v1]` Capture vendor invoice number/date, GSTIN, line-level tax and ITC assessment, due dates, and payment allocations; warn about duplicate vendor invoices.
+- `[NOT BUILT — v1 (planned in prompts 13-18)]` Factory/admin expense categories, receipt attachments, cash/bank purchases, and taxable/non-taxable expenses.
+- `[IMPLEMENTED — v1]` Purchase returns and supplier adjustments reverse appropriate inventory, payable, and input-tax effects. Supplier-issued GST notes and buyer commercial notes must not be conflated.
+- `[PARTIAL — v1 / v1.1]` Report booked input tax separately from claimable/claimed ITC (`[IMPLEMENTED — v1]` via Section 17(5) classification); add GSTR-2B reconciliation (`[NOT BUILT — v1.1]`) before claiming automated compliance readiness.
 
 ### E. Inventory, units, and batches
 
-- Maintain an append-only stock movement ledger by item, location, batch, date, source document, and base-unit quantity.
-- Support opening stock, receipts, dispatches, accepted returns, adjustments, and transfers if multiple locations are enabled.
-- Batch fields: batch number, receipt/manufacture/expiry dates where relevant, cost, sale price, and available quantity. One invoice line can allocate several batches internally.
-- Batch-specific price defaults can be overridden only through an explicit, audited policy. Discounts and tax apply to the actual billed price.
-- Choose FIFO or weighted-average valuation with the CA; do not conflate stock picking method, sale pricing, and valuation method.
-- Define negative-stock policy, expired-batch warnings, reservation handling, backdated transactions, and valuation recalculation/period locks.
-- Ship stock-on-hand, stock movement, low-stock, batch availability, and valuation reports.
+- `[PARTIAL — v1]` Maintain an append-only stock movement ledger by item, location (`wh-main` default warehouse `[IMPLEMENTED]`; multi-location `[DEFERRED — later]`), optional batch/serial/expiry metadata (`[IMPLEMENTED]` on opening stock & adjustments; `[DEFERRED — later]` on sales/purchases/manufacturing), date, source document, and base-unit quantity.
+- `[PARTIAL — v1 / DEFERRED — later]` Support opening stock, receipts, dispatches, accepted returns, adjustments (`[IMPLEMENTED — v1]`), and transfers if multiple locations are enabled (`[DEFERRED — later]`).
+- `[DEFERRED — later]` Batch fields (`items.track_batch`/`track_serial`/`has_expiry` flags & opening/adjustment `batch_no`/`serial_no`/`expiry_date` metadata exist in `0007.sql`, while full batch management is deferred to `later`): batch number, receipt/manufacture/expiry dates where relevant, cost, sale price, and available quantity. One invoice line can allocate several batches internally.
+- `[DEFERRED — later]` Batch-specific price defaults can be overridden only through an explicit, audited policy. Discounts and tax apply to the actual billed price.
+- `[IMPLEMENTED — v1]` Choose FIFO or weighted-average valuation with the CA (Billify implements WAC in `billing-core::stock`); do not conflate stock picking method, sale pricing, and valuation method.
+- `[PARTIAL — v1 / DEFERRED — later]` Define negative-stock policy (`[IMPLEMENTED — v1]`), backdated transactions (`[IMPLEMENTED — v1]`), expired-batch warnings (`[DEFERRED — later]`), reservation handling (`[DEFERRED — later]`), and valuation recalculation/period locks (`[PARTIAL — v1]` via FY lock; period-level revaluation `[later]`).
+- `[PARTIAL — v1 / DEFERRED — later]` Ship stock-on-hand, stock movement, low-stock, and valuation reports (`[IMPLEMENTED — v1]`), plus batch availability reports (`[DEFERRED — later]`).
 
-### E2. Manufacturing (v1, light)
+### E2. Manufacturing (v1, light) — `[IMPLEMENTED — v1]`
 
-- **Single-level BOM only**: finished item → raw components (`qty > 0`, `scrap_bp` 0..10000 basis points, component != finished item). One active BOM version per finished item; editing a BOM referenced by any production order creates a new version. No sub-assemblies, no by-products, no job work, no consignment.
-- **Scrap & consumption math**: `consumed_qty = bom_qty * produced_qty * (1 + scrap_bp / 10000)` computed with integer arithmetic at the 3-decimal integer-thousandths quantity scale and rounded half-up, applied to actual `produced_qty` at completion. Full consumed cost (including scrap) rolls into finished-goods value.
-- **Costing & roll-up**: component cost uses current WAC (`get_current_wac`); if WAC is `0`, falls back to item `purchase_price_paise` and sets `production_orders.cost_estimated = true` (surfaced in UI); if both are `0`, completion fails with a field error naming the component. Optional `labour_cost_paise` and `overhead_cost_paise` on the order add to finished-goods total cost on completion (no GL/CoA). Finished-goods `unit_cost_paise = (total_component_cost + labour + overhead) / produced_qty`, integer paise, rounded half-up, with documented rounding remainder (`total_cost_paise - stock_valuation_paise(produced_qty, unit_cost_paise)`) for exact value reconciliation.
-- **Wastage**: optional note fields only (`wastage_qty`, `wastage_notes`); no stock movement.
-- **Lifecycle & atomicity**: `draft` → `in_progress` → `completed`, or `cancelled` from `draft` / `in_progress` / `completed`. Starting runs a shortage check without stock movement. All stock movements (`production_consume`, `production_output`) occur atomically at completion in a single transaction via `post_stock_movements`. Shortage enforcement follows `business_profile.negative_stock_policy` (`block`: reject start/complete; `warn`: require explicit UI confirmation flag verified in Rust; `allow`: proceed). Cancelling a `completed` order posts compensating `production_reversal` movements obeying `negative_stock_policy`, preserves `doc_number`, and leaves the row immutable. Completed and cancelled orders are immutable (service checks + SQLite triggers), and locked FY writes are refused.
-- **Feasibility & job work**: read-only `check_production_feasibility(finished_item_id, qty)` calculator always displays exact shortfalls regardless of policy. Job-work flags and challans remain documented future work.
+- **Single-level BOM only** (`[IMPLEMENTED — v1]`): finished item → raw components (`qty > 0`, `scrap_bp` 0..10000 basis points, component != finished item). One active BOM version per finished item; editing a BOM referenced by any production order creates a new version. Sub-assemblies, by-products, job work, and consignment: `[DEFERRED — later]`.
+- **Scrap & consumption math** (`[IMPLEMENTED — v1]`): `consumed_qty = bom_qty * produced_qty * (1 + scrap_bp / 10000)` computed with integer arithmetic at the 3-decimal integer-thousandths quantity scale and rounded half-up, applied to actual `produced_qty` at completion. Full consumed cost (including scrap) rolls into finished-goods value.
+- **Costing & roll-up** (`[IMPLEMENTED — v1]`): component cost uses current WAC (`get_current_wac`); if WAC is `0`, falls back to item `purchase_price_paise` and sets `production_orders.cost_estimated = true` (surfaced in UI); if both are `0`, completion fails with a field error naming the component. Optional `labour_cost_paise` and `overhead_cost_paise` on the order add to finished-goods total cost on completion *(currently without GL/CoA entries; GL absorption will wire into `[NOT BUILT — v1 (planned in prompts 13-18)]` accounting)*. Finished-goods `unit_cost_paise = (total_component_cost + labour + overhead) / produced_qty`, integer paise, rounded half-up, with documented rounding remainder (`total_cost_paise - stock_valuation_paise(produced_qty, unit_cost_paise)`) for exact value reconciliation.
+- **Wastage** (`[IMPLEMENTED — v1]`): optional note fields only (`wastage_qty`, `wastage_notes`); no stock movement.
+- **Lifecycle & atomicity** (`[IMPLEMENTED — v1]`): `draft` → `in_progress` → `completed`, or `cancelled` from `draft` / `in_progress` / `completed`. Starting runs a shortage check without stock movement. All stock movements (`production_consume`, `production_output`) occur atomically at completion in a single transaction via `post_stock_movements`. Shortage enforcement follows `business_profile.negative_stock_policy` (`block`: reject start/complete; `warn`: require explicit UI confirmation flag verified in Rust; `allow`: proceed). Cancelling a `completed` order posts compensating `production_reversal` movements obeying `negative_stock_policy`, preserves `doc_number`, and leaves the row immutable. Completed and cancelled orders are immutable (service checks + SQLite triggers), and locked FY writes are refused.
+- **Feasibility & job work**: read-only `check_production_feasibility(finished_item_id, qty)` calculator always displays exact shortfalls regardless of policy (`[IMPLEMENTED — v1]`). Job-work flags and challans remain documented future work (`[DEFERRED — later]`).
 
 ### F. Party ledgers and payments
 
-- Receipts/payments support full settlement, partial settlement, advance, refund, and later allocation across invoices.
-- Track cash, bank, UPI, and other modes plus external references. Prevent allocating more than the available payment or invoice balance.
-- Keep unallocated customer/vendor advances separate; support adjustment and refund without pretending they are sales/purchases.
-- Handle legally applicable tax treatment on advances and corresponding adjustment documents; goods and services can differ.
-- Ledgers show opening balance, debits, credits, running balance, and links to source records.
-- Ageing uses due dates and an explicit as-of date with configurable buckets. Historical outstanding must exclude payments/allocations made after the cutoff.
+- `[IMPLEMENTED — v1]` Receipts/payments support full settlement, partial settlement, advance, refund, and later allocation across invoices.
+- `[IMPLEMENTED — v1]` Track cash, bank, UPI, and other modes plus external references. Prevent allocating more than the available payment or invoice balance.
+- `[IMPLEMENTED — v1]` Keep unallocated customer/vendor advances separate; support adjustment and refund without pretending they are sales/purchases.
+- `[NOT BUILT — v1 (planned in prompts 13-18)]` Handle legally applicable tax treatment on advances and corresponding adjustment documents; goods and services can differ.
+- `[IMPLEMENTED — v1]` Ledgers show opening balance *(live transaction subledger `[IMPLEMENTED]`; imported FY opening balance `[NOT BUILT — v1 (planned in prompts 13-18)]`)*, debits, credits, running balance, and links to source records.
+- `[IMPLEMENTED — v1]` Ageing uses due dates and an explicit as-of date with configurable buckets. Historical outstanding must exclude payments/allocations made after the cutoff.
 
-### G. CA-ready reports
+### G. CA-ready reports (`[NOT BUILT — v1 (planned in prompts 13-18)]` except party ledger/ageing & invoice HSN summary)
 
-- Sales/purchase registers, receipts/payments, day book, cash/bank books, party ledgers, outstanding/ageing, and trial balance.
-- P&L based on posted accounting entries, proper inventory/COGS, returns, expenses, and period selection—not sales minus purchases or cash receipts minus payments.
-- GSTR-1 working summaries with applicable outward-supply classifications, notes, and amendments; GSTR-3B working summaries including output tax, reverse charge, and ITC adjustments.
-- HSN/SAC summaries with quantities, units, taxable values, and component-wise tax where applicable.
-- Drill down from each report total to source records; reconcile sales tax to GST control accounts and ITC to purchase/adjustment records.
-- Export CSV/XLSX/PDF locally. Portal-compatible JSON needs separate schema-version validation; a spreadsheet summary is not a filed return.
-- Save reviewed period snapshots, track later corrections/amendments, and lock reviewed periods with an audited reopening process.
+- `[NOT BUILT — v1 (planned in prompts 13-18)]` Sales/purchase registers, receipts/payments, day book, cash/bank books, trial balance *(party ledgers and outstanding/ageing already `[IMPLEMENTED — v1]` under Parties/Payments)*.
+- `[NOT BUILT — v1 (planned in prompts 13-18)]` P&L based on posted accounting entries, proper inventory/COGS, returns, expenses, and period selection—not sales minus purchases or cash receipts minus payments.
+- `[NOT BUILT — v1 (planned in prompts 13-18)]` GSTR-1 working summaries with applicable outward-supply classifications, notes, and amendments; GSTR-3B working summaries including output tax, reverse charge, and ITC adjustments.
+- `[PARTIAL — v1 / v1 (planned in prompts 13-18)]` HSN/SAC summaries with quantities, units, taxable values, and component-wise tax where applicable *(per-invoice HSN summary `[IMPLEMENTED — v1]` on PDFs; period-wide HSN report `[NOT BUILT — v1 (planned in prompts 13-18)]`)*.
+- `[NOT BUILT — v1 (planned in prompts 13-18)]` Drill down from each report total to source records; reconcile sales tax to GST control accounts and ITC to purchase/adjustment records.
+- `[PARTIAL — v1 / v1 (planned in prompts 13-18)]` Export CSV/XLSX/PDF locally *(party & item CSV exports and invoice/ledger PDF exports `[IMPLEMENTED — v1]`; report CSV/XLSX/PDF exports `[NOT BUILT — v1 (planned in prompts 13-18)]`)*. Portal-compatible JSON needs separate schema-version validation; a spreadsheet summary is not a filed return (`[NOT BUILT — v1.1]`).
+- `[NOT BUILT — v1 (planned in prompts 13-18)]` Save reviewed period snapshots, track later corrections/amendments, and lock reviewed periods with an audited reopening process.
 
 ### H. Local PDF, printing, and sharing
 
-- Generate A4 PDFs fully offline from persisted document snapshots; add thermal layouts only if required.
-- Test pagination, repeated headers, long descriptions, many lines, fonts/languages, logos, QR readability, and printer margins.
-- Save generated bytes via a narrow native command and open with the OS viewer; verify the real Windows printing workflow during the prototype. Browser print behavior is not guaranteed across Tauri webviews.
-- Initial WhatsApp flow: open a recipient/chat with prepared text and let the user attach the exported PDF. A WhatsApp URL cannot silently attach an arbitrary local file.
-- Initial email flow: open a draft with subject/body and offer the saved PDF. `mailto:` does not reliably support attachments.
-- For one-action attachment sharing, validate native share APIs and installed-client behavior per OS; always keep export/manual attachment as a fallback.
-- Automated WhatsApp requires an approved Business Platform integration, consent/templates where applicable, media upload, credentials, and possible fees. Automated email requires a provider or secure SMTP configuration.
-- Sending files externally shares customer data; require explicit confirmation, protect credentials in OS-backed storage, and avoid logging message/document contents unnecessarily.
+- `[IMPLEMENTED — v1]` Generate A4 PDFs fully offline from persisted document snapshots; add thermal layouts only if required (`a4`, `a5`, `thermal80` implemented).
+- `[IMPLEMENTED — v1]` Test pagination, repeated headers, long descriptions, many lines, fonts/languages, logos, QR readability, and printer margins.
+- `[PARTIAL — v1 / v1 (planned in prompts 13-18)]` Save generated bytes via a narrow native command (`export_sales_invoice_pdf`, `export_party_ledger_pdf` `[IMPLEMENTED — v1]`) and open with the OS viewer / verify the real Windows printing workflow (`[NOT BUILT — v1 (planned in prompts 13-18)]`). Browser print behavior is not guaranteed across Tauri webviews.
+- `[NOT BUILT — v1 (planned in prompts 13-18)]` Initial WhatsApp flow: open a recipient/chat with prepared text and let the user attach the exported PDF. A WhatsApp URL cannot silently attach an arbitrary local file.
+- `[NOT BUILT — v1 (planned in prompts 13-18)]` Initial email flow: open a draft with subject/body and offer the saved PDF. `mailto:` does not reliably support attachments.
+- `[NOT BUILT — v1.1]` For one-action attachment sharing, validate native share APIs and installed-client behavior per OS; always keep export/manual attachment as a fallback.
+- `[DEFERRED — later]` Automated WhatsApp requires an approved Business Platform integration, consent/templates where applicable, media upload, credentials, and possible fees. Automated email requires a provider or secure SMTP configuration.
+- `[NOT BUILT — v1 (planned in prompts 13-18)]` Sending files externally shares customer data; require explicit confirmation, protect credentials in OS-backed storage, and avoid logging message/document contents unnecessarily.
 
-### I. E-way bills and applicability-driven e-invoicing
+### I. E-way bills and applicability-driven e-invoicing (`[NOT BUILT — v1.1 / later]` applicability gate)
 
-- Build an adapter boundary for an authorized provider/direct API route where eligible. Validate onboarding and sandbox availability early.
-- Capture movement reason, origin/destination, dispatch/delivery details, transporter, distance, vehicle/mode, and relevant source-document information.
-- Support validation, submission, number/status persistence, printable details, status refresh, cancellation, and transport updates where allowed.
-- Persist request identifiers and recover from timeouts by querying status before retrying; a timeout must not lead to duplicate issuance.
-- Keep document status separate from submission state; indicate clearly when movement/issue cannot proceed without statutory authorization.
-- Offline drafting is possible; government generation is not. An exported draft or mock response is never a valid e-way bill.
-- If e-invoicing applies, add IRP submission, IRN/signed QR storage, cancellation/error handling, and coordinated invoice issuance. E-way bills do not replace e-invoices.
-- Never embed shared provider secrets in distributed app binaries. Prefer per-business credentials in secure storage, or a minimal authenticated backend for vendor-wide secrets and callbacks. This introduces hosting, privacy, and maintenance costs.
+- `[NOT BUILT — v1.1]` Build an adapter boundary for an authorized provider/direct API route where eligible. Validate onboarding and sandbox availability early.
+- `[NOT BUILT — v1.1]` Capture movement reason, origin/destination, dispatch/delivery details, transporter, distance, vehicle/mode, and relevant source-document information.
+- `[NOT BUILT — v1.1]` Support validation, submission, number/status persistence, printable details, status refresh, cancellation, and transport updates where allowed.
+- `[NOT BUILT — v1.1]` Persist request identifiers and recover from timeouts by querying status before retrying; a timeout must not lead to duplicate issuance.
+- `[NOT BUILT — v1.1]` Keep document status separate from submission state; indicate clearly when movement/issue cannot proceed without statutory authorization.
+- `[NOT BUILT — v1.1]` Offline drafting is possible; government generation is not. An exported draft or mock response is never a valid e-way bill.
+- `[NOT BUILT — v1.1 / applicability gate]` If e-invoicing applies, add IRP submission, IRN/signed QR storage, cancellation/error handling, and coordinated invoice issuance. E-way bills do not replace e-invoices.
+- `[NOT BUILT — v1.1]` Never embed shared provider secrets in distributed app binaries. Prefer per-business credentials in secure storage, or a minimal authenticated backend for vendor-wide secrets and callbacks. This introduces hosting, privacy, and maintenance costs.
 
 ## 6. Phased delivery and acceptance gates
 
 Indicative effort for one experienced full-time developer with prompt CA/product feedback. These are planning ranges, not commitments; provider approvals, migration complexity, Android, and advanced tax cases can extend them. Total baseline: roughly 24–36 developer-weeks before contingency; re-estimate after Phase 0.
 
-| Phase | Estimate | Deliverables | Exit gate |
-| --- | --- | --- | --- |
-| 0. Requirements and risk spikes | 1–2 weeks | Sample documents, tax/accounting scope, Windows PDF/print/QR prototype, provider feasibility, platform decision | CA-approved example calculations; working local PDF; integration route understood. |
-| 1. Platform foundations | 2–3 weeks | App shell/navigation, SQLite migrations, typed commands, decimal engine skeleton, audit, backup/restore, test harness | Data survives restart; migrations and restored backups pass; IPC validation works. |
-| 2. Masters and accounting core | 3–4 weeks | Business setup, parties, items/units/batches, chart of accounts, openings, GST engine, transactional posting | Golden GST fixtures pass; journals balance; invalid inputs and duplicate posting are rejected. |
-| 3. Operational MVP | 4–6 weeks | Direct sales/purchases, expenses, basic batch stock, payments/advances, ledgers, PDF/UPI, manual sharing | Complete offline buy-stock-sell-part-pay-return cycle reconciles across stock, ledger, and tax. |
-| 4. Connected workflows | 3–4 weeks | Quotations, proforma, sales/purchase orders, challans/receipts, partial fulfilment, credit/debit notes | Partial conversions work without duplicate stock/tax/revenue; all links are traceable. |
-| 5. Reports and reconciliation | 3–5 weeks | Day book, trial balance, P&L, GST/HSN working reports, outstanding, exports, ITC review | CA reconciles a representative sample month; as-of reports and export fixtures pass. |
-| 6. Online integrations | 3–5 weeks | E-way bill adapter, status recovery, cancellation/update flows, applicability-driven IRP, enhanced sharing | Sandbox tests pass, production onboarding is complete, and failed/retried requests are recoverable. |
-| 7. Release hardening and pilot | 5–7 weeks | Migration/import refinement, security, performance, packaging/signing, restore drills, pilot fixes | Pilot reconciliation passes; upgrade and restore tested; known limitations documented. |
+| Phase | Estimate | Deliverables | Status (synced `2026-12-01`) & Milestone | Exit gate |
+| --- | --- | --- | --- | --- |
+| 0. Requirements and risk spikes | 1–2 weeks | Sample documents, tax/accounting scope, Windows PDF/print/QR prototype, provider feasibility, platform decision | `[PARTIAL — v1]` (Tax/manufacturing scope & offline PDF/QR done; Windows native print/OS-viewer & provider spikes `[NOT BUILT — v1 (planned in prompts 13-18) / v1.1]`) | CA-approved example calculations; working local PDF; integration route understood. |
+| 1. Platform foundations | 2–3 weeks | App shell/navigation, SQLite migrations, typed commands, decimal engine skeleton, audit, backup/restore, test harness | `[PARTIAL — v1]` (Shell, migrations `0001..0008`, IPC, decimal engine, audit, internal migration backup done; user-initiated backup/restore UI `[NOT BUILT — v1 (planned in prompts 13-18)]`) | Data survives restart; migrations and restored backups pass; IPC validation works. |
+| 2. Masters and accounting core | 3–4 weeks | Business setup, parties, items/units/batches, chart of accounts, openings, GST engine, transactional posting | `[PARTIAL — v1 (planned in prompts 13-18)]` (Setup, parties, items/units, batch flags, GST/ITC engine done; chart of accounts, balanced openings, journals `[NOT BUILT — v1 (planned in prompts 13-18)]`; full batches `[DEFERRED — later]`) | Golden GST fixtures pass; journals balance; invalid inputs and duplicate posting are rejected. |
+| 3. Operational MVP | 4–6 weeks | Direct sales/purchases, expenses, basic batch stock, payments/advances, ledgers, PDF/UPI, manual sharing | `[PARTIAL — v1]` (Sales/purchases, stock ledger + manufacturing, payments/ageing/ledgers, PDF/UPI done; expenses & manual sharing actions `[NOT BUILT — v1 (planned in prompts 13-18)]`) | Complete offline buy-stock-sell-part-pay-return cycle reconciles across stock, ledger, and tax. |
+| 4. Connected workflows | 3–4 weeks | Quotations, proforma, sales/purchase orders, challans/receipts, partial fulfilment, credit/debit notes | `[PARTIAL — v1 (planned in prompts 13-18)]` (Credit/debit notes done; quotations, proforma, SO/PO, challans/GRNs, partial fulfilment `[NOT BUILT — v1 (planned in prompts 13-18)]`) | Partial conversions work without duplicate stock/tax/revenue; all links are traceable. |
+| 5. Reports and reconciliation | 3–5 weeks | Day book, trial balance, P&L, GST/HSN working reports, outstanding, exports, ITC review | `[NOT BUILT — v1 (planned in prompts 13-18)]` (Except outstanding/ageing & invoice HSN PDF `[IMPLEMENTED — v1]`; `/reports` UI, day book, trial balance, P&L, GSTR-1/3B, period locks `[NOT BUILT — v1 (planned in prompts 13-18)]`) | CA reconciles a representative sample month; as-of reports and export fixtures pass. |
+| 6. Online integrations | 3–5 weeks | E-way bill adapter, status recovery, cancellation/update flows, applicability-driven IRP, enhanced sharing | `[NOT BUILT — v1.1 / later]` | Sandbox tests pass, production onboarding is complete, and failed/retried requests are recoverable. |
+| 7. Release hardening and pilot | 5–7 weeks | Migration/import refinement, security, performance, packaging/signing, restore drills, pilot fixes | `[PARTIAL — v1 (planned in prompts 13-18) / v1.1]` (Migration/import & CSP done; packaging/signing, restore drills, performance & Android parity checks `[NOT BUILT — v1 (planned in prompts 13-18) / v1.1]`) | Pilot reconciliation passes; upgrade and restore tested; known limitations documented. |
 
 Dependency order: foundations -> accounting/GST + masters -> operational documents -> connected workflows -> reconciled reports. Provider onboarding and PDF/sharing feasibility start in Phase 0 even though full integrations arrive later. Move mandatory IRP/e-way requirements ahead of any real-business pilot that needs them.
 
@@ -285,64 +293,64 @@ Dependency order: foundations -> accounting/GST + masters -> operational documen
 
 ### Automated financial and domain tests
 
-- Intra-state CGST/SGST, UTGST where applicable, inter-state IGST, inclusive/exclusive prices, mixed rates, discounts, fractional quantities, charges, and rounding edges.
-- GST/non-GST/exempt/zero-rated distinction; unsupported scenarios fail clearly.
-- Property checks: journal debits equal credits; invoice totals reconcile; allocations cannot exceed available balances; reserved/fulfilled quantities cannot exceed policy limits.
-- Draft -> posted -> reversed lifecycle; financial-year numbering; concurrent posting attempts; transaction rollback and idempotent retry.
-- Purchase receipt then bill; challan then invoice; partial conversion; return with/without restock; item unit conversions and multiple batch allocations.
-- Backdated postings, period locks, opening stock, valuation, and historical ageing/payment allocation changes.
-- Migration fixtures from older schema versions, corrupted/invalid imports, consistent backups and successful restore.
-- Provider rejection, timeout-after-success, expired credentials, offline retry, and status reconciliation.
+- `[IMPLEMENTED — v1]` Intra-state CGST/SGST, UTGST where applicable, inter-state IGST, inclusive/exclusive prices, mixed rates, discounts, fractional quantities, charges, and rounding edges.
+- `[IMPLEMENTED — v1]` GST/non-GST/exempt/zero-rated distinction; unsupported scenarios fail clearly.
+- `[PARTIAL — v1 / v1 (planned in prompts 13-18)]` Property checks: invoice totals reconcile, allocations cannot exceed available balances, ledger/stock/manufacturing remainder invariants hold (`[IMPLEMENTED — v1]`); journal debits equal credits (`[NOT BUILT — v1 (planned in prompts 13-18)]`), and reserved/fulfilled quantities cannot exceed policy limits (`[NOT BUILT — v1 (planned in prompts 13-18) / DEFERRED — later]`).
+- `[IMPLEMENTED — v1]` Draft -> posted -> reversed lifecycle; financial-year numbering; concurrent posting attempts; transaction rollback and idempotent retry.
+- `[PARTIAL — v1 / v1 (planned in prompts 13-18) / DEFERRED — later]` Return with/without restock (`[IMPLEMENTED — v1]`); purchase receipt then bill, challan then invoice, partial conversion (`[NOT BUILT — v1 (planned in prompts 13-18)]`); item unit conversions and multiple batch allocations (`[DEFERRED — later]`).
+- `[IMPLEMENTED — v1]` Backdated postings, period locks, opening stock, valuation, and historical ageing/payment allocation changes.
+- `[IMPLEMENTED — v1]` Migration fixtures from older schema versions, corrupted/invalid imports, consistent online pre-migration backups and successful restore.
+- `[NOT BUILT — v1.1]` Provider rejection, timeout-after-success, expired credentials, offline retry, and status reconciliation.
 
 ### UI and installed-app checks
 
-- React tests for validation, invoice editing, keyboard navigation, disabled duplicate submissions, loading and recoverable errors.
-- Browser-level UI tests may mock IPC, but cannot prove native storage, printing, or sharing works. Add real installed Windows smoke tests.
-- PDF fixtures: one/many pages, long party names, Unicode, QR scan, exact totals, and no clipped tax tables.
-- Pilot data should include a CA-reviewed month with purchases, sales, adjustments, payments, opening/closing stock, and GST summaries.
-- Agree a representative performance dataset in Phase 0; use indexed/paginated queries and measure invoice search, posting, and report generation on target hardware.
+- `[IMPLEMENTED — v1]` React tests for validation, invoice editing, keyboard navigation, disabled duplicate submissions, loading and recoverable errors.
+- `[NOT BUILT — v1 (planned in prompts 13-18)]` Browser-level UI tests may mock IPC, but cannot prove native storage, printing, or sharing works. Add real installed Windows smoke tests.
+- `[PARTIAL — v1 / v1 (planned in prompts 13-18)]` PDF fixtures (`[IMPLEMENTED — v1]` for invoice A4/A5/thermal & Devanagari/UPI QR): one/many pages, long party names, Unicode, QR scan (`manual QR scan check [NOT BUILT — v1 (planned in prompts 13-18)]`), exact totals, and no clipped tax tables.
+- `[NOT BUILT — v1 (planned in prompts 13-18)]` Pilot data should include a CA-reviewed month with purchases, sales, adjustments, payments, opening/closing stock, and GST summaries.
+- `[NOT BUILT — v1 (planned in prompts 13-18)]` Agree a representative performance dataset in Phase 0; use indexed/paginated queries and measure invoice search, posting, and report generation on target hardware.
 
-### Build and release checks to establish
+### Build and release checks
 
-- Frontend: `npm run build`; add test/lint scripts when the tooling is implemented.
-- Rust: `cargo fmt --check`, `cargo clippy`, and `cargo test` from `src-tauri`.
-- Native build: `npm run tauri build` on a configured Windows machine.
-- CI should run financial tests and migration tests on every change; release checks should include installer, upgrade, backup/restore, and offline operation.
+- `[IMPLEMENTED — v1]` Frontend: `npm run build`, `npm run typecheck`, `npm run lint`, `npm run test`.
+- `[IMPLEMENTED — v1]` Rust: `cargo fmt --check`, `cargo clippy`, and `cargo test` from `src-tauri`.
+- `[NOT BUILT — v1 (planned in prompts 13-18)]` Native build: `npm run tauri build` on a configured Windows machine.
+- `[PARTIAL — v1 / v1 (planned in prompts 13-18)]` CI should run financial tests and migration tests on every change; release checks should include installer, upgrade, backup/restore, and offline operation.
 
 ## 8. Security, reliability, and operating requirements
 
-- Replace the null CSP with a tested restrictive policy. Review Tauri capabilities; give only the filesystem/dialog/opener access needed by actual workflows.
-- Store databases and attachments in the OS application-data location, not the project/install directory. Do not place a live SQLite database in a shared network or cloud-sync folder.
-- Plain SQLite is not encrypted. Decide whether OS disk protection is sufficient or database encryption is required. A local login screen does not protect copied database files.
-- Back up database, attachments, templates, and relevant configuration together with version metadata and checksums. Keep secrets out of ordinary exports; offer encrypted backups and explicit retention/recovery instructions.
-- Back up before migrations; test restoration into a temporary location before replacing production data. A backup that cannot be restored is not a completed feature.
-- Keep local audit history with actor, timestamp, reason, and affected record. Do not describe an ordinary SQLite audit table as tamper-proof against a device administrator.
-- Mask GSTIN/contact details where appropriate in logs; never log credentials. Document retention, deletion, and user-controlled export policies.
-- Use code signing and signed updates where an updater is introduced. Schema migrations must be compatible with the upgrade/recovery strategy.
-- A future multi-user version needs an authoritative server/API, authentication, permissions, and concurrency design. Do not share the SQLite file between machines or introduce naive file synchronization.
+- `[IMPLEMENTED — v1]` Replace the null CSP with a tested restrictive policy (`tauri.conf.json` configures `csp` & `devCsp`; `capabilities/default.json` has `permissions: []`). Review Tauri capabilities; give only the filesystem/dialog/opener access needed by actual workflows.
+- `[IMPLEMENTED — v1]` Store databases and attachments in the OS application-data location, not the project/install directory. Do not place a live SQLite database in a shared network or cloud-sync folder.
+- `[DEFERRED — later]` Plain SQLite is not encrypted. Decide whether OS disk protection is sufficient or database encryption is required. A local login screen does not protect copied database files.
+- `[PARTIAL — v1 / v1 (planned in prompts 13-18)]` Back up database, attachments, templates, and relevant configuration together with version metadata and checksums *(online SQLite backup exists in `db/mod.rs`; user-facing bundle/backup/restore UI `[NOT BUILT — v1 (planned in prompts 13-18)]`; encrypted backups `[DEFERRED — later]`)*. Keep secrets out of ordinary exports; offer encrypted backups and explicit retention/recovery instructions.
+- `[PARTIAL — v1 / v1 (planned in prompts 13-18)]` Back up before migrations (`[IMPLEMENTED — v1]` in `db/mod.rs`); test restoration into a temporary location before replacing production data (`[NOT BUILT — v1 (planned in prompts 13-18)]` for user restore drill UI). A backup that cannot be restored is not a completed feature.
+- `[IMPLEMENTED — v1]` Keep local audit history with actor, timestamp, reason, and affected record (`audit_log`). Do not describe an ordinary SQLite audit table as tamper-proof against a device administrator.
+- `[PARTIAL — v1 / v1 (planned in prompts 13-18)]` Mask GSTIN/contact details where appropriate in logs; never log credentials. Document retention, deletion, and user-controlled export policies (`[NOT BUILT — v1 (planned in prompts 13-18)]`).
+- `[DEFERRED — later]` Use code signing and signed updates where an updater is introduced. Schema migrations must be compatible with the upgrade/recovery strategy.
+- `[DEFERRED — later]` A future multi-user version needs an authoritative server/API, authentication, permissions, and concurrency design. Do not share the SQLite file between machines or introduce naive file synchronization.
 
-## 9. Recommended first implementation milestone
+## 9. Recommended first implementation milestone *(Mostly `[IMPLEMENTED — v1]`)*
 
 Build one end-to-end offline vertical slice before parallel feature expansion:
 
-1. Replace the greeting screen with layout, navigation, business setup, and an empty sales list.
-2. Add a migrated SQLite database, typed Rust commands, decimal calculations, and backup/restore.
-3. Create one party and one stock item with a unit, HSN, tax rate, and batch.
-4. Record opening stock through balanced opening entries.
-5. Draft and post a GST invoice, atomically creating balanced journal and stock movements.
-6. Record a partial payment; verify remaining outstanding and party ledger.
-7. Generate a branded local PDF with UPI QR and verify printing.
-8. Restart, restore a backup to a test location, and prove invoice/stock/balances remain consistent.
-9. Add automated regression fixtures for that full cycle.
+1. `[IMPLEMENTED — v1]` Replace the greeting screen with layout, navigation, business setup, and an empty sales list.
+2. `[PARTIAL — v1]` Add a migrated SQLite database, typed Rust commands, decimal calculations (`[IMPLEMENTED — v1]`), and user backup/restore UI (`[NOT BUILT — v1 (planned in prompts 13-18)]`).
+3. `[PARTIAL — v1 / DEFERRED — later]` Create one party and one stock item with a unit, HSN, tax rate (`[IMPLEMENTED — v1]`), and batch *(batch flags/metadata exist; full batch management `[DEFERRED — later]`)*.
+4. `[PARTIAL — v1 / v1 (planned in prompts 13-18)]` Record opening stock *(operational opening stock `[IMPLEMENTED — v1]`; balanced CoA opening journal entries `[NOT BUILT — v1 (planned in prompts 13-18)]`)*.
+5. `[PARTIAL — v1 / v1 (planned in prompts 13-18)]` Draft and post a GST invoice, atomically creating stock movements (`[IMPLEMENTED — v1]`) and balanced journals (`[NOT BUILT — v1 (planned in prompts 13-18)]`).
+6. `[IMPLEMENTED — v1]` Record a partial payment; verify remaining outstanding and party ledger.
+7. `[PARTIAL — v1]` Generate a branded local PDF with UPI QR (`[IMPLEMENTED — v1]`) and verify physical Windows printing (`[NOT BUILT — v1 (planned in prompts 13-18)]`).
+8. `[NOT BUILT — v1 (planned in prompts 13-18)]` Restart, restore a backup to a test location, and prove invoice/stock/balances remain consistent *(internal migration restore tested; user restore drill unbuilt)*.
+9. `[IMPLEMENTED — v1]` Add automated regression fixtures for that full cycle.
 
 This slice validates the highest-risk assumptions—financial correctness, durable local storage, stock/accounting consistency, and native document output—before building the full document suite.
 
-## 10. Definition of complete requested v1
+## 10. Definition of complete requested v1 *(Checklist synced `2026-12-01`)*
 
-- All seven requested feature groups work through documented, tested workflows.
-- Financial/GST calculations and reports are reviewed against current rules and representative CA-approved fixtures.
-- Linked documents preserve traceability without duplicate stock, tax, or accounting postings.
-- Users can operate locally, recover from crashes, upgrade safely, and restore a verified backup.
-- Provider-dependent functions distinguish drafts, submitted requests, confirmed government results, and failures.
-- Local PDF/export works offline; sharing accurately communicates whether a file was exported, handed to another app, or actually delivered.
-- Platform support, unsupported tax scenarios, report limitations, external costs, and required credentials are documented.
+- `[PARTIAL — v1 (planned in prompts 13-18)]` All requested v1 feature groups (plus light single-level manufacturing) work through documented, tested workflows *(setup, parties, catalog, sales + notes, vendor bills + returns, inventory, light manufacturing, payments/ledgers done; CoA/journals, expenses, connected docs, `/reports` suite `[NOT BUILT — v1 (planned in prompts 13-18)]`; e-way/IRP `[NOT BUILT — v1.1]`)*.
+- `[PARTIAL — v1 (planned in prompts 13-18)]` Financial/GST calculations and reports are reviewed against current rules and representative CA-approved fixtures.
+- `[PARTIAL — v1 (planned in prompts 13-18)]` Linked documents preserve traceability without duplicate stock, tax, or accounting postings *(sales->credit/debit note & bill/invoice->stock/payment links done; quote/SO/challan/PO/GRN links `[NOT BUILT — v1 (planned in prompts 13-18)]`)*.
+- `[PARTIAL — v1 (planned in prompts 13-18)]` Users can operate locally, recover from crashes, upgrade safely, and restore a verified backup *(user backup/restore drill `[NOT BUILT — v1 (planned in prompts 13-18)]`)*.
+- `[NOT BUILT — v1.1]` Provider-dependent functions distinguish drafts, submitted requests, confirmed government results, and failures.
+- `[PARTIAL — v1 / v1 (planned in prompts 13-18)]` Local PDF/export works offline (`[IMPLEMENTED — v1]`); sharing accurately communicates whether a file was exported, handed to another app, or actually delivered (`[NOT BUILT — v1 (planned in prompts 13-18)]`).
+- `[PARTIAL — v1 / v1 (planned in prompts 13-18)]` Platform support, unsupported tax scenarios, report limitations, external costs, and required credentials are documented.
