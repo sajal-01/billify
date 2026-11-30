@@ -55,7 +55,8 @@ fn bindings() -> tauri_specta::Builder<tauri::Wry> {
             commands::cancel_sales_invoice,
             commands::duplicate_sales_invoice_as_draft,
             commands::get_sales_invoice,
-            commands::list_sales_invoices
+            commands::list_sales_invoices,
+            commands::export_sales_invoice_pdf
         ])
         .error_handling(tauri_specta::ErrorHandlingMode::Result)
 }

@@ -7,8 +7,8 @@ use crate::services::AppError;
 use billing_core::{
     Decimal, amount_in_words_inr, money_string, parse_money,
     tax::{
-        BuyerType, Discount, DocumentKind, InvoiceInput, LineInput, RegistrationType, StateTaxKind,
-        TaxRegime, TaxTreatment, calculate_invoice,
+        BuyerType, Discount, DocumentKind, HsnSummaryRow, InvoiceInput, LineInput,
+        RegistrationType, StateTaxKind, TaxRegime, TaxTreatment, calculate_invoice,
     },
 };
 use serde::{Deserialize, Serialize};
@@ -134,7 +134,7 @@ pub struct PreviewLineResult {
     pub line_total: String,
 }
 
-#[derive(Debug, Serialize, Type)]
+#[derive(Debug, Clone, Serialize, Type)]
 pub struct PreviewHsnSummaryRow {
     pub hsn_sac: String,
     pub gst_rate_bps: u32,
@@ -180,6 +180,23 @@ fn validation_error(field: &str, msg: impl Into<String>) -> AppError {
         message,
         fields: Some(fields),
     }
+}
+
+pub fn map_hsn_summary_rows(rows: Vec<HsnSummaryRow>) -> Vec<PreviewHsnSummaryRow> {
+    rows.into_iter()
+        .map(|h| PreviewHsnSummaryRow {
+            hsn_sac: h.hsn_sac,
+            gst_rate_bps: u32::try_from(h.gst_rate_bps).unwrap_or(0),
+            cess_bps: u32::try_from(h.cess_bps).unwrap_or(0),
+            total_quantity: h.total_quantity.normalize().to_string(),
+            taxable_value: money_string(h.taxable_value_paise),
+            cgst: money_string(h.cgst_paise),
+            sgst: money_string(h.sgst_paise),
+            igst: money_string(h.igst_paise),
+            cess: money_string(h.cess_paise),
+            total_tax: money_string(h.total_tax_paise),
+        })
+        .collect()
 }
 
 pub fn calc_invoice_preview(input: InvoicePreviewInput) -> Result<InvoicePreviewResult, AppError> {
@@ -266,22 +283,7 @@ pub fn calc_invoice_preview(input: InvoicePreviewInput) -> Result<InvoicePreview
                 line_total: money_string(l.line_total_paise),
             })
             .collect(),
-        hsn_summary: res
-            .hsn_summary
-            .into_iter()
-            .map(|h| PreviewHsnSummaryRow {
-                hsn_sac: h.hsn_sac,
-                gst_rate_bps: u32::try_from(h.gst_rate_bps).unwrap_or(0),
-                cess_bps: u32::try_from(h.cess_bps).unwrap_or(0),
-                total_quantity: h.total_quantity.normalize().to_string(),
-                taxable_value: money_string(h.taxable_value_paise),
-                cgst: money_string(h.cgst_paise),
-                sgst: money_string(h.sgst_paise),
-                igst: money_string(h.igst_paise),
-                cess: money_string(h.cess_paise),
-                total_tax: money_string(h.total_tax_paise),
-            })
-            .collect(),
+        hsn_summary: map_hsn_summary_rows(res.hsn_summary),
         total_gross: money_string(res.total_gross_paise),
         total_discount: money_string(res.total_discount_paise),
         total_taxable: money_string(res.total_taxable_paise),

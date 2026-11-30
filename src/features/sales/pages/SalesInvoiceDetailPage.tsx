@@ -20,6 +20,7 @@ import {
   useIssueSalesInvoice,
   useSalesInvoiceDetail,
 } from "@/features/sales/api/sales-api";
+import { InvoicePrintPreviewDialog } from "@/features/sales/components/InvoicePrintPreviewDialog";
 
 function todayISO(): string {
   const d = new Date();
@@ -43,6 +44,7 @@ export function SalesInvoiceDetailPage() {
   const duplicateMutation = useDuplicateSalesInvoice(scope);
 
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
   const [cancelFieldErr, setCancelFieldErr] = useState<string | null>(null);
@@ -210,6 +212,13 @@ export function SalesInvoiceDetailPage() {
           )}
           <button
             type="button"
+            onClick={() => setPreviewOpen(true)}
+            className="min-h-[44px] min-w-[44px]"
+          >
+            Print / PDF
+          </button>
+          <button
+            type="button"
             disabled={duplicateMutation.isPending}
             onClick={() => {
               void handleDuplicate();
@@ -346,7 +355,17 @@ export function SalesInvoiceDetailPage() {
           <span>Grand Total</span>
           <span>{formatINR(doc.grand_total)}</span>
         </div>
+        <div className="pt-1 text-xs font-medium text-muted-foreground">
+          {doc.amount_in_words}
+        </div>
       </div>
+
+      <InvoicePrintPreviewDialog
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+        invoice={doc}
+        scope={scope}
+      />
 
       {doc.notes && (
         <div className="diagnostic">

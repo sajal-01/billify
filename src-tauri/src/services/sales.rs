@@ -13,15 +13,19 @@
 
 use crate::{
     db::Database,
-    services::{AppError, audit::record_audit, gst_preview::PreviewDiscount},
+    services::{
+        AppError,
+        audit::record_audit,
+        gst_preview::{PreviewDiscount, PreviewHsnSummaryRow, map_hsn_summary_rows},
+    },
 };
 use billing_core::{
-    Decimal,
+    Decimal, amount_in_words_inr,
     gstin::is_valid_gst_state_code,
     money_string, parse_money,
     tax::{
-        BuyerType, Discount, DocumentKind, InvoiceInput, LineInput, RegistrationType, TaxRegime,
-        TaxTreatment, calculate_invoice,
+        BuyerType, Discount, DocumentKind, InvoiceInput, LineInput, LineResult, RegistrationType,
+        TaxRegime, TaxTreatment, calculate_invoice, summarize_hsn_rows,
     },
 };
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params, types::Value};
@@ -101,6 +105,8 @@ pub struct SalesInvoiceDto {
     pub id: String,
     pub doc_type: String,
     pub linked_invoice_id: Option<String>,
+    pub linked_invoice_number: Option<String>,
+    pub linked_invoice_date: Option<String>,
     pub note_reason: Option<String>,
     pub series_id: String,
     pub doc_number: Option<String>,
@@ -135,6 +141,8 @@ pub struct SalesInvoiceDto {
     pub total_tax: String,
     pub round_off: String,
     pub grand_total: String,
+    pub amount_in_words: String,
+    pub hsn_summary: Vec<PreviewHsnSummaryRow>,
     pub notes: Option<String>,
     pub status: String,
     pub issued_at: Option<String>,
@@ -792,66 +800,74 @@ fn insert_lines_tx(
 fn query_invoice_by_id(conn: &Connection, id: &str) -> Result<SalesInvoiceDto, AppError> {
     let header = conn
         .query_row(
-            "SELECT id, doc_type, linked_invoice_id, note_reason, series_id, doc_number,
-                    doc_date, due_date, financial_year_id, business_id, party_id, buyer_type,
-                    supplier_gstin, supplier_state_code, supplier_registration_type,
-                    party_name_snapshot, party_gstin_snapshot, party_pan_snapshot,
-                    party_billing_address_snapshot, party_billing_state_code_snapshot,
-                    party_shipping_address_snapshot, party_shipping_state_code_snapshot,
-                    place_of_supply_state_code, document_kind, tax_regime,
-                    is_reverse_charge, round_off_enabled,
-                    total_gross_paise, total_discount_paise, total_taxable_paise,
-                    total_cgst_paise, total_sgst_paise, total_igst_paise, total_cess_paise,
-                    total_tax_paise, round_off_paise, grand_total_paise,
-                    notes, status, issued_at, cancelled_at, cancel_reason, created_at, updated_at
-             FROM sales_invoices WHERE id = ?1",
+            "SELECT si.id, si.doc_type, si.linked_invoice_id, linked.doc_number, linked.doc_date,
+                    si.note_reason, si.series_id, si.doc_number,
+                    si.doc_date, si.due_date, si.financial_year_id, si.business_id, si.party_id, si.buyer_type,
+                    si.supplier_gstin, si.supplier_state_code, si.supplier_registration_type,
+                    si.party_name_snapshot, si.party_gstin_snapshot, si.party_pan_snapshot,
+                    si.party_billing_address_snapshot, si.party_billing_state_code_snapshot,
+                    si.party_shipping_address_snapshot, si.party_shipping_state_code_snapshot,
+                    si.place_of_supply_state_code, si.document_kind, si.tax_regime,
+                    si.is_reverse_charge, si.round_off_enabled,
+                    si.total_gross_paise, si.total_discount_paise, si.total_taxable_paise,
+                    si.total_cgst_paise, si.total_sgst_paise, si.total_igst_paise, si.total_cess_paise,
+                    si.total_tax_paise, si.round_off_paise, si.grand_total_paise,
+                    si.notes, si.status, si.issued_at, si.cancelled_at, si.cancel_reason, si.created_at, si.updated_at
+             FROM sales_invoices si
+             LEFT JOIN sales_invoices linked ON linked.id = si.linked_invoice_id
+             WHERE si.id = ?1",
             [id],
             |r| {
+                let grand_total_paise: i64 = r.get(38)?;
                 Ok(SalesInvoiceDto {
                     id: r.get(0)?,
                     doc_type: r.get(1)?,
                     linked_invoice_id: r.get(2)?,
-                    note_reason: r.get(3)?,
-                    series_id: r.get(4)?,
-                    doc_number: r.get(5)?,
-                    doc_date: r.get(6)?,
-                    due_date: r.get(7)?,
-                    financial_year_id: r.get(8)?,
-                    business_id: r.get(9)?,
-                    party_id: r.get(10)?,
-                    buyer_type: r.get(11)?,
-                    supplier_gstin: r.get(12)?,
-                    supplier_state_code: r.get(13)?,
-                    supplier_registration_type: r.get(14)?,
-                    party_name_snapshot: r.get(15)?,
-                    party_gstin_snapshot: r.get(16)?,
-                    party_pan_snapshot: r.get(17)?,
-                    party_billing_address_snapshot: r.get(18)?,
-                    party_billing_state_code_snapshot: r.get(19)?,
-                    party_shipping_address_snapshot: r.get(20)?,
-                    party_shipping_state_code_snapshot: r.get(21)?,
-                    place_of_supply_state_code: r.get(22)?,
-                    document_kind: r.get(23)?,
-                    tax_regime: r.get(24)?,
-                    is_reverse_charge: r.get::<_, i64>(25)? != 0,
-                    round_off_enabled: r.get::<_, i64>(26)? != 0,
-                    total_gross: money_string(r.get::<_, i64>(27)?),
-                    total_discount: money_string(r.get::<_, i64>(28)?),
-                    total_taxable: money_string(r.get::<_, i64>(29)?),
-                    total_cgst: money_string(r.get::<_, i64>(30)?),
-                    total_sgst: money_string(r.get::<_, i64>(31)?),
-                    total_igst: money_string(r.get::<_, i64>(32)?),
-                    total_cess: money_string(r.get::<_, i64>(33)?),
-                    total_tax: money_string(r.get::<_, i64>(34)?),
-                    round_off: money_string(r.get::<_, i64>(35)?),
-                    grand_total: money_string(r.get::<_, i64>(36)?),
-                    notes: r.get(37)?,
-                    status: r.get(38)?,
-                    issued_at: r.get(39)?,
-                    cancelled_at: r.get(40)?,
-                    cancel_reason: r.get(41)?,
-                    created_at: r.get(42)?,
-                    updated_at: r.get(43)?,
+                    linked_invoice_number: r.get(3)?,
+                    linked_invoice_date: r.get(4)?,
+                    note_reason: r.get(5)?,
+                    series_id: r.get(6)?,
+                    doc_number: r.get(7)?,
+                    doc_date: r.get(8)?,
+                    due_date: r.get(9)?,
+                    financial_year_id: r.get(10)?,
+                    business_id: r.get(11)?,
+                    party_id: r.get(12)?,
+                    buyer_type: r.get(13)?,
+                    supplier_gstin: r.get(14)?,
+                    supplier_state_code: r.get(15)?,
+                    supplier_registration_type: r.get(16)?,
+                    party_name_snapshot: r.get(17)?,
+                    party_gstin_snapshot: r.get(18)?,
+                    party_pan_snapshot: r.get(19)?,
+                    party_billing_address_snapshot: r.get(20)?,
+                    party_billing_state_code_snapshot: r.get(21)?,
+                    party_shipping_address_snapshot: r.get(22)?,
+                    party_shipping_state_code_snapshot: r.get(23)?,
+                    place_of_supply_state_code: r.get(24)?,
+                    document_kind: r.get(25)?,
+                    tax_regime: r.get(26)?,
+                    is_reverse_charge: r.get::<_, i64>(27)? != 0,
+                    round_off_enabled: r.get::<_, i64>(28)? != 0,
+                    total_gross: money_string(r.get::<_, i64>(29)?),
+                    total_discount: money_string(r.get::<_, i64>(30)?),
+                    total_taxable: money_string(r.get::<_, i64>(31)?),
+                    total_cgst: money_string(r.get::<_, i64>(32)?),
+                    total_sgst: money_string(r.get::<_, i64>(33)?),
+                    total_igst: money_string(r.get::<_, i64>(34)?),
+                    total_cess: money_string(r.get::<_, i64>(35)?),
+                    total_tax: money_string(r.get::<_, i64>(36)?),
+                    round_off: money_string(r.get::<_, i64>(37)?),
+                    grand_total: money_string(grand_total_paise),
+                    amount_in_words: amount_in_words_inr(grand_total_paise),
+                    hsn_summary: vec![],
+                    notes: r.get(39)?,
+                    status: r.get(40)?,
+                    issued_at: r.get(41)?,
+                    cancelled_at: r.get(42)?,
+                    cancel_reason: r.get(43)?,
+                    created_at: r.get(44)?,
+                    updated_at: r.get(45)?,
                     lines: vec![],
                 })
             },
@@ -876,7 +892,7 @@ fn query_invoice_by_id(conn: &Connection, id: &str) -> Result<SalesInvoiceDto, A
         .map_err(|_| AppError::internal("get_sales_lines"))?;
     let rows = stmt
         .query_map([&header.id], |r| {
-            Ok(SalesInvoiceLineDto {
+            let dto = SalesInvoiceLineDto {
                 id: r.get(0)?,
                 line_no: u32::try_from(r.get::<_, i64>(1)?).unwrap_or(1),
                 item_id: r.get(2)?,
@@ -902,16 +918,40 @@ fn query_invoice_by_id(conn: &Connection, id: &str) -> Result<SalesInvoiceDto, A
                 cess: money_string(r.get::<_, i64>(22)?),
                 total_tax: money_string(r.get::<_, i64>(23)?),
                 line_total: money_string(r.get::<_, i64>(24)?),
-            })
+            };
+            let core_row = LineResult {
+                hsn_sac: dto.hsn_sac_snapshot.clone(),
+                quantity: Decimal::from_str(&dto.quantity).unwrap_or(Decimal::ZERO),
+                unit_price_paise: r.get(9)?,
+                gross_paise: r.get(13)?,
+                discount_paise: r.get(12)?,
+                taxable_value_paise: r.get(14)?,
+                gst_rate_bps: r.get(15)?,
+                cess_bps: r.get(16)?,
+                cgst_paise: r.get(19)?,
+                sgst_paise: r.get(20)?,
+                igst_paise: r.get(21)?,
+                cess_paise: r.get(22)?,
+                total_tax_paise: r.get(23)?,
+                line_total_paise: r.get(24)?,
+            };
+            Ok((dto, core_row))
         })
         .map_err(|_| AppError::internal("get_sales_lines"))?;
 
     let mut lines = Vec::new();
+    let mut core_lines = Vec::new();
     for r in rows {
-        lines.push(r.map_err(|_| AppError::internal("get_sales_lines"))?);
+        let (dto, core_row) = r.map_err(|_| AppError::internal("get_sales_lines"))?;
+        lines.push(dto);
+        core_lines.push(core_row);
     }
 
+    let hsn_rows =
+        summarize_hsn_rows(&core_lines).map_err(|_| AppError::internal("hsn_summary"))?;
+
     let mut dto = header;
+    dto.hsn_summary = map_hsn_summary_rows(hsn_rows);
     dto.lines = lines;
     Ok(dto)
 }

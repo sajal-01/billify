@@ -1,0 +1,350 @@
+// Copyright (c) 2026-27 tectune.in. All rights reserved.
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
+
+//! App-controlled PDF export service.
+//!
+//! Writes validated `%PDF-` bytes produced by the frontend `pdfmake` renderer into
+//! `<app_data_dir>/exports/` using server-derived sanitized filenames so no arbitrary
+//! filesystem path crosses IPC.
+
+use crate::{
+    db::Database,
+    services::{AppError, audit::record_audit},
+};
+use rusqlite::{OptionalExtension, params};
+use serde::{Deserialize, Serialize};
+use specta::Type;
+use std::path::Path;
+
+const MAX_PDF_BYTES: usize = 15 * 1024 * 1024; // 15 MiB
+
+#[derive(Debug, Clone, Deserialize, Type)]
+pub struct ExportSalesInvoicePdfInput {
+    pub invoice_id: String,
+    /// `"a4"` | `"a5"` | `"thermal80"`
+    pub template: String,
+    /// `"original"` | `"duplicate"` | `"triplicate"`
+    pub copy_label: String,
+    pub pdf_bytes: Vec<u8>,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct ExportedPdfResult {
+    pub file_name: String,
+    pub relative_path: String,
+    pub export_path: String,
+    pub size_bytes: u32,
+}
+
+fn sanitize_slug(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    for ch in raw.chars() {
+        if ch.is_ascii_alphanumeric() || ch == '-' || ch == '_' {
+            out.push(ch);
+        } else if ch == '/' || ch == '\\' || ch == ' ' {
+            out.push('-');
+        }
+    }
+    let trimmed = out.trim_matches('-');
+    if trimmed.is_empty() {
+        "document".to_string()
+    } else {
+        trimmed.chars().take(64).collect()
+    }
+}
+
+pub fn export_sales_invoice_pdf(
+    db: &Database,
+    data_dir: &Path,
+    input: ExportSalesInvoicePdfInput,
+) -> Result<ExportedPdfResult, AppError> {
+    if !matches!(input.template.as_str(), "a4" | "a5" | "thermal80") {
+        return Err(AppError {
+            code: "VALIDATION_ERROR".into(),
+            message: "Unsupported PDF template.".into(),
+            fields: None,
+        });
+    }
+    if !matches!(
+        input.copy_label.as_str(),
+        "original" | "duplicate" | "triplicate"
+    ) {
+        return Err(AppError {
+            code: "VALIDATION_ERROR".into(),
+            message: "Unsupported invoice copy label.".into(),
+            fields: None,
+        });
+    }
+    if input.pdf_bytes.len() < 8 || input.pdf_bytes.len() > MAX_PDF_BYTES {
+        return Err(AppError {
+            code: "VALIDATION_ERROR".into(),
+            message: "PDF payload size is invalid.".into(),
+            fields: None,
+        });
+    }
+    if !input.pdf_bytes.starts_with(b"%PDF-") {
+        return Err(AppError {
+            code: "VALIDATION_ERROR".into(),
+            message: "Payload is not a valid PDF document.".into(),
+            fields: None,
+        });
+    }
+
+    let mut conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+
+    let row: Option<(String, Option<String>)> = conn
+        .query_row(
+            "SELECT business_id, doc_number FROM sales_invoices WHERE id = ?1",
+            params![input.invoice_id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .map_err(|_| AppError::internal("pdf_export_lookup"))?;
+
+    let (_business_id, doc_number) = row.ok_or_else(|| AppError {
+        code: "NOT_FOUND".into(),
+        message: "Sales invoice not found.".into(),
+        fields: None,
+    })?;
+
+    let dev_id: String = conn
+        .query_row(
+            "SELECT device_id FROM device_info WHERE singleton = 1",
+            [],
+            |r| r.get(0),
+        )
+        .map_err(|_| AppError::internal("device_identity"))?;
+
+    let base_name = match doc_number {
+        Some(num) if !num.trim().is_empty() => sanitize_slug(&num),
+        _ => format!(
+            "DRAFT-{}",
+            sanitize_slug(&input.invoice_id.chars().take(8).collect::<String>())
+        ),
+    };
+    let file_name = format!("{base_name}-{}-{}.pdf", input.template, input.copy_label);
+    let relative_path = format!("exports/{file_name}");
+
+    let exports_dir = data_dir.join("exports");
+    std::fs::create_dir_all(&exports_dir).map_err(|_| AppError::internal("pdf_export_mkdir"))?;
+    let target_path = exports_dir.join(&file_name);
+    std::fs::write(&target_path, &input.pdf_bytes)
+        .map_err(|_| AppError::internal("pdf_export_write"))?;
+
+    let tx = conn
+        .transaction()
+        .map_err(|_| AppError::internal("pdf_export_tx"))?;
+    record_audit(
+        &tx,
+        "sales_invoices",
+        &input.invoice_id,
+        "update",
+        Some(&dev_id),
+        None,
+        Some(
+            &serde_json::json!({
+                "event": "export_pdf",
+                "template": input.template,
+                "copy_label": input.copy_label,
+                "file_name": file_name,
+            })
+            .to_string(),
+        ),
+        &dev_id,
+    )
+    .map_err(|_| AppError::internal("pdf_export_audit"))?;
+    tx.commit()
+        .map_err(|_| AppError::internal("pdf_export_commit"))?;
+
+    Ok(ExportedPdfResult {
+        file_name,
+        relative_path,
+        export_path: target_path.to_string_lossy().into_owned(),
+        size_bytes: u32::try_from(input.pdf_bytes.len()).unwrap_or(u32::MAX),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::services::{
+        gst_preview::PreviewDiscount,
+        parties::{PartyInput, create_party},
+        sales::{
+            SalesInvoiceInput, SalesInvoiceLineInput, create_sales_draft, issue_sales_invoice,
+        },
+        setup::{CompleteSetupInput, complete_setup},
+    };
+    use billing_core::gstin::compute_gstin_checksum;
+    use tempfile::tempdir;
+
+    fn valid_gstin(state: &str, pan: &str) -> String {
+        let prefix = format!("{state}{pan}1Z");
+        let cs = compute_gstin_checksum(&prefix).unwrap();
+        format!("{prefix}{cs}")
+    }
+
+    #[test]
+    fn exports_validated_pdf_to_app_exports_folder() {
+        let dir = tempdir().unwrap();
+        let database = crate::db::open(&dir.path().join("billing.sqlite")).unwrap();
+        let biz_pan = "AAPFU0939F";
+        complete_setup(
+            &database,
+            CompleteSetupInput {
+                legal_name: "Tectune Enterprises".into(),
+                trade_name: None,
+                registration_type: "regular".into(),
+                gstin: Some(valid_gstin("27", biz_pan)),
+                pan: Some(biz_pan.into()),
+                address_line1: Some("Pune".into()),
+                address_line2: None,
+                city: Some("Pune".into()),
+                state_code: "27".into(),
+                pincode: Some("411001".into()),
+                phone: None,
+                email: None,
+                bank_name: None,
+                bank_account_no: None,
+                bank_ifsc: None,
+                bank_branch: None,
+                bank_upi_id: Some("tectune@hdfcbank".into()),
+                invoice_terms: None,
+                invoice_footer: None,
+                fy_label: "2026-27".into(),
+                fy_start_date: "2026-04-01".into(),
+                fy_end_date: "2027-03-31".into(),
+                sales_invoice_prefix: "INV".into(),
+                credit_note_prefix: "CN".into(),
+                debit_note_prefix: "DN".into(),
+                quotation_prefix: "QT".into(),
+                purchase_invoice_prefix: "PINV".into(),
+                receipt_prefix: "RCPT".into(),
+                payment_prefix: "PAY".into(),
+            },
+        )
+        .unwrap();
+
+        let status = crate::services::setup::get_setup_status(&database).unwrap();
+        let fy_id = status.financial_year_id.unwrap();
+        let party = create_party(
+            &database,
+            PartyInput {
+                name: "Apex Traders".into(),
+                party_type: "customer".into(),
+                gstin: Some(valid_gstin("27", "BGLPS1234A")),
+                pan: Some("BGLPS1234A".into()),
+                billing_address_line1: Some("Mumbai".into()),
+                billing_address_line2: None,
+                billing_city: Some("Mumbai".into()),
+                billing_state_code: Some("27".into()),
+                billing_pincode: Some("400001".into()),
+                shipping_address_line1: None,
+                shipping_address_line2: None,
+                shipping_city: None,
+                shipping_state_code: None,
+                shipping_pincode: None,
+                phone: None,
+                email: None,
+                credit_days: 0,
+                credit_limit: "0.00".into(),
+                opening_balance: "0.00".into(),
+                opening_balance_type: "dr".into(),
+            },
+        )
+        .unwrap()
+        .party;
+
+        let hsn = crate::services::catalog::search_hsn_sac(&database, Some("8471".into()), None)
+            .unwrap()
+            .into_iter()
+            .next()
+            .unwrap();
+        let rates = crate::services::catalog::list_tax_rates(&database).unwrap();
+        let item = crate::services::catalog::create_item(
+            &database,
+            crate::services::catalog::ItemInput {
+                name: "Router X".into(),
+                sku: Some("RTR-1".into()),
+                hsn_sac_id: Some(hsn.id),
+                unit_code: "NOS".into(),
+                tax_rate_id: Some(rates[0].id.clone()),
+                sale_price: "200.00".into(),
+                purchase_price: "150.00".into(),
+                is_service: false,
+                track_stock: true,
+                reorder_level: 1,
+                tax_inclusive: false,
+            },
+        )
+        .unwrap();
+
+        let draft = create_sales_draft(
+            &database,
+            SalesInvoiceInput {
+                doc_type: "sales_invoice".into(),
+                linked_invoice_id: None,
+                note_reason: None,
+                series_id: None,
+                doc_date: "2026-06-01".into(),
+                due_date: None,
+                financial_year_id: fy_id,
+                party_id: party.id,
+                buyer_type: Some("registered".into()),
+                place_of_supply_state_code: Some("27".into()),
+                is_reverse_charge: false,
+                round_off_enabled: true,
+                notes: None,
+                idempotency_key: None,
+                client_expected_grand_total: None,
+                lines: vec![SalesInvoiceLineInput {
+                    item_id: item.id,
+                    quantity: "1.000".into(),
+                    unit_price: None,
+                    discount: PreviewDiscount::None,
+                    tax_inclusive: None,
+                    treatment: Some("taxable".into()),
+                }],
+            },
+        )
+        .unwrap();
+        let issued = issue_sales_invoice(&database, draft.id).unwrap();
+        assert!(!issued.amount_in_words.is_empty());
+        assert_eq!(issued.hsn_summary.len(), 1);
+
+        let bad_payload = export_sales_invoice_pdf(
+            &database,
+            dir.path(),
+            ExportSalesInvoicePdfInput {
+                invoice_id: issued.id.clone(),
+                template: "a4".into(),
+                copy_label: "original".into(),
+                pdf_bytes: b"NOT_A_PDF".to_vec(),
+            },
+        )
+        .unwrap_err();
+        assert_eq!(bad_payload.code, "VALIDATION_ERROR");
+
+        let exported = export_sales_invoice_pdf(
+            &database,
+            dir.path(),
+            ExportSalesInvoicePdfInput {
+                invoice_id: issued.id,
+                template: "a4".into(),
+                copy_label: "original".into(),
+                pdf_bytes: b"%PDF-1.3\n%mock\n%%EOF".to_vec(),
+            },
+        )
+        .unwrap();
+
+        assert!(exported.file_name.ends_with("-a4-original.pdf"));
+        assert!(
+            dir.path()
+                .join("exports")
+                .join(&exported.file_name)
+                .exists()
+        );
+    }
+}

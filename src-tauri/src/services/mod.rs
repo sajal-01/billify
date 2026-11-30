@@ -5,6 +5,7 @@ pub mod audit;
 pub mod catalog;
 pub mod gst_preview;
 pub mod parties;
+pub mod pdf_export;
 pub mod sales;
 pub mod setup;
 

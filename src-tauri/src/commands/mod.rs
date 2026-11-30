@@ -15,6 +15,7 @@ use crate::{
             ListPartiesInput, ListPartiesResult, PartyCsvCommitResult, PartyCsvPreviewResult,
             PartyDto, PartyDuplicateCheck, PartyInput, PartyMutationResult,
         },
+        pdf_export::{ExportSalesInvoicePdfInput, ExportedPdfResult},
         sales::{
             ListSalesInvoicesInput, ListSalesInvoicesResult, SalesInvoiceDto, SalesInvoiceInput,
         },
@@ -571,4 +572,23 @@ pub async fn list_sales_invoices(
     tauri::async_runtime::spawn_blocking(move || services::sales::list_sales_invoices(&db, input))
         .await
         .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn export_sales_invoice_pdf(
+    app: tauri::AppHandle,
+    db: tauri::State<'_, Arc<Database>>,
+    input: ExportSalesInvoicePdfInput,
+) -> Result<ExportedPdfResult, AppError> {
+    let db = Arc::clone(&db);
+    let data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|_| AppError::internal("app_data_dir"))?;
+    tauri::async_runtime::spawn_blocking(move || {
+        services::pdf_export::export_sales_invoice_pdf(&db, &data_dir, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
 }

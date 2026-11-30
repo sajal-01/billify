@@ -47,6 +47,7 @@ export const commands = {
 	duplicateSalesInvoiceAsDraft: (sourceId: string, targetDocDate: string, targetFinancialYearId: string, options?: InvokeOptions) => typedError<SalesInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("duplicate_sales_invoice_as_draft", { sourceId, targetDocDate, targetFinancialYearId }, options)),
 	getSalesInvoice: (id: string, options?: InvokeOptions) => typedError<SalesInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_sales_invoice", { id }, options)),
 	listSalesInvoices: (input: ListSalesInvoicesInput_Deserialize, options?: InvokeOptions) => typedError<ListSalesInvoicesResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("list_sales_invoices", { input }, options)),
+	exportSalesInvoicePdf: (input: ExportSalesInvoicePdfInput, options?: InvokeOptions) => typedError<ExportedPdfResult, AppError_Serialize>(__TAURI_INVOKE("export_sales_invoice_pdf", { input }, options)),
 };
 
 /* Types */
@@ -232,6 +233,22 @@ export type DocumentSeriesDto = {
 	prefix: string,
 	next_number: number,
 	financial_year_id: string,
+};
+
+export type ExportSalesInvoicePdfInput = {
+	invoice_id: string,
+	/**  `"a4"` | `"a5"` | `"thermal80"` */
+	template: string,
+	/**  `"original"` | `"duplicate"` | `"triplicate"` */
+	copy_label: string,
+	pdf_bytes: number[],
+};
+
+export type ExportedPdfResult = {
+	file_name: string,
+	relative_path: string,
+	export_path: string,
+	size_bytes: number,
 };
 
 export type FinancialYearDto = {
@@ -786,6 +803,8 @@ export type SalesInvoiceDto_Deserialize = {
 	id: string,
 	doc_type: string,
 	linked_invoice_id?: string | null,
+	linked_invoice_number?: string | null,
+	linked_invoice_date?: string | null,
 	note_reason?: string | null,
 	series_id: string,
 	doc_number?: string | null,
@@ -820,6 +839,8 @@ export type SalesInvoiceDto_Deserialize = {
 	total_tax: string,
 	round_off: string,
 	grand_total: string,
+	amount_in_words: string,
+	hsn_summary: PreviewHsnSummaryRow[],
 	notes?: string | null,
 	status: string,
 	issued_at?: string | null,
@@ -834,6 +855,8 @@ export type SalesInvoiceDto_Serialize = {
 	id: string,
 	doc_type: string,
 	linked_invoice_id: string | null,
+	linked_invoice_number: string | null,
+	linked_invoice_date: string | null,
 	note_reason: string | null,
 	series_id: string,
 	doc_number: string | null,
@@ -868,6 +891,8 @@ export type SalesInvoiceDto_Serialize = {
 	total_tax: string,
 	round_off: string,
 	grand_total: string,
+	amount_in_words: string,
+	hsn_summary: PreviewHsnSummaryRow[],
 	notes: string | null,
 	status: string,
 	issued_at: string | null,

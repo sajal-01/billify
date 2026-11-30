@@ -11,6 +11,7 @@ import { unwrapCommand } from "@/lib/ipc";
 import { type QueryScope } from "@/lib/ipc/query-keys";
 import {
   commands,
+  type ExportSalesInvoicePdfInput,
   type InvoicePreviewInput,
   type ListSalesInvoicesInput,
   type SalesInvoiceInput,
@@ -169,5 +170,12 @@ export function useDuplicateSalesInvoice(scope: QueryScope | null) {
         void queryClient.invalidateQueries({ queryKey: salesKeys.scope(scope) });
       }
     },
+  });
+}
+
+export function useExportSalesInvoicePdf() {
+  return useMutation({
+    mutationFn: (input: ExportSalesInvoicePdfInput) =>
+      unwrapCommand(commands.exportSalesInvoicePdf(input)),
   });
 }

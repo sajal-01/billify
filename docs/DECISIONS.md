@@ -94,3 +94,22 @@ The money primitive is not a tax/line/document rounding policy. IPC will carry
 money as decimal strings, never JS numbers or JSON integer paise. No money
 commands are exposed in this step. Amount words use Indian lakh/crore grouping;
 very large supported values recursively group crore rather than adding new units.
+
+## Step 8 PDF output, GST invoice rules, and export limitation (checked 2026-12-01)
+
+- **PDF generation architecture (`pdfmake` in frontend + authoritative Rust DTOs)**:
+  Evaluated frontend `pdfmake` (`0.3.15`) vs Rust PDF crates (`printpdf`/`typst`). Chose **frontend `pdfmake`** with `qrcode` (`1.5.4`) for layout and vector SVG UPI QR rendering, fed exclusively by Rust-authoritative `SalesInvoiceDto` and `BusinessSettingsDto` records.
+  - Works uniformly on Windows (WebView2) and Android (WebView) without cross-compiling native C/HarfBuzz/FreeType toolchains or embedding Chromium.
+  - Keeps financial arithmetic purely in Rust (`billing-core`): `SalesInvoiceDto` now carries Rust-computed `hsn_summary` (`billing_core::tax::summarize_hsn_rows`), `amount_in_words` (`billing_core::amount_in_words_inr`), and linked original invoice number/date. No float coercion or `Number()`/`parseFloat()` runs on money.
+- **Offline Indic fonts (CSP-safe)**:
+  Bundled static SIL OFL-1.1 fonts under `src/assets/fonts/` (`NotoSans-Regular.ttf`, `NotoSans-Bold.ttf`, `NotoSans-Italic.ttf`, `NotoSansDevanagari-Regular.ttf`, `NotoSansDevanagari-Bold.ttf`). Zero external CDNs; `default-src 'self'` CSP remains intact. Devanagari text runs are automatically routed to `NotoSansDevanagari` while Latin digits and `₹` render in `NotoSans`.
+- **CGST statutory particulars verified (2026-12-01)**:
+  Verified against CBIC Central Goods and Services Tax (CGST) Rules, 2017 (source: `cbic.gov.in` / `gstcouncil.gov.in` accessed 2026-12-01):
+  - **Rule 46 (Tax Invoice)**: Supplier name, address, GSTIN, consecutive FY-unique serial number, issue date, recipient name/address/GSTIN (or delivery state/code for unregistered), HSN/SAC, item description, quantity & UQC, taxable value after discount, tax rate and CGST/SGST/UTGST/IGST/cess split, place of supply state name/code, delivery address, reverse charge flag, signature block.
+  - **Rule 48 (Manner of issuing copies)**: Supports `ORIGINAL FOR RECIPIENT`, `DUPLICATE FOR TRANSPORTER` (or `DUPLICATE FOR SUPPLIER` for service-only invoices), and `TRIPLICATE FOR SUPPLIER`.
+  - **Rule 53 (Credit / Debit Notes)**: Prominently titles `CREDIT NOTE` / `DEBIT NOTE` and displays linked original invoice serial number, date, and reason alongside tax values.
+  - Templates provided: **A4 Standard GST**, **A5 Compact**, and **Thermal 80 mm Receipt**, plus `CANCELLED` / `DRAFT` watermarks, HSN tax summary, `amount_in_words`, bank details, UPI payment QR (`upi://pay?...`), terms, footer, and logo.
+- **Dialog & file-save limitation**:
+  Re-verified `cargo tree --target all -i gtk-sys` and `cargo info tauri-plugin-dialog@2` on 2026-12-01: `tauri-plugin-dialog 2.8.4` still depends on `rfd 0.17 -> gtk-sys 0.18`, conflicting with `tauri 2.13.0 -> gtk-sys 0.19`. Therefore no dialog plugin was added. Instead, Billify provides an in-app HTML print preview (`@media print` -> `window.print()`) and `export_sales_invoice_pdf`, a narrow Rust command that validates `%PDF-` magic headers, size bounds, and invoice IDs, derives a sanitized filename server-side, writes to `<app_data_dir>/exports/`, and audits the export.
+- **Visual sample PDF**:
+  A sample A4 output generated from `buildInvoicePdfDefinition` with bundled Noto Sans / Noto Sans Devanagari fonts and a UPI QR SVG is committed at `docs/samples/sample-tax-invoice-a4.pdf`.

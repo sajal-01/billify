@@ -1,0 +1,2245 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches snapshot for A4 Standard GST invoice definition (including HSN, round-off, amount in words, UPI QR) 1`] = `
+{
+  "content": [
+    {
+      "columnGap": 10,
+      "columns": [
+        {
+          "stack": [
+            {
+              "bold": true,
+              "color": "#0F5E7A",
+              "fontSize": 13,
+              "text": "Tectune Enterprises",
+            },
+            {
+              "color": "#475569",
+              "fontSize": 7.5,
+              "text": "Legal Name: Tectune Enterprises Pvt Ltd",
+            },
+            {
+              "fontSize": 7.5,
+              "text": "Plot 42, MIDC Bhosari, Sector 7, Pune - 411026",
+            },
+            {
+              "bold": true,
+              "fontSize": 7.5,
+              "margin": [
+                0,
+                2,
+                0,
+                0,
+              ],
+              "text": "GSTIN: 27AAPFU0939F1ZV  |  State: Maharashtra (27)",
+            },
+            {
+              "fontSize": 7.5,
+              "text": "Ph: 020-55501234  |  Email: billing@tectune.in  |  PAN: AAPFU0939F",
+            },
+          ],
+          "width": "*",
+        },
+        {
+          "stack": [
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F5E7A",
+              "fontSize": 15,
+              "text": "TAX INVOICE",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#334155",
+              "fontSize": 7.5,
+              "margin": [
+                0,
+                1,
+                0,
+                4,
+              ],
+              "text": "ORIGINAL FOR RECIPIENT",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "text": "Invoice No.: INV/26-27/0001",
+            },
+            {
+              "alignment": "right",
+              "text": "Date: 15/06/2026  |  Due: 15/07/2026",
+            },
+            {
+              "alignment": "right",
+              "text": "Reverse Charge: No",
+            },
+          ],
+          "width": 210,
+        },
+      ],
+      "margin": [
+        0,
+        0,
+        0,
+        8,
+      ],
+    },
+    {
+      "layout": {
+        "hLineColor": [Function],
+        "vLineColor": [Function],
+      },
+      "margin": [
+        0,
+        0,
+        0,
+        8,
+      ],
+      "table": {
+        "body": [
+          [
+            {
+              "margin": [
+                4,
+                4,
+                4,
+                4,
+              ],
+              "stack": [
+                {
+                  "bold": true,
+                  "color": "#475569",
+                  "fontSize": 7.5,
+                  "text": "Bill To (Recipient)",
+                },
+                {
+                  "bold": true,
+                  "fontSize": 9,
+                  "text": [
+                    {
+                      "font": "NotoSansDevanagari",
+                      "text": "अपेक्स ट्रेडर्स ",
+                    },
+                    {
+                      "text": "(Apex Traders)",
+                    },
+                  ],
+                },
+                {
+                  "fontSize": 7.5,
+                  "text": "100 MG Road, Bengaluru - 560001",
+                },
+                {
+                  "bold": true,
+                  "fontSize": 7.5,
+                  "text": "GSTIN/UIN: 29BGLPS1234A1Z5",
+                },
+                {
+                  "fontSize": 7.5,
+                  "text": "State: Karnataka (29)",
+                },
+              ],
+            },
+            {
+              "margin": [
+                4,
+                4,
+                4,
+                4,
+              ],
+              "stack": [
+                {
+                  "bold": true,
+                  "color": "#475569",
+                  "fontSize": 7.5,
+                  "text": "Ship To / Place of Supply",
+                },
+                {
+                  "fontSize": 7.5,
+                  "text": "Warehouse 3, Whitefield, Bengaluru",
+                },
+                {
+                  "bold": true,
+                  "fontSize": 7.5,
+                  "margin": [
+                    0,
+                    2,
+                    0,
+                    0,
+                  ],
+                  "text": "Place of Supply: Karnataka (29)",
+                },
+                {
+                  "fontSize": 7.5,
+                  "text": "Tax Regime: INTER STATE IGST",
+                },
+              ],
+            },
+          ],
+        ],
+        "widths": [
+          "*",
+          "*",
+        ],
+      },
+    },
+    {
+      "layout": {
+        "hLineColor": [Function],
+        "vLineColor": [Function],
+      },
+      "margin": [
+        0,
+        0,
+        0,
+        8,
+      ],
+      "table": {
+        "body": [
+          [
+            {
+              "alignment": "center",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "#",
+            },
+            {
+              "alignment": "left",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "Item Description",
+            },
+            {
+              "alignment": "center",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "HSN/SAC",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "Qty",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "Rate",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "Disc.",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "Taxable",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "GST",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "Total",
+            },
+          ],
+          [
+            {
+              "alignment": "center",
+              "bold": false,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "1",
+            },
+            {
+              "alignment": "left",
+              "bold": false,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "Industrial Barcode Scanner (SCN-8471)",
+            },
+            {
+              "alignment": "center",
+              "bold": false,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "8471",
+            },
+            {
+              "alignment": "right",
+              "bold": false,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "2 NOS",
+            },
+            {
+              "alignment": "right",
+              "bold": false,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "₹505.00",
+            },
+            {
+              "alignment": "right",
+              "bold": false,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "₹10.00",
+            },
+            {
+              "alignment": "right",
+              "bold": false,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "₹1,000.00",
+            },
+            {
+              "alignment": "right",
+              "bold": false,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "₹179.60 (18%)",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "₹1,179.60",
+            },
+          ],
+        ],
+        "headerRows": 1,
+        "widths": [
+          20,
+          "*",
+          48,
+          44,
+          48,
+          40,
+          52,
+          62,
+          54,
+        ],
+      },
+    },
+    {
+      "bold": true,
+      "fontSize": 7.5,
+      "margin": [
+        0,
+        0,
+        0,
+        3,
+      ],
+      "text": "Tax Summary by HSN / SAC",
+    },
+    {
+      "layout": {
+        "hLineColor": [Function],
+        "vLineColor": [Function],
+      },
+      "margin": [
+        0,
+        0,
+        0,
+        8,
+      ],
+      "table": {
+        "body": [
+          [
+            {
+              "alignment": "left",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "HSN / SAC",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "Qty",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "Taxable Value",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "Rate",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "CGST",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "SGST/UTGST",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "IGST",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "Cess",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "Total Tax",
+            },
+          ],
+          [
+            {
+              "alignment": "left",
+              "bold": false,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "8471",
+            },
+            {
+              "alignment": "right",
+              "bold": false,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "2",
+            },
+            {
+              "alignment": "right",
+              "bold": false,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "₹1,000.00",
+            },
+            {
+              "alignment": "right",
+              "bold": false,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "18%",
+            },
+            {
+              "alignment": "right",
+              "bold": false,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "₹0.00",
+            },
+            {
+              "alignment": "right",
+              "bold": false,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "₹0.00",
+            },
+            {
+              "alignment": "right",
+              "bold": false,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "₹179.60",
+            },
+            {
+              "alignment": "right",
+              "bold": false,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "₹0.00",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "₹179.60",
+            },
+          ],
+        ],
+        "headerRows": 1,
+        "widths": [
+          "*",
+          38,
+          56,
+          34,
+          48,
+          48,
+          48,
+          36,
+          54,
+        ],
+      },
+    },
+    {
+      "columnGap": 12,
+      "columns": [
+        {
+          "stack": [
+            {
+              "bold": true,
+              "color": "#475569",
+              "fontSize": 7.5,
+              "text": "Amount Chargeable (in words)",
+            },
+            {
+              "bold": true,
+              "fontSize": 8.5,
+              "margin": [
+                0,
+                1,
+                0,
+                6,
+              ],
+              "text": "Rupees One Thousand One Hundred Eighty Only",
+            },
+            {
+              "bold": true,
+              "fontSize": 8.5,
+              "margin": [
+                0,
+                4,
+                0,
+                2,
+              ],
+              "text": "Bank & Payment Details",
+            },
+            {
+              "fontSize": 7.5,
+              "text": "Bank: HDFC Bank (Pimpri)",
+            },
+            {
+              "fontSize": 7.5,
+              "text": "A/c No.: 50200012345678  |  IFSC: HDFC0001234",
+            },
+            {
+              "bold": true,
+              "fontSize": 7.5,
+              "text": "UPI ID: tectune@hdfcbank",
+            },
+            {
+              "fontSize": 7.5,
+              "margin": [
+                0,
+                4,
+                0,
+                0,
+              ],
+              "text": "Notes: Deliver before 5 PM",
+            },
+            {
+              "bold": true,
+              "fontSize": 7.5,
+              "margin": [
+                0,
+                6,
+                0,
+                1,
+              ],
+              "text": "Terms & Conditions",
+            },
+            {
+              "color": "#334155",
+              "fontSize": 7.5,
+              "text": "1. Goods once sold will not be taken back. 2. Subject to Pune jurisdiction.",
+            },
+          ],
+          "width": "*",
+        },
+        {
+          "stack": [
+            {
+              "layout": "lightHorizontalLines",
+              "table": {
+                "body": [
+                  [
+                    {
+                      "text": "Gross Total",
+                    },
+                    {
+                      "alignment": "right",
+                      "text": "₹1,010.00",
+                    },
+                  ],
+                  [
+                    {
+                      "text": "Discount",
+                    },
+                    {
+                      "alignment": "right",
+                      "text": "₹10.00",
+                    },
+                  ],
+                  [
+                    {
+                      "text": "Taxable Value",
+                    },
+                    {
+                      "alignment": "right",
+                      "text": "₹1,000.00",
+                    },
+                  ],
+                  [
+                    {
+                      "text": "CGST",
+                    },
+                    {
+                      "alignment": "right",
+                      "text": "₹0.00",
+                    },
+                  ],
+                  [
+                    {
+                      "text": "SGST / UTGST",
+                    },
+                    {
+                      "alignment": "right",
+                      "text": "₹0.00",
+                    },
+                  ],
+                  [
+                    {
+                      "text": "IGST",
+                    },
+                    {
+                      "alignment": "right",
+                      "text": "₹179.60",
+                    },
+                  ],
+                  [
+                    {
+                      "text": "Cess",
+                    },
+                    {
+                      "alignment": "right",
+                      "text": "₹0.00",
+                    },
+                  ],
+                  [
+                    {
+                      "text": "Round-off",
+                    },
+                    {
+                      "alignment": "right",
+                      "text": "₹0.40",
+                    },
+                  ],
+                  [
+                    {
+                      "bold": true,
+                      "fillColor": "#EEF2F5",
+                      "text": "Grand Total",
+                    },
+                    {
+                      "alignment": "right",
+                      "bold": true,
+                      "fillColor": "#EEF2F5",
+                      "text": "₹1,180.00",
+                    },
+                  ],
+                ],
+                "widths": [
+                  "*",
+                  "auto",
+                ],
+              },
+            },
+            {
+              "columns": [
+                {
+                  "stack": [
+                    {
+                      "fit": [
+                        76,
+                        76,
+                      ],
+                      "svg": "<svg><rect width='10' height='10'/></svg>",
+                    },
+                    {
+                      "alignment": "center",
+                      "fontSize": 7,
+                      "margin": [
+                        0,
+                        2,
+                        0,
+                        0,
+                      ],
+                      "text": "Scan to Pay (UPI)",
+                    },
+                  ],
+                  "width": 84,
+                },
+                {
+                  "stack": [
+                    {
+                      "alignment": "right",
+                      "bold": true,
+                      "fontSize": 7.5,
+                      "margin": [
+                        0,
+                        8,
+                        0,
+                        24,
+                      ],
+                      "text": "For Tectune Enterprises",
+                    },
+                    {
+                      "alignment": "right",
+                      "color": "#475569",
+                      "fontSize": 7.5,
+                      "text": "Authorized Signatory",
+                    },
+                  ],
+                  "width": "*",
+                },
+              ],
+              "margin": [
+                0,
+                8,
+                0,
+                0,
+              ],
+            },
+          ],
+          "width": 215,
+        },
+      ],
+    },
+    {
+      "alignment": "center",
+      "color": "#64748B",
+      "fontSize": 7.5,
+      "margin": [
+        0,
+        10,
+        0,
+        0,
+      ],
+      "text": "This is a computer-generated invoice.",
+    },
+  ],
+  "defaultStyle": {
+    "color": "#0F172A",
+    "font": "NotoSans",
+    "fontSize": 8.5,
+  },
+  "pageMargins": [
+    28,
+    26,
+    28,
+    30,
+  ],
+  "pageSize": "A4",
+  "watermark": undefined,
+}
+`;
+
+exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches snapshot for A5 Compact and Thermal 80mm templates 1`] = `
+{
+  "content": [
+    {
+      "columnGap": 10,
+      "columns": [
+        {
+          "stack": [
+            {
+              "bold": true,
+              "color": "#0F5E7A",
+              "fontSize": 11,
+              "text": "Tectune Enterprises",
+            },
+            {
+              "color": "#475569",
+              "fontSize": 6.5,
+              "text": "Legal Name: Tectune Enterprises Pvt Ltd",
+            },
+            {
+              "fontSize": 6.5,
+              "text": "Plot 42, MIDC Bhosari, Sector 7, Pune - 411026",
+            },
+            {
+              "bold": true,
+              "fontSize": 6.5,
+              "margin": [
+                0,
+                2,
+                0,
+                0,
+              ],
+              "text": "GSTIN: 27AAPFU0939F1ZV  |  State: Maharashtra (27)",
+            },
+            {
+              "fontSize": 6.5,
+              "text": "Ph: 020-55501234  |  Email: billing@tectune.in  |  PAN: AAPFU0939F",
+            },
+          ],
+          "width": "*",
+        },
+        {
+          "stack": [
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F5E7A",
+              "fontSize": 12,
+              "text": "TAX INVOICE",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#334155",
+              "fontSize": 6.5,
+              "margin": [
+                0,
+                1,
+                0,
+                4,
+              ],
+              "text": "DUPLICATE FOR TRANSPORTER",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "text": "Invoice No.: INV/26-27/0001",
+            },
+            {
+              "alignment": "right",
+              "text": "Date: 15/06/2026  |  Due: 15/07/2026",
+            },
+            {
+              "alignment": "right",
+              "text": "Reverse Charge: No",
+            },
+          ],
+          "width": 165,
+        },
+      ],
+      "margin": [
+        0,
+        0,
+        0,
+        8,
+      ],
+    },
+    {
+      "layout": {
+        "hLineColor": [Function],
+        "vLineColor": [Function],
+      },
+      "margin": [
+        0,
+        0,
+        0,
+        8,
+      ],
+      "table": {
+        "body": [
+          [
+            {
+              "margin": [
+                4,
+                4,
+                4,
+                4,
+              ],
+              "stack": [
+                {
+                  "bold": true,
+                  "color": "#475569",
+                  "fontSize": 6.5,
+                  "text": "Bill To (Recipient)",
+                },
+                {
+                  "bold": true,
+                  "fontSize": 8,
+                  "text": [
+                    {
+                      "font": "NotoSansDevanagari",
+                      "text": "अपेक्स ट्रेडर्स ",
+                    },
+                    {
+                      "text": "(Apex Traders)",
+                    },
+                  ],
+                },
+                {
+                  "fontSize": 6.5,
+                  "text": "100 MG Road, Bengaluru - 560001",
+                },
+                {
+                  "bold": true,
+                  "fontSize": 6.5,
+                  "text": "GSTIN/UIN: 29BGLPS1234A1Z5",
+                },
+                {
+                  "fontSize": 6.5,
+                  "text": "State: Karnataka (29)",
+                },
+              ],
+            },
+            {
+              "margin": [
+                4,
+                4,
+                4,
+                4,
+              ],
+              "stack": [
+                {
+                  "bold": true,
+                  "color": "#475569",
+                  "fontSize": 6.5,
+                  "text": "Ship To / Place of Supply",
+                },
+                {
+                  "fontSize": 6.5,
+                  "text": "Warehouse 3, Whitefield, Bengaluru",
+                },
+                {
+                  "bold": true,
+                  "fontSize": 6.5,
+                  "margin": [
+                    0,
+                    2,
+                    0,
+                    0,
+                  ],
+                  "text": "Place of Supply: Karnataka (29)",
+                },
+                {
+                  "fontSize": 6.5,
+                  "text": "Tax Regime: INTER STATE IGST",
+                },
+              ],
+            },
+          ],
+        ],
+        "widths": [
+          "*",
+          "*",
+        ],
+      },
+    },
+    {
+      "layout": {
+        "hLineColor": [Function],
+        "vLineColor": [Function],
+      },
+      "margin": [
+        0,
+        0,
+        0,
+        8,
+      ],
+      "table": {
+        "body": [
+          [
+            {
+              "alignment": "center",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "#",
+            },
+            {
+              "alignment": "left",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "Item Description",
+            },
+            {
+              "alignment": "center",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "HSN/SAC",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "Qty",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "Rate",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "Disc.",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "Taxable",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "GST",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "Total",
+            },
+          ],
+          [
+            {
+              "alignment": "center",
+              "bold": false,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "1",
+            },
+            {
+              "alignment": "left",
+              "bold": false,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "Industrial Barcode Scanner (SCN-8471)",
+            },
+            {
+              "alignment": "center",
+              "bold": false,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "8471",
+            },
+            {
+              "alignment": "right",
+              "bold": false,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "2 NOS",
+            },
+            {
+              "alignment": "right",
+              "bold": false,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "₹505.00",
+            },
+            {
+              "alignment": "right",
+              "bold": false,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "₹10.00",
+            },
+            {
+              "alignment": "right",
+              "bold": false,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "₹1,000.00",
+            },
+            {
+              "alignment": "right",
+              "bold": false,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "₹179.60 (18%)",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "₹1,179.60",
+            },
+          ],
+        ],
+        "headerRows": 1,
+        "widths": [
+          16,
+          "*",
+          38,
+          36,
+          40,
+          34,
+          42,
+          48,
+          44,
+        ],
+      },
+    },
+    {
+      "bold": true,
+      "fontSize": 6.5,
+      "margin": [
+        0,
+        0,
+        0,
+        3,
+      ],
+      "text": "Tax Summary by HSN / SAC",
+    },
+    {
+      "layout": {
+        "hLineColor": [Function],
+        "vLineColor": [Function],
+      },
+      "margin": [
+        0,
+        0,
+        0,
+        8,
+      ],
+      "table": {
+        "body": [
+          [
+            {
+              "alignment": "left",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "HSN / SAC",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "Qty",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "Taxable Value",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "Rate",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "CGST",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "SGST/UTGST",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "IGST",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "Cess",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "Total Tax",
+            },
+          ],
+          [
+            {
+              "alignment": "left",
+              "bold": false,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "8471",
+            },
+            {
+              "alignment": "right",
+              "bold": false,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "2",
+            },
+            {
+              "alignment": "right",
+              "bold": false,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "₹1,000.00",
+            },
+            {
+              "alignment": "right",
+              "bold": false,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "18%",
+            },
+            {
+              "alignment": "right",
+              "bold": false,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "₹0.00",
+            },
+            {
+              "alignment": "right",
+              "bold": false,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "₹0.00",
+            },
+            {
+              "alignment": "right",
+              "bold": false,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "₹179.60",
+            },
+            {
+              "alignment": "right",
+              "bold": false,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "₹0.00",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "₹179.60",
+            },
+          ],
+        ],
+        "headerRows": 1,
+        "widths": [
+          "*",
+          30,
+          46,
+          28,
+          36,
+          36,
+          36,
+          28,
+          42,
+        ],
+      },
+    },
+    {
+      "columnGap": 12,
+      "columns": [
+        {
+          "stack": [
+            {
+              "bold": true,
+              "color": "#475569",
+              "fontSize": 6.5,
+              "text": "Amount Chargeable (in words)",
+            },
+            {
+              "bold": true,
+              "fontSize": 7.5,
+              "margin": [
+                0,
+                1,
+                0,
+                6,
+              ],
+              "text": "Rupees One Thousand One Hundred Eighty Only",
+            },
+            {
+              "bold": true,
+              "fontSize": 7.5,
+              "margin": [
+                0,
+                4,
+                0,
+                2,
+              ],
+              "text": "Bank & Payment Details",
+            },
+            {
+              "fontSize": 6.5,
+              "text": "Bank: HDFC Bank (Pimpri)",
+            },
+            {
+              "fontSize": 6.5,
+              "text": "A/c No.: 50200012345678  |  IFSC: HDFC0001234",
+            },
+            {
+              "bold": true,
+              "fontSize": 6.5,
+              "text": "UPI ID: tectune@hdfcbank",
+            },
+            {
+              "fontSize": 6.5,
+              "margin": [
+                0,
+                4,
+                0,
+                0,
+              ],
+              "text": "Notes: Deliver before 5 PM",
+            },
+            {
+              "bold": true,
+              "fontSize": 6.5,
+              "margin": [
+                0,
+                6,
+                0,
+                1,
+              ],
+              "text": "Terms & Conditions",
+            },
+            {
+              "color": "#334155",
+              "fontSize": 6.5,
+              "text": "1. Goods once sold will not be taken back. 2. Subject to Pune jurisdiction.",
+            },
+          ],
+          "width": "*",
+        },
+        {
+          "stack": [
+            {
+              "layout": "lightHorizontalLines",
+              "table": {
+                "body": [
+                  [
+                    {
+                      "text": "Gross Total",
+                    },
+                    {
+                      "alignment": "right",
+                      "text": "₹1,010.00",
+                    },
+                  ],
+                  [
+                    {
+                      "text": "Discount",
+                    },
+                    {
+                      "alignment": "right",
+                      "text": "₹10.00",
+                    },
+                  ],
+                  [
+                    {
+                      "text": "Taxable Value",
+                    },
+                    {
+                      "alignment": "right",
+                      "text": "₹1,000.00",
+                    },
+                  ],
+                  [
+                    {
+                      "text": "CGST",
+                    },
+                    {
+                      "alignment": "right",
+                      "text": "₹0.00",
+                    },
+                  ],
+                  [
+                    {
+                      "text": "SGST / UTGST",
+                    },
+                    {
+                      "alignment": "right",
+                      "text": "₹0.00",
+                    },
+                  ],
+                  [
+                    {
+                      "text": "IGST",
+                    },
+                    {
+                      "alignment": "right",
+                      "text": "₹179.60",
+                    },
+                  ],
+                  [
+                    {
+                      "text": "Cess",
+                    },
+                    {
+                      "alignment": "right",
+                      "text": "₹0.00",
+                    },
+                  ],
+                  [
+                    {
+                      "text": "Round-off",
+                    },
+                    {
+                      "alignment": "right",
+                      "text": "₹0.40",
+                    },
+                  ],
+                  [
+                    {
+                      "bold": true,
+                      "fillColor": "#EEF2F5",
+                      "text": "Grand Total",
+                    },
+                    {
+                      "alignment": "right",
+                      "bold": true,
+                      "fillColor": "#EEF2F5",
+                      "text": "₹1,180.00",
+                    },
+                  ],
+                ],
+                "widths": [
+                  "*",
+                  "auto",
+                ],
+              },
+            },
+            {
+              "columns": [
+                {
+                  "stack": [
+                    {
+                      "fit": [
+                        62,
+                        62,
+                      ],
+                      "svg": "<svg><rect width='10' height='10'/></svg>",
+                    },
+                    {
+                      "alignment": "center",
+                      "fontSize": 6,
+                      "margin": [
+                        0,
+                        2,
+                        0,
+                        0,
+                      ],
+                      "text": "Scan to Pay (UPI)",
+                    },
+                  ],
+                  "width": 70,
+                },
+                {
+                  "stack": [
+                    {
+                      "alignment": "right",
+                      "bold": true,
+                      "fontSize": 6.5,
+                      "margin": [
+                        0,
+                        8,
+                        0,
+                        24,
+                      ],
+                      "text": "For Tectune Enterprises",
+                    },
+                    {
+                      "alignment": "right",
+                      "color": "#475569",
+                      "fontSize": 6.5,
+                      "text": "Authorized Signatory",
+                    },
+                  ],
+                  "width": "*",
+                },
+              ],
+              "margin": [
+                0,
+                8,
+                0,
+                0,
+              ],
+            },
+          ],
+          "width": 165,
+        },
+      ],
+    },
+    {
+      "alignment": "center",
+      "color": "#64748B",
+      "fontSize": 6.5,
+      "margin": [
+        0,
+        10,
+        0,
+        0,
+      ],
+      "text": "This is a computer-generated invoice.",
+    },
+  ],
+  "defaultStyle": {
+    "color": "#0F172A",
+    "font": "NotoSans",
+    "fontSize": 7.5,
+  },
+  "pageMargins": [
+    18,
+    18,
+    18,
+    22,
+  ],
+  "pageSize": "A5",
+  "watermark": undefined,
+}
+`;
+
+exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches snapshot for A5 Compact and Thermal 80mm templates 2`] = `
+{
+  "content": [
+    {
+      "alignment": "center",
+      "bold": true,
+      "fontSize": 10,
+      "text": "Tectune Enterprises",
+    },
+    {
+      "alignment": "center",
+      "fontSize": 7,
+      "text": "Plot 42, MIDC Bhosari, Sector 7, Pune - 411026",
+    },
+    {
+      "alignment": "center",
+      "bold": true,
+      "fontSize": 7.5,
+      "margin": [
+        0,
+        1,
+        0,
+        4,
+      ],
+      "text": "GSTIN: 27AAPFU0939F1ZV",
+    },
+    {
+      "alignment": "center",
+      "bold": true,
+      "fontSize": 8,
+      "text": "TAX INVOICE (TRIPLICATE FOR SUPPLIER)",
+    },
+    {
+      "alignment": "center",
+      "fontSize": 7.5,
+      "margin": [
+        0,
+        1,
+        0,
+        4,
+      ],
+      "text": "No: INV/26-27/0001  |  Dt: 15/06/2026",
+    },
+    {
+      "margin": [
+        0,
+        2,
+        0,
+        5,
+      ],
+      "stack": [
+        {
+          "bold": true,
+          "fontSize": 7.5,
+          "text": [
+            {
+              "text": "To: ",
+            },
+            {
+              "font": "NotoSansDevanagari",
+              "text": "अपेक्स ट्रेडर्स ",
+            },
+            {
+              "text": "(Apex Traders)",
+            },
+          ],
+        },
+        {
+          "fontSize": 7,
+          "text": "GSTIN: 29BGLPS1234A1Z5 | POS: Karnataka (29)",
+        },
+        {
+          "fontSize": 7,
+          "text": "Reverse Charge: No",
+        },
+      ],
+    },
+    {
+      "layout": "lightHorizontalLines",
+      "margin": [
+        0,
+        0,
+        0,
+        6,
+      ],
+      "table": {
+        "body": [
+          [
+            {
+              "alignment": "left",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "Item",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "Qty",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#EEF2F5",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "Total",
+            },
+          ],
+          [
+            {
+              "margin": [
+                2,
+                2,
+                2,
+                2,
+              ],
+              "stack": [
+                {
+                  "bold": true,
+                  "fontSize": 7.5,
+                  "text": "Industrial Barcode Scanner",
+                },
+                {
+                  "color": "#475569",
+                  "fontSize": 6.5,
+                  "text": "HSN 8471 | Rate ₹505.00 | GST 18%",
+                },
+              ],
+            },
+            {
+              "alignment": "right",
+              "bold": false,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "2 NOS",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "margin": [
+                3,
+                3,
+                3,
+                3,
+              ],
+              "text": "₹1,179.60",
+            },
+          ],
+        ],
+        "headerRows": 1,
+        "widths": [
+          "*",
+          36,
+          48,
+        ],
+      },
+    },
+    {
+      "layout": "lightHorizontalLines",
+      "margin": [
+        0,
+        0,
+        0,
+        5,
+      ],
+      "table": {
+        "body": [
+          [
+            {
+              "text": "Taxable",
+            },
+            {
+              "alignment": "right",
+              "text": "₹1,000.00",
+            },
+          ],
+          [
+            {
+              "text": "CGST + SGST",
+            },
+            {
+              "alignment": "right",
+              "text": "₹0.00 + ₹0.00",
+            },
+          ],
+          [
+            {
+              "text": "IGST / Cess",
+            },
+            {
+              "alignment": "right",
+              "text": "₹179.60 / ₹0.00",
+            },
+          ],
+          [
+            {
+              "text": "Round-off",
+            },
+            {
+              "alignment": "right",
+              "text": "₹0.40",
+            },
+          ],
+          [
+            {
+              "bold": true,
+              "text": "Grand Total",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "text": "₹1,180.00",
+            },
+          ],
+        ],
+        "widths": [
+          "*",
+          "auto",
+        ],
+      },
+    },
+    {
+      "bold": true,
+      "fontSize": 7,
+      "margin": [
+        0,
+        0,
+        0,
+        5,
+      ],
+      "text": "Rupees One Thousand One Hundred Eighty Only",
+    },
+    {
+      "bold": true,
+      "fontSize": 7,
+      "margin": [
+        0,
+        0,
+        0,
+        2,
+      ],
+      "text": "HSN Summary:",
+    },
+    {
+      "fontSize": 6.5,
+      "text": "8471 (18%): Taxable ₹1,000.00, Tax ₹179.60",
+    },
+    {
+      "alignment": "center",
+      "fit": [
+        76,
+        76,
+      ],
+      "margin": [
+        0,
+        6,
+        0,
+        2,
+      ],
+      "svg": "<svg><rect width='10' height='10'/></svg>",
+    },
+    {
+      "alignment": "center",
+      "fontSize": 7,
+      "text": "UPI: tectune@hdfcbank",
+    },
+    {
+      "color": "#475569",
+      "fontSize": 6.5,
+      "margin": [
+        0,
+        4,
+        0,
+        0,
+      ],
+      "text": "1. Goods once sold will not be taken back. 2. Subject to Pune jurisdiction.",
+    },
+    {
+      "alignment": "center",
+      "fontSize": 7,
+      "margin": [
+        0,
+        6,
+        0,
+        0,
+      ],
+      "text": "For Tectune Enterprises — Authorized Signatory",
+    },
+  ],
+  "defaultStyle": {
+    "color": "#0F172A",
+    "font": "NotoSans",
+    "fontSize": 7.5,
+  },
+  "pageMargins": [
+    10,
+    10,
+    10,
+    14,
+  ],
+  "pageSize": {
+    "height": "auto",
+    "width": 226.77,
+  },
+  "watermark": undefined,
+}
+`;

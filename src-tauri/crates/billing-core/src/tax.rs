@@ -460,52 +460,13 @@ pub fn calculate_line(input: &LineInput, regime: TaxRegime) -> Result<LineResult
     })
 }
 
-/// Calculates a complete invoice, including per-line breakdowns, HSN+rate summary,
-/// and optional rupee round-off (`implementation.md` Section 4).
-pub fn calculate_invoice(input: &InvoiceInput) -> Result<InvoiceResult, GstError> {
-    let (document_kind, tax_regime, state_tax_kind) = resolve_tax_regime(
-        input.registration_type,
-        &input.supplier_state_code,
-        &input.place_of_supply_state_code,
-        input.buyer_type,
-        input.is_reverse_charge,
-    )?;
-
-    let mut lines = Vec::with_capacity(input.lines.len());
+/// Aggregate calculated line results into sorted `(hsn_sac, gst_rate_bps, cess_bps)` summary rows.
+pub fn summarize_hsn_rows<'a, I>(lines: I) -> Result<Vec<HsnSummaryRow>, GstError>
+where
+    I: IntoIterator<Item = &'a LineResult>,
+{
     let mut hsn_map: BTreeMap<(String, i64, i64), HsnSummaryRow> = BTreeMap::new();
-
-    let mut total_gross_paise: i64 = 0;
-    let mut total_discount_paise: i64 = 0;
-    let mut total_taxable_paise: i64 = 0;
-    let mut total_cgst_paise: i64 = 0;
-    let mut total_sgst_paise: i64 = 0;
-    let mut total_igst_paise: i64 = 0;
-    let mut total_cess_paise: i64 = 0;
-
-    for line_in in &input.lines {
-        let line = calculate_line(line_in, tax_regime)?;
-        total_gross_paise = total_gross_paise
-            .checked_add(line.gross_paise)
-            .ok_or(GstError::Overflow)?;
-        total_discount_paise = total_discount_paise
-            .checked_add(line.discount_paise)
-            .ok_or(GstError::Overflow)?;
-        total_taxable_paise = total_taxable_paise
-            .checked_add(line.taxable_value_paise)
-            .ok_or(GstError::Overflow)?;
-        total_cgst_paise = total_cgst_paise
-            .checked_add(line.cgst_paise)
-            .ok_or(GstError::Overflow)?;
-        total_sgst_paise = total_sgst_paise
-            .checked_add(line.sgst_paise)
-            .ok_or(GstError::Overflow)?;
-        total_igst_paise = total_igst_paise
-            .checked_add(line.igst_paise)
-            .ok_or(GstError::Overflow)?;
-        total_cess_paise = total_cess_paise
-            .checked_add(line.cess_paise)
-            .ok_or(GstError::Overflow)?;
-
+    for line in lines {
         let key = (line.hsn_sac.clone(), line.gst_rate_bps, line.cess_bps);
         let entry = hsn_map.entry(key).or_insert_with(|| HsnSummaryRow {
             hsn_sac: line.hsn_sac.clone(),
@@ -547,9 +508,59 @@ pub fn calculate_invoice(input: &InvoiceInput) -> Result<InvoiceResult, GstError
             .total_tax_paise
             .checked_add(line.total_tax_paise)
             .ok_or(GstError::Overflow)?;
+    }
+    Ok(hsn_map.into_values().collect())
+}
+
+/// Calculates a complete invoice, including per-line breakdowns, HSN+rate summary,
+/// and optional rupee round-off (`implementation.md` Section 4).
+pub fn calculate_invoice(input: &InvoiceInput) -> Result<InvoiceResult, GstError> {
+    let (document_kind, tax_regime, state_tax_kind) = resolve_tax_regime(
+        input.registration_type,
+        &input.supplier_state_code,
+        &input.place_of_supply_state_code,
+        input.buyer_type,
+        input.is_reverse_charge,
+    )?;
+
+    let mut lines = Vec::with_capacity(input.lines.len());
+
+    let mut total_gross_paise: i64 = 0;
+    let mut total_discount_paise: i64 = 0;
+    let mut total_taxable_paise: i64 = 0;
+    let mut total_cgst_paise: i64 = 0;
+    let mut total_sgst_paise: i64 = 0;
+    let mut total_igst_paise: i64 = 0;
+    let mut total_cess_paise: i64 = 0;
+
+    for line_in in &input.lines {
+        let line = calculate_line(line_in, tax_regime)?;
+        total_gross_paise = total_gross_paise
+            .checked_add(line.gross_paise)
+            .ok_or(GstError::Overflow)?;
+        total_discount_paise = total_discount_paise
+            .checked_add(line.discount_paise)
+            .ok_or(GstError::Overflow)?;
+        total_taxable_paise = total_taxable_paise
+            .checked_add(line.taxable_value_paise)
+            .ok_or(GstError::Overflow)?;
+        total_cgst_paise = total_cgst_paise
+            .checked_add(line.cgst_paise)
+            .ok_or(GstError::Overflow)?;
+        total_sgst_paise = total_sgst_paise
+            .checked_add(line.sgst_paise)
+            .ok_or(GstError::Overflow)?;
+        total_igst_paise = total_igst_paise
+            .checked_add(line.igst_paise)
+            .ok_or(GstError::Overflow)?;
+        total_cess_paise = total_cess_paise
+            .checked_add(line.cess_paise)
+            .ok_or(GstError::Overflow)?;
 
         lines.push(line);
     }
+
+    let hsn_summary = summarize_hsn_rows(&lines)?;
 
     let total_tax_paise = total_cgst_paise
         .checked_add(total_sgst_paise)
@@ -583,7 +594,7 @@ pub fn calculate_invoice(input: &InvoiceInput) -> Result<InvoiceResult, GstError
         state_tax_kind,
         is_reverse_charge: input.is_reverse_charge,
         lines,
-        hsn_summary: hsn_map.into_values().collect(),
+        hsn_summary,
         total_gross_paise,
         total_discount_paise,
         total_taxable_paise,

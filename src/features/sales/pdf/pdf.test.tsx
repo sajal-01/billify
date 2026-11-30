@@ -1,0 +1,404 @@
+// Copyright (c) 2026-27 tectune.in. All rights reserved.
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
+
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { invoke } from "@tauri-apps/api/core";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import { AppProviders } from "@/app/providers/AppProviders";
+import { routes } from "@/app/router/routes";
+import { useUIStore } from "@/stores/ui-store";
+import { buildInvoicePdfDefinition } from "@/features/sales/pdf/invoice-doc-def";
+import {
+  formatBpsRate,
+  richPdfText,
+} from "@/features/sales/pdf/indic-text";
+import {
+  buildUpiPaymentUri,
+  generateUpiQrSvg,
+} from "@/features/sales/pdf/upi-qr";
+import { generateSalesInvoicePdfBytes } from "@/features/sales/pdf/pdf-generator";
+import type {
+  BusinessProfileDto,
+  SalesInvoiceDto,
+} from "@/types/generated/bindings";
+
+vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
+
+const sampleBusiness: BusinessProfileDto = {
+  id: "biz-1",
+  legal_name: "Tectune Enterprises Pvt Ltd",
+  trade_name: "Tectune Enterprises",
+  gstin: "27AAPFU0939F1ZV",
+  pan: "AAPFU0939F",
+  registration_type: "regular",
+  address_line1: "Plot 42, MIDC Bhosari",
+  address_line2: "Sector 7",
+  city: "Pune",
+  state_code: "27",
+  pincode: "411026",
+  phone: "020-55501234",
+  email: "billing@tectune.in",
+  logo_data_url: null,
+  bank_name: "HDFC Bank",
+  bank_account_no: "50200012345678",
+  bank_ifsc: "HDFC0001234",
+  bank_branch: "Pimpri",
+  bank_upi_id: "tectune@hdfcbank",
+  invoice_terms: "1. Goods once sold will not be taken back. 2. Subject to Pune jurisdiction.",
+  invoice_footer: "This is a computer-generated invoice.",
+};
+
+const sampleInvoice: SalesInvoiceDto = {
+  id: "inv-pdf-1",
+  doc_type: "sales_invoice",
+  linked_invoice_id: null,
+  linked_invoice_number: null,
+  linked_invoice_date: null,
+  note_reason: null,
+  series_id: "ser-1",
+  doc_number: "INV/26-27/0001",
+  doc_date: "2026-06-15",
+  due_date: "2026-07-15",
+  financial_year_id: "fy-1",
+  business_id: "biz-1",
+  party_id: "party-1",
+  buyer_type: "registered",
+  supplier_gstin: "27AAPFU0939F1ZV",
+  supplier_state_code: "27",
+  supplier_registration_type: "regular",
+  party_name_snapshot: "अपेक्स ट्रेडर्स (Apex Traders)",
+  party_gstin_snapshot: "29BGLPS1234A1Z5",
+  party_pan_snapshot: "BGLPS1234A",
+  party_billing_address_snapshot: "100 MG Road, Bengaluru - 560001",
+  party_billing_state_code_snapshot: "29",
+  party_shipping_address_snapshot: "Warehouse 3, Whitefield, Bengaluru",
+  party_shipping_state_code_snapshot: "29",
+  place_of_supply_state_code: "29",
+  document_kind: "tax_invoice",
+  tax_regime: "inter_state_igst",
+  is_reverse_charge: false,
+  round_off_enabled: true,
+  total_gross: "1010.00",
+  total_discount: "10.00",
+  total_taxable: "1000.00",
+  total_cgst: "0.00",
+  total_sgst: "0.00",
+  total_igst: "179.60",
+  total_cess: "0.00",
+  total_tax: "179.60",
+  round_off: "0.40",
+  grand_total: "1180.00",
+  amount_in_words: "Rupees One Thousand One Hundred Eighty Only",
+  hsn_summary: [
+    {
+      hsn_sac: "8471",
+      gst_rate_bps: 1800,
+      cess_bps: 0,
+      total_quantity: "2",
+      taxable_value: "1000.00",
+      cgst: "0.00",
+      sgst: "0.00",
+      igst: "179.60",
+      cess: "0.00",
+      total_tax: "179.60",
+    },
+  ],
+  notes: "Deliver before 5 PM",
+  status: "issued",
+  issued_at: "2026-06-15T10:00:00Z",
+  cancelled_at: null,
+  cancel_reason: null,
+  created_at: "2026-06-15T09:50:00Z",
+  updated_at: "2026-06-15T10:00:00Z",
+  lines: [
+    {
+      id: "line-1",
+      line_no: 1,
+      item_id: "item-1",
+      item_name_snapshot: "Industrial Barcode Scanner",
+      item_sku_snapshot: "SCN-8471",
+      hsn_sac_snapshot: "8471",
+      unit_code_snapshot: "NOS",
+      is_service_snapshot: false,
+      quantity: "2",
+      unit_price: "505.00",
+      discount_kind: "amount",
+      discount_value: 1000,
+      discount_amount: "10.00",
+      gross: "1010.00",
+      taxable_value: "1000.00",
+      gst_rate_bps: 1800,
+      cess_bps: 0,
+      tax_inclusive: false,
+      treatment: "taxable",
+      cgst: "0.00",
+      sgst: "0.00",
+      igst: "179.60",
+      cess: "0.00",
+      total_tax: "179.60",
+      line_total: "1179.60",
+    },
+  ],
+};
+
+const stateNames = {
+  "27": "Maharashtra",
+  "29": "Karnataka",
+};
+
+describe("Invoice PDF document definitions, UPI QR, and Indic fonts", () => {
+  it("formats GST rates, mixed Devanagari text runs, and UPI payment URIs without floats", async () => {
+    expect(formatBpsRate(1800)).toBe("18%");
+    expect(formatBpsRate(250)).toBe("2.5%");
+
+    const mixed = richPdfText("अपेक्स ट्रेडर्स (Apex)");
+    expect(Array.isArray(mixed)).toBe(true);
+    expect(mixed).toEqual([
+      { text: "अपेक्स ट्रेडर्स ", font: "NotoSansDevanagari" },
+      { text: "(Apex)" },
+    ]);
+
+    const upi = buildUpiPaymentUri({
+      upiId: sampleBusiness.bank_upi_id,
+      payeeName: "Tectune Enterprises",
+      amount: sampleInvoice.grand_total,
+      docNumber: sampleInvoice.doc_number,
+    });
+    expect(upi).toContain("pa=tectune%40hdfcbank");
+    expect(upi).toContain("am=1180.00");
+    expect(upi).toContain("cu=INR");
+
+    const svg = await generateUpiQrSvg(upi ?? "");
+    expect(svg).toContain("<svg");
+  });
+
+  it("matches snapshot for A4 Standard GST invoice definition (including HSN, round-off, amount in words, UPI QR)", () => {
+    const docDef = buildInvoicePdfDefinition({
+      invoice: sampleInvoice,
+      business: sampleBusiness,
+      stateNames,
+      template: "a4",
+      copyLabel: "original",
+      upiQrSvg: "<svg><rect width='10' height='10'/></svg>",
+    });
+    expect(docDef).toMatchSnapshot();
+  });
+
+  it("matches snapshot for A5 Compact and Thermal 80mm templates", () => {
+    const a5 = buildInvoicePdfDefinition({
+      invoice: sampleInvoice,
+      business: sampleBusiness,
+      stateNames,
+      template: "a5",
+      copyLabel: "duplicate",
+      upiQrSvg: "<svg><rect width='10' height='10'/></svg>",
+    });
+    const thermal = buildInvoicePdfDefinition({
+      invoice: sampleInvoice,
+      business: sampleBusiness,
+      stateNames,
+      template: "thermal80",
+      copyLabel: "triplicate",
+      upiQrSvg: "<svg><rect width='10' height='10'/></svg>",
+    });
+    expect(a5).toMatchSnapshot();
+    expect(thermal).toMatchSnapshot();
+  });
+
+  it("applies CANCELLED watermark and Rule 53 original invoice details on notes", () => {
+    const cancelledNote = buildInvoicePdfDefinition({
+      invoice: {
+        ...sampleInvoice,
+        doc_type: "credit_note",
+        doc_number: "CN/26-27/0003",
+        linked_invoice_id: "inv-orig-1",
+        linked_invoice_number: "INV/26-27/0001",
+        linked_invoice_date: "2026-06-15",
+        note_reason: "Damaged units returned",
+        status: "cancelled",
+        cancel_reason: "Duplicate entry",
+        grand_total: "295.00",
+        amount_in_words: "Rupees Two Hundred Ninety Five Only",
+      },
+      business: sampleBusiness,
+      stateNames,
+      template: "a4",
+      copyLabel: "original",
+    });
+    expect(cancelledNote.watermark).toEqual({
+      text: "CANCELLED",
+      color: "#DC2626",
+      opacity: 0.16,
+      bold: true,
+    });
+    expect(JSON.stringify(cancelledNote)).toContain("CREDIT NOTE");
+    expect(JSON.stringify(cancelledNote)).toContain("INV/26-27/0001");
+    expect(JSON.stringify(cancelledNote)).toContain("Duplicate entry");
+  });
+
+  it("preserves authoritative round-off and Indian amount-in-words variants verbatim", () => {
+    const cases: Array<{
+      roundOff: string;
+      expectedRoundOff: string;
+      grandTotal: string;
+      expectedGrandTotal: string;
+      words: string;
+    }> = [
+      {
+        roundOff: "0.49",
+        expectedRoundOff: "₹0.49",
+        grandTotal: "1180.00",
+        expectedGrandTotal: "₹1,180.00",
+        words: "Rupees One Thousand One Hundred Eighty Only",
+      },
+      {
+        roundOff: "-0.49",
+        expectedRoundOff: "-₹0.49",
+        grandTotal: "1179.00",
+        expectedGrandTotal: "₹1,179.00",
+        words: "Rupees One Thousand One Hundred Seventy Nine Only",
+      },
+      {
+        roundOff: "0.00",
+        expectedRoundOff: "₹0.00",
+        grandTotal: "1234567.89",
+        expectedGrandTotal: "₹12,34,567.89",
+        words:
+          "Rupees Twelve Lakh Thirty Four Thousand Five Hundred Sixty Seven and Eighty Nine Paise Only",
+      },
+      {
+        roundOff: "0.00",
+        expectedRoundOff: "₹0.00",
+        grandTotal: "0.00",
+        expectedGrandTotal: "₹0.00",
+        words: "Rupees Zero Only",
+      },
+    ];
+
+    for (const c of cases) {
+      const def = buildInvoicePdfDefinition({
+        invoice: {
+          ...sampleInvoice,
+          round_off: c.roundOff,
+          grand_total: c.grandTotal,
+          amount_in_words: c.words,
+        },
+        business: sampleBusiness,
+        stateNames,
+        template: "a4",
+        copyLabel: "original",
+      });
+      const serialized = JSON.stringify(def);
+      expect(serialized).toContain(c.words);
+      expect(serialized).toContain(c.expectedRoundOff);
+      expect(serialized).toContain(c.expectedGrandTotal);
+    }
+  });
+
+  it("renders valid %PDF- bytes offline with bundled NotoSans + NotoSansDevanagari fonts and UPI QR", async () => {
+    const bytes = await generateSalesInvoicePdfBytes({
+      invoice: sampleInvoice,
+      business: sampleBusiness,
+      stateNames,
+      template: "a4",
+      copyLabel: "original",
+    });
+    expect(bytes.byteLength).toBeGreaterThan(5000);
+    const header = new TextDecoder().decode(bytes.slice(0, 5));
+    expect(header).toBe("%PDF-");
+  });
+});
+
+describe("InvoicePrintPreviewDialog UI flow", () => {
+  beforeEach(() => {
+    useUIStore.setState({
+      activeBusinessId: "biz-1",
+      activeFinancialYearId: "fy-1",
+      paletteOpen: false,
+    });
+    vi.mocked(invoke).mockReset();
+  });
+
+  it("opens preview modal from detail page, renders UPI QR and HSN summary, and triggers export_sales_invoice_pdf", async () => {
+    const user = userEvent.setup();
+    const exportedCalls: unknown[] = [];
+
+    vi.mocked(invoke).mockImplementation(async (command, args) => {
+      if (command === "get_setup_status") {
+        return {
+          is_complete: true,
+          business_id: "biz-1",
+          financial_year_id: "fy-1",
+        };
+      }
+      if (command === "list_states") {
+        return [
+          { code: "27", name: "Maharashtra", is_ut: false },
+          { code: "29", name: "Karnataka", is_ut: false },
+        ];
+      }
+      if (command === "get_business_settings") {
+        return {
+          profile: sampleBusiness,
+          active_financial_year: {
+            id: "fy-1",
+            label: "2026-27",
+            start_date: "2026-04-01",
+            end_date: "2027-03-31",
+            is_active: true,
+            is_locked: false,
+          },
+          document_series: [],
+        };
+      }
+      if (command === "get_sales_invoice") {
+        return sampleInvoice;
+      }
+      if (command === "export_sales_invoice_pdf") {
+        exportedCalls.push(args);
+        return {
+          file_name: "INV-26-27-0001-a5-duplicate.pdf",
+          relative_path: "exports/INV-26-27-0001-a5-duplicate.pdf",
+          export_path:
+            "C:/Users/demo/AppData/Roaming/Billify/exports/INV-26-27-0001-a5-duplicate.pdf",
+          size_bytes: 14200,
+        };
+      }
+      throw new Error(`Unexpected invoke: ${command}`);
+    });
+
+    const router = createMemoryRouter(routes, {
+      initialEntries: ["/sales/inv-pdf-1"],
+    });
+
+    render(
+      <AppProviders>
+        <RouterProvider router={router} />
+      </AppProviders>,
+    );
+
+    await screen.findByRole("heading", { name: "INV/26-27/0001" });
+    await user.click(screen.getByRole("button", { name: "Print / PDF" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Print & Export PDF" }),
+    ).toBeInTheDocument();
+    expect(await screen.findByAltText("UPI Payment QR code")).toBeInTheDocument();
+    expect(screen.getByText("Tax Summary by HSN / SAC")).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("Paper template"), "a5");
+    await user.selectOptions(
+      screen.getByLabelText("Copy label (Rule 48)"),
+      "duplicate",
+    );
+
+    await user.click(screen.getByRole("button", { name: "Save PDF" }));
+
+    await waitFor(() => expect(exportedCalls).toHaveLength(1));
+    expect(
+      await screen.findByText(/Saved INV-26-27-0001-a5-duplicate\.pdf/),
+    ).toBeInTheDocument();
+  });
+});

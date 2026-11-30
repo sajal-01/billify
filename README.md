@@ -1,18 +1,6 @@
+# Billify Billing Software
 Offline-first GST billing, invoicing and inventory management desktop app for Indian SMEs and manufacturers.
 
-## Tech Stack
-
-| Layer | Technology |
-|-------|------------|
-| Frontend | React 19, TypeScript 6, Vite 8 |
-| Native Runtime | Tauri 2, Rust (Edition 2024) |
-| Database | SQLite (rusqlite, bundled) |
-| Styling | Tailwind CSS 4, shadcn/ui |
-| State | TanStack Query (server), Zustand (UI) |
-| Forms | React Hook Form + Zod |
-| Navigation | React Router (hash) |
-| IPC Codegen | tauri-specta / specta |
-| Money | billing-core (integer paise, decimal strings over IPC) |
 
 ## Features
 
@@ -61,8 +49,8 @@ Offline-first GST billing, invoicing and inventory management desktop app for In
 ### Sales & Invoicing
 - ✅ Sales invoice & credit/debit note backend (draft/issue/cancel/duplicate, atomic gapless numbering, snapshot & SQLite trigger immutability, FY locks)
 - ✅ Sales invoice creation UI with line editor, live Rust preview, autosave, cancel & credit/debit note flows
-- ⏹️ GST-compliant invoice PDF generation
-- ⏹️ UPI QR code on invoices
+- ✅ GST-compliant invoice PDF generation (A4, A5 compact, 80 mm thermal, Rule 46/48/53, HSN summary, offline Noto Sans & Devanagari fonts, app exports folder & print preview)
+- ✅ UPI QR code on invoices
 
 ### Connected Documents
 - ⏹️ Quotation → Sales Order → Delivery Challan → Invoice flow
@@ -93,6 +81,23 @@ Offline-first GST billing, invoicing and inventory management desktop app for In
 - ⏹️ E-invoicing (IRP submission)
 - ⏹️ WhatsApp / email sharing
 
+
+
+## Tech Stack
+
+| Layer | Technology |
+|-------|------------|
+| Frontend | React 19, TypeScript 6, Vite 8 |
+| Native Runtime | Tauri 2, Rust (Edition 2024) |
+| Database | SQLite (rusqlite, bundled) |
+| Styling | Tailwind CSS 4, shadcn/ui |
+| State | TanStack Query (server), Zustand (UI) |
+| Forms | React Hook Form + Zod |
+| Navigation | React Router (hash) |
+| IPC Codegen | tauri-specta / specta |
+| Money | billing-core (integer paise, decimal strings over IPC) |
+
+
 ## Development
 
 ```bash
@@ -116,5 +121,4 @@ cargo test --workspace --locked
 ```
 
 ## License
-
-Proprietary — all rights reserved.
+Check the LICENSE file.
