@@ -79,7 +79,7 @@ impl From<PreviewTaxTreatment> for TaxTreatment {
     }
 }
 
-#[derive(Debug, Deserialize, Type)]
+#[derive(Debug, Clone, Deserialize, Type)]
 #[serde(tag = "kind", content = "value", rename_all = "snake_case")]
 pub enum PreviewDiscount {
     None,

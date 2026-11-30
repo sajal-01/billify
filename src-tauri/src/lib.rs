@@ -48,7 +48,14 @@ fn bindings() -> tauri_specta::Builder<tauri::Wry> {
             commands::list_items,
             commands::preview_items_csv_import,
             commands::commit_items_csv_import,
-            commands::export_items_csv
+            commands::export_items_csv,
+            commands::create_sales_draft,
+            commands::update_sales_draft,
+            commands::issue_sales_invoice,
+            commands::cancel_sales_invoice,
+            commands::duplicate_sales_invoice_as_draft,
+            commands::get_sales_invoice,
+            commands::list_sales_invoices
         ])
         .error_handling(tauri_specta::ErrorHandlingMode::Result)
 }

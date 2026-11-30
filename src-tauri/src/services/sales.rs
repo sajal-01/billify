@@ -1,0 +1,1584 @@
+// Copyright (c) 2026-27 tectune.in. All rights reserved.
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
+
+//! Sales invoices, credit notes, and debit notes backend services.
+//!
+//! Enforces:
+//! - Server-authoritative recalculation using `billing_core::tax` (client totals ignored).
+//! - Full party, supplier, and item snapshots persisted at draft/issue time.
+//! - Atomic gapless numbering per `(series, financial_year, device_id)` using
+//!   `TransactionBehavior::Immediate`.
+//! - Financial-year lock (`is_locked = 1`) and calendar-range enforcement.
+//! - Immutability of issued/cancelled documents (mirrored by SQLite triggers in `0004.sql`).
+
+use crate::{
+    db::Database,
+    services::{AppError, audit::record_audit, gst_preview::PreviewDiscount},
+};
+use billing_core::{
+    Decimal,
+    gstin::is_valid_gst_state_code,
+    money_string, parse_money,
+    tax::{
+        BuyerType, Discount, DocumentKind, InvoiceInput, LineInput, RegistrationType, TaxRegime,
+        TaxTreatment, calculate_invoice,
+    },
+};
+use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params, types::Value};
+use serde::{Deserialize, Serialize};
+use specta::Type;
+use std::{collections::BTreeMap, str::FromStr};
+
+#[derive(Debug, Clone, Deserialize, Type)]
+pub struct SalesInvoiceLineInput {
+    pub item_id: String,
+    /// Decimal string up to 3 decimal places (`> 0`).
+    pub quantity: String,
+    /// Optional decimal rupee price override; uses catalog `sale_price` when `None`.
+    pub unit_price: Option<String>,
+    pub discount: PreviewDiscount,
+    /// Optional override; uses catalog `tax_inclusive` when `None`.
+    pub tax_inclusive: Option<bool>,
+    /// `"taxable"` | `"exempt"` | `"nil_rated"` | `"zero_rated"` | `"non_gst"`
+    pub treatment: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, Type)]
+pub struct SalesInvoiceInput {
+    /// `"sales_invoice"` | `"credit_note"` | `"debit_note"`
+    pub doc_type: String,
+    pub linked_invoice_id: Option<String>,
+    pub note_reason: Option<String>,
+    pub series_id: Option<String>,
+    /// Calendar date `YYYY-MM-DD` within the target financial year.
+    pub doc_date: String,
+    pub due_date: Option<String>,
+    pub financial_year_id: String,
+    pub party_id: String,
+    /// `"registered"` | `"unregistered"` | `"export_with_payment"` | `"export_without_payment"` | `"sez_with_payment"` | `"sez_without_payment"`
+    pub buyer_type: Option<String>,
+    pub place_of_supply_state_code: Option<String>,
+    pub is_reverse_charge: bool,
+    pub round_off_enabled: bool,
+    pub notes: Option<String>,
+    pub idempotency_key: Option<String>,
+    /// Optional client preview grand total; ignored for calculation, triggers safe warn log on drift.
+    pub client_expected_grand_total: Option<String>,
+    pub lines: Vec<SalesInvoiceLineInput>,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct SalesInvoiceLineDto {
+    pub id: String,
+    pub line_no: u32,
+    pub item_id: String,
+    pub item_name_snapshot: String,
+    pub item_sku_snapshot: Option<String>,
+    pub hsn_sac_snapshot: String,
+    pub unit_code_snapshot: String,
+    pub is_service_snapshot: bool,
+    pub quantity: String,
+    pub unit_price: String,
+    pub discount_kind: String,
+    pub discount_value: u32,
+    pub discount_amount: String,
+    pub gross: String,
+    pub taxable_value: String,
+    pub gst_rate_bps: u32,
+    pub cess_bps: u32,
+    pub tax_inclusive: bool,
+    pub treatment: String,
+    pub cgst: String,
+    pub sgst: String,
+    pub igst: String,
+    pub cess: String,
+    pub total_tax: String,
+    pub line_total: String,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct SalesInvoiceDto {
+    pub id: String,
+    pub doc_type: String,
+    pub linked_invoice_id: Option<String>,
+    pub note_reason: Option<String>,
+    pub series_id: String,
+    pub doc_number: Option<String>,
+    pub doc_date: String,
+    pub due_date: Option<String>,
+    pub financial_year_id: String,
+    pub business_id: String,
+    pub party_id: String,
+    pub buyer_type: String,
+    pub supplier_gstin: Option<String>,
+    pub supplier_state_code: String,
+    pub supplier_registration_type: String,
+    pub party_name_snapshot: String,
+    pub party_gstin_snapshot: Option<String>,
+    pub party_pan_snapshot: Option<String>,
+    pub party_billing_address_snapshot: Option<String>,
+    pub party_billing_state_code_snapshot: Option<String>,
+    pub party_shipping_address_snapshot: Option<String>,
+    pub party_shipping_state_code_snapshot: Option<String>,
+    pub place_of_supply_state_code: String,
+    pub document_kind: String,
+    pub tax_regime: String,
+    pub is_reverse_charge: bool,
+    pub round_off_enabled: bool,
+    pub total_gross: String,
+    pub total_discount: String,
+    pub total_taxable: String,
+    pub total_cgst: String,
+    pub total_sgst: String,
+    pub total_igst: String,
+    pub total_cess: String,
+    pub total_tax: String,
+    pub round_off: String,
+    pub grand_total: String,
+    pub notes: Option<String>,
+    pub status: String,
+    pub issued_at: Option<String>,
+    pub cancelled_at: Option<String>,
+    pub cancel_reason: Option<String>,
+    pub created_at: String,
+    pub updated_at: String,
+    pub lines: Vec<SalesInvoiceLineDto>,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct SalesInvoiceSummaryDto {
+    pub id: String,
+    pub doc_type: String,
+    pub linked_invoice_id: Option<String>,
+    pub doc_number: Option<String>,
+    pub doc_date: String,
+    pub due_date: Option<String>,
+    pub party_id: String,
+    pub party_name_snapshot: String,
+    pub party_gstin_snapshot: Option<String>,
+    pub total_taxable: String,
+    pub total_tax: String,
+    pub grand_total: String,
+    pub status: String,
+}
+
+#[derive(Debug, Clone, Deserialize, Type)]
+pub struct ListSalesInvoicesInput {
+    pub financial_year_id: Option<String>,
+    /// `"all"` | `"sales_invoice"` | `"credit_note"` | `"debit_note"`
+    pub doc_type: Option<String>,
+    /// `"all"` | `"draft"` | `"issued"` | `"cancelled"`
+    pub status: Option<String>,
+    pub party_id: Option<String>,
+    pub date_from: Option<String>,
+    pub date_to: Option<String>,
+    pub min_amount: Option<String>,
+    pub max_amount: Option<String>,
+    pub search: Option<String>,
+    pub sort_by: Option<String>,
+    pub sort_dir: Option<String>,
+    pub limit: Option<u32>,
+    pub offset: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct ListSalesInvoicesResult {
+    pub items: Vec<SalesInvoiceSummaryDto>,
+    pub total: u32,
+}
+
+fn opt_trimmed(v: Option<String>) -> Option<String> {
+    v.and_then(|s| {
+        let t = s.trim();
+        if t.is_empty() {
+            None
+        } else {
+            Some(t.to_owned())
+        }
+    })
+}
+
+fn validation_error(fields: BTreeMap<String, String>, message: &str) -> AppError {
+    AppError {
+        code: "VALIDATION_ERROR".into(),
+        message: message.into(),
+        fields: Some(fields),
+    }
+}
+
+fn field_err(field: &str, msg: impl Into<String>) -> AppError {
+    let mut fields = BTreeMap::new();
+    let message = msg.into();
+    fields.insert(field.to_owned(), message.clone());
+    validation_error(fields, &message)
+}
+
+fn device_id(conn: &Connection) -> Result<String, AppError> {
+    conn.query_row(
+        "SELECT device_id FROM device_info WHERE singleton = 1",
+        [],
+        |r| r.get(0),
+    )
+    .map_err(|_| AppError::internal("device_identity"))
+}
+
+fn is_valid_date(s: &str) -> bool {
+    chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").is_ok()
+}
+
+fn escape_like(s: &str) -> String {
+    s.replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_")
+}
+
+struct BusinessSnapshot {
+    id: String,
+    gstin: Option<String>,
+    state_code: String,
+    registration_type: String,
+}
+
+struct PartySnapshot {
+    id: String,
+    name: String,
+    gstin: Option<String>,
+    pan: Option<String>,
+    billing_address: Option<String>,
+    billing_state_code: Option<String>,
+    shipping_address: Option<String>,
+    shipping_state_code: Option<String>,
+}
+
+struct ItemSnapshot {
+    id: String,
+    name: String,
+    sku: Option<String>,
+    hsn_sac_code: String,
+    unit_code: String,
+    is_service: bool,
+    sale_price_paise: i64,
+    gst_rate_bps: i64,
+    cess_bps: i64,
+    tax_inclusive: bool,
+}
+
+fn load_business_snapshot(conn: &Connection) -> Result<BusinessSnapshot, AppError> {
+    conn.query_row(
+        "SELECT id, gstin, state_code, registration_type
+         FROM business_profile WHERE is_active = 1 LIMIT 1",
+        [],
+        |r| {
+            Ok(BusinessSnapshot {
+                id: r.get(0)?,
+                gstin: r.get(1)?,
+                state_code: r
+                    .get::<_, Option<String>>(2)?
+                    .unwrap_or_else(|| "27".into()),
+                registration_type: r.get(3)?,
+            })
+        },
+    )
+    .optional()
+    .map_err(|_| AppError::internal("load_business"))?
+    .ok_or_else(|| AppError {
+        code: "NOT_FOUND".into(),
+        message: "Business profile must be configured before creating invoices.".into(),
+        fields: None,
+    })
+}
+
+fn load_and_check_fy(
+    conn: &Connection,
+    fy_id: &str,
+    doc_date: &str,
+) -> Result<(String, String), AppError> {
+    let row: Option<(String, String, bool)> = conn
+        .query_row(
+            "SELECT start_date, end_date, is_locked FROM financial_years WHERE id = ?1",
+            [fy_id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get::<_, i64>(2)? != 0)),
+        )
+        .optional()
+        .map_err(|_| AppError::internal("load_fy"))?;
+
+    let Some((start_date, end_date, is_locked)) = row else {
+        return Err(field_err("financial_year_id", "Financial year not found."));
+    };
+    if is_locked {
+        return Err(AppError {
+            code: "FY_LOCKED".into(),
+            message: "This financial year is locked and cannot be modified.".into(),
+            fields: None,
+        });
+    }
+    if doc_date < start_date.as_str() || doc_date > end_date.as_str() {
+        return Err(field_err(
+            "doc_date",
+            "Document date falls outside the selected financial year.",
+        ));
+    }
+    Ok((start_date, end_date))
+}
+
+fn join_addr(
+    l1: Option<String>,
+    l2: Option<String>,
+    city: Option<String>,
+    state: Option<String>,
+    pin: Option<String>,
+) -> Option<String> {
+    let parts: Vec<String> = [l1, l2, city, state, pin].into_iter().flatten().collect();
+    if parts.is_empty() {
+        None
+    } else {
+        Some(parts.join(", "))
+    }
+}
+
+fn load_party_snapshot(conn: &Connection, party_id: &str) -> Result<PartySnapshot, AppError> {
+    conn.query_row(
+        "SELECT id, name, gstin, pan,
+                billing_address_line1, billing_address_line2, billing_city, billing_state_code, billing_pincode,
+                shipping_address_line1, shipping_address_line2, shipping_city, shipping_state_code, shipping_pincode
+         FROM parties WHERE id = ?1 AND is_active = 1",
+        [party_id],
+        |r| {
+            let b_state: Option<String> = r.get(7)?;
+            let s_state: Option<String> = r.get(12)?;
+            Ok(PartySnapshot {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                gstin: r.get(2)?,
+                pan: r.get(3)?,
+                billing_address: join_addr(r.get(4)?, r.get(5)?, r.get(6)?, b_state.clone(), r.get(8)?),
+                billing_state_code: b_state,
+                shipping_address: join_addr(r.get(9)?, r.get(10)?, r.get(11)?, s_state.clone(), r.get(13)?),
+                shipping_state_code: s_state,
+            })
+        },
+    )
+    .optional()
+    .map_err(|_| AppError::internal("load_party"))?
+    .ok_or_else(|| field_err("party_id", "Selected active party was not found."))
+}
+
+fn load_item_snapshot(
+    conn: &Connection,
+    item_id: &str,
+    idx: usize,
+) -> Result<ItemSnapshot, AppError> {
+    conn.query_row(
+        "SELECT i.id, i.name, i.sku, COALESCE(h.code, ''), i.unit_code, i.is_service,
+                i.sale_price_paise, COALESCE(t.rate_bps, 0), COALESCE(t.cess_bps, 0), i.tax_inclusive
+         FROM items i
+         LEFT JOIN hsn_sac_master h ON h.id = i.hsn_sac_id
+         LEFT JOIN tax_rates t ON t.id = i.tax_rate_id
+         WHERE i.id = ?1 AND i.is_active = 1",
+        [item_id],
+        |r| {
+            Ok(ItemSnapshot {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                sku: r.get(2)?,
+                hsn_sac_code: r.get(3)?,
+                unit_code: r.get(4)?,
+                is_service: r.get::<_, i64>(5)? != 0,
+                sale_price_paise: r.get(6)?,
+                gst_rate_bps: r.get(7)?,
+                cess_bps: r.get(8)?,
+                tax_inclusive: r.get::<_, i64>(9)? != 0,
+            })
+        },
+    )
+    .optional()
+    .map_err(|_| AppError::internal("load_item"))?
+    .ok_or_else(|| field_err(&format!("lines.{idx}.item_id"), "Active item not found."))
+}
+
+fn resolve_series_id(
+    conn: &Connection,
+    series_id: Option<&str>,
+    doc_type: &str,
+    fy_id: &str,
+) -> Result<String, AppError> {
+    if let Some(sid) = series_id {
+        let ok: bool = conn
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM document_series WHERE id = ?1 AND financial_year_id = ?2 AND doc_type = ?3)",
+                params![sid, fy_id, doc_type],
+                |r| r.get(0),
+            )
+            .map_err(|_| AppError::internal("check_series"))?;
+        if ok {
+            return Ok(sid.to_owned());
+        }
+        return Err(field_err(
+            "series_id",
+            "Document series does not match FY/type.",
+        ));
+    }
+    conn.query_row(
+        "SELECT id FROM document_series WHERE financial_year_id = ?1 AND doc_type = ?2 LIMIT 1",
+        params![fy_id, doc_type],
+        |r| r.get(0),
+    )
+    .optional()
+    .map_err(|_| AppError::internal("find_series"))?
+    .ok_or_else(|| {
+        field_err(
+            "series_id",
+            "No document series configured for this financial year.",
+        )
+    })
+}
+
+fn parse_registration_type(s: &str) -> Result<RegistrationType, AppError> {
+    match s {
+        "regular" => Ok(RegistrationType::Regular),
+        "composition" => Ok(RegistrationType::Composition),
+        "unregistered" => Ok(RegistrationType::Unregistered),
+        _ => Err(AppError::internal("invalid_registration_type")),
+    }
+}
+
+fn parse_buyer_type(s: &str) -> Result<BuyerType, AppError> {
+    match s {
+        "registered" => Ok(BuyerType::Registered),
+        "unregistered" => Ok(BuyerType::Unregistered),
+        "export_with_payment" => Ok(BuyerType::ExportWithPayment),
+        "export_without_payment" => Ok(BuyerType::ExportWithoutPayment),
+        "sez_with_payment" => Ok(BuyerType::SezWithPayment),
+        "sez_without_payment" => Ok(BuyerType::SezWithoutPayment),
+        _ => Err(field_err("buyer_type", "Invalid buyer type.")),
+    }
+}
+
+fn parse_treatment(s: &str, idx: usize) -> Result<TaxTreatment, AppError> {
+    match s {
+        "taxable" => Ok(TaxTreatment::Taxable),
+        "exempt" => Ok(TaxTreatment::Exempt),
+        "nil_rated" => Ok(TaxTreatment::NilRated),
+        "zero_rated" => Ok(TaxTreatment::ZeroRated),
+        "non_gst" => Ok(TaxTreatment::NonGst),
+        _ => Err(field_err(
+            &format!("lines.{idx}.treatment"),
+            "Invalid tax treatment.",
+        )),
+    }
+}
+
+struct PreparedLine {
+    item: ItemSnapshot,
+    quantity_str: String,
+    discount_kind: String,
+    discount_value: i64,
+    tax_inclusive: bool,
+    treatment_str: String,
+}
+
+struct ComputedInvoice {
+    business: BusinessSnapshot,
+    party: PartySnapshot,
+    series_id: String,
+    doc_type: String,
+    linked_invoice_id: Option<String>,
+    note_reason: Option<String>,
+    buyer_type_str: String,
+    pos_state_code: String,
+    document_kind_str: String,
+    tax_regime_str: String,
+    prepared_lines: Vec<PreparedLine>,
+    calc: billing_core::tax::InvoiceResult,
+}
+
+fn compute_authoritative_invoice(
+    conn: &Connection,
+    input: &SalesInvoiceInput,
+    require_lines: bool,
+) -> Result<ComputedInvoice, AppError> {
+    let doc_type = input.doc_type.trim().to_owned();
+    if !matches!(
+        doc_type.as_str(),
+        "sales_invoice" | "credit_note" | "debit_note"
+    ) {
+        return Err(field_err("doc_type", "Invalid sales document type."));
+    }
+
+    if !is_valid_date(&input.doc_date) {
+        return Err(field_err("doc_date", "Use YYYY-MM-DD format."));
+    }
+    if let Some(ref dd) = input.due_date
+        && !dd.trim().is_empty()
+    {
+        if !is_valid_date(dd.trim()) {
+            return Err(field_err("due_date", "Use YYYY-MM-DD format."));
+        }
+        if dd.trim() < input.doc_date.as_str() {
+            return Err(field_err(
+                "due_date",
+                "Due date cannot be earlier than document date.",
+            ));
+        }
+    }
+
+    load_and_check_fy(conn, &input.financial_year_id, &input.doc_date)?;
+
+    let linked_id = opt_trimmed(input.linked_invoice_id.clone());
+    if doc_type == "sales_invoice" && linked_id.is_some() {
+        return Err(field_err(
+            "linked_invoice_id",
+            "Sales invoices cannot link to another invoice.",
+        ));
+    }
+    if matches!(doc_type.as_str(), "credit_note" | "debit_note") {
+        let Some(ref lid) = linked_id else {
+            return Err(field_err(
+                "linked_invoice_id",
+                "Credit and debit notes must reference an issued sales invoice.",
+            ));
+        };
+        let linked_row: Option<(String, String, String, String)> = conn
+            .query_row(
+                "SELECT doc_type, status, doc_date, party_id FROM sales_invoices WHERE id = ?1",
+                [lid],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )
+            .optional()
+            .map_err(|_| AppError::internal("load_linked_invoice"))?;
+        let Some((l_type, l_status, l_date, l_party)) = linked_row else {
+            return Err(field_err("linked_invoice_id", "Linked invoice not found."));
+        };
+        if l_type != "sales_invoice" || l_status != "issued" {
+            return Err(field_err(
+                "linked_invoice_id",
+                "Linked document must be an issued sales invoice.",
+            ));
+        }
+        if input.doc_date < l_date {
+            return Err(field_err(
+                "doc_date",
+                "Note date cannot precede the linked invoice date.",
+            ));
+        }
+        if l_party != input.party_id {
+            return Err(field_err(
+                "party_id",
+                "Note party must match the linked invoice party.",
+            ));
+        }
+    }
+
+    let business = load_business_snapshot(conn)?;
+    let party = load_party_snapshot(conn, &input.party_id)?;
+    let series_id = resolve_series_id(
+        conn,
+        opt_trimmed(input.series_id.clone()).as_deref(),
+        &doc_type,
+        &input.financial_year_id,
+    )?;
+
+    let buyer_type_str = opt_trimmed(input.buyer_type.clone()).unwrap_or_else(|| {
+        if party.gstin.is_some() {
+            "registered".into()
+        } else {
+            "unregistered".into()
+        }
+    });
+    let buyer_type = parse_buyer_type(&buyer_type_str)?;
+
+    let pos_state_code = opt_trimmed(input.place_of_supply_state_code.clone())
+        .or_else(|| party.shipping_state_code.clone())
+        .or_else(|| party.billing_state_code.clone())
+        .unwrap_or_else(|| business.state_code.clone());
+    if !is_valid_gst_state_code(&pos_state_code) {
+        return Err(field_err(
+            "place_of_supply_state_code",
+            "Select a valid GST place-of-supply state code.",
+        ));
+    }
+
+    if require_lines && input.lines.is_empty() {
+        return Err(field_err("lines", "At least one line item is required."));
+    }
+
+    let mut prepared_lines = Vec::with_capacity(input.lines.len());
+    let mut core_lines = Vec::with_capacity(input.lines.len());
+
+    for (idx, line_in) in input.lines.iter().enumerate() {
+        let item = load_item_snapshot(conn, &line_in.item_id, idx)?;
+        let qty = Decimal::from_str(line_in.quantity.trim())
+            .map_err(|_| field_err(&format!("lines.{idx}.quantity"), "Invalid quantity."))?;
+        if qty <= Decimal::ZERO || qty.scale() > 3 {
+            return Err(field_err(
+                &format!("lines.{idx}.quantity"),
+                "Quantity must be greater than zero with at most 3 decimal places.",
+            ));
+        }
+
+        let unit_price_paise = match line_in.unit_price.as_deref().map(str::trim) {
+            Some(s) if !s.is_empty() => parse_money(s).map_err(|_| {
+                field_err(&format!("lines.{idx}.unit_price"), "Invalid unit price.")
+            })?,
+            _ => item.sale_price_paise,
+        };
+
+        let (discount, discount_kind, discount_value) = match &line_in.discount {
+            PreviewDiscount::None => (Discount::None, "none".into(), 0),
+            PreviewDiscount::PercentBps(bps) => (
+                Discount::PercentBps(i64::from(*bps)),
+                "percent_bps".into(),
+                i64::from(*bps),
+            ),
+            PreviewDiscount::Amount(amt) => {
+                let paise = parse_money(amt.trim()).map_err(|_| {
+                    field_err(&format!("lines.{idx}.discount"), "Invalid discount amount.")
+                })?;
+                (Discount::AmountPaise(paise), "amount_paise".into(), paise)
+            }
+        };
+
+        let tax_inclusive = line_in.tax_inclusive.unwrap_or(item.tax_inclusive);
+        let treatment_str = line_in
+            .treatment
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("taxable")
+            .to_owned();
+        let treatment = parse_treatment(&treatment_str, idx)?;
+
+        let core_line = LineInput {
+            hsn_sac: item.hsn_sac_code.clone(),
+            quantity: qty,
+            unit_price_paise,
+            discount,
+            gst_rate_bps: item.gst_rate_bps,
+            cess_bps: item.cess_bps,
+            tax_inclusive,
+            treatment,
+        };
+        core_lines.push(core_line);
+        prepared_lines.push(PreparedLine {
+            item,
+            quantity_str: qty.normalize().to_string(),
+            discount_kind,
+            discount_value,
+            tax_inclusive,
+            treatment_str,
+        });
+    }
+
+    let calc = calculate_invoice(&InvoiceInput {
+        registration_type: parse_registration_type(&business.registration_type)?,
+        supplier_state_code: business.state_code.clone(),
+        place_of_supply_state_code: pos_state_code.clone(),
+        buyer_type,
+        is_reverse_charge: input.is_reverse_charge,
+        round_off_enabled: input.round_off_enabled,
+        lines: core_lines,
+    })
+    .map_err(|e| AppError {
+        code: "VALIDATION_ERROR".into(),
+        message: e.to_string(),
+        fields: None,
+    })?;
+
+    if let Some(ref expected_str) = input.client_expected_grand_total
+        && let Ok(expected_paise) = parse_money(expected_str.trim())
+        && expected_paise != calc.grand_total_paise
+    {
+        // Safe static warning only — never log party names, amounts, or PII
+        tracing::warn!(
+            operation = "invoice_total_mismatch",
+            "Client preview total differed from authoritative server calculation"
+        );
+    }
+
+    let document_kind_str = match calc.document_kind {
+        DocumentKind::TaxInvoice => "tax_invoice".into(),
+        DocumentKind::BillOfSupply => "bill_of_supply".into(),
+        DocumentKind::NonGstInvoice => "non_gst_invoice".into(),
+    };
+    let tax_regime_str = match calc.tax_regime {
+        TaxRegime::IntraStateSgst => "intra_state_sgst".into(),
+        TaxRegime::IntraStateUtgst => "intra_state_utgst".into(),
+        TaxRegime::InterStateIgst => "inter_state_igst".into(),
+        TaxRegime::NoTax => "no_tax".into(),
+    };
+
+    Ok(ComputedInvoice {
+        business,
+        party,
+        series_id,
+        doc_type,
+        linked_invoice_id: linked_id,
+        note_reason: opt_trimmed(input.note_reason.clone()),
+        buyer_type_str,
+        pos_state_code,
+        document_kind_str,
+        tax_regime_str,
+        prepared_lines,
+        calc,
+    })
+}
+
+fn insert_lines_tx(
+    tx: &Connection,
+    invoice_id: &str,
+    computed: &ComputedInvoice,
+    dev_id: &str,
+    now: &str,
+) -> Result<(), AppError> {
+    for (i, (prep, res)) in computed
+        .prepared_lines
+        .iter()
+        .zip(computed.calc.lines.iter())
+        .enumerate()
+    {
+        let line_no = i64::try_from(i + 1).unwrap_or(1);
+        tx.execute(
+            "INSERT INTO sales_invoice_lines (
+                id, invoice_id, line_no, item_id,
+                item_name_snapshot, item_sku_snapshot, hsn_sac_snapshot, unit_code_snapshot, is_service_snapshot,
+                quantity_str, unit_price_paise, discount_kind, discount_value, discount_paise,
+                gross_paise, taxable_value_paise, gst_rate_bps, cess_bps, tax_inclusive, treatment,
+                cgst_paise, sgst_paise, igst_paise, cess_paise, total_tax_paise, line_total_paise,
+                device_id, created_at, updated_at
+            ) VALUES (
+                ?1, ?2, ?3, ?4,
+                ?5, ?6, ?7, ?8, ?9,
+                ?10, ?11, ?12, ?13, ?14,
+                ?15, ?16, ?17, ?18, ?19, ?20,
+                ?21, ?22, ?23, ?24, ?25, ?26,
+                ?27, ?28, ?28
+            )",
+            params![
+                uuid::Uuid::now_v7().to_string(),
+                invoice_id,
+                line_no,
+                prep.item.id,
+                prep.item.name,
+                prep.item.sku,
+                prep.item.hsn_sac_code,
+                prep.item.unit_code,
+                i64::from(prep.item.is_service),
+                prep.quantity_str,
+                res.unit_price_paise,
+                prep.discount_kind,
+                prep.discount_value,
+                res.discount_paise,
+                res.gross_paise,
+                res.taxable_value_paise,
+                res.gst_rate_bps,
+                res.cess_bps,
+                i64::from(prep.tax_inclusive),
+                prep.treatment_str,
+                res.cgst_paise,
+                res.sgst_paise,
+                res.igst_paise,
+                res.cess_paise,
+                res.total_tax_paise,
+                res.line_total_paise,
+                dev_id,
+                now,
+            ],
+        )
+        .map_err(|_| AppError::internal("insert_sales_line"))?;
+    }
+    Ok(())
+}
+
+fn query_invoice_by_id(conn: &Connection, id: &str) -> Result<SalesInvoiceDto, AppError> {
+    let header = conn
+        .query_row(
+            "SELECT id, doc_type, linked_invoice_id, note_reason, series_id, doc_number,
+                    doc_date, due_date, financial_year_id, business_id, party_id, buyer_type,
+                    supplier_gstin, supplier_state_code, supplier_registration_type,
+                    party_name_snapshot, party_gstin_snapshot, party_pan_snapshot,
+                    party_billing_address_snapshot, party_billing_state_code_snapshot,
+                    party_shipping_address_snapshot, party_shipping_state_code_snapshot,
+                    place_of_supply_state_code, document_kind, tax_regime,
+                    is_reverse_charge, round_off_enabled,
+                    total_gross_paise, total_discount_paise, total_taxable_paise,
+                    total_cgst_paise, total_sgst_paise, total_igst_paise, total_cess_paise,
+                    total_tax_paise, round_off_paise, grand_total_paise,
+                    notes, status, issued_at, cancelled_at, cancel_reason, created_at, updated_at
+             FROM sales_invoices WHERE id = ?1",
+            [id],
+            |r| {
+                Ok(SalesInvoiceDto {
+                    id: r.get(0)?,
+                    doc_type: r.get(1)?,
+                    linked_invoice_id: r.get(2)?,
+                    note_reason: r.get(3)?,
+                    series_id: r.get(4)?,
+                    doc_number: r.get(5)?,
+                    doc_date: r.get(6)?,
+                    due_date: r.get(7)?,
+                    financial_year_id: r.get(8)?,
+                    business_id: r.get(9)?,
+                    party_id: r.get(10)?,
+                    buyer_type: r.get(11)?,
+                    supplier_gstin: r.get(12)?,
+                    supplier_state_code: r.get(13)?,
+                    supplier_registration_type: r.get(14)?,
+                    party_name_snapshot: r.get(15)?,
+                    party_gstin_snapshot: r.get(16)?,
+                    party_pan_snapshot: r.get(17)?,
+                    party_billing_address_snapshot: r.get(18)?,
+                    party_billing_state_code_snapshot: r.get(19)?,
+                    party_shipping_address_snapshot: r.get(20)?,
+                    party_shipping_state_code_snapshot: r.get(21)?,
+                    place_of_supply_state_code: r.get(22)?,
+                    document_kind: r.get(23)?,
+                    tax_regime: r.get(24)?,
+                    is_reverse_charge: r.get::<_, i64>(25)? != 0,
+                    round_off_enabled: r.get::<_, i64>(26)? != 0,
+                    total_gross: money_string(r.get::<_, i64>(27)?),
+                    total_discount: money_string(r.get::<_, i64>(28)?),
+                    total_taxable: money_string(r.get::<_, i64>(29)?),
+                    total_cgst: money_string(r.get::<_, i64>(30)?),
+                    total_sgst: money_string(r.get::<_, i64>(31)?),
+                    total_igst: money_string(r.get::<_, i64>(32)?),
+                    total_cess: money_string(r.get::<_, i64>(33)?),
+                    total_tax: money_string(r.get::<_, i64>(34)?),
+                    round_off: money_string(r.get::<_, i64>(35)?),
+                    grand_total: money_string(r.get::<_, i64>(36)?),
+                    notes: r.get(37)?,
+                    status: r.get(38)?,
+                    issued_at: r.get(39)?,
+                    cancelled_at: r.get(40)?,
+                    cancel_reason: r.get(41)?,
+                    created_at: r.get(42)?,
+                    updated_at: r.get(43)?,
+                    lines: vec![],
+                })
+            },
+        )
+        .optional()
+        .map_err(|_| AppError::internal("get_sales_invoice"))?
+        .ok_or_else(|| AppError {
+            code: "NOT_FOUND".into(),
+            message: "Sales invoice not found.".into(),
+            fields: None,
+        })?;
+
+    let mut stmt = conn
+        .prepare(
+            "SELECT id, line_no, item_id, item_name_snapshot, item_sku_snapshot,
+                    hsn_sac_snapshot, unit_code_snapshot, is_service_snapshot,
+                    quantity_str, unit_price_paise, discount_kind, discount_value, discount_paise,
+                    gross_paise, taxable_value_paise, gst_rate_bps, cess_bps, tax_inclusive, treatment,
+                    cgst_paise, sgst_paise, igst_paise, cess_paise, total_tax_paise, line_total_paise
+             FROM sales_invoice_lines WHERE invoice_id = ?1 ORDER BY line_no ASC",
+        )
+        .map_err(|_| AppError::internal("get_sales_lines"))?;
+    let rows = stmt
+        .query_map([&header.id], |r| {
+            Ok(SalesInvoiceLineDto {
+                id: r.get(0)?,
+                line_no: u32::try_from(r.get::<_, i64>(1)?).unwrap_or(1),
+                item_id: r.get(2)?,
+                item_name_snapshot: r.get(3)?,
+                item_sku_snapshot: r.get(4)?,
+                hsn_sac_snapshot: r.get(5)?,
+                unit_code_snapshot: r.get(6)?,
+                is_service_snapshot: r.get::<_, i64>(7)? != 0,
+                quantity: r.get(8)?,
+                unit_price: money_string(r.get::<_, i64>(9)?),
+                discount_kind: r.get(10)?,
+                discount_value: u32::try_from(r.get::<_, i64>(11)?).unwrap_or(0),
+                discount_amount: money_string(r.get::<_, i64>(12)?),
+                gross: money_string(r.get::<_, i64>(13)?),
+                taxable_value: money_string(r.get::<_, i64>(14)?),
+                gst_rate_bps: u32::try_from(r.get::<_, i64>(15)?).unwrap_or(0),
+                cess_bps: u32::try_from(r.get::<_, i64>(16)?).unwrap_or(0),
+                tax_inclusive: r.get::<_, i64>(17)? != 0,
+                treatment: r.get(18)?,
+                cgst: money_string(r.get::<_, i64>(19)?),
+                sgst: money_string(r.get::<_, i64>(20)?),
+                igst: money_string(r.get::<_, i64>(21)?),
+                cess: money_string(r.get::<_, i64>(22)?),
+                total_tax: money_string(r.get::<_, i64>(23)?),
+                line_total: money_string(r.get::<_, i64>(24)?),
+            })
+        })
+        .map_err(|_| AppError::internal("get_sales_lines"))?;
+
+    let mut lines = Vec::new();
+    for r in rows {
+        lines.push(r.map_err(|_| AppError::internal("get_sales_lines"))?);
+    }
+
+    let mut dto = header;
+    dto.lines = lines;
+    Ok(dto)
+}
+
+pub fn create_sales_draft(
+    db: &Database,
+    input: SalesInvoiceInput,
+) -> Result<SalesInvoiceDto, AppError> {
+    let mut conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let dev_id = device_id(&conn)?;
+    let tx = conn
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(|_| AppError::internal("create_draft_tx"))?;
+
+    let idempotency = opt_trimmed(input.idempotency_key.clone());
+    if let Some(ref key) = idempotency
+        && let Some(existing_id) = tx
+            .query_row(
+                "SELECT id FROM sales_invoices WHERE idempotency_key = ?1",
+                [key],
+                |r| r.get::<_, String>(0),
+            )
+            .optional()
+            .map_err(|_| AppError::internal("idempotency_lookup"))?
+    {
+        return query_invoice_by_id(&tx, &existing_id);
+    }
+
+    let computed = compute_authoritative_invoice(&tx, &input, false)?;
+    let id = uuid::Uuid::now_v7().to_string();
+    let now = chrono::Utc::now().to_rfc3339();
+    let due_date = opt_trimmed(input.due_date.clone());
+    let notes = opt_trimmed(input.notes.clone());
+
+    tx.execute(
+        "INSERT INTO sales_invoices (
+            id, doc_type, linked_invoice_id, note_reason, series_id, doc_number,
+            doc_date, due_date, financial_year_id, business_id, party_id, buyer_type,
+            supplier_gstin, supplier_state_code, supplier_registration_type,
+            party_name_snapshot, party_gstin_snapshot, party_pan_snapshot,
+            party_billing_address_snapshot, party_billing_state_code_snapshot,
+            party_shipping_address_snapshot, party_shipping_state_code_snapshot,
+            place_of_supply_state_code, document_kind, tax_regime,
+            is_reverse_charge, round_off_enabled,
+            total_gross_paise, total_discount_paise, total_taxable_paise,
+            total_cgst_paise, total_sgst_paise, total_igst_paise, total_cess_paise,
+            total_tax_paise, round_off_paise, grand_total_paise,
+            notes, status, idempotency_key, device_id, created_at, updated_at
+        ) VALUES (
+            ?1, ?2, ?3, ?4, ?5, NULL,
+            ?6, ?7, ?8, ?9, ?10, ?11,
+            ?12, ?13, ?14,
+            ?15, ?16, ?17,
+            ?18, ?19,
+            ?20, ?21,
+            ?22, ?23, ?24,
+            ?25, ?26,
+            ?27, ?28, ?29,
+            ?30, ?31, ?32, ?33,
+            ?34, ?35, ?36,
+            ?37, 'draft', ?38, ?39, ?40, ?40
+        )",
+        params![
+            id,
+            computed.doc_type,
+            computed.linked_invoice_id,
+            computed.note_reason,
+            computed.series_id,
+            input.doc_date.trim(),
+            due_date,
+            input.financial_year_id,
+            computed.business.id,
+            computed.party.id,
+            computed.buyer_type_str,
+            computed.business.gstin,
+            computed.business.state_code,
+            computed.business.registration_type,
+            computed.party.name,
+            computed.party.gstin,
+            computed.party.pan,
+            computed.party.billing_address,
+            computed.party.billing_state_code,
+            computed.party.shipping_address,
+            computed.party.shipping_state_code,
+            computed.pos_state_code,
+            computed.document_kind_str,
+            computed.tax_regime_str,
+            i64::from(input.is_reverse_charge),
+            i64::from(input.round_off_enabled),
+            computed.calc.total_gross_paise,
+            computed.calc.total_discount_paise,
+            computed.calc.total_taxable_paise,
+            computed.calc.total_cgst_paise,
+            computed.calc.total_sgst_paise,
+            computed.calc.total_igst_paise,
+            computed.calc.total_cess_paise,
+            computed.calc.total_tax_paise,
+            computed.calc.round_off_paise,
+            computed.calc.grand_total_paise,
+            notes,
+            idempotency,
+            dev_id,
+            now,
+        ],
+    )
+    .map_err(|_| AppError::internal("insert_sales_draft"))?;
+
+    insert_lines_tx(&tx, &id, &computed, &dev_id, &now)?;
+    record_audit(
+        &tx,
+        "sales_invoices",
+        &id,
+        "create",
+        Some(&dev_id),
+        None,
+        Some(
+            &serde_json::json!({ "id": id, "doc_type": computed.doc_type, "status": "draft" })
+                .to_string(),
+        ),
+        &dev_id,
+    )
+    .map_err(|_| AppError::internal("audit_create_draft"))?;
+
+    tx.commit()
+        .map_err(|_| AppError::internal("create_draft_commit"))?;
+    query_invoice_by_id(&conn, &id)
+}
+
+pub fn update_sales_draft(
+    db: &Database,
+    id: String,
+    input: SalesInvoiceInput,
+) -> Result<SalesInvoiceDto, AppError> {
+    let mut conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let dev_id = device_id(&conn)?;
+    let tx = conn
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(|_| AppError::internal("update_draft_tx"))?;
+
+    let existing = query_invoice_by_id(&tx, &id)?;
+    if existing.status != "draft" {
+        return Err(AppError {
+            code: "IMMUTABLE_DOCUMENT".into(),
+            message: "Issued or cancelled invoices cannot be edited.".into(),
+            fields: None,
+        });
+    }
+    load_and_check_fy(&tx, &existing.financial_year_id, &existing.doc_date)?;
+
+    let computed = compute_authoritative_invoice(&tx, &input, false)?;
+    let now = chrono::Utc::now().to_rfc3339();
+    let due_date = opt_trimmed(input.due_date.clone());
+    let notes = opt_trimmed(input.notes.clone());
+
+    tx.execute(
+        "DELETE FROM sales_invoice_lines WHERE invoice_id = ?1",
+        [&id],
+    )
+    .map_err(|_| AppError::internal("delete_draft_lines"))?;
+
+    tx.execute(
+        "UPDATE sales_invoices SET
+            doc_type = ?1, linked_invoice_id = ?2, note_reason = ?3, series_id = ?4,
+            doc_date = ?5, due_date = ?6, financial_year_id = ?7, business_id = ?8,
+            party_id = ?9, buyer_type = ?10,
+            supplier_gstin = ?11, supplier_state_code = ?12, supplier_registration_type = ?13,
+            party_name_snapshot = ?14, party_gstin_snapshot = ?15, party_pan_snapshot = ?16,
+            party_billing_address_snapshot = ?17, party_billing_state_code_snapshot = ?18,
+            party_shipping_address_snapshot = ?19, party_shipping_state_code_snapshot = ?20,
+            place_of_supply_state_code = ?21, document_kind = ?22, tax_regime = ?23,
+            is_reverse_charge = ?24, round_off_enabled = ?25,
+            total_gross_paise = ?26, total_discount_paise = ?27, total_taxable_paise = ?28,
+            total_cgst_paise = ?29, total_sgst_paise = ?30, total_igst_paise = ?31, total_cess_paise = ?32,
+            total_tax_paise = ?33, round_off_paise = ?34, grand_total_paise = ?35,
+            notes = ?36, updated_at = ?37
+         WHERE id = ?38",
+        params![
+            computed.doc_type,
+            computed.linked_invoice_id,
+            computed.note_reason,
+            computed.series_id,
+            input.doc_date.trim(),
+            due_date,
+            input.financial_year_id,
+            computed.business.id,
+            computed.party.id,
+            computed.buyer_type_str,
+            computed.business.gstin,
+            computed.business.state_code,
+            computed.business.registration_type,
+            computed.party.name,
+            computed.party.gstin,
+            computed.party.pan,
+            computed.party.billing_address,
+            computed.party.billing_state_code,
+            computed.party.shipping_address,
+            computed.party.shipping_state_code,
+            computed.pos_state_code,
+            computed.document_kind_str,
+            computed.tax_regime_str,
+            i64::from(input.is_reverse_charge),
+            i64::from(input.round_off_enabled),
+            computed.calc.total_gross_paise,
+            computed.calc.total_discount_paise,
+            computed.calc.total_taxable_paise,
+            computed.calc.total_cgst_paise,
+            computed.calc.total_sgst_paise,
+            computed.calc.total_igst_paise,
+            computed.calc.total_cess_paise,
+            computed.calc.total_tax_paise,
+            computed.calc.round_off_paise,
+            computed.calc.grand_total_paise,
+            notes,
+            now,
+            id,
+        ],
+    )
+    .map_err(|_| AppError::internal("update_sales_draft"))?;
+
+    insert_lines_tx(&tx, &id, &computed, &dev_id, &now)?;
+    record_audit(
+        &tx,
+        "sales_invoices",
+        &id,
+        "update",
+        Some(&dev_id),
+        Some(&serde_json::json!({ "grand_total": existing.grand_total }).to_string()),
+        Some(
+            &serde_json::json!({ "grand_total_paise": computed.calc.grand_total_paise })
+                .to_string(),
+        ),
+        &dev_id,
+    )
+    .map_err(|_| AppError::internal("audit_update_draft"))?;
+
+    tx.commit()
+        .map_err(|_| AppError::internal("update_draft_commit"))?;
+    query_invoice_by_id(&conn, &id)
+}
+
+pub fn issue_sales_invoice(db: &Database, id: String) -> Result<SalesInvoiceDto, AppError> {
+    let mut conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let dev_id = device_id(&conn)?;
+    let tx = conn
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(|_| AppError::internal("issue_invoice_tx"))?;
+
+    let existing = query_invoice_by_id(&tx, &id)?;
+    if existing.status != "draft" {
+        return Err(AppError {
+            code: "INVALID_STATE".into(),
+            message: "Only draft documents can be issued.".into(),
+            fields: None,
+        });
+    }
+    if existing.lines.is_empty() {
+        return Err(field_err("lines", "Cannot issue a document with no lines."));
+    }
+    if matches!(existing.doc_type.as_str(), "credit_note" | "debit_note")
+        && existing
+            .note_reason
+            .as_deref()
+            .is_none_or(|s| s.trim().is_empty())
+    {
+        return Err(field_err(
+            "note_reason",
+            "Reason is required before issuing a credit or debit note.",
+        ));
+    }
+
+    // Reconstruct input from draft and recompute authoritatively at issue time
+    let recompute_input = SalesInvoiceInput {
+        doc_type: existing.doc_type.clone(),
+        linked_invoice_id: existing.linked_invoice_id.clone(),
+        note_reason: existing.note_reason.clone(),
+        series_id: Some(existing.series_id.clone()),
+        doc_date: existing.doc_date.clone(),
+        due_date: existing.due_date.clone(),
+        financial_year_id: existing.financial_year_id.clone(),
+        party_id: existing.party_id.clone(),
+        buyer_type: Some(existing.buyer_type.clone()),
+        place_of_supply_state_code: Some(existing.place_of_supply_state_code.clone()),
+        is_reverse_charge: existing.is_reverse_charge,
+        round_off_enabled: existing.round_off_enabled,
+        notes: existing.notes.clone(),
+        idempotency_key: None,
+        client_expected_grand_total: None,
+        lines: existing
+            .lines
+            .iter()
+            .map(|l| SalesInvoiceLineInput {
+                item_id: l.item_id.clone(),
+                quantity: l.quantity.clone(),
+                unit_price: Some(l.unit_price.clone()),
+                discount: match l.discount_kind.as_str() {
+                    "percent_bps" => PreviewDiscount::PercentBps(l.discount_value),
+                    "amount_paise" => PreviewDiscount::Amount(l.discount_amount.clone()),
+                    _ => PreviewDiscount::None,
+                },
+                tax_inclusive: Some(l.tax_inclusive),
+                treatment: Some(l.treatment.clone()),
+            })
+            .collect(),
+    };
+    let computed = compute_authoritative_invoice(&tx, &recompute_input, true)?;
+
+    if computed.doc_type == "credit_note"
+        && let Some(ref linked_id) = computed.linked_invoice_id
+    {
+        let linked_total: i64 = tx
+            .query_row(
+                "SELECT grand_total_paise FROM sales_invoices WHERE id = ?1",
+                [linked_id],
+                |r| r.get(0),
+            )
+            .map_err(|_| AppError::internal("linked_total_check"))?;
+        let already_credited: i64 = tx
+            .query_row(
+                "SELECT COALESCE(SUM(grand_total_paise), 0) FROM sales_invoices
+                 WHERE linked_invoice_id = ?1 AND doc_type = 'credit_note' AND status = 'issued'",
+                [linked_id],
+                |r| r.get(0),
+            )
+            .map_err(|_| AppError::internal("credited_sum_check"))?;
+        if already_credited + computed.calc.grand_total_paise > linked_total {
+            return Err(AppError {
+                code: "CREDIT_LIMIT_EXCEEDED".into(),
+                message: "Cumulative credit notes cannot exceed the linked invoice grand total."
+                    .into(),
+                fields: None,
+            });
+        }
+    }
+
+    // Allocate gapless document number atomically within the Immediate transaction
+    let (prefix, next_number): (String, i64) = tx
+        .query_row(
+            "SELECT prefix, next_number FROM document_series WHERE id = ?1",
+            [&computed.series_id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .map_err(|_| AppError::internal("allocate_series_read"))?;
+    let doc_number = format!("{prefix}-{next_number:04}");
+    let now = chrono::Utc::now().to_rfc3339();
+
+    tx.execute(
+        "UPDATE document_series SET next_number = next_number + 1, updated_at = ?1 WHERE id = ?2",
+        params![now, computed.series_id],
+    )
+    .map_err(|_| AppError::internal("allocate_series_increment"))?;
+
+    tx.execute(
+        "DELETE FROM sales_invoice_lines WHERE invoice_id = ?1",
+        [&id],
+    )
+    .map_err(|_| AppError::internal("refresh_issue_lines"))?;
+    insert_lines_tx(&tx, &id, &computed, &dev_id, &now)?;
+
+    tx.execute(
+        "UPDATE sales_invoices SET
+            doc_number = ?1, status = 'issued', issued_at = ?2, updated_at = ?2,
+            supplier_gstin = ?3, supplier_state_code = ?4, supplier_registration_type = ?5,
+            party_name_snapshot = ?6, party_gstin_snapshot = ?7, party_pan_snapshot = ?8,
+            party_billing_address_snapshot = ?9, party_billing_state_code_snapshot = ?10,
+            party_shipping_address_snapshot = ?11, party_shipping_state_code_snapshot = ?12,
+            document_kind = ?13, tax_regime = ?14,
+            total_gross_paise = ?15, total_discount_paise = ?16, total_taxable_paise = ?17,
+            total_cgst_paise = ?18, total_sgst_paise = ?19, total_igst_paise = ?20, total_cess_paise = ?21,
+            total_tax_paise = ?22, round_off_paise = ?23, grand_total_paise = ?24
+         WHERE id = ?25",
+        params![
+            doc_number,
+            now,
+            computed.business.gstin,
+            computed.business.state_code,
+            computed.business.registration_type,
+            computed.party.name,
+            computed.party.gstin,
+            computed.party.pan,
+            computed.party.billing_address,
+            computed.party.billing_state_code,
+            computed.party.shipping_address,
+            computed.party.shipping_state_code,
+            computed.document_kind_str,
+            computed.tax_regime_str,
+            computed.calc.total_gross_paise,
+            computed.calc.total_discount_paise,
+            computed.calc.total_taxable_paise,
+            computed.calc.total_cgst_paise,
+            computed.calc.total_sgst_paise,
+            computed.calc.total_igst_paise,
+            computed.calc.total_cess_paise,
+            computed.calc.total_tax_paise,
+            computed.calc.round_off_paise,
+            computed.calc.grand_total_paise,
+            id,
+        ],
+    )
+    .map_err(|_| AppError::internal("issue_invoice_update"))?;
+
+    record_audit(
+        &tx,
+        "sales_invoices",
+        &id,
+        "update",
+        Some(&dev_id),
+        Some(&serde_json::json!({ "status": "draft" }).to_string()),
+        Some(
+            &serde_json::json!({
+                "status": "issued",
+                "doc_number": doc_number,
+                "grand_total_paise": computed.calc.grand_total_paise
+            })
+            .to_string(),
+        ),
+        &dev_id,
+    )
+    .map_err(|_| AppError::internal("audit_issue_invoice"))?;
+
+    tx.commit()
+        .map_err(|_| AppError::internal("issue_invoice_commit"))?;
+    query_invoice_by_id(&conn, &id)
+}
+
+pub fn cancel_sales_invoice(
+    db: &Database,
+    id: String,
+    reason: String,
+) -> Result<SalesInvoiceDto, AppError> {
+    let clean_reason = reason.trim().to_owned();
+    if clean_reason.is_empty() {
+        return Err(field_err("reason", "Cancellation reason is required."));
+    }
+
+    let mut conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let dev_id = device_id(&conn)?;
+    let tx = conn
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(|_| AppError::internal("cancel_invoice_tx"))?;
+
+    let existing = query_invoice_by_id(&tx, &id)?;
+    if existing.status != "issued" {
+        return Err(AppError {
+            code: "INVALID_STATE".into(),
+            message: "Only issued invoices can be cancelled.".into(),
+            fields: None,
+        });
+    }
+    load_and_check_fy(&tx, &existing.financial_year_id, &existing.doc_date)?;
+
+    let now = chrono::Utc::now().to_rfc3339();
+    tx.execute(
+        "UPDATE sales_invoices SET status = 'cancelled', cancelled_at = ?1, cancel_reason = ?2, updated_at = ?1
+         WHERE id = ?3",
+        params![now, clean_reason, id],
+    )
+    .map_err(|_| AppError::internal("cancel_invoice_exec"))?;
+
+    record_audit(
+        &tx,
+        "sales_invoices",
+        &id,
+        "update",
+        Some(&dev_id),
+        Some(&serde_json::json!({ "status": "issued" }).to_string()),
+        Some(
+            &serde_json::json!({ "status": "cancelled", "cancel_reason": clean_reason })
+                .to_string(),
+        ),
+        &dev_id,
+    )
+    .map_err(|_| AppError::internal("audit_cancel_invoice"))?;
+
+    tx.commit()
+        .map_err(|_| AppError::internal("cancel_invoice_commit"))?;
+    query_invoice_by_id(&conn, &id)
+}
+
+pub fn duplicate_sales_invoice_as_draft(
+    db: &Database,
+    source_id: String,
+    target_doc_date: String,
+    target_financial_year_id: String,
+) -> Result<SalesInvoiceDto, AppError> {
+    let source = get_sales_invoice(db, source_id)?;
+    let input = SalesInvoiceInput {
+        doc_type: source.doc_type,
+        linked_invoice_id: source.linked_invoice_id,
+        note_reason: source.note_reason,
+        series_id: None, // Use default series in target FY
+        doc_date: target_doc_date,
+        due_date: None,
+        financial_year_id: target_financial_year_id,
+        party_id: source.party_id,
+        buyer_type: Some(source.buyer_type),
+        place_of_supply_state_code: Some(source.place_of_supply_state_code),
+        is_reverse_charge: source.is_reverse_charge,
+        round_off_enabled: source.round_off_enabled,
+        notes: source.notes,
+        idempotency_key: None,
+        client_expected_grand_total: None,
+        lines: source
+            .lines
+            .into_iter()
+            .map(|l| SalesInvoiceLineInput {
+                item_id: l.item_id,
+                quantity: l.quantity,
+                unit_price: Some(l.unit_price),
+                discount: match l.discount_kind.as_str() {
+                    "percent_bps" => PreviewDiscount::PercentBps(l.discount_value),
+                    "amount_paise" => PreviewDiscount::Amount(l.discount_amount),
+                    _ => PreviewDiscount::None,
+                },
+                tax_inclusive: Some(l.tax_inclusive),
+                treatment: Some(l.treatment),
+            })
+            .collect(),
+    };
+    create_sales_draft(db, input)
+}
+
+pub fn get_sales_invoice(db: &Database, id: String) -> Result<SalesInvoiceDto, AppError> {
+    let conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    query_invoice_by_id(&conn, &id)
+}
+
+pub fn list_sales_invoices(
+    db: &Database,
+    input: ListSalesInvoicesInput,
+) -> Result<ListSalesInvoicesResult, AppError> {
+    let conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let mut where_clauses: Vec<&str> = Vec::new();
+    let mut sql_params: Vec<Value> = Vec::new();
+
+    if let Some(fy) = opt_trimmed(input.financial_year_id) {
+        where_clauses.push("financial_year_id = ?");
+        sql_params.push(Value::Text(fy));
+    }
+    match input.doc_type.as_deref().unwrap_or("all") {
+        "all" => {}
+        t @ ("sales_invoice" | "credit_note" | "debit_note") => {
+            where_clauses.push("doc_type = ?");
+            sql_params.push(Value::Text(t.to_owned()));
+        }
+        _ => return Err(field_err("doc_type", "Invalid doc_type filter.")),
+    }
+    match input.status.as_deref().unwrap_or("all") {
+        "all" => {}
+        s @ ("draft" | "issued" | "cancelled") => {
+            where_clauses.push("status = ?");
+            sql_params.push(Value::Text(s.to_owned()));
+        }
+        _ => return Err(field_err("status", "Invalid status filter.")),
+    }
+    if let Some(pid) = opt_trimmed(input.party_id) {
+        where_clauses.push("party_id = ?");
+        sql_params.push(Value::Text(pid));
+    }
+    if let Some(df) = opt_trimmed(input.date_from) {
+        where_clauses.push("doc_date >= ?");
+        sql_params.push(Value::Text(df));
+    }
+    if let Some(dt) = opt_trimmed(input.date_to) {
+        where_clauses.push("doc_date <= ?");
+        sql_params.push(Value::Text(dt));
+    }
+    if let Some(min_s) = opt_trimmed(input.min_amount) {
+        let min_p = parse_money(&min_s).map_err(|_| field_err("min_amount", "Invalid amount."))?;
+        where_clauses.push("grand_total_paise >= ?");
+        sql_params.push(Value::Integer(min_p));
+    }
+    if let Some(max_s) = opt_trimmed(input.max_amount) {
+        let max_p = parse_money(&max_s).map_err(|_| field_err("max_amount", "Invalid amount."))?;
+        where_clauses.push("grand_total_paise <= ?");
+        sql_params.push(Value::Integer(max_p));
+    }
+    if let Some(q) = opt_trimmed(input.search) {
+        let pat = format!("%{}%", escape_like(&q));
+        where_clauses.push(
+            "(COALESCE(doc_number, '') LIKE ? ESCAPE '\\' OR party_name_snapshot LIKE ? ESCAPE '\\')",
+        );
+        sql_params.push(Value::Text(pat.clone()));
+        sql_params.push(Value::Text(pat));
+    }
+
+    let where_sql = if where_clauses.is_empty() {
+        String::new()
+    } else {
+        format!("WHERE {}", where_clauses.join(" AND "))
+    };
+
+    let sort_col = match input.sort_by.as_deref().unwrap_or("doc_date") {
+        "doc_number" => "COALESCE(doc_number, '')",
+        "party_name" => "party_name_snapshot COLLATE NOCASE",
+        "grand_total" => "grand_total_paise",
+        "status" => "status",
+        _ => "doc_date",
+    };
+    let sort_dir = match input.sort_dir.as_deref().unwrap_or("desc") {
+        "asc" => "ASC",
+        _ => "DESC",
+    };
+
+    let count_sql = format!("SELECT COUNT(*) FROM sales_invoices {where_sql}");
+    let total: i64 = conn
+        .query_row(
+            &count_sql,
+            rusqlite::params_from_iter(sql_params.iter()),
+            |r| r.get(0),
+        )
+        .map_err(|_| AppError::internal("count_sales_invoices"))?;
+
+    let limit = i64::from(input.limit.unwrap_or(100).clamp(1, 500));
+    let offset = i64::from(input.offset.unwrap_or(0));
+
+    let list_sql = format!(
+        "SELECT id, doc_type, linked_invoice_id, doc_number, doc_date, due_date,
+                party_id, party_name_snapshot, party_gstin_snapshot,
+                total_taxable_paise, total_tax_paise, grand_total_paise, status
+         FROM sales_invoices {where_sql}
+         ORDER BY {sort_col} {sort_dir}, id DESC LIMIT ? OFFSET ?"
+    );
+    let mut query_params = sql_params;
+    query_params.push(Value::Integer(limit));
+    query_params.push(Value::Integer(offset));
+
+    let mut stmt = conn
+        .prepare(&list_sql)
+        .map_err(|_| AppError::internal("list_sales_invoices_prepare"))?;
+    let rows = stmt
+        .query_map(rusqlite::params_from_iter(query_params.iter()), |r| {
+            Ok(SalesInvoiceSummaryDto {
+                id: r.get(0)?,
+                doc_type: r.get(1)?,
+                linked_invoice_id: r.get(2)?,
+                doc_number: r.get(3)?,
+                doc_date: r.get(4)?,
+                due_date: r.get(5)?,
+                party_id: r.get(6)?,
+                party_name_snapshot: r.get(7)?,
+                party_gstin_snapshot: r.get(8)?,
+                total_taxable: money_string(r.get::<_, i64>(9)?),
+                total_tax: money_string(r.get::<_, i64>(10)?),
+                grand_total: money_string(r.get::<_, i64>(11)?),
+                status: r.get(12)?,
+            })
+        })
+        .map_err(|_| AppError::internal("list_sales_invoices_query"))?;
+
+    let mut items = Vec::new();
+    for r in rows {
+        items.push(r.map_err(|_| AppError::internal("list_sales_invoices_row"))?);
+    }
+    Ok(ListSalesInvoicesResult {
+        items,
+        total: u32::try_from(total).unwrap_or(0),
+    })
+}

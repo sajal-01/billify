@@ -1,6 +1,6 @@
 # Billify Data Model (Master Data Foundation)
 
-This document captures the SQLite relational schema introduced in migrations `0001.sql`, `0002.sql`, and `0003.sql`. All tables use `STRICT` typing, UUIDv7 `TEXT` primary keys for business records, UTC ISO-8601 `created_at`/`updated_at` timestamps, and `device_id` provenance (`docs/ARCHITECTURE.md`).
+This document captures the SQLite relational schema introduced in migrations `0001.sql` through `0004.sql`. All tables use `STRICT` typing, UUIDv7 `TEXT` primary keys for business records, UTC ISO-8601 `created_at`/`updated_at` timestamps, and `device_id` provenance (`docs/ARCHITECTURE.md`).
 
 ## Entity-Relationship Diagram
 
@@ -144,6 +144,44 @@ erDiagram
         TEXT at
     }
 
+    sales_invoices {
+        TEXT id PK
+        TEXT doc_type
+        TEXT linked_invoice_id FK
+        TEXT series_id FK
+        TEXT doc_number
+        TEXT doc_date
+        TEXT financial_year_id FK
+        TEXT business_id FK
+        TEXT party_id FK
+        TEXT party_name_snapshot
+        TEXT place_of_supply_state_code
+        INTEGER total_taxable_paise
+        INTEGER total_tax_paise
+        INTEGER round_off_paise
+        INTEGER grand_total_paise
+        TEXT status
+    }
+
+    sales_invoice_lines {
+        TEXT id PK
+        TEXT invoice_id FK
+        INTEGER line_no
+        TEXT item_id FK
+        TEXT item_name_snapshot
+        TEXT hsn_sac_snapshot
+        TEXT unit_code_snapshot
+        TEXT quantity_str
+        INTEGER unit_price_paise
+        INTEGER taxable_value_paise
+        INTEGER gst_rate_bps
+        INTEGER cgst_paise
+        INTEGER sgst_paise
+        INTEGER igst_paise
+        INTEGER cess_paise
+        INTEGER line_total_paise
+    }
+
     states ||--o{ business_profile : "state_code"
     states ||--o{ parties : "billing/shipping state"
     tax_rates ||--o{ hsn_sac_master : "default_rate_id"
@@ -151,6 +189,13 @@ erDiagram
     hsn_sac_master ||--o{ items : "hsn_sac_id"
     units ||--o{ items : "unit_code"
     financial_years ||--o{ document_series : "financial_year_id"
+    business_profile ||--o{ sales_invoices : "business_id"
+    financial_years ||--o{ sales_invoices : "financial_year_id"
+    document_series ||--o{ sales_invoices : "series_id"
+    parties ||--o{ sales_invoices : "party_id"
+    sales_invoices ||--o{ sales_invoices : "linked_invoice_id (CN/DN)"
+    sales_invoices ||--o{ sales_invoice_lines : "invoice_id"
+    items ||--o{ sales_invoice_lines : "item_id"
 ```
 
 ## Key Invariants & Policies
@@ -158,13 +203,23 @@ erDiagram
 1. **Snapshot Immutability for Historical Documents (`implementation.md` Section 4)**:
    - Master data records (`items`, `parties`, `hsn_sac_master`, `tax_rates`, `business_profile`) are mutable for **future** drafts and transactions only.
    - Changing `tax_rate_id`, `hsn_sac_id`, `sale_price_paise`, or `unit_code` on an item (or editing/deactivating a party) **never** alters previously posted documents.
-   - All posted sales/purchase documents snapshot item description, HSN/SAC code, unit code, price in paise, tax rate in basis points, and party GSTIN/address at posting time.
-2. **Money & Rates**:
+   - `sales_invoices` and `sales_invoice_lines` store complete supplier, party, and item snapshots (`party_name_snapshot`, `party_gstin_snapshot`, `item_name_snapshot`, `hsn_sac_snapshot`, `unit_code_snapshot`, `gst_rate_bps`, etc.) refreshed at issue time and frozen thereafter by SQLite triggers (`sales_invoices_immutable_when_issued`, `sales_invoices_immutable_when_cancelled`, `sales_invoice_lines_no_*_non_draft`).
+2. **Credit & Debit Notes (Single Table with `doc_type`)**:
+   - `sales_invoices` handles `sales_invoice`, `credit_note`, and `debit_note` via `doc_type` and `linked_invoice_id`, reusing identical snapshot, GST split, round-off, numbering series, and immutability trigger machinery.
+   - Notes must reference an `issued` `sales_invoice` for the same `party_id`, require `note_reason` on issue, and cumulative issued `credit_note` totals cannot exceed the linked invoice's `grand_total_paise`.
+3. **Financial Year Lock & Back-Dating Rules**:
+   - All mutations on `sales_invoices` refuse writes when `financial_years.is_locked = 1` (`FY_LOCKED`).
+   - `doc_date` (`YYYY-MM-DD`) must fall within `[financial_years.start_date, financial_years.end_date]`. Back-dating within an unlocked FY is permitted (and notes cannot precede their linked invoice's `doc_date`).
+4. **Gapless Numbering & Cancellation**:
+   - `issue_sales_invoice` allocates `{prefix}-{next_number:04}` and increments `document_series.next_number` inside `TransactionBehavior::Immediate`.
+   - `cancel_sales_invoice` requires a non-empty `cancel_reason`, preserves the allocated `doc_number`, and permanently locks the row. Hard deletion is blocked by `sales_invoices_no_delete`.
+5. **Money & Rates**:
    - All money columns (`*_paise`) are `INTEGER` paise; no `REAL` or floating-point columns exist anywhere.
    - All GST/cess rates (`rate_bps`, `cess_bps`) are `INTEGER` basis points (`100` bps = `1%`).
-3. **Soft Deletes & Append-Only Audit**:
+6. **Soft Deletes & Append-Only Audit**:
    - Business master records (`business_profile`, `parties`, `items`) use `is_active` (`0`/`1`) and `deleted_at` instead of `DELETE`.
    - `audit_log` enforces append-only immutability via SQLite `BEFORE UPDATE` and `BEFORE DELETE` triggers (`audit_log_no_update`, `audit_log_no_delete`).
-4. **Partial Uniqueness**:
+7. **Partial Uniqueness**:
    - `idx_parties_gstin`: `UNIQUE(gstin) WHERE gstin IS NOT NULL AND is_active = 1`.
    - `idx_items_sku`: `UNIQUE(sku) WHERE sku IS NOT NULL AND is_active = 1`.
+   - `idx_sales_invoices_doc_number`: `UNIQUE(financial_year_id, doc_type, doc_number) WHERE doc_number IS NOT NULL`.

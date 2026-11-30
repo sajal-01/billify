@@ -12,6 +12,7 @@ const MIGRATION_SQL: &[&str] = &[
     include_str!("0001.sql"),
     include_str!("0002.sql"),
     include_str!("0003.sql"),
+    include_str!("0004.sql"),
 ];
 
 fn migrations() -> Migrations<'static> {
@@ -21,6 +22,15 @@ fn migrations() -> Migrations<'static> {
 #[cfg(test)]
 pub fn migrations_for_test() -> Migrations<'static> {
     migrations()
+}
+
+pub fn migrations_prefix_for_test(count: usize) -> Migrations<'static> {
+    Migrations::new(
+        MIGRATION_SQL[..count]
+            .iter()
+            .map(|sql| M::up(sql))
+            .collect(),
+    )
 }
 
 pub fn open(path: &Path) -> DbResult<Database> {

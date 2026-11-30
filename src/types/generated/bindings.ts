@@ -40,6 +40,13 @@ export const commands = {
 	previewItemsCsvImport: (bytes: number[], options?: InvokeOptions) => typedError<ItemCsvPreviewResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("preview_items_csv_import", { bytes }, options)),
 	commitItemsCsvImport: (bytes: number[], options?: InvokeOptions) => typedError<ItemCsvCommitResult, AppError_Serialize>(__TAURI_INVOKE("commit_items_csv_import", { bytes }, options)),
 	exportItemsCsv: (input: ListItemsInput_Deserialize, options?: InvokeOptions) => typedError<string, AppError_Serialize>(__TAURI_INVOKE("export_items_csv", { input }, options)),
+	createSalesDraft: (input: SalesInvoiceInput_Deserialize, options?: InvokeOptions) => typedError<SalesInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_sales_draft", { input }, options)),
+	updateSalesDraft: (id: string, input: SalesInvoiceInput_Deserialize, options?: InvokeOptions) => typedError<SalesInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_sales_draft", { id, input }, options)),
+	issueSalesInvoice: (id: string, options?: InvokeOptions) => typedError<SalesInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("issue_sales_invoice", { id }, options)),
+	cancelSalesInvoice: (id: string, reason: string, options?: InvokeOptions) => typedError<SalesInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("cancel_sales_invoice", { id, reason }, options)),
+	duplicateSalesInvoiceAsDraft: (sourceId: string, targetDocDate: string, targetFinancialYearId: string, options?: InvokeOptions) => typedError<SalesInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("duplicate_sales_invoice_as_draft", { sourceId, targetDocDate, targetFinancialYearId }, options)),
+	getSalesInvoice: (id: string, options?: InvokeOptions) => typedError<SalesInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_sales_invoice", { id }, options)),
+	listSalesInvoices: (input: ListSalesInvoicesInput_Deserialize, options?: InvokeOptions) => typedError<ListSalesInvoicesResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("list_sales_invoices", { input }, options)),
 };
 
 /* Types */
@@ -500,6 +507,56 @@ export type ListPartiesResult_Serialize = {
 	total: number,
 };
 
+export type ListSalesInvoicesInput = ListSalesInvoicesInput_Serialize | ListSalesInvoicesInput_Deserialize;
+
+export type ListSalesInvoicesInput_Deserialize = {
+	financial_year_id?: string | null,
+	/**  `"all"` | `"sales_invoice"` | `"credit_note"` | `"debit_note"` */
+	doc_type?: string | null,
+	/**  `"all"` | `"draft"` | `"issued"` | `"cancelled"` */
+	status?: string | null,
+	party_id?: string | null,
+	date_from?: string | null,
+	date_to?: string | null,
+	min_amount?: string | null,
+	max_amount?: string | null,
+	search?: string | null,
+	sort_by?: string | null,
+	sort_dir?: string | null,
+	limit?: number | null,
+	offset?: number | null,
+};
+
+export type ListSalesInvoicesInput_Serialize = {
+	financial_year_id: string | null,
+	/**  `"all"` | `"sales_invoice"` | `"credit_note"` | `"debit_note"` */
+	doc_type: string | null,
+	/**  `"all"` | `"draft"` | `"issued"` | `"cancelled"` */
+	status: string | null,
+	party_id: string | null,
+	date_from: string | null,
+	date_to: string | null,
+	min_amount: string | null,
+	max_amount: string | null,
+	search: string | null,
+	sort_by: string | null,
+	sort_dir: string | null,
+	limit: number | null,
+	offset: number | null,
+};
+
+export type ListSalesInvoicesResult = ListSalesInvoicesResult_Serialize | ListSalesInvoicesResult_Deserialize;
+
+export type ListSalesInvoicesResult_Deserialize = {
+	items: SalesInvoiceSummaryDto_Deserialize[],
+	total: number,
+};
+
+export type ListSalesInvoicesResult_Serialize = {
+	items: SalesInvoiceSummaryDto_Serialize[],
+	total: number,
+};
+
 export type PartyCsvCommitResult = {
 	imported_count: number,
 };
@@ -722,6 +779,272 @@ export type PreviewLineResult = {
 export type PreviewRegistrationType = "regular" | "composition" | "unregistered";
 
 export type PreviewTaxTreatment = "taxable" | "exempt" | "nil_rated" | "zero_rated" | "non_gst";
+
+export type SalesInvoiceDto = SalesInvoiceDto_Serialize | SalesInvoiceDto_Deserialize;
+
+export type SalesInvoiceDto_Deserialize = {
+	id: string,
+	doc_type: string,
+	linked_invoice_id?: string | null,
+	note_reason?: string | null,
+	series_id: string,
+	doc_number?: string | null,
+	doc_date: string,
+	due_date?: string | null,
+	financial_year_id: string,
+	business_id: string,
+	party_id: string,
+	buyer_type: string,
+	supplier_gstin?: string | null,
+	supplier_state_code: string,
+	supplier_registration_type: string,
+	party_name_snapshot: string,
+	party_gstin_snapshot?: string | null,
+	party_pan_snapshot?: string | null,
+	party_billing_address_snapshot?: string | null,
+	party_billing_state_code_snapshot?: string | null,
+	party_shipping_address_snapshot?: string | null,
+	party_shipping_state_code_snapshot?: string | null,
+	place_of_supply_state_code: string,
+	document_kind: string,
+	tax_regime: string,
+	is_reverse_charge: boolean,
+	round_off_enabled: boolean,
+	total_gross: string,
+	total_discount: string,
+	total_taxable: string,
+	total_cgst: string,
+	total_sgst: string,
+	total_igst: string,
+	total_cess: string,
+	total_tax: string,
+	round_off: string,
+	grand_total: string,
+	notes?: string | null,
+	status: string,
+	issued_at?: string | null,
+	cancelled_at?: string | null,
+	cancel_reason?: string | null,
+	created_at: string,
+	updated_at: string,
+	lines: SalesInvoiceLineDto_Deserialize[],
+};
+
+export type SalesInvoiceDto_Serialize = {
+	id: string,
+	doc_type: string,
+	linked_invoice_id: string | null,
+	note_reason: string | null,
+	series_id: string,
+	doc_number: string | null,
+	doc_date: string,
+	due_date: string | null,
+	financial_year_id: string,
+	business_id: string,
+	party_id: string,
+	buyer_type: string,
+	supplier_gstin: string | null,
+	supplier_state_code: string,
+	supplier_registration_type: string,
+	party_name_snapshot: string,
+	party_gstin_snapshot: string | null,
+	party_pan_snapshot: string | null,
+	party_billing_address_snapshot: string | null,
+	party_billing_state_code_snapshot: string | null,
+	party_shipping_address_snapshot: string | null,
+	party_shipping_state_code_snapshot: string | null,
+	place_of_supply_state_code: string,
+	document_kind: string,
+	tax_regime: string,
+	is_reverse_charge: boolean,
+	round_off_enabled: boolean,
+	total_gross: string,
+	total_discount: string,
+	total_taxable: string,
+	total_cgst: string,
+	total_sgst: string,
+	total_igst: string,
+	total_cess: string,
+	total_tax: string,
+	round_off: string,
+	grand_total: string,
+	notes: string | null,
+	status: string,
+	issued_at: string | null,
+	cancelled_at: string | null,
+	cancel_reason: string | null,
+	created_at: string,
+	updated_at: string,
+	lines: SalesInvoiceLineDto_Serialize[],
+};
+
+export type SalesInvoiceInput = SalesInvoiceInput_Serialize | SalesInvoiceInput_Deserialize;
+
+export type SalesInvoiceInput_Deserialize = {
+	/**  `"sales_invoice"` | `"credit_note"` | `"debit_note"` */
+	doc_type: string,
+	linked_invoice_id?: string | null,
+	note_reason?: string | null,
+	series_id?: string | null,
+	/**  Calendar date `YYYY-MM-DD` within the target financial year. */
+	doc_date: string,
+	due_date?: string | null,
+	financial_year_id: string,
+	party_id: string,
+	/**  `"registered"` | `"unregistered"` | `"export_with_payment"` | `"export_without_payment"` | `"sez_with_payment"` | `"sez_without_payment"` */
+	buyer_type?: string | null,
+	place_of_supply_state_code?: string | null,
+	is_reverse_charge: boolean,
+	round_off_enabled: boolean,
+	notes?: string | null,
+	idempotency_key?: string | null,
+	/**  Optional client preview grand total; ignored for calculation, triggers safe warn log on drift. */
+	client_expected_grand_total?: string | null,
+	lines: SalesInvoiceLineInput_Deserialize[],
+};
+
+export type SalesInvoiceInput_Serialize = {
+	/**  `"sales_invoice"` | `"credit_note"` | `"debit_note"` */
+	doc_type: string,
+	linked_invoice_id: string | null,
+	note_reason: string | null,
+	series_id: string | null,
+	/**  Calendar date `YYYY-MM-DD` within the target financial year. */
+	doc_date: string,
+	due_date: string | null,
+	financial_year_id: string,
+	party_id: string,
+	/**  `"registered"` | `"unregistered"` | `"export_with_payment"` | `"export_without_payment"` | `"sez_with_payment"` | `"sez_without_payment"` */
+	buyer_type: string | null,
+	place_of_supply_state_code: string | null,
+	is_reverse_charge: boolean,
+	round_off_enabled: boolean,
+	notes: string | null,
+	idempotency_key: string | null,
+	/**  Optional client preview grand total; ignored for calculation, triggers safe warn log on drift. */
+	client_expected_grand_total: string | null,
+	lines: SalesInvoiceLineInput_Serialize[],
+};
+
+export type SalesInvoiceLineDto = SalesInvoiceLineDto_Serialize | SalesInvoiceLineDto_Deserialize;
+
+export type SalesInvoiceLineDto_Deserialize = {
+	id: string,
+	line_no: number,
+	item_id: string,
+	item_name_snapshot: string,
+	item_sku_snapshot?: string | null,
+	hsn_sac_snapshot: string,
+	unit_code_snapshot: string,
+	is_service_snapshot: boolean,
+	quantity: string,
+	unit_price: string,
+	discount_kind: string,
+	discount_value: number,
+	discount_amount: string,
+	gross: string,
+	taxable_value: string,
+	gst_rate_bps: number,
+	cess_bps: number,
+	tax_inclusive: boolean,
+	treatment: string,
+	cgst: string,
+	sgst: string,
+	igst: string,
+	cess: string,
+	total_tax: string,
+	line_total: string,
+};
+
+export type SalesInvoiceLineDto_Serialize = {
+	id: string,
+	line_no: number,
+	item_id: string,
+	item_name_snapshot: string,
+	item_sku_snapshot: string | null,
+	hsn_sac_snapshot: string,
+	unit_code_snapshot: string,
+	is_service_snapshot: boolean,
+	quantity: string,
+	unit_price: string,
+	discount_kind: string,
+	discount_value: number,
+	discount_amount: string,
+	gross: string,
+	taxable_value: string,
+	gst_rate_bps: number,
+	cess_bps: number,
+	tax_inclusive: boolean,
+	treatment: string,
+	cgst: string,
+	sgst: string,
+	igst: string,
+	cess: string,
+	total_tax: string,
+	line_total: string,
+};
+
+export type SalesInvoiceLineInput = SalesInvoiceLineInput_Serialize | SalesInvoiceLineInput_Deserialize;
+
+export type SalesInvoiceLineInput_Deserialize = {
+	item_id: string,
+	/**  Decimal string up to 3 decimal places (`> 0`). */
+	quantity: string,
+	/**  Optional decimal rupee price override; uses catalog `sale_price` when `None`. */
+	unit_price?: string | null,
+	discount: PreviewDiscount,
+	/**  Optional override; uses catalog `tax_inclusive` when `None`. */
+	tax_inclusive?: boolean | null,
+	/**  `"taxable"` | `"exempt"` | `"nil_rated"` | `"zero_rated"` | `"non_gst"` */
+	treatment?: string | null,
+};
+
+export type SalesInvoiceLineInput_Serialize = {
+	item_id: string,
+	/**  Decimal string up to 3 decimal places (`> 0`). */
+	quantity: string,
+	/**  Optional decimal rupee price override; uses catalog `sale_price` when `None`. */
+	unit_price: string | null,
+	discount: PreviewDiscount,
+	/**  Optional override; uses catalog `tax_inclusive` when `None`. */
+	tax_inclusive: boolean | null,
+	/**  `"taxable"` | `"exempt"` | `"nil_rated"` | `"zero_rated"` | `"non_gst"` */
+	treatment: string | null,
+};
+
+export type SalesInvoiceSummaryDto = SalesInvoiceSummaryDto_Serialize | SalesInvoiceSummaryDto_Deserialize;
+
+export type SalesInvoiceSummaryDto_Deserialize = {
+	id: string,
+	doc_type: string,
+	linked_invoice_id?: string | null,
+	doc_number?: string | null,
+	doc_date: string,
+	due_date?: string | null,
+	party_id: string,
+	party_name_snapshot: string,
+	party_gstin_snapshot?: string | null,
+	total_taxable: string,
+	total_tax: string,
+	grand_total: string,
+	status: string,
+};
+
+export type SalesInvoiceSummaryDto_Serialize = {
+	id: string,
+	doc_type: string,
+	linked_invoice_id: string | null,
+	doc_number: string | null,
+	doc_date: string,
+	due_date: string | null,
+	party_id: string,
+	party_name_snapshot: string,
+	party_gstin_snapshot: string | null,
+	total_taxable: string,
+	total_tax: string,
+	grand_total: string,
+	status: string,
+};
 
 export type SetupStatus = SetupStatus_Serialize | SetupStatus_Deserialize;
 

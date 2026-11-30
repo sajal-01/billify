@@ -15,6 +15,9 @@ use crate::{
             ListPartiesInput, ListPartiesResult, PartyCsvCommitResult, PartyCsvPreviewResult,
             PartyDto, PartyDuplicateCheck, PartyInput, PartyMutationResult,
         },
+        sales::{
+            ListSalesInvoicesInput, ListSalesInvoicesResult, SalesInvoiceDto, SalesInvoiceInput,
+        },
         setup::{
             BusinessSettingsDto, CompleteSetupInput, SetupStatus, StateOption,
             UpdateBusinessProfileInput, UpdateSeriesPrefixInput,
@@ -467,6 +470,105 @@ pub async fn export_items_csv(
 ) -> Result<String, AppError> {
     let db = Arc::clone(&db);
     tauri::async_runtime::spawn_blocking(move || services::catalog::export_items_csv(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_sales_draft(
+    db: tauri::State<'_, Arc<Database>>,
+    input: SalesInvoiceInput,
+) -> Result<SalesInvoiceDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::sales::create_sales_draft(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn update_sales_draft(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+    input: SalesInvoiceInput,
+) -> Result<SalesInvoiceDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::sales::update_sales_draft(&db, id, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn issue_sales_invoice(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+) -> Result<SalesInvoiceDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::sales::issue_sales_invoice(&db, id))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn cancel_sales_invoice(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+    reason: String,
+) -> Result<SalesInvoiceDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::sales::cancel_sales_invoice(&db, id, reason)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn duplicate_sales_invoice_as_draft(
+    db: tauri::State<'_, Arc<Database>>,
+    source_id: String,
+    target_doc_date: String,
+    target_financial_year_id: String,
+) -> Result<SalesInvoiceDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::sales::duplicate_sales_invoice_as_draft(
+            &db,
+            source_id,
+            target_doc_date,
+            target_financial_year_id,
+        )
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_sales_invoice(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+) -> Result<SalesInvoiceDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::sales::get_sales_invoice(&db, id))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_sales_invoices(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ListSalesInvoicesInput,
+) -> Result<ListSalesInvoicesResult, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::sales::list_sales_invoices(&db, input))
         .await
         .map_err(|_| AppError::internal("database_worker"))?
 }
