@@ -1,19 +1,122 @@
-# Tauri + React + Typescript
+# Billify
 
----
+Offline-first GST billing and inventory management desktop app for Indian SMEs and manufacturers. Built with Tauri 2, React 19, TypeScript, and Rust.
 
-npm run tauri android init
+## Tech Stack
 
-For Desktop development, run:
+| Layer | Technology |
+|-------|------------|
+| Frontend | React 19, TypeScript 6, Vite 8 |
+| Native Runtime | Tauri 2, Rust (Edition 2024) |
+| Database | SQLite (rusqlite, bundled) |
+| Styling | Tailwind CSS 4, shadcn/ui |
+| State | TanStack Query (server), Zustand (UI) |
+| Forms | React Hook Form + Zod |
+| Navigation | React Router (hash) |
+| IPC Codegen | tauri-specta / specta |
+| Money | billing-core (integer paise, decimal strings over IPC) |
+
+## Features
+
+### Platform Foundations
+- ✅ App shell with responsive sidebar / bottom nav layout
+- ✅ Command palette (Ctrl+K) with navigation, theme, language
+- ✅ Light / Dark / System theme with persistence
+- ✅ English / Hindi language support (navigation)
+- ✅ SQLite database with versioned migrations and pre-migration backups
+- ✅ Device identity (UUIDv7, persisted singleton)
+- ✅ Typed IPC with auto-generated TypeScript bindings (specta)
+- ✅ Dashboard with live DB health check and device info
+- ✅ GSAP animation system with reduced-motion support
+- ✅ CSP hardened (restrictive production + dev policies)
+- ✅ Single-instance enforcement (desktop)
+- ✅ Branding: Billify identity, green accent color system (WCAG AA verified)
+- ✅ CI workflow (GitHub Actions: typecheck, lint, test, build, cargo checks)
+
+### Core Data (Master Data Foundation)
+- ✅ Business profile schema (legal/trade name, GSTIN, PAN, addresses, bank details)
+- ✅ Financial years with locking support
+- ✅ GST-aligned tax rates (post-rationalization: 0%, 0.25%, 3%, 5%, 18%, 40%)
+- ✅ UQC-aligned units of measurement
+- ✅ HSN/SAC master (user-extendable, with default tax rates)
+- ✅ Indian states and union territories (GST codes 01–38 + 97, 99)
+- ✅ Parties (customers/vendors/both) with credit terms and opening balances
+- ✅ Items/services with HSN, tax, pricing, stock tracking
+- ✅ Document series (per-device, per-FY numbering)
+- ✅ Append-only audit log with trigger-enforced immutability
+- ✅ Soft-delete via is_active / deleted_at across all business entities
+
+### Financial Engine
+- ✅ Pure integer-paise money with strict decimal-string parsing (billing-core)
+- ✅ Half-up rounding, overflow protection, negative-zero normalization
+- ✅ Indian amount-in-words (lakh/crore grouping)
+- ✅ INR formatting with Indian digit grouping (no float coercion)
+- ⏹️ GST calculation engine (CGST/SGST/IGST determination)
+- ⏹️ Chart of accounts and double-entry journal
+
+### Business Setup
+- ⏹️ Setup wizard UI (registration, GSTIN, addresses, FY, bank/UPI, logo)
+- ⏹️ Party CRUD screens with address management
+- ⏹️ Item/service CRUD with HSN lookup and tax assignment
+- ⏹️ CSV import with preview and validation
+
+### Sales & Invoicing
+- ⏹️ Sales invoice creation with line editor
+- ⏹️ Draft autosave and posting workflow
+- ⏹️ GST-compliant invoice PDF generation
+- ⏹️ UPI QR code on invoices
+
+### Connected Documents
+- ⏹️ Quotation → Sales Order → Delivery Challan → Invoice flow
+- ⏹️ Credit/debit notes
+- ⏹️ Partial fulfilment and document linking
+
+### Purchases & Expenses
+- ⏹️ Purchase orders and vendor bills
+- ⏹️ Expense recording with categories
+
+### Inventory
+- ⏹️ Stock movement ledger
+- ⏹️ Batch tracking
+- ⏹️ Stock reports (on-hand, low-stock, valuation)
+
+### Payments & Ledgers
+- ⏹️ Receipts and payments with allocation
+- ⏹️ Party ledgers and ageing reports
+
+### Reports
+- ⏹️ Sales/purchase registers
+- ⏹️ Trial balance and P&L
+- ⏹️ GSTR-1 / GSTR-3B working summaries
+- ⏹️ HSN/SAC summary
+
+### Integrations
+- ⏹️ E-way bill generation
+- ⏹️ E-invoicing (IRP submission)
+- ⏹️ WhatsApp / email sharing
+
+## Development
+
+```bash
+# Frontend
+npm ci
+npm run dev
+
+# Tauri desktop
 npm run tauri dev
 
-For Android development, run:
-npm run tauri android dev
+# Checks
+npm run typecheck
+npm run lint
+npm run test
+npm run build
 
----
+# Rust (from src-tauri/)
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+```
 
-This template should help get you started developing with Tauri, React and Typescript in Vite.
+## License
 
-## Recommended IDE Setup
-
-- [VS Code](https://code.visualstudio.com/) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
+Proprietary — all rights reserved.

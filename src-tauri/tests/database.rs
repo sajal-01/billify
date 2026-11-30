@@ -1,4 +1,7 @@
-use my_app_lib::db;
+// Copyright (c) 2026-27 tectune.in. All rights reserved.
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
+
+use billify_lib::db;
 use rusqlite::Connection;
 
 #[test]
@@ -72,7 +75,7 @@ fn migrations_are_idempotent_and_pragmas_are_per_connection() {
             ("foreign_keys", 1),
             ("busy_timeout", 5000),
             ("synchronous", 2),
-            ("user_version", 1),
+            ("user_version", 3),
         ] {
             let actual: u32 = conn
                 .query_row(&format!("PRAGMA {pragma}"), [], |r| r.get(0))

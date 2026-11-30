@@ -1,3 +1,6 @@
+// Copyright (c) 2026-27 tectune.in. All rights reserved.
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
+
 //! Pure Rust GST calculation engine.
 //!
 //! No database or Tauri dependencies. All monetary values are integer paise (`i64`),

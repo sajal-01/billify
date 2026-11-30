@@ -1,0 +1,18 @@
+ADDITIONAL TERMS under AGPL-3.0 section 7
+
+a) Attribution (section 7(b)). Any version of this software, modified or
+   not, and any product derived from it, must:
+   - retain all copyright notices and this NOTICE file in the source;
+   - state in its README and in an "About" screen (or equivalent) the
+     sentence: "Based on Billify by Tectune,
+     https://github.com/sajal-01/billify", with a working link;
+   - publish its complete corresponding source in a public repository
+     and link to it from the About screen.
+
+b) Origin (section 7(c)). Modified versions must be marked as modified
+   and must not be presented as the original software or as endorsed by
+   the Licensor.
+
+c) Trademarks (section 7(e)). This licence grants no right to use the
+   names "Billify", "Billify Billing", "Tectune", or the Licensor's logos. Modified
+   versions must use a different name and branding.

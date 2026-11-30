@@ -1,3 +1,6 @@
+// Copyright (c) 2026-27 tectune.in. All rights reserved.
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
+
 import { useEffect } from "react";
 import { Command } from "cmdk";
 import { NavLink, Outlet, useNavigate } from "react-router";
@@ -48,7 +51,7 @@ export function AppShell() {
         Skip to content
       </a>
       <aside className="sidebar">
-        <strong className="brand">Billing workspace</strong>
+        <strong className="brand">Billify</strong>
         <nav aria-label="Main navigation">
           {sections.map((section) => (
             <NavLink

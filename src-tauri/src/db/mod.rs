@@ -1,3 +1,6 @@
+// Copyright (c) 2026-27 tectune.in. All rights reserved.
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
+
 use rusqlite::Connection;
 use rusqlite_migration::{M, Migrations};
 use std::{path::Path, sync::Mutex, time::Duration};
@@ -5,10 +8,19 @@ use std::{path::Path, sync::Mutex, time::Duration};
 pub struct Database(pub Mutex<Connection>);
 pub type DbResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
-const MIGRATION_SQL: &[&str] = &[include_str!("0001.sql")];
+const MIGRATION_SQL: &[&str] = &[
+    include_str!("0001.sql"),
+    include_str!("0002.sql"),
+    include_str!("0003.sql"),
+];
 
 fn migrations() -> Migrations<'static> {
     Migrations::new(MIGRATION_SQL.iter().map(|sql| M::up(sql)).collect())
+}
+
+#[cfg(test)]
+pub fn migrations_for_test() -> Migrations<'static> {
+    migrations()
 }
 
 pub fn open(path: &Path) -> DbResult<Database> {
