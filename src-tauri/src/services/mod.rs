@@ -3,6 +3,7 @@
 
 pub mod audit;
 pub mod gst_preview;
+pub mod parties;
 pub mod setup;
 
 use serde::Serialize;

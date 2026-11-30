@@ -6,6 +6,10 @@ use crate::{
     services::{
         self, AppError, AppInfo, DbHealth,
         gst_preview::{InvoicePreviewInput, InvoicePreviewResult},
+        parties::{
+            ListPartiesInput, ListPartiesResult, PartyCsvCommitResult, PartyCsvPreviewResult,
+            PartyDto, PartyDuplicateCheck, PartyInput, PartyMutationResult,
+        },
         setup::{
             BusinessSettingsDto, CompleteSetupInput, SetupStatus, StateOption,
             UpdateBusinessProfileInput, UpdateSeriesPrefixInput,
@@ -141,4 +145,133 @@ pub async fn update_document_series_prefixes(
     })
     .await
     .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn check_party_duplicates(
+    db: tauri::State<'_, Arc<Database>>,
+    name: Option<String>,
+    gstin: Option<String>,
+    exclude_id: Option<String>,
+) -> Result<PartyDuplicateCheck, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::parties::check_party_duplicates(&db, name, gstin, exclude_id)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_party(
+    db: tauri::State<'_, Arc<Database>>,
+    input: PartyInput,
+) -> Result<PartyMutationResult, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::parties::create_party(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn update_party(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+    input: PartyInput,
+) -> Result<PartyMutationResult, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::parties::update_party(&db, id, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn deactivate_party(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+) -> Result<PartyDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::parties::deactivate_party(&db, id))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn restore_party(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+) -> Result<PartyDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::parties::restore_party(&db, id))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_party(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+) -> Result<PartyDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::parties::get_party(&db, id))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_parties(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ListPartiesInput,
+) -> Result<ListPartiesResult, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::parties::list_parties(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn preview_parties_csv_import(
+    db: tauri::State<'_, Arc<Database>>,
+    bytes: Vec<u8>,
+) -> Result<PartyCsvPreviewResult, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::parties::preview_parties_csv_import(&db, bytes)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn commit_parties_csv_import(
+    db: tauri::State<'_, Arc<Database>>,
+    bytes: Vec<u8>,
+) -> Result<PartyCsvCommitResult, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::parties::commit_parties_csv_import(&db, bytes)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn export_parties_csv(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ListPartiesInput,
+) -> Result<String, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::parties::export_parties_csv(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
 }

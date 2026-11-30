@@ -12,6 +12,7 @@ import { SetupWizardPage } from "@/features/setup/pages/SetupWizardPage";
 import { useUIStore } from "@/stores/ui-store";
 import { SalesPage } from "@/features/sales/pages/SalesPage";
 import { PartiesPage } from "@/features/parties/pages/PartiesPage";
+import { PartyDetailPage } from "@/features/parties/pages/PartyDetailPage";
 import { CatalogPage } from "@/features/catalog/pages/CatalogPage";
 import { SettingsPage } from "@/features/settings/pages/SettingsPage";
 
@@ -159,6 +160,7 @@ export const routes: RouteObject[] = [
           { index: true, element: <Dashboard /> },
           { path: "sales", element: <SalesPage /> },
           { path: "parties", element: <PartiesPage /> },
+          { path: "parties/:partyId", element: <PartyDetailPage /> },
           { path: "items", element: <CatalogPage /> },
           { path: "settings", element: <SettingsPage /> },
           ...["purchases", "inventory", "payments", "reports"].map(

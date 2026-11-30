@@ -1,6 +1,4 @@
-# Billify
-
-Offline-first GST billing and inventory management desktop app for Indian SMEs and manufacturers. Built with Tauri 2, React 19, TypeScript, and Rust.
+Offline-first GST billing, invoicing and inventory management desktop app for Indian SMEs and manufacturers.
 
 ## Tech Stack
 
@@ -51,14 +49,14 @@ Offline-first GST billing and inventory management desktop app for Indian SMEs a
 - ✅ Half-up rounding, overflow protection, negative-zero normalization
 - ✅ Indian amount-in-words (lakh/crore grouping)
 - ✅ INR formatting with Indian digit grouping (no float coercion)
-- ⏹️ GST calculation engine (CGST/SGST/IGST determination)
+- ✅ GST calculation engine (GSTIN/PAN checksum, CGST/SGST/UTGST/IGST, inclusive/exclusive, cess, HSN summary, rupee round-off, `calc_invoice_preview`)
 - ⏹️ Chart of accounts and double-entry journal
 
 ### Business Setup
-- ⏹️ Setup wizard UI (registration, GSTIN, addresses, FY, bank/UPI, logo)
-- ⏹️ Party CRUD screens with address management
+- ✅ Setup wizard UI (registration, GSTIN, addresses, FY, bank/UPI, numbering, router guard)
+- ✅ Business profile & logo upload settings
+- ✅ Party CRUD screens with address management, duplicate checks, quick-add dialog, and CSV import/export
 - ⏹️ Item/service CRUD with HSN lookup and tax assignment
-- ⏹️ CSV import with preview and validation
 
 ### Sales & Invoicing
 - ⏹️ Sales invoice creation with line editor

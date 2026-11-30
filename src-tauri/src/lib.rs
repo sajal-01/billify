@@ -1,10 +1,10 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-mod commands;
+pub mod commands;
 pub mod db;
 mod integrations;
-mod services;
+pub mod services;
 
 pub use billing_core;
 
@@ -23,7 +23,17 @@ fn bindings() -> tauri_specta::Builder<tauri::Wry> {
             commands::get_business_settings,
             commands::update_business_profile,
             commands::upload_business_logo,
-            commands::update_document_series_prefixes
+            commands::update_document_series_prefixes,
+            commands::check_party_duplicates,
+            commands::create_party,
+            commands::update_party,
+            commands::deactivate_party,
+            commands::restore_party,
+            commands::get_party,
+            commands::list_parties,
+            commands::preview_parties_csv_import,
+            commands::commit_parties_csv_import,
+            commands::export_parties_csv
         ])
         .error_handling(tauri_specta::ErrorHandlingMode::Result)
 }

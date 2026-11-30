@@ -15,6 +15,16 @@ export const commands = {
 	updateBusinessProfile: (input: UpdateBusinessProfileInput_Deserialize, options?: InvokeOptions) => typedError<BusinessSettingsDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_business_profile", { input }, options)),
 	uploadBusinessLogo: (bytes: number[], options?: InvokeOptions) => typedError<string, AppError_Serialize>(__TAURI_INVOKE("upload_business_logo", { bytes }, options)),
 	updateDocumentSeriesPrefixes: (updates: UpdateSeriesPrefixInput[], options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("update_document_series_prefixes", { updates }, options)),
+	checkPartyDuplicates: (name: string | null, gstin: string | null, excludeId: string | null, options?: InvokeOptions) => typedError<PartyDuplicateCheck, AppError_Serialize>(__TAURI_INVOKE("check_party_duplicates", { name, gstin, excludeId }, options)),
+	createParty: (input: PartyInput_Deserialize, options?: InvokeOptions) => typedError<PartyMutationResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_party", { input }, options)),
+	updateParty: (id: string, input: PartyInput_Deserialize, options?: InvokeOptions) => typedError<PartyMutationResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_party", { id, input }, options)),
+	deactivateParty: (id: string, options?: InvokeOptions) => typedError<PartyDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("deactivate_party", { id }, options)),
+	restoreParty: (id: string, options?: InvokeOptions) => typedError<PartyDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("restore_party", { id }, options)),
+	getParty: (id: string, options?: InvokeOptions) => typedError<PartyDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_party", { id }, options)),
+	listParties: (input: ListPartiesInput_Deserialize, options?: InvokeOptions) => typedError<ListPartiesResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("list_parties", { input }, options)),
+	previewPartiesCsvImport: (bytes: number[], options?: InvokeOptions) => typedError<PartyCsvPreviewResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("preview_parties_csv_import", { bytes }, options)),
+	commitPartiesCsvImport: (bytes: number[], options?: InvokeOptions) => typedError<PartyCsvCommitResult, AppError_Serialize>(__TAURI_INVOKE("commit_parties_csv_import", { bytes }, options)),
+	exportPartiesCsv: (input: ListPartiesInput_Deserialize, options?: InvokeOptions) => typedError<string, AppError_Serialize>(__TAURI_INVOKE("export_parties_csv", { input }, options)),
 };
 
 /* Types */
@@ -220,6 +230,214 @@ export type InvoicePreviewResult = {
 	grand_total: string,
 	reverse_charge_tax: string,
 	amount_in_words: string,
+};
+
+export type ListPartiesInput = ListPartiesInput_Serialize | ListPartiesInput_Deserialize;
+
+export type ListPartiesInput_Deserialize = {
+	search?: string | null,
+	/**  `"all"` | `"customer"` | `"vendor"` | `"both"` */
+	party_type?: string | null,
+	/**  `"active"` | `"inactive"` | `"all"` */
+	active_filter?: string | null,
+	/**  `"name"` | `"party_type"` | `"gstin"` | `"opening_balance_paise"` | `"created_at"` */
+	sort_by?: string | null,
+	/**  `"asc"` | `"desc"` */
+	sort_dir?: string | null,
+	limit?: number | null,
+	offset?: number | null,
+};
+
+export type ListPartiesInput_Serialize = {
+	search: string | null,
+	/**  `"all"` | `"customer"` | `"vendor"` | `"both"` */
+	party_type: string | null,
+	/**  `"active"` | `"inactive"` | `"all"` */
+	active_filter: string | null,
+	/**  `"name"` | `"party_type"` | `"gstin"` | `"opening_balance_paise"` | `"created_at"` */
+	sort_by: string | null,
+	/**  `"asc"` | `"desc"` */
+	sort_dir: string | null,
+	limit: number | null,
+	offset: number | null,
+};
+
+export type ListPartiesResult = ListPartiesResult_Serialize | ListPartiesResult_Deserialize;
+
+export type ListPartiesResult_Deserialize = {
+	items: PartyDto_Deserialize[],
+	total: number,
+};
+
+export type ListPartiesResult_Serialize = {
+	items: PartyDto_Serialize[],
+	total: number,
+};
+
+export type PartyCsvCommitResult = {
+	imported_count: number,
+};
+
+export type PartyCsvPreviewResult = PartyCsvPreviewResult_Serialize | PartyCsvPreviewResult_Deserialize;
+
+export type PartyCsvPreviewResult_Deserialize = {
+	total_rows: number,
+	valid_rows: number,
+	error_rows: number,
+	rows: PartyCsvPreviewRow_Deserialize[],
+};
+
+export type PartyCsvPreviewResult_Serialize = {
+	total_rows: number,
+	valid_rows: number,
+	error_rows: number,
+	rows: PartyCsvPreviewRow_Serialize[],
+};
+
+export type PartyCsvPreviewRow = PartyCsvPreviewRow_Serialize | PartyCsvPreviewRow_Deserialize;
+
+export type PartyCsvPreviewRow_Deserialize = {
+	row_number: number,
+	name: string,
+	party_type: string,
+	gstin?: string | null,
+	valid: boolean,
+	warnings: string[],
+	errors: { [key in string]: string },
+};
+
+export type PartyCsvPreviewRow_Serialize = {
+	row_number: number,
+	name: string,
+	party_type: string,
+	gstin: string | null,
+	valid: boolean,
+	warnings: string[],
+	errors: { [key in string]: string },
+};
+
+export type PartyDto = PartyDto_Serialize | PartyDto_Deserialize;
+
+export type PartyDto_Deserialize = {
+	id: string,
+	name: string,
+	party_type: string,
+	gstin?: string | null,
+	pan?: string | null,
+	billing_address_line1?: string | null,
+	billing_address_line2?: string | null,
+	billing_city?: string | null,
+	billing_state_code?: string | null,
+	billing_pincode?: string | null,
+	shipping_address_line1?: string | null,
+	shipping_address_line2?: string | null,
+	shipping_city?: string | null,
+	shipping_state_code?: string | null,
+	shipping_pincode?: string | null,
+	phone?: string | null,
+	email?: string | null,
+	credit_days: number,
+	credit_limit: string,
+	opening_balance: string,
+	opening_balance_type: string,
+	is_active: boolean,
+	deleted_at?: string | null,
+	created_at: string,
+	updated_at: string,
+};
+
+export type PartyDto_Serialize = {
+	id: string,
+	name: string,
+	party_type: string,
+	gstin: string | null,
+	pan: string | null,
+	billing_address_line1: string | null,
+	billing_address_line2: string | null,
+	billing_city: string | null,
+	billing_state_code: string | null,
+	billing_pincode: string | null,
+	shipping_address_line1: string | null,
+	shipping_address_line2: string | null,
+	shipping_city: string | null,
+	shipping_state_code: string | null,
+	shipping_pincode: string | null,
+	phone: string | null,
+	email: string | null,
+	credit_days: number,
+	credit_limit: string,
+	opening_balance: string,
+	opening_balance_type: string,
+	is_active: boolean,
+	deleted_at: string | null,
+	created_at: string,
+	updated_at: string,
+};
+
+export type PartyDuplicateCheck = {
+	duplicate_gstin: boolean,
+	duplicate_name: boolean,
+	warnings: string[],
+};
+
+export type PartyInput = PartyInput_Serialize | PartyInput_Deserialize;
+
+export type PartyInput_Deserialize = {
+	name: string,
+	party_type: string,
+	gstin?: string | null,
+	pan?: string | null,
+	billing_address_line1?: string | null,
+	billing_address_line2?: string | null,
+	billing_city?: string | null,
+	billing_state_code?: string | null,
+	billing_pincode?: string | null,
+	shipping_address_line1?: string | null,
+	shipping_address_line2?: string | null,
+	shipping_city?: string | null,
+	shipping_state_code?: string | null,
+	shipping_pincode?: string | null,
+	phone?: string | null,
+	email?: string | null,
+	credit_days: number,
+	credit_limit: string,
+	opening_balance: string,
+	opening_balance_type: string,
+};
+
+export type PartyInput_Serialize = {
+	name: string,
+	party_type: string,
+	gstin: string | null,
+	pan: string | null,
+	billing_address_line1: string | null,
+	billing_address_line2: string | null,
+	billing_city: string | null,
+	billing_state_code: string | null,
+	billing_pincode: string | null,
+	shipping_address_line1: string | null,
+	shipping_address_line2: string | null,
+	shipping_city: string | null,
+	shipping_state_code: string | null,
+	shipping_pincode: string | null,
+	phone: string | null,
+	email: string | null,
+	credit_days: number,
+	credit_limit: string,
+	opening_balance: string,
+	opening_balance_type: string,
+};
+
+export type PartyMutationResult = PartyMutationResult_Serialize | PartyMutationResult_Deserialize;
+
+export type PartyMutationResult_Deserialize = {
+	party: PartyDto_Deserialize,
+	warnings: string[],
+};
+
+export type PartyMutationResult_Serialize = {
+	party: PartyDto_Serialize,
+	warnings: string[],
 };
 
 export type PreviewBuyerType = "registered" | "unregistered" | "export_with_payment" | "export_without_payment" | "sez_with_payment" | "sez_without_payment";
