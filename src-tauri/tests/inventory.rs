@@ -11,8 +11,8 @@ use billify_lib::{
             RecordStockMovementParams, StockAdjustmentInput, UpdateItemTrackingFlagsInput,
             create_stock_adjustment, get_current_wac, get_item_stock_ledger, get_low_stock_items,
             get_negative_stock_policy, get_stock_on_hand, get_stock_summary, list_warehouses,
-            record_stock_movement_tx, set_negative_stock_policy, set_opening_stock,
-            update_item_tracking_flags,
+            post_stock_movements, record_stock_movement_tx, set_negative_stock_policy,
+            set_opening_stock, update_item_tracking_flags,
         },
         parties::{PartyInput, create_party},
         purchases::{
@@ -937,9 +937,9 @@ fn transactional_helpers_unit_costs_fy_lock_and_audit_log() {
         assert_eq!(get_stock_on_hand(&tx, &s.tracked_item_id).unwrap(), 10_000);
         assert_eq!(get_current_wac(&tx, &s.tracked_item_id).unwrap(), 10_000);
 
-        let rec_out = record_stock_movement_tx(
+        let rec_out = &post_stock_movements(
             &tx,
-            RecordStockMovementParams {
+            &[RecordStockMovementParams {
                 item_id: &s.tracked_item_id,
                 warehouse_id: None,
                 movement_date: "2026-04-02",
@@ -957,9 +957,9 @@ fn transactional_helpers_unit_costs_fy_lock_and_audit_log() {
                 idempotency_key: None,
                 device_id: &dev_id,
                 now: "2026-04-02T00:00:00Z",
-            },
+            }],
         )
-        .unwrap();
+        .unwrap()[0];
         assert_eq!(rec_out.unit_cost_paise, 10_000);
         assert_eq!(rec_out.running_wac_paise, 10_000);
         assert_eq!(get_stock_on_hand(&tx, &s.tracked_item_id).unwrap(), 6_000);

@@ -584,6 +584,20 @@ pub fn record_stock_movement_tx(
     })
 }
 
+/// Post one or more stock movements atomically inside a caller-provided SQLite transaction.
+/// Delegates each entry to `record_stock_movement_tx` (FY lock, `negative_stock_policy`,
+/// WAC valuation, and `audit_log`).
+pub fn post_stock_movements(
+    tx: &Connection,
+    movements: &[RecordStockMovementParams<'_>],
+) -> Result<Vec<StockMovementRecorded>, AppError> {
+    let mut results = Vec::with_capacity(movements.len());
+    for movement in movements {
+        results.push(record_stock_movement_tx(tx, movement.clone())?);
+    }
+    Ok(results)
+}
+
 /// Transactional hook invoked inside `sales.rs` when issuing or cancelling sales documents.
 pub fn apply_sales_stock_hook(
     tx: &Connection,
