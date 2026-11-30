@@ -203,6 +203,7 @@ pub struct RecordStockMovementParams<'a> {
 #[derive(Debug, Clone)]
 pub struct StockMovementRecorded {
     pub movement_id: String,
+    pub unit_cost_paise: i64,
     pub running_stock_thousandths: i64,
     pub running_wac_paise: i64,
     pub warning: Option<String>,
@@ -357,6 +358,43 @@ fn load_current_stock_and_wac(
     Ok((current_stock, current_wac))
 }
 
+/// Query current stock on hand (integer thousandths) for an item in the active default warehouse
+/// inside a caller-provided SQLite transaction/connection.
+pub fn get_stock_on_hand(tx: &Connection, item_id: &str) -> Result<i64, AppError> {
+    let (wh_id, _) = resolve_warehouse(tx, None)?;
+    let (stock_thou, _) = load_current_stock_and_wac(tx, item_id.trim(), &wh_id)?;
+    Ok(stock_thou)
+}
+
+/// Query current weighted average cost (integer paise per unit) for an item in the active default
+/// warehouse inside a caller-provided SQLite transaction/connection.
+pub fn get_current_wac(tx: &Connection, item_id: &str) -> Result<i64, AppError> {
+    let (wh_id, _) = resolve_warehouse(tx, None)?;
+    let (_, wac_paise) = load_current_stock_and_wac(tx, item_id.trim(), &wh_id)?;
+    Ok(wac_paise)
+}
+
+fn check_movement_date_not_locked(tx: &Connection, movement_date: &str) -> Result<(), AppError> {
+    let in_locked_fy: bool = tx
+        .query_row(
+            "SELECT EXISTS(
+                SELECT 1 FROM financial_years
+                WHERE is_locked = 1 AND ?1 >= start_date AND ?1 <= end_date
+             )",
+            [movement_date],
+            |r| r.get(0),
+        )
+        .map_err(|_| AppError::internal("check_stock_fy_lock"))?;
+    if in_locked_fy {
+        return Err(AppError {
+            code: "FY_LOCKED".into(),
+            message: "This financial year is locked and cannot accept stock movements.".into(),
+            fields: None,
+        });
+    }
+    Ok(())
+}
+
 /// Core transactional ledger append routine. Must execute inside an active transaction.
 pub fn record_stock_movement_tx(
     tx: &Connection,
@@ -371,20 +409,22 @@ pub fn record_stock_movement_tx(
         validate_iso_date(exp)
             .map_err(|_| field_err("expiry_date", "Enter expiry date in YYYY-MM-DD format."))?;
     }
+    check_movement_date_not_locked(tx, params.movement_date)?;
 
     if let Some(idem) = params.idempotency_key {
-        let existing: Option<(String, i64, i64)> = tx
+        let existing: Option<(String, i64, i64, i64)> = tx
             .query_row(
-                "SELECT id, running_stock_thousandths, running_wac_paise
+                "SELECT id, unit_cost_paise, running_stock_thousandths, running_wac_paise
                  FROM stock_movements WHERE idempotency_key = ?1",
                 [idem],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
             )
             .optional()
             .map_err(|_| AppError::internal("stock_idempotency"))?;
-        if let Some((id, stock, wac)) = existing {
+        if let Some((id, unit_cost_paise, stock, wac)) = existing {
             return Ok(StockMovementRecorded {
                 movement_id: id,
+                unit_cost_paise,
                 running_stock_thousandths: stock,
                 running_wac_paise: wac,
                 warning: None,
@@ -508,8 +548,36 @@ pub fn record_stock_movement_tx(
     )
     .map_err(|_| AppError::internal("insert_stock_movement"))?;
 
+    record_audit(
+        tx,
+        "stock_movements",
+        &movement_id,
+        "create",
+        Some(params.device_id),
+        None,
+        Some(
+            &serde_json::json!({
+                "item_id": params.item_id,
+                "warehouse_id": warehouse_id,
+                "movement_date": params.movement_date,
+                "direction": params.direction.as_str(),
+                "quantity_thousandths": params.quantity_thousandths,
+                "source_doc_type": params.source_doc_type,
+                "source_doc_id": params.source_doc_id,
+                "unit_cost_paise": effective_unit_cost,
+                "running_stock_thousandths": new_stock,
+                "running_wac_paise": new_wac,
+                "reason": params.reason,
+            })
+            .to_string(),
+        ),
+        params.device_id,
+    )
+    .map_err(|_| AppError::internal("audit_stock_movement"))?;
+
     Ok(StockMovementRecorded {
         movement_id,
+        unit_cost_paise: effective_unit_cost,
         running_stock_thousandths: new_stock,
         running_wac_paise: new_wac,
         warning,
@@ -1337,26 +1405,6 @@ pub fn create_stock_adjustment(
         },
     )?;
 
-    record_audit(
-        &tx,
-        "stock_movements",
-        &recorded.movement_id,
-        "create",
-        Some(&dev_id),
-        None,
-        Some(
-            &serde_json::json!({
-                "source_doc_type": "adjustment",
-                "direction": direction.as_str(),
-                "quantity_thousandths": qty_thou,
-                "reason": reason,
-            })
-            .to_string(),
-        ),
-        &dev_id,
-    )
-    .map_err(|_| AppError::internal("audit_stock_adjust"))?;
-
     tx.commit()
         .map_err(|_| AppError::internal("stock_adjust_commit"))?;
 
@@ -1453,25 +1501,6 @@ pub fn set_opening_stock(
             now: &now,
         },
     )?;
-
-    record_audit(
-        &tx,
-        "stock_movements",
-        &recorded.movement_id,
-        "create",
-        Some(&dev_id),
-        None,
-        Some(
-            &serde_json::json!({
-                "source_doc_type": "opening_stock",
-                "quantity_thousandths": qty_thou,
-                "unit_cost_paise": unit_cost_paise,
-            })
-            .to_string(),
-        ),
-        &dev_id,
-    )
-    .map_err(|_| AppError::internal("audit_opening_stock"))?;
 
     tx.commit()
         .map_err(|_| AppError::internal("opening_stock_commit"))?;
