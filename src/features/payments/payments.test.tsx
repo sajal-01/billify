@@ -154,6 +154,7 @@ const sampleLedger: PartyLedgerDto = {
   closing_balance: "136.00",
   closing_balance_type: "dr",
   open_invoices_due: "86.00",
+  open_bills_due: "0.00",
   unallocated_advance: "50.00",
   lines: [
     {
@@ -295,6 +296,8 @@ describe("PaymentsPage, RecordReceiptDialog, and PartyLedgerPanel", () => {
           return { items: [samplePaymentSummary], total: 1 };
         case "list_party_open_invoices":
           return [sampleOpenInvoice];
+        case "list_party_open_purchase_bills":
+          return [];
         case "get_outstanding_ageing":
           return sampleAgeing;
         case "get_party_ledger":

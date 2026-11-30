@@ -1,0 +1,1094 @@
+// Copyright (c) 2026-27 tectune.in. All rights reserved.
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useFieldArray, useForm, useWatch } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  DocumentLineItemsSection,
+  ItemPicker,
+  QuickAddPartyDialog,
+} from "@/components";
+import { formatINR } from "@/lib/format";
+import { IpcError } from "@/lib/ipc";
+import { useUIStore } from "@/stores/ui-store";
+import { useBusinessSettings, useStates } from "@/features/setup/api/setup-api";
+import { usePartiesList } from "@/features/parties/api/parties-api";
+import { useInvoicePreview } from "@/features/sales/api/sales-api";
+import {
+  useCreatePurchaseDraft,
+  usePostPurchaseBill,
+  usePurchaseBillDetail,
+  useUpdatePurchaseDraft,
+  useVendorInvoiceDuplicateCheck,
+} from "@/features/purchases/api/purchases-api";
+import {
+  bpsToPercentString,
+  percentStringToBps,
+  purchaseBillFormSchema,
+  type PurchaseBillFormValues,
+  type PurchaseLineFormValues,
+} from "@/features/purchases/schemas/purchase-schema";
+import type {
+  InvoicePreviewInput,
+  ItemDto,
+  PartyDto,
+  PreviewDiscount,
+  PreviewRegistrationType,
+  PreviewTaxTreatment,
+  PurchaseBillInput,
+} from "@/types/generated/bindings";
+
+function todayISO(): string {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function emptyPurchaseLine(): PurchaseLineFormValues {
+  return {
+    item_id: "",
+    item_name: "",
+    hsn_sac: "",
+    unit_code: "PCS",
+    gst_rate_bps: 1800,
+    cess_bps: 0,
+    quantity: "1",
+    unit_price: "0.00",
+    discount_kind: "none",
+    discount_value: "",
+    tax_inclusive: false,
+    treatment: "taxable",
+    itc_eligibility: "eligible",
+    itc_reason: "",
+  };
+}
+
+function toPreviewDiscount(line: PurchaseLineFormValues): PreviewDiscount {
+  if (line.discount_kind === "percent") {
+    const bps = percentStringToBps(line.discount_value);
+    return bps !== null && bps > 0
+      ? { kind: "percent_bps", value: bps }
+      : { kind: "none" };
+  }
+  if (line.discount_kind === "amount") {
+    const amt = line.discount_value.trim();
+    return amt ? { kind: "amount", value: amt } : { kind: "none" };
+  }
+  return { kind: "none" };
+}
+
+function toTreatment(raw: string): PreviewTaxTreatment {
+  switch (raw) {
+    case "exempt":
+    case "nil_rated":
+    case "zero_rated":
+    case "non_gst":
+      return raw;
+    default:
+      return "taxable";
+  }
+}
+
+function toItcEligibility(
+  raw: string,
+): PurchaseLineFormValues["itc_eligibility"] {
+  if (raw === "blocked_17_5" || raw === "ineligible") {
+    return raw;
+  }
+  return "eligible";
+}
+
+function toSupplierRegType(raw: string): PreviewRegistrationType {
+  if (raw === "composition" || raw === "unregistered") {
+    return raw;
+  }
+  return "regular";
+}
+
+export function PurchaseBillEditorPage() {
+  const { billId } = useParams();
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+
+  const businessId = useUIStore((s) => s.activeBusinessId);
+  const financialYearId = useUIStore((s) => s.activeFinancialYearId);
+  const scope =
+    businessId && financialYearId ? { businessId, financialYearId } : null;
+
+  const settingsQuery = useBusinessSettings(scope);
+  const statesQuery = useStates();
+  const partiesQuery = usePartiesList(scope, {
+    search: "",
+    partyType: "all",
+    activeFilter: "active",
+    sortBy: "name",
+    sortDir: "asc",
+    limit: 200,
+    offset: 0,
+  });
+
+  const queryDocType = searchParams.get("docType");
+  const queryLinkedId = searchParams.get("linkedBillId") ?? "";
+  const initialDocType =
+    queryDocType === "purchase_return" ? "purchase_return" : "purchase_bill";
+
+  const existingDraftQuery = usePurchaseBillDetail(scope, billId);
+  const linkedBillQuery = usePurchaseBillDetail(
+    scope,
+    !billId && queryLinkedId ? queryLinkedId : undefined,
+  );
+
+  const createDraft = useCreatePurchaseDraft(scope);
+  const updateDraft = useUpdatePurchaseDraft(scope);
+  const postBill = usePostPurchaseBill(scope);
+
+  const buyerStateCode = settingsQuery.data?.profile.state_code ?? "27";
+
+  const [savedDraftId, setSavedDraftId] = useState<string | null>(
+    billId ?? null,
+  );
+  const [pickingLineIndex, setPickingLineIndex] = useState<number | null>(null);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [postConfirmOpen, setPostConfirmOpen] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [extraVendors, setExtraVendors] = useState<PartyDto[]>([]);
+  const qtyRefs = useRef<Array<HTMLInputElement | null>>([]);
+  const hydratedRef = useRef(false);
+
+  const {
+    control,
+    register,
+    handleSubmit,
+    setValue,
+    getValues,
+    setError,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<PurchaseBillFormValues>({
+    resolver: zodResolver(purchaseBillFormSchema),
+    defaultValues: {
+      doc_type: initialDocType,
+      linked_bill_id: queryLinkedId,
+      return_reason: "",
+      vendor_invoice_no: "",
+      vendor_invoice_date: todayISO(),
+      bill_date: todayISO(),
+      due_date: "",
+      vendor_id: "",
+      supplier_registration_type: "regular",
+      place_of_supply_state_code: buyerStateCode,
+      is_reverse_charge: false,
+      round_off_enabled: true,
+      bill_discount_pct: "",
+      notes: "",
+      lines: [emptyPurchaseLine()],
+    },
+  });
+
+  const { fields, append, remove } = useFieldArray({
+    control,
+    name: "lines",
+  });
+
+  useEffect(() => {
+    if (hydratedRef.current) return;
+    if (billId && existingDraftQuery.data) {
+      const d = existingDraftQuery.data;
+      hydratedRef.current = true;
+      reset({
+        doc_type:
+          d.doc_type === "purchase_return" ? "purchase_return" : "purchase_bill",
+        linked_bill_id: d.linked_bill_id ?? "",
+        return_reason: d.return_reason ?? "",
+        vendor_invoice_no: d.vendor_invoice_no,
+        vendor_invoice_date: d.vendor_invoice_date,
+        bill_date: d.bill_date,
+        due_date: d.due_date ?? "",
+        vendor_id: d.vendor_id,
+        supplier_registration_type: toSupplierRegType(
+          d.supplier_registration_type,
+        ),
+        place_of_supply_state_code: d.place_of_supply_state_code,
+        is_reverse_charge: d.is_reverse_charge,
+        round_off_enabled: d.round_off_enabled,
+        bill_discount_pct: "",
+        notes: d.notes ?? "",
+        lines:
+          d.lines.length > 0
+            ? d.lines.map((l) => ({
+                item_id: l.item_id,
+                item_name: l.item_name_snapshot,
+                hsn_sac: l.hsn_sac_snapshot,
+                unit_code: l.unit_code_snapshot,
+                gst_rate_bps: l.gst_rate_bps,
+                cess_bps: l.cess_bps,
+                quantity: l.quantity,
+                unit_price: l.unit_price,
+                discount_kind:
+                  l.discount_kind === "percent_bps"
+                    ? "percent"
+                    : l.discount_kind === "amount_paise"
+                      ? "amount"
+                      : "none",
+                discount_value:
+                  l.discount_kind === "percent_bps"
+                    ? bpsToPercentString(l.discount_value)
+                    : l.discount_kind === "amount_paise"
+                      ? l.discount_amount
+                      : "",
+                tax_inclusive: l.tax_inclusive,
+                treatment: toTreatment(l.treatment),
+                itc_eligibility: toItcEligibility(l.itc_eligibility),
+                itc_reason: l.itc_reason ?? "",
+              }))
+            : [emptyPurchaseLine()],
+      });
+    } else if (!billId && queryLinkedId && linkedBillQuery.data) {
+      const src = linkedBillQuery.data;
+      hydratedRef.current = true;
+      reset({
+        doc_type: initialDocType,
+        linked_bill_id: src.id,
+        return_reason: "",
+        vendor_invoice_no: "",
+        vendor_invoice_date: todayISO(),
+        bill_date: todayISO(),
+        due_date: "",
+        vendor_id: src.vendor_id,
+        supplier_registration_type: toSupplierRegType(
+          src.supplier_registration_type,
+        ),
+        place_of_supply_state_code: src.place_of_supply_state_code,
+        is_reverse_charge: src.is_reverse_charge,
+        round_off_enabled: src.round_off_enabled,
+        bill_discount_pct: "",
+        notes: src.notes ?? "",
+        lines: src.lines.map((l) => ({
+          item_id: l.item_id,
+          item_name: l.item_name_snapshot,
+          hsn_sac: l.hsn_sac_snapshot,
+          unit_code: l.unit_code_snapshot,
+          gst_rate_bps: l.gst_rate_bps,
+          cess_bps: l.cess_bps,
+          quantity: l.quantity,
+          unit_price: l.unit_price,
+          discount_kind:
+            l.discount_kind === "percent_bps"
+              ? "percent"
+              : l.discount_kind === "amount_paise"
+                ? "amount"
+                : "none",
+          discount_value:
+            l.discount_kind === "percent_bps"
+              ? bpsToPercentString(l.discount_value)
+              : l.discount_kind === "amount_paise"
+                ? l.discount_amount
+                : "",
+          tax_inclusive: l.tax_inclusive,
+          treatment: toTreatment(l.treatment),
+          itc_eligibility: toItcEligibility(l.itc_eligibility),
+          itc_reason: l.itc_reason ?? "",
+        })),
+      });
+    }
+  }, [
+    billId,
+    queryLinkedId,
+    initialDocType,
+    existingDraftQuery.data,
+    linkedBillQuery.data,
+    reset,
+  ]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (
+        (event.ctrlKey && event.key === "Enter") ||
+        (event.altKey && event.key.toLowerCase() === "n")
+      ) {
+        event.preventDefault();
+        append(emptyPurchaseLine());
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [append]);
+
+  const watched = useWatch({ control });
+  const vendors = useMemo(() => {
+    const base = (partiesQuery.data?.items ?? []).filter(
+      (p) => p.party_type === "vendor" || p.party_type === "both",
+    );
+    const seen = new Set(base.map((p) => p.id));
+    return [...base, ...extraVendors.filter((p) => !seen.has(p.id))];
+  }, [partiesQuery.data?.items, extraVendors]);
+
+  const selectedVendor = useMemo(
+    () => vendors.find((p) => p.id === watched.vendor_id),
+    [vendors, watched.vendor_id],
+  );
+
+  // Debounced duplicate vendor-invoice check per vendor + financial year
+  const [debouncedInvNo, setDebouncedInvNo] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedInvNo(watched.vendor_invoice_no ?? "");
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [watched.vendor_invoice_no]);
+
+  const duplicateCheckQuery = useVendorInvoiceDuplicateCheck({
+    vendorId: watched.vendor_id ?? "",
+    financialYearId,
+    vendorInvoiceNo: debouncedInvNo,
+    docType: watched.doc_type ?? "purchase_bill",
+    excludeId: savedDraftId,
+  });
+
+  // Debounced live preview input for Rust calc_invoice_preview
+  const [debouncedPreviewInput, setDebouncedPreviewInput] =
+    useState<InvoicePreviewInput | null>(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const lines = (watched.lines ?? []).filter(
+        (l): l is PurchaseLineFormValues =>
+          Boolean(l?.item_id && l?.quantity && l?.unit_price),
+      );
+      if (lines.length === 0 || !watched.place_of_supply_state_code) {
+        setDebouncedPreviewInput(null);
+        return;
+      }
+      const isRcm = Boolean(watched.is_reverse_charge);
+      const supplierState =
+        selectedVendor?.billing_state_code ??
+        selectedVendor?.shipping_state_code ??
+        watched.place_of_supply_state_code ??
+        buyerStateCode;
+
+      setDebouncedPreviewInput({
+        registration_type: isRcm
+          ? "regular"
+          : toSupplierRegType(
+              watched.supplier_registration_type ?? "regular",
+            ),
+        supplier_state_code: supplierState,
+        place_of_supply_state_code: watched.place_of_supply_state_code,
+        buyer_type: "registered",
+        is_reverse_charge: isRcm,
+        round_off_enabled: watched.round_off_enabled ?? true,
+        lines: lines.map((l) => ({
+          hsn_sac: l.hsn_sac ?? "",
+          quantity: l.quantity ?? "1",
+          unit_price: l.unit_price ?? "0.00",
+          discount: toPreviewDiscount(l),
+          gst_rate_bps: l.gst_rate_bps ?? 0,
+          cess_bps: l.cess_bps ?? 0,
+          tax_inclusive: Boolean(l.tax_inclusive),
+          treatment: toTreatment(l.treatment ?? "taxable"),
+        })),
+      });
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [watched, selectedVendor, buyerStateCode]);
+
+  const previewQuery = useInvoicePreview(debouncedPreviewInput);
+
+  function buildPurchaseInput(
+    data: PurchaseBillFormValues,
+  ): PurchaseBillInput | null {
+    if (!financialYearId) return null;
+    return {
+      doc_type: data.doc_type,
+      linked_bill_id: data.linked_bill_id?.trim() || null,
+      return_reason: data.return_reason?.trim() || null,
+      series_id: null,
+      vendor_invoice_no: data.vendor_invoice_no.trim(),
+      vendor_invoice_date: data.vendor_invoice_date.trim(),
+      bill_date: data.bill_date.trim(),
+      due_date: data.due_date?.trim() || null,
+      financial_year_id: financialYearId,
+      vendor_id: data.vendor_id,
+      supplier_registration_type: data.supplier_registration_type,
+      place_of_supply_state_code: data.place_of_supply_state_code,
+      is_reverse_charge: data.is_reverse_charge,
+      round_off_enabled: data.round_off_enabled,
+      notes: data.notes?.trim() || null,
+      idempotency_key: null,
+      client_expected_grand_total: previewQuery.data?.grand_total ?? null,
+      lines: data.lines.map((l) => ({
+        item_id: l.item_id,
+        quantity: l.quantity.trim(),
+        unit_price: l.unit_price.trim(),
+        discount: toPreviewDiscount(l),
+        tax_inclusive: l.tax_inclusive,
+        treatment: l.treatment,
+        itc_eligibility: l.itc_eligibility,
+        itc_reason: l.itc_reason?.trim() || null,
+      })),
+    };
+  }
+
+  function handleVendorSelect(vendorId: string, overrideParty?: PartyDto) {
+    setValue("vendor_id", vendorId, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+    const vendor = overrideParty ?? vendors.find((p) => p.id === vendorId);
+    if (vendor) {
+      setValue("place_of_supply_state_code", buyerStateCode, {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
+      setValue(
+        "supplier_registration_type",
+        vendor.gstin ? "regular" : "unregistered",
+        { shouldDirty: true },
+      );
+    }
+  }
+
+  function handleItemSelected(idx: number, item: ItemDto) {
+    setValue(`lines.${idx}.item_id`, item.id, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+    setValue(`lines.${idx}.item_name`, item.name, { shouldDirty: true });
+    setValue(`lines.${idx}.hsn_sac`, item.hsn_sac_code ?? "", {
+      shouldDirty: true,
+    });
+    setValue(`lines.${idx}.unit_code`, item.unit_code, { shouldDirty: true });
+    setValue(`lines.${idx}.gst_rate_bps`, item.tax_rate_bps ?? 0, {
+      shouldDirty: true,
+    });
+    setValue(`lines.${idx}.cess_bps`, item.cess_bps ?? 0, {
+      shouldDirty: true,
+    });
+    setValue(`lines.${idx}.unit_price`, item.purchase_price, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+    setValue(`lines.${idx}.tax_inclusive`, item.tax_inclusive, {
+      shouldDirty: true,
+    });
+    setPickingLineIndex(null);
+    setTimeout(() => {
+      qtyRefs.current[idx]?.focus();
+    }, 0);
+  }
+
+  function applyBillDiscountToLines() {
+    const pct = getValues("bill_discount_pct").trim();
+    const bps = percentStringToBps(pct);
+    if (bps === null) return;
+    const count = getValues("lines").length;
+    for (let i = 0; i < count; i++) {
+      setValue(
+        `lines.${i}.discount_kind`,
+        bps > 0 ? "percent" : "none",
+        { shouldDirty: true },
+      );
+      setValue(
+        `lines.${i}.discount_value`,
+        bps > 0 ? pct : "",
+        { shouldDirty: true },
+      );
+    }
+  }
+
+  function mapServerErrors(err: unknown) {
+    if (err instanceof IpcError) {
+      setSubmitError(err.message);
+      if (err.fields) {
+        for (const [field, message] of Object.entries(err.fields)) {
+          setError(field as keyof PurchaseBillFormValues, {
+            type: "server",
+            message,
+          });
+        }
+      }
+    } else {
+      setSubmitError("Unable to save purchase document. Please try again.");
+    }
+  }
+
+  async function saveDraftAndReturnId(
+    data: PurchaseBillFormValues,
+  ): Promise<string | null> {
+    setSubmitError(null);
+    const payload = buildPurchaseInput(data);
+    if (!payload) return null;
+    try {
+      const saved = savedDraftId
+        ? await updateDraft.mutateAsync({ id: savedDraftId, input: payload })
+        : await createDraft.mutateAsync(payload);
+      setSavedDraftId(saved.id);
+      setStatusMessage("Draft saved");
+      return saved.id;
+    } catch (err: unknown) {
+      mapServerErrors(err);
+      return null;
+    }
+  }
+
+  async function onSaveDraft(data: PurchaseBillFormValues) {
+    const id = await saveDraftAndReturnId(data);
+    if (id) {
+      void navigate(`/purchases/${id}`);
+    }
+  }
+
+  async function onConfirmPost() {
+    await handleSubmit(async (data) => {
+      const id = await saveDraftAndReturnId(data);
+      if (!id) {
+        setPostConfirmOpen(false);
+        return;
+      }
+      try {
+        const posted = await postBill.mutateAsync(id);
+        setPostConfirmOpen(false);
+        void navigate(`/purchases/${posted.id}`);
+      } catch (err: unknown) {
+        setPostConfirmOpen(false);
+        mapServerErrors(err);
+      }
+    })();
+  }
+
+  if (
+    billId &&
+    existingDraftQuery.data &&
+    existingDraftQuery.data.status !== "draft"
+  ) {
+    return (
+      <div className="diagnostic space-y-3" role="status">
+        <p>
+          This purchase document is already {existingDraftQuery.data.status}{" "}
+          and cannot be edited.
+        </p>
+        <Link to={`/purchases/${billId}`} className="text-primary underline">
+          View read-only purchase document
+        </Link>
+      </div>
+    );
+  }
+
+  const errorList = Object.entries(errors)
+    .map(([k, v]) => `${k}: ${v?.message ?? "Invalid"}`)
+    .filter(Boolean);
+
+  return (
+    <section aria-label="Purchase bill editor" className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <Link to="/purchases" className="text-sm text-primary underline">
+            ← Back to purchases
+          </Link>
+          <h1 className="mt-1 mb-0">
+            {savedDraftId ? "Edit purchase draft" : "Record purchase bill"}
+          </h1>
+        </div>
+        {statusMessage && (
+          <span role="status" className="text-xs text-muted-foreground">
+            {statusMessage}
+          </span>
+        )}
+      </div>
+
+      {(submitError || errorList.length > 0) && (
+        <div
+          role="alert"
+          className="rounded-md border border-destructive p-3 text-sm text-destructive"
+        >
+          {submitError && <p className="m-0 font-medium">{submitError}</p>}
+          {errorList.length > 0 && (
+            <ul className="mt-1 list-disc pl-5">
+              {errorList.map((msg) => (
+                <li key={msg}>{msg}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      <form
+        onSubmit={(e) => {
+          void handleSubmit(onSaveDraft)(e);
+        }}
+        noValidate
+        className="space-y-5"
+      >
+        <div className="diagnostic grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <label htmlFor="doc_type" className="block text-sm font-medium">
+              Document type *
+            </label>
+            <select
+              id="doc_type"
+              className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+              {...register("doc_type")}
+            >
+              <option value="purchase_bill">Purchase Bill</option>
+              <option value="purchase_return">Purchase Return (Debit Note)</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="vendor_invoice_no"
+              className="block text-sm font-medium"
+            >
+              Vendor invoice / bill no *
+            </label>
+            <input
+              id="vendor_invoice_no"
+              type="text"
+              placeholder="e.g. SUPP/26-27/042"
+              className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+              {...register("vendor_invoice_no")}
+            />
+            {errors.vendor_invoice_no && (
+              <p role="alert" className="mt-1 text-sm text-destructive">
+                {errors.vendor_invoice_no.message}
+              </p>
+            )}
+            {duplicateCheckQuery.data && (
+              <p role="alert" className="mt-1 text-xs text-destructive">
+                Duplicate vendor invoice number in this financial year.
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="vendor_invoice_date"
+              className="block text-sm font-medium"
+            >
+              Vendor invoice date *
+            </label>
+            <input
+              id="vendor_invoice_date"
+              type="text"
+              placeholder="YYYY-MM-DD"
+              className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+              {...register("vendor_invoice_date")}
+            />
+            {errors.vendor_invoice_date && (
+              <p role="alert" className="mt-1 text-sm text-destructive">
+                {errors.vendor_invoice_date.message}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label htmlFor="bill_date" className="block text-sm font-medium">
+              Posting / bill date *
+            </label>
+            <input
+              id="bill_date"
+              type="text"
+              placeholder="YYYY-MM-DD"
+              className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+              {...register("bill_date")}
+            />
+            {errors.bill_date && (
+              <p role="alert" className="mt-1 text-sm text-destructive">
+                {errors.bill_date.message}
+              </p>
+            )}
+          </div>
+
+          <div className="sm:col-span-2">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="vendor_id" className="block text-sm font-medium">
+                Vendor *
+              </label>
+              <button
+                type="button"
+                onClick={() => setQuickAddOpen(true)}
+                className="min-h-[44px] text-xs text-primary underline"
+              >
+                + Quick add vendor
+              </button>
+            </div>
+            <select
+              id="vendor_id"
+              className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+              {...register("vendor_id", {
+                onChange: (e) => {
+                  const target = e.target as HTMLSelectElement;
+                  handleVendorSelect(target.value);
+                },
+              })}
+            >
+              <option value="">Select vendor…</option>
+              {vendors.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} {p.gstin ? `(${p.gstin})` : "(Unregistered)"}
+                </option>
+              ))}
+            </select>
+            {errors.vendor_id && (
+              <p role="alert" className="mt-1 text-sm text-destructive">
+                {errors.vendor_id.message}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="supplier_registration_type"
+              className="block text-sm font-medium"
+            >
+              Supplier GST status
+            </label>
+            <select
+              id="supplier_registration_type"
+              className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+              {...register("supplier_registration_type")}
+            >
+              <option value="regular">Regular (Registered)</option>
+              <option value="composition">Composition Dealer</option>
+              <option value="unregistered">Unregistered</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="place_of_supply_state_code"
+              className="block text-sm font-medium"
+            >
+              Place of supply *
+            </label>
+            <select
+              id="place_of_supply_state_code"
+              className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+              {...register("place_of_supply_state_code")}
+            >
+              {(statesQuery.data ?? []).map((st) => (
+                <option key={st.code} value={st.code}>
+                  {st.code} — {st.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="due_date" className="block text-sm font-medium">
+              Due date
+            </label>
+            <input
+              id="due_date"
+              type="text"
+              placeholder="YYYY-MM-DD"
+              className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+              {...register("due_date")}
+            />
+            {errors.due_date && (
+              <p role="alert" className="mt-1 text-sm text-destructive">
+                {errors.due_date.message}
+              </p>
+            )}
+          </div>
+
+          <div className="flex items-center gap-4 pt-6 sm:col-span-2">
+            <label className="flex min-h-[44px] items-center gap-2 text-sm">
+              <input type="checkbox" {...register("is_reverse_charge")} />
+              Reverse Charge (RCM)
+            </label>
+            <label className="flex min-h-[44px] items-center gap-2 text-sm">
+              <input type="checkbox" {...register("round_off_enabled")} />
+              Round-off to ₹1
+            </label>
+          </div>
+        </div>
+
+        {watched.doc_type === "purchase_return" && (
+          <div className="diagnostic grid gap-4 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="linked_bill_id"
+                className="block text-sm font-medium"
+              >
+                Original Purchase Bill ID *
+              </label>
+              <input
+                id="linked_bill_id"
+                type="text"
+                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                {...register("linked_bill_id")}
+              />
+              {errors.linked_bill_id && (
+                <p role="alert" className="mt-1 text-sm text-destructive">
+                  {errors.linked_bill_id.message}
+                </p>
+              )}
+            </div>
+            <div>
+              <label
+                htmlFor="return_reason"
+                className="block text-sm font-medium"
+              >
+                Purchase return reason
+              </label>
+              <input
+                id="return_reason"
+                type="text"
+                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                {...register("return_reason")}
+              />
+            </div>
+          </div>
+        )}
+
+        <DocumentLineItemsSection
+          fields={fields}
+          lines={watched.lines ?? []}
+          lineErrors={errors.lines}
+          previewLines={previewQuery.data?.lines}
+          discountLabel="Bill discount %"
+          invoiceDiscountPctProps={register("bill_discount_pct")}
+          onApplyInvoiceDiscount={applyBillDiscountToLines}
+          onAddLine={() => append(emptyPurchaseLine())}
+          onRemoveLine={remove}
+          onPickItem={(idx) => setPickingLineIndex(idx)}
+          registerQuantity={(idx) => register(`lines.${idx}.quantity`)}
+          onQtyRef={(idx, el) => {
+            qtyRefs.current[idx] = el;
+          }}
+          registerUnitPrice={(idx) => register(`lines.${idx}.unit_price`)}
+          registerDiscountKind={(idx) =>
+            register(`lines.${idx}.discount_kind`)
+          }
+          registerDiscountValue={(idx) =>
+            register(`lines.${idx}.discount_value`)
+          }
+          registerTreatment={(idx) => register(`lines.${idx}.treatment`)}
+          registerTaxInclusive={(idx) =>
+            register(`lines.${idx}.tax_inclusive`)
+          }
+          renderLineExtra={(idx) => {
+            const lineItc = watched.lines?.[idx]?.itc_eligibility;
+            const itcErr = errors.lines?.[idx]?.itc_reason;
+            return (
+              <div className="grid gap-2 border-t border-border/60 pt-2 sm:grid-cols-12">
+                <div className="sm:col-span-4">
+                  <label
+                    htmlFor={`line_itc_${idx}`}
+                    className="block text-xs font-medium"
+                  >
+                    ITC Eligibility (GSTR-3B) *
+                  </label>
+                  <select
+                    id={`line_itc_${idx}`}
+                    className="mt-1 min-h-[44px] w-full rounded border border-input bg-background px-2 text-xs"
+                    {...register(`lines.${idx}.itc_eligibility`)}
+                  >
+                    <option value="eligible">Eligible ITC (Table 4A)</option>
+                    <option value="blocked_17_5">
+                      Blocked u/s 17(5) (Table 4B(1))
+                    </option>
+                    <option value="ineligible">Ineligible (Table 4D)</option>
+                  </select>
+                </div>
+                <div className="sm:col-span-8">
+                  <label
+                    htmlFor={`line_itc_reason_${idx}`}
+                    className="block text-xs font-medium"
+                  >
+                    ITC Classification Reason
+                    {lineItc && lineItc !== "eligible" ? " *" : " (optional)"}
+                  </label>
+                  <input
+                    id={`line_itc_reason_${idx}`}
+                    type="text"
+                    placeholder={
+                      lineItc === "blocked_17_5"
+                        ? "e.g. Motor vehicle <= 13 seats / Staff food & catering"
+                        : "Optional ITC note"
+                    }
+                    className="mt-1 min-h-[44px] w-full rounded border border-input bg-background px-2 py-1 text-sm"
+                    {...register(`lines.${idx}.itc_reason`)}
+                  />
+                  {itcErr && (
+                    <p role="alert" className="mt-1 text-xs text-destructive">
+                      {itcErr.message}
+                    </p>
+                  )}
+                </div>
+              </div>
+            );
+          }}
+        />
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="diagnostic">
+            <label htmlFor="purchase_notes" className="block text-sm font-medium">
+              Notes
+            </label>
+            <textarea
+              id="purchase_notes"
+              rows={4}
+              className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
+              {...register("notes")}
+            />
+          </div>
+
+          <div
+            className="diagnostic space-y-1 text-sm"
+            aria-label="Live totals preview"
+          >
+            <h2 className="m-0 mb-2">
+              Totals preview (authoritative Rust GST)
+            </h2>
+            {previewQuery.data ? (
+              <>
+                <div className="flex justify-between">
+                  <span>Taxable value</span>
+                  <span>{formatINR(previewQuery.data.total_taxable)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>CGST</span>
+                  <span>{formatINR(previewQuery.data.total_cgst)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>SGST / UTGST</span>
+                  <span>{formatINR(previewQuery.data.total_sgst)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>IGST</span>
+                  <span>{formatINR(previewQuery.data.total_igst)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Cess</span>
+                  <span>{formatINR(previewQuery.data.total_cess)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Round-off</span>
+                  <span>{formatINR(previewQuery.data.round_off)}</span>
+                </div>
+                <div className="flex justify-between border-t border-border pt-2 text-base font-semibold">
+                  <span>Grand Total</span>
+                  <span>{formatINR(previewQuery.data.grand_total)}</span>
+                </div>
+                {watched.is_reverse_charge && (
+                  <p className="m-0 pt-1 text-xs font-medium text-warning">
+                    RCM active: Buyer self-assesses GST; Vendor Payable excludes
+                    GST ({formatINR(previewQuery.data.total_taxable)}).
+                  </p>
+                )}
+                <p className="m-0 pt-1 text-xs text-muted-foreground">
+                  {previewQuery.data.amount_in_words}
+                </p>
+              </>
+            ) : (
+              <p className="m-0 text-muted-foreground">
+                Select an item on a line to compute GST totals.
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap justify-end gap-3">
+          <button
+            type="submit"
+            disabled={
+              isSubmitting || createDraft.isPending || updateDraft.isPending
+            }
+            className="min-h-[44px] min-w-[44px]"
+          >
+            Save draft
+          </button>
+          <button
+            type="button"
+            disabled={isSubmitting || postBill.isPending}
+            onClick={() => {
+              void handleSubmit(() => setPostConfirmOpen(true))();
+            }}
+            className="min-h-[44px] min-w-[44px] bg-primary text-primary-foreground"
+          >
+            Post purchase bill
+          </button>
+        </div>
+      </form>
+
+      <Dialog
+        open={pickingLineIndex !== null}
+        onOpenChange={(open) => {
+          if (!open) setPickingLineIndex(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>Select item</DialogTitle>
+            <DialogDescription>
+              Search by item name, SKU, or HSN/SAC code. Uses catalog purchase
+              price by default.
+            </DialogDescription>
+          </DialogHeader>
+          {scope && pickingLineIndex !== null && (
+            <ItemPicker
+              onSelect={(item) => handleItemSelected(pickingLineIndex, item)}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <QuickAddPartyDialog
+        open={quickAddOpen}
+        onOpenChange={setQuickAddOpen}
+        defaultType="vendor"
+        onCreated={(created) => {
+          setExtraVendors((prev) => [...prev, created]);
+          handleVendorSelect(created.id, created);
+          setQuickAddOpen(false);
+        }}
+      />
+
+      <Dialog open={postConfirmOpen} onOpenChange={setPostConfirmOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Post purchase bill?</DialogTitle>
+            <DialogDescription>
+              Once posted, supplier invoice totals, ITC classification, and
+              vendor ledger entries become immutable. You can still cancel later
+              with an audit reason.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setPostConfirmOpen(false)}
+              className="min-h-[44px]"
+            >
+              Keep editing
+            </button>
+            <button
+              type="button"
+              disabled={postBill.isPending}
+              onClick={() => {
+                void onConfirmPost();
+              }}
+              className="min-h-[44px] bg-primary text-primary-foreground"
+            >
+              Confirm &amp; Post
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </section>
+  );
+}

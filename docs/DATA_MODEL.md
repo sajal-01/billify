@@ -1,6 +1,6 @@
 # Billify Data Model (Master Data Foundation)
 
-This document captures the SQLite relational schema introduced in migrations `0001.sql` through `0004.sql`. All tables use `STRICT` typing, UUIDv7 `TEXT` primary keys for business records, UTC ISO-8601 `created_at`/`updated_at` timestamps, and `device_id` provenance (`docs/ARCHITECTURE.md`).
+This document captures the SQLite relational schema introduced in migrations `0001.sql` through `0006.sql`. All tables use `STRICT` typing, UUIDv7 `TEXT` primary keys for business records, UTC ISO-8601 `created_at`/`updated_at` timestamps, and `device_id` provenance (`docs/ARCHITECTURE.md`).
 
 ## Entity-Relationship Diagram
 
@@ -220,10 +220,45 @@ erDiagram
         TEXT id PK
         TEXT payment_id FK
         TEXT invoice_id FK
+        TEXT purchase_bill_id FK
         INTEGER amount_paise
         INTEGER tds_paise
         INTEGER discount_allowed_paise
         INTEGER is_active
+    }
+
+    purchase_bills {
+        TEXT id PK
+        TEXT doc_type
+        TEXT linked_bill_id FK
+        TEXT series_id FK
+        TEXT doc_number
+        TEXT vendor_invoice_no
+        TEXT vendor_invoice_date
+        TEXT bill_date
+        TEXT vendor_id FK
+        TEXT supplier_registration_type
+        INTEGER is_reverse_charge
+        INTEGER total_taxable_paise
+        INTEGER total_tax_paise
+        INTEGER grand_total_paise
+        INTEGER vendor_payable_paise
+        INTEGER eligible_itc_paise
+        INTEGER ineligible_itc_paise
+        INTEGER blocked_itc_17_5_paise
+        TEXT status
+    }
+
+    purchase_bill_lines {
+        TEXT id PK
+        TEXT bill_id FK
+        INTEGER line_no
+        TEXT item_id FK
+        INTEGER taxable_value_paise
+        INTEGER total_tax_paise
+        INTEGER line_total_paise
+        TEXT itc_eligibility
+        TEXT itc_reason
     }
 
     parties ||--o{ payments : "party_id"
@@ -232,6 +267,12 @@ erDiagram
     payments ||--o| payments : "reversed_payment_id"
     payments ||--o{ payment_allocations : "payment_id"
     sales_invoices ||--o{ payment_allocations : "invoice_id"
+    purchase_bills ||--o{ payment_allocations : "purchase_bill_id"
+    parties ||--o{ purchase_bills : "vendor_id"
+    financial_years ||--o{ purchase_bills : "financial_year_id"
+    document_series ||--o{ purchase_bills : "series_id"
+    purchase_bills ||--o{ purchase_bill_lines : "bill_id"
+    items ||--o{ purchase_bill_lines : "item_id"
 ```
 
 ## Key Invariants & Policies
@@ -266,3 +307,8 @@ erDiagram
 9. **Immutability & Reversals for Payments**:
    - `payments_no_delete` and `payment_allocations_no_delete` block SQL `DELETE`.
    - `reverse_payment` marks the original row `status = 'reversed'`, soft-deactivates active allocations (`is_active = 0`), and inserts an immutable reversing `payments` entry (`is_reversal = 1`, `reversed_payment_id`) with its own gapless number so point-in-time historical ledgers remain accurate.
+10. **Purchases, Vendor Invoice Uniqueness & Section 17(5) ITC (`0006.sql`)**:
+   - `purchase_bills` (`purchase_bill` | `purchase_return`) and `purchase_bill_lines` enforce immutability on `posted` and `cancelled` rows via SQLite triggers, and forbid `DELETE`.
+   - `idx_purchase_bills_vendor_inv_unique` prevents duplicate non-cancelled vendor invoice numbers (`COLLATE NOCASE`) within `(vendor_id, financial_year_id, doc_type)`.
+   - `payment_allocations` supports exactly one target (`invoice_id` XOR `purchase_bill_id`) via `CHECK` constraint and `idx_payment_alloc_bill_active` for vendor bill settlements.
+   - `eligible_itc_paise`, `ineligible_itc_paise`, and `blocked_itc_17_5_paise` store exact Rust ITC sums (`billing_core::itc::aggregate_purchase_itc`); `vendor_payable_paise` excludes self-assessed GST when `is_reverse_charge = 1`.

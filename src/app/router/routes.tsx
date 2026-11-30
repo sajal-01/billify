@@ -13,6 +13,9 @@ import { useUIStore } from "@/stores/ui-store";
 import { SalesPage } from "@/features/sales/pages/SalesPage";
 import { SalesInvoiceEditorPage } from "@/features/sales/pages/SalesInvoiceEditorPage";
 import { SalesInvoiceDetailPage } from "@/features/sales/pages/SalesInvoiceDetailPage";
+import { PurchasesPage } from "@/features/purchases/pages/PurchasesPage";
+import { PurchaseBillEditorPage } from "@/features/purchases/pages/PurchaseBillEditorPage";
+import { PurchaseBillDetailPage } from "@/features/purchases/pages/PurchaseBillDetailPage";
 import { PartiesPage } from "@/features/parties/pages/PartiesPage";
 import { PartyDetailPage } from "@/features/parties/pages/PartyDetailPage";
 import { PaymentsPage } from "@/features/payments/pages/PaymentsPage";
@@ -165,12 +168,16 @@ export const routes: RouteObject[] = [
           { path: "sales/new", element: <SalesInvoiceEditorPage /> },
           { path: "sales/:invoiceId", element: <SalesInvoiceDetailPage /> },
           { path: "sales/:invoiceId/edit", element: <SalesInvoiceEditorPage /> },
+          { path: "purchases", element: <PurchasesPage /> },
+          { path: "purchases/new", element: <PurchaseBillEditorPage /> },
+          { path: "purchases/:billId", element: <PurchaseBillDetailPage /> },
+          { path: "purchases/:billId/edit", element: <PurchaseBillEditorPage /> },
           { path: "parties", element: <PartiesPage /> },
           { path: "parties/:partyId", element: <PartyDetailPage /> },
           { path: "items", element: <CatalogPage /> },
           { path: "payments", element: <PaymentsPage /> },
           { path: "settings", element: <SettingsPage /> },
-          ...["purchases", "inventory", "reports"].map(
+          ...["inventory", "reports"].map(
             (section) => ({
               path: section,
               element: <ComingSoon section={section} />,

@@ -10,6 +10,7 @@ import {
 import { unwrapCommand } from "@/lib/ipc";
 import { type QueryScope } from "@/lib/ipc/query-keys";
 import { partiesKeys } from "@/features/parties/api/query-keys";
+import { purchasesKeys } from "@/features/purchases/api/query-keys";
 import { salesKeys } from "@/features/sales/api/query-keys";
 import { paymentsKeys } from "@/features/payments/api/query-keys";
 import {
@@ -102,6 +103,31 @@ export function usePartyOpenInvoices(
   });
 }
 
+export function usePartyOpenPurchaseBills(
+  scope: QueryScope | null,
+  partyId?: string,
+  asOfDate?: string,
+) {
+  return useQuery({
+    queryKey:
+      scope && partyId
+        ? [
+            ...paymentsKeys.scope(scope),
+            "open-purchase-bills",
+            partyId,
+            asOfDate ?? "",
+          ]
+        : [...paymentsKeys.all, "unscoped-open-purchase-bills"],
+    queryFn: () => {
+      if (!partyId) throw new Error("Party ID required");
+      return unwrapCommand(
+        commands.listPartyOpenPurchaseBills(partyId, asOfDate ?? null),
+      );
+    },
+    enabled: scope !== null && Boolean(partyId),
+  });
+}
+
 export function useOutstandingAgeing(
   scope: QueryScope | null,
   query: AgeingQueryInput,
@@ -138,6 +164,7 @@ function invalidatePaymentRelated(
   if (!scope) return;
   void queryClient.invalidateQueries({ queryKey: paymentsKeys.scope(scope) });
   void queryClient.invalidateQueries({ queryKey: salesKeys.scope(scope) });
+  void queryClient.invalidateQueries({ queryKey: purchasesKeys.scope(scope) });
   void queryClient.invalidateQueries({ queryKey: partiesKeys.scope(scope) });
 }
 

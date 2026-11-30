@@ -120,3 +120,19 @@ very large supported values recursively group crore rather than adding new units
 - **Optional cheque status (`pending | cleared | bounced`)**: Cheque receipts default to `cheque_status = 'pending'`. Transitioning `pending -> cleared` updates status without touching amount/date; dishonoured/bounced cheques must go through `reverse_payment(..., mark_cheque_bounced = true)`, which posts a reversing entry and sets `cheque_status = 'bounced'`, restoring invoice dues cleanly.
 - **TDS & discount-allowed adjustments**: Stored as `tds_paise` and `discount_allowed_paise` on `payment_allocations` (and summed on `payments`). Cash allocation + TDS + discount-allowed jointly reduce invoice due (`<= invoice_due`), while only cash allocation consumes `payment.amount_paise` (`unallocated = payment.amount_paise - sum(cash)`). Both cash and adjustments credit the party ledger so Closing Balance reconciles identically with Open Invoices Due minus Unallocated Advance.
 - **Allocation edits without hard delete**: Editing allocations on an active posted receipt (`edit_payment_allocations`) soft-deactivates prior `payment_allocations` rows (`is_active = 0`), inserts new active rows, and audits the delta; SQL `DELETE` is blocked by triggers.
+
+## Step 10 Purchases, Section 17(5) ITC, Reverse Charge, and Stock Hook (2026-12-01)
+
+- **Section 17(5) & GSTR-3B Table 4 ITC policy (verified 2026-12-01 against CBIC CGST Act Section 17(5) and CBIC Circular No. 170/02/2022-GST)**:
+  - `purchase_bill_lines.itc_eligibility` classifies each line into `"eligible"` (GSTR-3B Table 4A), `"blocked_17_5"` (permanently blocked credits under Section 17(5) reported in Table 4B(1)), or `"ineligible"` (Table 4D).
+  - Both `"blocked_17_5"` and `"ineligible"` require a non-empty `itc_reason` for audit defensibility, enforced in both `purchaseLineFormSchema` (Zod) and `services::purchases` (Rust).
+  - Pure Rust `billing_core::itc::aggregate_purchase_itc` splits line taxes cleanly so `eligible_itc + ineligible_itc + blocked_itc_17_5 == total_tax`.
+- **Reverse-charge purchases (`is_reverse_charge = true`)**:
+  - Under CGST Section 9(3)/9(4), the registered buyer self-assesses GST on RCM inward supplies even when `supplier_registration_type` is `"unregistered"`.
+  - Accordingly, `services::purchases` computes self-assessed CGST+SGST/UTGST or IGST for ITC tracking (`grand_total_paise`), while `vendor_payable_paise` equals `total_taxable_paise` (ex-GST, since tax is remitted directly to the government rather than paid to the supplier).
+- **Vendor invoice duplicate protection & purchase returns**:
+  - Supplier invoice/debit-note numbers (`vendor_invoice_no`) are validated case-insensitively and enforced unique per `(vendor_id, financial_year_id, doc_type)` for non-cancelled documents via `idx_purchase_bills_vendor_inv_unique`.
+  - Purchase returns (`doc_type = 'purchase_return'`) link to an immutable `posted` `purchase_bill` (`linked_bill_id`), cap cumulative return `vendor_payable_paise` against the original bill's `vendor_payable_paise`, and debit the vendor ledger.
+- **Deferred Prompt 11 stock integration hook**:
+  - `services::purchases::notify_purchase_stock_hook` defines the `PurchaseStockEvent` contract (`BillPosted`, `BillCancelled`, `ReturnPosted`, `ReturnCancelled`) as an explicit no-op until Step 11 implements stock ledger postings.
+

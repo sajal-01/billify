@@ -18,6 +18,9 @@ export function PartyLedgerPanel({ partyId, scope }: PartyLedgerPanelProps) {
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [receiptOpen, setReceiptOpen] = useState(false);
+  const [dialogPaymentType, setDialogPaymentType] = useState<
+    "receipt" | "payment"
+  >("receipt");
   const [printOpen, setPrintOpen] = useState(false);
 
   const ledgerQuery = usePartyLedger(scope, {
@@ -72,10 +75,23 @@ export function PartyLedgerPanel({ partyId, scope }: PartyLedgerPanelProps) {
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => setReceiptOpen(true)}
+            onClick={() => {
+              setDialogPaymentType("receipt");
+              setReceiptOpen(true);
+            }}
             className="min-h-[44px] min-w-[44px] bg-primary text-primary-foreground"
           >
             Record receipt
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setDialogPaymentType("payment");
+              setReceiptOpen(true);
+            }}
+            className="min-h-[44px] min-w-[44px]"
+          >
+            Record vendor payment
           </button>
           <button
             type="button"
@@ -153,6 +169,9 @@ export function PartyLedgerPanel({ partyId, scope }: PartyLedgerPanelProps) {
                 line.entry_kind === "sales_invoice" ||
                 line.entry_kind === "credit_note" ||
                 line.entry_kind === "debit_note";
+              const isPurchaseLink =
+                line.entry_kind === "purchase_bill" ||
+                line.entry_kind === "purchase_return";
               return (
                 <tr key={line.id} className="border-b">
                   <td className="p-2">{formatDate(line.date)}</td>
@@ -160,6 +179,13 @@ export function PartyLedgerPanel({ partyId, scope }: PartyLedgerPanelProps) {
                     {isInvoiceLink ? (
                       <Link
                         to={`/sales/${line.reference_id}`}
+                        className="text-primary underline"
+                      >
+                        {line.doc_number}
+                      </Link>
+                    ) : isPurchaseLink ? (
+                      <Link
+                        to={`/purchases/${line.reference_id}`}
                         className="text-primary underline"
                       >
                         {line.doc_number}
@@ -191,6 +217,7 @@ export function PartyLedgerPanel({ partyId, scope }: PartyLedgerPanelProps) {
         onOpenChange={setReceiptOpen}
         scope={scope}
         defaultPartyId={partyId}
+        defaultPaymentType={dialogPaymentType}
       />
 
       <LedgerStatementPrintDialog

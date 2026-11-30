@@ -235,6 +235,7 @@ pub struct PartyLedgerDto {
     /// `"dr"` | `"cr"`
     pub closing_balance_type: String,
     pub open_invoices_due: String,
+    pub open_bills_due: String,
     pub unallocated_advance: String,
     pub lines: Vec<PartyLedgerLineDto>,
 }
@@ -457,15 +458,99 @@ fn compute_invoice_due_paise(
     Ok((party_id, grand_total_paise, cn_dn_adj, settled, outstanding))
 }
 
+fn compute_purchase_bill_due_paise(
+    conn: &Connection,
+    bill_id: &str,
+    as_of_date: Option<&str>,
+) -> Result<(String, i64, i64, i64, i64), AppError> {
+    let bill: Option<(String, String, i64)> = conn
+        .query_row(
+            "SELECT vendor_id, business_id, vendor_payable_paise
+             FROM purchase_bills
+             WHERE id = ?1 AND doc_type = 'purchase_bill' AND status = 'posted'",
+            [bill_id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .optional()
+        .map_err(|_| AppError::internal("bill_due_lookup"))?;
+
+    let (vendor_id, _business_id, payable_paise) = bill.ok_or_else(|| {
+        field_err(
+            "allocations",
+            "Only posted purchase bills can receive payment allocations.",
+        )
+    })?;
+
+    let return_adj: i64 = if let Some(cutoff) = as_of_date {
+        conn.query_row(
+            "SELECT COALESCE(-SUM(vendor_payable_paise), 0)
+             FROM purchase_bills
+             WHERE linked_bill_id = ?1 AND doc_type = 'purchase_return' AND status = 'posted' AND bill_date <= ?2",
+            params![bill_id, cutoff],
+            |r| r.get(0),
+        )
+        .map_err(|_| AppError::internal("bill_return_adj"))?
+    } else {
+        conn.query_row(
+            "SELECT COALESCE(-SUM(vendor_payable_paise), 0)
+             FROM purchase_bills
+             WHERE linked_bill_id = ?1 AND doc_type = 'purchase_return' AND status = 'posted'",
+            [bill_id],
+            |r| r.get(0),
+        )
+        .map_err(|_| AppError::internal("bill_return_adj"))?
+    };
+
+    let net_payable = (payable_paise + return_adj).max(0);
+
+    let settled: i64 = if let Some(cutoff) = as_of_date {
+        conn.query_row(
+            "SELECT COALESCE(SUM(pa.amount_paise + pa.tds_paise + pa.discount_allowed_paise), 0)
+             FROM payment_allocations pa
+             JOIN payments p ON p.id = pa.payment_id
+             LEFT JOIN payments rev ON rev.reversed_payment_id = p.id AND rev.is_reversal = 1
+             WHERE pa.purchase_bill_id = ?1
+               AND p.is_reversal = 0
+               AND p.payment_date <= ?2
+               AND (
+                 (pa.is_active = 1 AND p.status = 'posted')
+                 OR (p.status = 'reversed' AND rev.payment_date > ?2)
+               )",
+            params![bill_id, cutoff],
+            |r| r.get(0),
+        )
+        .map_err(|_| AppError::internal("bill_settled_lookup"))?
+    } else {
+        conn.query_row(
+            "SELECT COALESCE(SUM(pa.amount_paise + pa.tds_paise + pa.discount_allowed_paise), 0)
+             FROM payment_allocations pa
+             JOIN payments p ON p.id = pa.payment_id
+             WHERE pa.purchase_bill_id = ?1 AND pa.is_active = 1 AND p.status = 'posted' AND p.is_reversal = 0",
+            [bill_id],
+            |r| r.get(0),
+        )
+        .map_err(|_| AppError::internal("bill_settled_lookup"))?
+    };
+
+    let outstanding = (net_payable - settled).max(0);
+    Ok((vendor_id, payable_paise, return_adj, settled, outstanding))
+}
+
+struct AllocTxContext<'a> {
+    payment_id: &'a str,
+    payment_type: &'a str,
+    party_id: &'a str,
+    payment_amount_paise: i64,
+    dev_id: &'a str,
+    now: &'a str,
+}
+
 fn validate_and_insert_allocations_tx(
     tx: &Connection,
-    payment_id: &str,
-    party_id: &str,
-    payment_amount_paise: i64,
+    ctx: &AllocTxContext<'_>,
     allocs: &[PaymentAllocationInput],
-    dev_id: &str,
-    now: &str,
 ) -> Result<(i64, i64), AppError> {
+    let is_vendor_payment = ctx.payment_type == "payment";
     let mut candidates = Vec::with_capacity(allocs.len());
     for (idx, row) in allocs.iter().enumerate() {
         let cash_paise =
@@ -483,12 +568,15 @@ fn validate_and_insert_allocations_tx(
             _ => 0,
         };
 
-        let (inv_party, _, _, _, outstanding) =
-            compute_invoice_due_paise(tx, &row.invoice_id, None)?;
-        if inv_party != party_id {
+        let (doc_party, _, _, _, outstanding) = if is_vendor_payment {
+            compute_purchase_bill_due_paise(tx, &row.invoice_id, None)?
+        } else {
+            compute_invoice_due_paise(tx, &row.invoice_id, None)?
+        };
+        if doc_party != ctx.party_id {
             return Err(field_err(
                 &format!("allocations.{idx}.invoice_id"),
-                "Allocated invoice does not belong to the selected party.",
+                "Allocated document does not belong to the selected party.",
             ));
         }
 
@@ -502,29 +590,37 @@ fn validate_and_insert_allocations_tx(
     }
 
     let summary =
-        validate_payment_allocations(payment_amount_paise, &candidates).map_err(|e| AppError {
-            code: "VALIDATION_ERROR".into(),
-            message: e.to_string(),
-            fields: None,
+        validate_payment_allocations(ctx.payment_amount_paise, &candidates).map_err(|e| {
+            AppError {
+                code: "VALIDATION_ERROR".into(),
+                message: e.to_string(),
+                fields: None,
+            }
         })?;
 
     for c in &candidates {
         let alloc_id = uuid::Uuid::now_v7().to_string();
+        let (inv_col, bill_col): (Option<&str>, Option<&str>) = if is_vendor_payment {
+            (None, Some(c.invoice_id.as_str()))
+        } else {
+            (Some(c.invoice_id.as_str()), None)
+        };
         tx.execute(
             "INSERT INTO payment_allocations (
-                id, payment_id, invoice_id, amount_paise, tds_paise, discount_allowed_paise,
+                id, payment_id, invoice_id, purchase_bill_id, amount_paise, tds_paise, discount_allowed_paise,
                 is_active, device_id, created_at, updated_at
-             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 1, ?7, ?8, ?9)",
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1, ?8, ?9, ?10)",
             params![
                 alloc_id,
-                payment_id,
-                c.invoice_id,
+                ctx.payment_id,
+                inv_col,
+                bill_col,
                 c.cash_paise,
                 c.tds_paise,
                 c.discount_allowed_paise,
-                dev_id,
-                now,
-                now
+                ctx.dev_id,
+                ctx.now,
+                ctx.now
             ],
         )
         .map_err(|_| AppError::internal("insert_payment_alloc"))?;
@@ -597,12 +693,15 @@ fn query_payment_by_id(conn: &Connection, id: &str) -> Result<PaymentDto, AppErr
 
     let mut stmt = conn
         .prepare(
-            "SELECT pa.id, pa.invoice_id, si.doc_number, si.doc_date,
+            "SELECT pa.id, COALESCE(pa.invoice_id, pa.purchase_bill_id),
+                    COALESCE(si.doc_number, pb.doc_number),
+                    COALESCE(si.doc_date, pb.bill_date),
                     pa.amount_paise, pa.tds_paise, pa.discount_allowed_paise
              FROM payment_allocations pa
-             JOIN sales_invoices si ON si.id = pa.invoice_id
+             LEFT JOIN sales_invoices si ON si.id = pa.invoice_id
+             LEFT JOIN purchase_bills pb ON pb.id = pa.purchase_bill_id
              WHERE pa.payment_id = ?1 AND pa.is_active = 1
-             ORDER BY si.doc_date ASC, pa.created_at ASC",
+             ORDER BY COALESCE(si.doc_date, pb.bill_date) ASC, pa.created_at ASC",
         )
         .map_err(|_| AppError::internal("get_payment_allocs"))?;
 
@@ -708,13 +807,6 @@ pub fn record_payment(db: &Database, input: RecordPaymentInput) -> Result<Paymen
         "payment_date",
     )?;
 
-    if payment_type == "payment" && !input.allocations.is_empty() {
-        return Err(field_err(
-            "allocations",
-            "Outgoing payments cannot allocate against sales invoices.",
-        ));
-    }
-
     let dev_id = load_device_id(&conn)?;
     let now = chrono::Utc::now().to_rfc3339();
     let payment_id = uuid::Uuid::now_v7().to_string();
@@ -780,12 +872,15 @@ pub fn record_payment(db: &Database, input: RecordPaymentInput) -> Result<Paymen
 
     let (total_tds, total_disc) = validate_and_insert_allocations_tx(
         &tx,
-        &payment_id,
-        &input.party_id,
-        amount_paise,
+        &AllocTxContext {
+            payment_id: &payment_id,
+            payment_type: &payment_type,
+            party_id: &input.party_id,
+            payment_amount_paise: amount_paise,
+            dev_id: &dev_id,
+            now: &now,
+        },
         &input.allocations,
-        &dev_id,
-        &now,
     )?;
 
     if total_tds > 0 || total_disc > 0 {
@@ -837,12 +932,6 @@ pub fn edit_payment_allocations(
             fields: None,
         });
     }
-    if existing.payment_type != "receipt" && !allocations.is_empty() {
-        return Err(field_err(
-            "allocations",
-            "Outgoing payments cannot allocate against sales invoices.",
-        ));
-    }
     check_fy_open(
         &conn,
         &existing.financial_year_id,
@@ -867,12 +956,15 @@ pub fn edit_payment_allocations(
 
     let (total_tds, total_disc) = validate_and_insert_allocations_tx(
         &tx,
-        &payment_id,
-        &existing.party_id,
-        payment_amount_paise,
+        &AllocTxContext {
+            payment_id: &payment_id,
+            payment_type: &existing.payment_type,
+            party_id: &existing.party_id,
+            payment_amount_paise,
+            dev_id: &dev_id,
+            now: &now,
+        },
         &allocations,
-        &dev_id,
-        &now,
     )?;
 
     tx.execute(
@@ -1414,6 +1506,78 @@ pub fn list_party_open_invoices(
     Ok(invoices)
 }
 
+fn load_open_purchase_bills_internal(
+    conn: &Connection,
+    as_of_date: &str,
+    vendor_id: &str,
+) -> Result<Vec<OpenInvoiceDto>, AppError> {
+    validate_iso_date(as_of_date)
+        .map_err(|_| field_err("as_of_date", "Enter a valid YYYY-MM-DD as-of date."))?;
+    let mut stmt = conn
+        .prepare(
+            "SELECT id, COALESCE(doc_number, vendor_invoice_no), bill_date, due_date, vendor_id, vendor_name_snapshot
+             FROM purchase_bills
+             WHERE doc_type = 'purchase_bill' AND status = 'posted' AND vendor_id = ?1 AND bill_date <= ?2
+             ORDER BY COALESCE(due_date, bill_date) ASC, created_at ASC",
+        )
+        .map_err(|_| AppError::internal("open_bills_query"))?;
+    let rows: Vec<OpenInvoiceRow> = stmt
+        .query_map(params![vendor_id, as_of_date], |r| {
+            Ok(OpenInvoiceRow {
+                id: r.get(0)?,
+                doc_number: r.get(1)?,
+                doc_date: r.get(2)?,
+                due_date: r.get(3)?,
+                party_id: r.get(4)?,
+                party_name: r.get(5)?,
+            })
+        })
+        .map_err(|_| AppError::internal("open_bills_map"))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| AppError::internal("open_bills_collect"))?;
+
+    let mut out = Vec::new();
+    for row in rows {
+        let (_, payable_paise, return_adj, settled_paise, outstanding_paise) =
+            compute_purchase_bill_due_paise(conn, &row.id, Some(as_of_date))?;
+        if outstanding_paise <= 0 {
+            continue;
+        }
+        let eff_due = row.due_date.clone().unwrap_or_else(|| row.doc_date.clone());
+        let (days_past_due, bucket) = classify_ageing_bucket(as_of_date, &eff_due)
+            .map_err(|_| AppError::internal("bill_ageing_bucket"))?;
+        out.push(OpenInvoiceDto {
+            id: row.id,
+            doc_number: row.doc_number,
+            doc_date: row.doc_date,
+            due_date: row.due_date,
+            effective_due_date: eff_due,
+            party_id: row.party_id,
+            party_name: row.party_name,
+            grand_total: money_string(payable_paise),
+            note_adjustment: money_string(return_adj),
+            net_collectible: money_string((payable_paise + return_adj).max(0)),
+            settled_amount: money_string(settled_paise),
+            outstanding_amount: money_string(outstanding_paise),
+            days_past_due: i32::try_from(days_past_due).unwrap_or(i32::MAX),
+            ageing_bucket: bucket.as_str().into(),
+        });
+    }
+    Ok(out)
+}
+
+pub fn list_party_open_purchase_bills(
+    db: &Database,
+    party_id: String,
+    as_of_date: Option<String>,
+) -> Result<Vec<OpenInvoiceDto>, AppError> {
+    let conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let effective_date = opt_trimmed(as_of_date).unwrap_or_else(|| "9999-12-31".to_string());
+    load_open_purchase_bills_internal(&conn, &effective_date, &party_id)
+}
+
 pub fn get_outstanding_ageing(
     db: &Database,
     input: AgeingQueryInput,
@@ -1575,6 +1739,52 @@ pub fn get_party_ledger(
         });
     }
 
+    // 1b. Posted purchase bills & purchase returns (vendor payable Credits / return Debits)
+    let mut pb_stmt = conn
+        .prepare(
+            "SELECT id, doc_type, COALESCE(doc_number, vendor_invoice_no), bill_date, vendor_payable_paise, vendor_invoice_no, return_reason
+             FROM purchase_bills
+             WHERE vendor_id = ?1 AND status = 'posted'",
+        )
+        .map_err(|_| AppError::internal("ledger_purchase_bills"))?;
+    let pb_rows = pb_stmt
+        .query_map([&input.party_id], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+                r.get::<_, String>(3)?,
+                r.get::<_, i64>(4)?,
+                r.get::<_, String>(5)?,
+                r.get::<_, Option<String>>(6)?,
+            ))
+        })
+        .map_err(|_| AppError::internal("ledger_purchase_bills"))?;
+
+    for row in pb_rows {
+        let (id, doc_type, doc_number, bill_date, payable_paise, v_inv_no, reason) =
+            row.map_err(|_| AppError::internal("ledger_purchase_bills"))?;
+        let (signed_delta_paise, label) = if doc_type == "purchase_return" {
+            (payable_paise, format!("Purchase Return ({v_inv_no})"))
+        } else {
+            (-payable_paise, format!("Purchase Bill ({v_inv_no})"))
+        };
+        let description = match reason {
+            Some(r) if !r.trim().is_empty() => format!("{label} — {r}"),
+            _ => label,
+        };
+        source_entries.push(LedgerSourceEntry {
+            id: id.clone(),
+            date: bill_date,
+            sort_order: 1,
+            entry_kind: doc_type,
+            doc_number,
+            description,
+            reference_id: id,
+            signed_delta_paise,
+        });
+    }
+
     // 2. Payments, receipts, settlement adjustments (TDS/discount), and reversals
     let mut pay_stmt = conn
         .prepare(
@@ -1708,6 +1918,11 @@ pub fn get_party_ledger(
         .iter()
         .filter_map(|inv| parse_money(&inv.outstanding_amount).ok())
         .sum();
+    let open_bills = load_open_purchase_bills_internal(&conn, &effective_cutoff, &input.party_id)?;
+    let open_bills_due_paise: i64 = open_bills
+        .iter()
+        .filter_map(|b| parse_money(&b.outstanding_amount).ok())
+        .sum();
     let adv_paise =
         compute_unallocated_advance_paise(&conn, &input.party_id, to_opt.as_deref(), None)?;
 
@@ -1744,6 +1959,7 @@ pub fn get_party_ledger(
         closing_balance: close_str,
         closing_balance_type: close_type,
         open_invoices_due: money_string(open_due_paise),
+        open_bills_due: money_string(open_bills_due_paise),
         unallocated_advance: money_string(adv_paise),
         lines,
     })

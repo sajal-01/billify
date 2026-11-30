@@ -58,6 +58,14 @@ export const commands = {
 	getOutstandingAgeing: (input: AgeingQueryInput_Deserialize, options?: InvokeOptions) => typedError<AgeingReportDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_outstanding_ageing", { input }, options)),
 	getPartyLedger: (input: PartyLedgerInput_Deserialize, options?: InvokeOptions) => typedError<PartyLedgerDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_party_ledger", { input }, options)),
 	exportPartyLedgerPdf: (input: ExportPartyLedgerPdfInput, options?: InvokeOptions) => typedError<ExportedPdfResult, AppError_Serialize>(__TAURI_INVOKE("export_party_ledger_pdf", { input }, options)),
+	listPartyOpenPurchaseBills: (partyId: string, asOfDate: string | null, options?: InvokeOptions) => typedError<OpenInvoiceDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_party_open_purchase_bills", { partyId, asOfDate }, options)),
+	createPurchaseDraft: (input: PurchaseBillInput_Deserialize, options?: InvokeOptions) => typedError<PurchaseBillDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_purchase_draft", { input }, options)),
+	updatePurchaseDraft: (id: string, input: PurchaseBillInput_Deserialize, options?: InvokeOptions) => typedError<PurchaseBillDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_purchase_draft", { id, input }, options)),
+	postPurchaseBill: (id: string, options?: InvokeOptions) => typedError<PurchaseBillDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("post_purchase_bill", { id }, options)),
+	cancelPurchaseBill: (id: string, reason: string, options?: InvokeOptions) => typedError<PurchaseBillDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("cancel_purchase_bill", { id, reason }, options)),
+	getPurchaseBill: (id: string, options?: InvokeOptions) => typedError<PurchaseBillDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_purchase_bill", { id }, options)),
+	listPurchaseBills: (input: ListPurchaseBillsInput_Deserialize, options?: InvokeOptions) => typedError<ListPurchaseBillsResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("list_purchase_bills", { input }, options)),
+	checkVendorInvoiceDuplicate: (vendorId: string, financialYearId: string, vendorInvoiceNo: string, docType: string, excludeId: string | null, options?: InvokeOptions) => typedError<boolean, AppError_Serialize>(__TAURI_INVOKE("check_vendor_invoice_duplicate", { vendorId, financialYearId, vendorInvoiceNo, docType, excludeId }, options)),
 };
 
 /* Types */
@@ -635,6 +643,52 @@ export type ListPaymentsResult_Serialize = {
 	total: number,
 };
 
+export type ListPurchaseBillsInput = ListPurchaseBillsInput_Serialize | ListPurchaseBillsInput_Deserialize;
+
+export type ListPurchaseBillsInput_Deserialize = {
+	financial_year_id?: string | null,
+	/**  `"all"` | `"purchase_bill"` | `"purchase_return"` */
+	doc_type?: string | null,
+	/**  `"all"` | `"draft"` | `"posted"` | `"cancelled"` */
+	status?: string | null,
+	vendor_id?: string | null,
+	date_from?: string | null,
+	date_to?: string | null,
+	search?: string | null,
+	sort_by?: string | null,
+	sort_dir?: string | null,
+	limit?: number | null,
+	offset?: number | null,
+};
+
+export type ListPurchaseBillsInput_Serialize = {
+	financial_year_id: string | null,
+	/**  `"all"` | `"purchase_bill"` | `"purchase_return"` */
+	doc_type: string | null,
+	/**  `"all"` | `"draft"` | `"posted"` | `"cancelled"` */
+	status: string | null,
+	vendor_id: string | null,
+	date_from: string | null,
+	date_to: string | null,
+	search: string | null,
+	sort_by: string | null,
+	sort_dir: string | null,
+	limit: number | null,
+	offset: number | null,
+};
+
+export type ListPurchaseBillsResult = ListPurchaseBillsResult_Serialize | ListPurchaseBillsResult_Deserialize;
+
+export type ListPurchaseBillsResult_Deserialize = {
+	items: PurchaseBillSummaryDto_Deserialize[],
+	total: number,
+};
+
+export type ListPurchaseBillsResult_Serialize = {
+	items: PurchaseBillSummaryDto_Serialize[],
+	total: number,
+};
+
 export type ListSalesInvoicesInput = ListSalesInvoicesInput_Serialize | ListSalesInvoicesInput_Deserialize;
 
 export type ListSalesInvoicesInput_Deserialize = {
@@ -906,6 +960,7 @@ export type PartyLedgerDto_Deserialize = {
 	/**  `"dr"` | `"cr"` */
 	closing_balance_type: string,
 	open_invoices_due: string,
+	open_bills_due: string,
 	unallocated_advance: string,
 	lines: PartyLedgerLineDto[],
 };
@@ -925,6 +980,7 @@ export type PartyLedgerDto_Serialize = {
 	/**  `"dr"` | `"cr"` */
 	closing_balance_type: string,
 	open_invoices_due: string,
+	open_bills_due: string,
 	unallocated_advance: string,
 	lines: PartyLedgerLineDto[],
 };
@@ -1175,6 +1231,306 @@ export type PreviewLineResult = {
 export type PreviewRegistrationType = "regular" | "composition" | "unregistered";
 
 export type PreviewTaxTreatment = "taxable" | "exempt" | "nil_rated" | "zero_rated" | "non_gst";
+
+export type PurchaseBillDto = PurchaseBillDto_Serialize | PurchaseBillDto_Deserialize;
+
+export type PurchaseBillDto_Deserialize = {
+	id: string,
+	doc_type: string,
+	linked_bill_id?: string | null,
+	linked_bill_number?: string | null,
+	return_reason?: string | null,
+	series_id: string,
+	doc_number?: string | null,
+	vendor_invoice_no: string,
+	vendor_invoice_date: string,
+	bill_date: string,
+	due_date?: string | null,
+	financial_year_id: string,
+	business_id: string,
+	vendor_id: string,
+	supplier_registration_type: string,
+	vendor_name_snapshot: string,
+	vendor_gstin_snapshot?: string | null,
+	vendor_pan_snapshot?: string | null,
+	vendor_address_snapshot?: string | null,
+	vendor_state_code_snapshot?: string | null,
+	place_of_supply_state_code: string,
+	buyer_gstin_snapshot?: string | null,
+	buyer_state_code: string,
+	tax_regime: string,
+	is_reverse_charge: boolean,
+	round_off_enabled: boolean,
+	total_gross: string,
+	total_discount: string,
+	total_taxable: string,
+	total_cgst: string,
+	total_sgst: string,
+	total_igst: string,
+	total_cess: string,
+	total_tax: string,
+	round_off: string,
+	grand_total: string,
+	vendor_payable: string,
+	eligible_itc: string,
+	ineligible_itc: string,
+	blocked_itc_17_5: string,
+	amount_in_words: string,
+	hsn_summary: PreviewHsnSummaryRow[],
+	notes?: string | null,
+	status: string,
+	posted_at?: string | null,
+	cancelled_at?: string | null,
+	cancel_reason?: string | null,
+	created_at: string,
+	updated_at: string,
+	lines: PurchaseBillLineDto_Deserialize[],
+};
+
+export type PurchaseBillDto_Serialize = {
+	id: string,
+	doc_type: string,
+	linked_bill_id: string | null,
+	linked_bill_number: string | null,
+	return_reason: string | null,
+	series_id: string,
+	doc_number: string | null,
+	vendor_invoice_no: string,
+	vendor_invoice_date: string,
+	bill_date: string,
+	due_date: string | null,
+	financial_year_id: string,
+	business_id: string,
+	vendor_id: string,
+	supplier_registration_type: string,
+	vendor_name_snapshot: string,
+	vendor_gstin_snapshot: string | null,
+	vendor_pan_snapshot: string | null,
+	vendor_address_snapshot: string | null,
+	vendor_state_code_snapshot: string | null,
+	place_of_supply_state_code: string,
+	buyer_gstin_snapshot: string | null,
+	buyer_state_code: string,
+	tax_regime: string,
+	is_reverse_charge: boolean,
+	round_off_enabled: boolean,
+	total_gross: string,
+	total_discount: string,
+	total_taxable: string,
+	total_cgst: string,
+	total_sgst: string,
+	total_igst: string,
+	total_cess: string,
+	total_tax: string,
+	round_off: string,
+	grand_total: string,
+	vendor_payable: string,
+	eligible_itc: string,
+	ineligible_itc: string,
+	blocked_itc_17_5: string,
+	amount_in_words: string,
+	hsn_summary: PreviewHsnSummaryRow[],
+	notes: string | null,
+	status: string,
+	posted_at: string | null,
+	cancelled_at: string | null,
+	cancel_reason: string | null,
+	created_at: string,
+	updated_at: string,
+	lines: PurchaseBillLineDto_Serialize[],
+};
+
+export type PurchaseBillInput = PurchaseBillInput_Serialize | PurchaseBillInput_Deserialize;
+
+export type PurchaseBillInput_Deserialize = {
+	/**  `"purchase_bill"` | `"purchase_return"` */
+	doc_type: string,
+	linked_bill_id?: string | null,
+	return_reason?: string | null,
+	series_id?: string | null,
+	/**  Supplier's manual invoice/debit note number (unique per vendor + FY). */
+	vendor_invoice_no: string,
+	/**  Calendar date printed on the supplier's bill (`YYYY-MM-DD`). */
+	vendor_invoice_date: string,
+	/**  Posting / accounting calendar date (`YYYY-MM-DD`) within the target FY. */
+	bill_date: string,
+	due_date?: string | null,
+	financial_year_id: string,
+	vendor_id: string,
+	/**  `"regular"` | `"composition"` | `"unregistered"` */
+	supplier_registration_type?: string | null,
+	place_of_supply_state_code?: string | null,
+	is_reverse_charge: boolean,
+	round_off_enabled: boolean,
+	notes?: string | null,
+	idempotency_key?: string | null,
+	client_expected_grand_total?: string | null,
+	lines: PurchaseBillLineInput_Deserialize[],
+};
+
+export type PurchaseBillInput_Serialize = {
+	/**  `"purchase_bill"` | `"purchase_return"` */
+	doc_type: string,
+	linked_bill_id: string | null,
+	return_reason: string | null,
+	series_id: string | null,
+	/**  Supplier's manual invoice/debit note number (unique per vendor + FY). */
+	vendor_invoice_no: string,
+	/**  Calendar date printed on the supplier's bill (`YYYY-MM-DD`). */
+	vendor_invoice_date: string,
+	/**  Posting / accounting calendar date (`YYYY-MM-DD`) within the target FY. */
+	bill_date: string,
+	due_date: string | null,
+	financial_year_id: string,
+	vendor_id: string,
+	/**  `"regular"` | `"composition"` | `"unregistered"` */
+	supplier_registration_type: string | null,
+	place_of_supply_state_code: string | null,
+	is_reverse_charge: boolean,
+	round_off_enabled: boolean,
+	notes: string | null,
+	idempotency_key: string | null,
+	client_expected_grand_total: string | null,
+	lines: PurchaseBillLineInput_Serialize[],
+};
+
+export type PurchaseBillLineDto = PurchaseBillLineDto_Serialize | PurchaseBillLineDto_Deserialize;
+
+export type PurchaseBillLineDto_Deserialize = {
+	id: string,
+	line_no: number,
+	item_id: string,
+	item_name_snapshot: string,
+	item_sku_snapshot?: string | null,
+	hsn_sac_snapshot: string,
+	unit_code_snapshot: string,
+	is_service_snapshot: boolean,
+	quantity: string,
+	unit_price: string,
+	discount_kind: string,
+	discount_value: number,
+	discount_amount: string,
+	gross: string,
+	taxable_value: string,
+	gst_rate_bps: number,
+	cess_bps: number,
+	tax_inclusive: boolean,
+	treatment: string,
+	cgst: string,
+	sgst: string,
+	igst: string,
+	cess: string,
+	total_tax: string,
+	line_total: string,
+	itc_eligibility: string,
+	itc_reason?: string | null,
+};
+
+export type PurchaseBillLineDto_Serialize = {
+	id: string,
+	line_no: number,
+	item_id: string,
+	item_name_snapshot: string,
+	item_sku_snapshot: string | null,
+	hsn_sac_snapshot: string,
+	unit_code_snapshot: string,
+	is_service_snapshot: boolean,
+	quantity: string,
+	unit_price: string,
+	discount_kind: string,
+	discount_value: number,
+	discount_amount: string,
+	gross: string,
+	taxable_value: string,
+	gst_rate_bps: number,
+	cess_bps: number,
+	tax_inclusive: boolean,
+	treatment: string,
+	cgst: string,
+	sgst: string,
+	igst: string,
+	cess: string,
+	total_tax: string,
+	line_total: string,
+	itc_eligibility: string,
+	itc_reason: string | null,
+};
+
+export type PurchaseBillLineInput = PurchaseBillLineInput_Serialize | PurchaseBillLineInput_Deserialize;
+
+export type PurchaseBillLineInput_Deserialize = {
+	item_id: string,
+	/**  Decimal string up to 3 decimal places (`> 0`). */
+	quantity: string,
+	/**  Decimal rupee unit price override; uses catalog `purchase_price` when `None`. */
+	unit_price?: string | null,
+	discount: PreviewDiscount,
+	tax_inclusive?: boolean | null,
+	/**  `"taxable"` | `"exempt"` | `"nil_rated"` | `"zero_rated"` | `"non_gst"` */
+	treatment?: string | null,
+	/**  `"eligible"` | `"ineligible"` | `"blocked_17_5"` */
+	itc_eligibility: string,
+	itc_reason?: string | null,
+};
+
+export type PurchaseBillLineInput_Serialize = {
+	item_id: string,
+	/**  Decimal string up to 3 decimal places (`> 0`). */
+	quantity: string,
+	/**  Decimal rupee unit price override; uses catalog `purchase_price` when `None`. */
+	unit_price: string | null,
+	discount: PreviewDiscount,
+	tax_inclusive: boolean | null,
+	/**  `"taxable"` | `"exempt"` | `"nil_rated"` | `"zero_rated"` | `"non_gst"` */
+	treatment: string | null,
+	/**  `"eligible"` | `"ineligible"` | `"blocked_17_5"` */
+	itc_eligibility: string,
+	itc_reason: string | null,
+};
+
+export type PurchaseBillSummaryDto = PurchaseBillSummaryDto_Serialize | PurchaseBillSummaryDto_Deserialize;
+
+export type PurchaseBillSummaryDto_Deserialize = {
+	id: string,
+	doc_type: string,
+	doc_number?: string | null,
+	vendor_invoice_no: string,
+	vendor_invoice_date: string,
+	bill_date: string,
+	due_date?: string | null,
+	vendor_id: string,
+	vendor_name_snapshot: string,
+	vendor_gstin_snapshot?: string | null,
+	total_taxable: string,
+	total_tax: string,
+	grand_total: string,
+	vendor_payable: string,
+	eligible_itc: string,
+	blocked_itc_17_5: string,
+	is_reverse_charge: boolean,
+	status: string,
+};
+
+export type PurchaseBillSummaryDto_Serialize = {
+	id: string,
+	doc_type: string,
+	doc_number: string | null,
+	vendor_invoice_no: string,
+	vendor_invoice_date: string,
+	bill_date: string,
+	due_date: string | null,
+	vendor_id: string,
+	vendor_name_snapshot: string,
+	vendor_gstin_snapshot: string | null,
+	total_taxable: string,
+	total_tax: string,
+	grand_total: string,
+	vendor_payable: string,
+	eligible_itc: string,
+	blocked_itc_17_5: string,
+	is_reverse_charge: boolean,
+	status: string,
+};
 
 export type RecordPaymentInput = RecordPaymentInput_Serialize | RecordPaymentInput_Deserialize;
 

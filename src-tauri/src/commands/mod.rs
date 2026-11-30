@@ -21,6 +21,9 @@ use crate::{
             RecordPaymentInput,
         },
         pdf_export::{ExportPartyLedgerPdfInput, ExportSalesInvoicePdfInput, ExportedPdfResult},
+        purchases::{
+            ListPurchaseBillsInput, ListPurchaseBillsResult, PurchaseBillDto, PurchaseBillInput,
+        },
         sales::{
             ListSalesInvoicesInput, ListSalesInvoicesResult, SalesInvoiceDto, SalesInvoiceInput,
         },
@@ -742,6 +745,128 @@ pub async fn export_party_ledger_pdf(
         .map_err(|_| AppError::internal("app_data_dir"))?;
     tauri::async_runtime::spawn_blocking(move || {
         services::pdf_export::export_party_ledger_pdf(&db, &data_dir, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_party_open_purchase_bills(
+    db: tauri::State<'_, Arc<Database>>,
+    party_id: String,
+    as_of_date: Option<String>,
+) -> Result<Vec<OpenInvoiceDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::payments::list_party_open_purchase_bills(&db, party_id, as_of_date)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_purchase_draft(
+    db: tauri::State<'_, Arc<Database>>,
+    input: PurchaseBillInput,
+) -> Result<PurchaseBillDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::purchases::create_purchase_draft(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn update_purchase_draft(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+    input: PurchaseBillInput,
+) -> Result<PurchaseBillDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::purchases::update_purchase_draft(&db, id, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn post_purchase_bill(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+) -> Result<PurchaseBillDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::purchases::post_purchase_bill(&db, id))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn cancel_purchase_bill(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+    reason: String,
+) -> Result<PurchaseBillDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::purchases::cancel_purchase_bill(&db, id, reason)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_purchase_bill(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+) -> Result<PurchaseBillDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::purchases::get_purchase_bill(&db, id))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_purchase_bills(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ListPurchaseBillsInput,
+) -> Result<ListPurchaseBillsResult, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::purchases::list_purchase_bills(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn check_vendor_invoice_duplicate(
+    db: tauri::State<'_, Arc<Database>>,
+    vendor_id: String,
+    financial_year_id: String,
+    vendor_invoice_no: String,
+    doc_type: String,
+    exclude_id: Option<String>,
+) -> Result<bool, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::purchases::check_vendor_invoice_duplicate(
+            &db,
+            vendor_id,
+            financial_year_id,
+            vendor_invoice_no,
+            doc_type,
+            exclude_id,
+        )
     })
     .await
     .map_err(|_| AppError::internal("database_worker"))?

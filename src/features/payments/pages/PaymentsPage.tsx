@@ -366,9 +366,7 @@ export function PaymentsPage() {
                       </td>
                       <td className="p-2 text-right">
                         <div className="flex justify-end gap-1">
-                          {item.status === "posted" &&
-                            !item.is_reversal &&
-                            item.payment_type === "receipt" && (
+                          {item.status === "posted" && !item.is_reversal && (
                               <button
                                 type="button"
                                 onClick={() => setEditAllocPaymentId(item.id)}

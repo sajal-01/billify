@@ -1,0 +1,573 @@
+// Copyright (c) 2026-27 tectune.in. All rights reserved.
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
+
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { invoke } from "@tauri-apps/api/core";
+import { AppProviders } from "@/app/providers/AppProviders";
+import { routes } from "@/app/router/routes";
+import { purchaseBillFormSchema } from "@/features/purchases/schemas/purchase-schema";
+import { useUIStore } from "@/stores/ui-store";
+import type {
+  ItemDto,
+  PartyDto,
+  PurchaseBillDto,
+  PurchaseBillSummaryDto,
+} from "@/types/generated/bindings";
+
+vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
+
+const sampleVendor: PartyDto = {
+  id: "vendor-1",
+  name: "Bharat Steel Components",
+  party_type: "vendor",
+  gstin: "27AABCB1234F1Z2",
+  pan: "AABCB1234F",
+  billing_address_line1: "MIDC Bhosari",
+  billing_address_line2: null,
+  billing_city: "Pune",
+  billing_state_code: "27",
+  billing_pincode: "411026",
+  shipping_address_line1: null,
+  shipping_address_line2: null,
+  shipping_city: null,
+  shipping_state_code: "27",
+  shipping_pincode: null,
+  phone: null,
+  email: null,
+  credit_days: 30,
+  credit_limit: "0.00",
+  opening_balance: "0.00",
+  opening_balance_type: "cr",
+  is_active: true,
+  deleted_at: null,
+  created_at: "2026-12-01T00:00:00Z",
+  updated_at: "2026-12-01T00:00:00Z",
+};
+
+const sampleItem: ItemDto = {
+  id: "item-1",
+  name: "Steel Sheet 2mm",
+  sku: "ST-2MM",
+  hsn_sac_id: "hsn-7208",
+  hsn_sac_code: "7208",
+  unit_code: "KGS",
+  unit_description: "Kilograms",
+  tax_rate_id: "tr-18",
+  tax_rate_bps: 1800,
+  cess_bps: 0,
+  tax_rate_description: "Standard rate (18%)",
+  sale_price: "150.00",
+  purchase_price: "100.00",
+  is_service: false,
+  track_stock: true,
+  reorder_level: 10,
+  tax_inclusive: false,
+  is_active: true,
+  deleted_at: null,
+  created_at: "2026-12-01T00:00:00Z",
+  updated_at: "2026-12-01T00:00:00Z",
+};
+
+const sampleSummary: PurchaseBillSummaryDto = {
+  id: "pb-1",
+  doc_type: "purchase_bill",
+  doc_number: "PB-0001",
+  vendor_invoice_no: "SUPP-26-009",
+  vendor_invoice_date: "2026-07-01",
+  bill_date: "2026-07-02",
+  due_date: "2026-08-01",
+  vendor_id: "vendor-1",
+  vendor_name_snapshot: "Bharat Steel Components",
+  vendor_gstin_snapshot: "27AABCB1234F1Z2",
+  total_taxable: "1000.00",
+  total_tax: "180.00",
+  grand_total: "1180.00",
+  vendor_payable: "1180.00",
+  eligible_itc: "180.00",
+  blocked_itc_17_5: "0.00",
+  is_reverse_charge: false,
+  status: "posted",
+};
+
+const sampleDetail: PurchaseBillDto = {
+  id: "pb-1",
+  doc_type: "purchase_bill",
+  linked_bill_id: null,
+  linked_bill_number: null,
+  return_reason: null,
+  series_id: "series-pb",
+  doc_number: "PB-0001",
+  vendor_invoice_no: "SUPP-26-009",
+  vendor_invoice_date: "2026-07-01",
+  bill_date: "2026-07-02",
+  due_date: "2026-08-01",
+  financial_year_id: "fy-1",
+  business_id: "biz-1",
+  vendor_id: "vendor-1",
+  supplier_registration_type: "regular",
+  vendor_name_snapshot: "Bharat Steel Components",
+  vendor_gstin_snapshot: "27AABCB1234F1Z2",
+  vendor_pan_snapshot: "AABCB1234F",
+  vendor_address_snapshot: "MIDC Bhosari, Pune - 411026",
+  vendor_state_code_snapshot: "27",
+  place_of_supply_state_code: "27",
+  buyer_gstin_snapshot: "27AABCU9603R1ZM",
+  buyer_state_code: "27",
+  tax_regime: "intra_state",
+  is_reverse_charge: false,
+  round_off_enabled: true,
+  total_gross: "1000.00",
+  total_discount: "0.00",
+  total_taxable: "1000.00",
+  total_cgst: "90.00",
+  total_sgst: "90.00",
+  total_igst: "0.00",
+  total_cess: "0.00",
+  total_tax: "180.00",
+  round_off: "0.00",
+  grand_total: "1180.00",
+  vendor_payable: "1180.00",
+  eligible_itc: "100.00",
+  ineligible_itc: "0.00",
+  blocked_itc_17_5: "80.00",
+  amount_in_words: "Rupees One Thousand One Hundred Eighty Only",
+  hsn_summary: [
+    {
+      hsn_sac: "7208",
+      gst_rate_bps: 1800,
+      cess_bps: 0,
+      total_quantity: "10",
+      taxable_value: "1000.00",
+      cgst: "90.00",
+      sgst: "90.00",
+      igst: "0.00",
+      cess: "0.00",
+      total_tax: "180.00",
+    },
+  ],
+  notes: "Raw material supply",
+  status: "posted",
+  posted_at: "2026-07-02T10:00:00Z",
+  cancelled_at: null,
+  cancel_reason: null,
+  created_at: "2026-07-02T10:00:00Z",
+  updated_at: "2026-07-02T10:00:00Z",
+  lines: [
+    {
+      id: "line-1",
+      line_no: 1,
+      item_id: "item-1",
+      item_name_snapshot: "Steel Sheet 2mm",
+      item_sku_snapshot: "ST-2MM",
+      hsn_sac_snapshot: "7208",
+      unit_code_snapshot: "KGS",
+      is_service_snapshot: false,
+      quantity: "10",
+      unit_price: "100.00",
+      discount_kind: "none",
+      discount_value: 0,
+      discount_amount: "0.00",
+      gross: "1000.00",
+      taxable_value: "1000.00",
+      gst_rate_bps: 1800,
+      cess_bps: 0,
+      tax_inclusive: false,
+      treatment: "taxable",
+      cgst: "90.00",
+      sgst: "90.00",
+      igst: "0.00",
+      cess: "0.00",
+      total_tax: "180.00",
+      line_total: "1180.00",
+      itc_eligibility: "blocked_17_5",
+      itc_reason: "Canteen renovation capital item",
+    },
+  ],
+};
+
+describe("purchase-schema and decimal safety", () => {
+  it("requires itc_reason when line ITC is blocked_17_5 or ineligible", () => {
+    const blockedWithoutReason = purchaseBillFormSchema.safeParse({
+      doc_type: "purchase_bill",
+      linked_bill_id: "",
+      return_reason: "",
+      vendor_invoice_no: "SUPP-01",
+      vendor_invoice_date: "2026-07-01",
+      bill_date: "2026-07-02",
+      due_date: "",
+      vendor_id: "vendor-1",
+      supplier_registration_type: "regular",
+      place_of_supply_state_code: "27",
+      is_reverse_charge: false,
+      round_off_enabled: true,
+      bill_discount_pct: "",
+      notes: "",
+      lines: [
+        {
+          item_id: "item-1",
+          item_name: "Catering",
+          hsn_sac: "9963",
+          unit_code: "NOS",
+          gst_rate_bps: 500,
+          cess_bps: 0,
+          quantity: "1",
+          unit_price: "100.00",
+          discount_kind: "none",
+          discount_value: "",
+          tax_inclusive: false,
+          treatment: "taxable",
+          itc_eligibility: "blocked_17_5",
+          itc_reason: "",
+        },
+      ],
+    });
+    expect(blockedWithoutReason.success).toBe(false);
+  });
+
+  it("requires linked_bill_id when doc_type is purchase_return", () => {
+    const returnNoLink = purchaseBillFormSchema.safeParse({
+      doc_type: "purchase_return",
+      linked_bill_id: "",
+      return_reason: "Damaged lot",
+      vendor_invoice_no: "DN-01",
+      vendor_invoice_date: "2026-07-05",
+      bill_date: "2026-07-05",
+      due_date: "",
+      vendor_id: "vendor-1",
+      supplier_registration_type: "regular",
+      place_of_supply_state_code: "27",
+      is_reverse_charge: false,
+      round_off_enabled: true,
+      bill_discount_pct: "",
+      notes: "",
+      lines: [
+        {
+          item_id: "item-1",
+          item_name: "Steel Sheet 2mm",
+          hsn_sac: "7208",
+          unit_code: "KGS",
+          gst_rate_bps: 1800,
+          cess_bps: 0,
+          quantity: "1",
+          unit_price: "100.00",
+          discount_kind: "none",
+          discount_value: "",
+          tax_inclusive: false,
+          treatment: "taxable",
+          itc_eligibility: "eligible",
+          itc_reason: "",
+        },
+      ],
+    });
+    expect(returnNoLink.success).toBe(false);
+  });
+
+  it("never uses parseFloat() or Number() in features/purchases or DocumentLineItemsSection", () => {
+    const rawModules = {
+      ...import.meta.glob<string>("/src/features/purchases/**/*.{ts,tsx}", {
+        query: "?raw",
+        import: "default",
+        eager: true,
+      }),
+      ...import.meta.glob<string>(
+        "/src/components/common/DocumentLineItemsSection.tsx",
+        {
+          query: "?raw",
+          import: "default",
+          eager: true,
+        },
+      ),
+    };
+    const nonTest = Object.entries(rawModules).filter(
+      ([p]) => !p.includes(".test."),
+    );
+    expect(nonTest.length).toBeGreaterThan(4);
+    for (const [p, content] of nonTest) {
+      expect(content, `parseFloat found in ${p}`).not.toMatch(/\bparseFloat\s*\(/);
+      expect(content, `Number() found in ${p}`).not.toMatch(/\bNumber\s*\(/);
+    }
+  });
+});
+
+describe("Purchases pages & vendor workflows", () => {
+  beforeEach(() => {
+    useUIStore.setState({
+      activeBusinessId: "biz-1",
+      activeFinancialYearId: "fy-1",
+      paletteOpen: false,
+    });
+    vi.mocked(invoke).mockReset();
+  });
+
+  function mockCommands(
+    custom?: (cmd: string, args: unknown) => unknown,
+  ) {
+    vi.mocked(invoke).mockImplementation(async (command, args) => {
+      if (custom) {
+        const res = custom(command, args);
+        if (res !== undefined) return res;
+      }
+      switch (command) {
+        case "get_setup_status":
+          return {
+            is_complete: true,
+            business_id: "biz-1",
+            financial_year_id: "fy-1",
+          };
+        case "list_states":
+          return [{ code: "27", name: "Maharashtra", is_ut: false }];
+        case "get_business_settings":
+          return {
+            profile: {
+              id: "biz-1",
+              legal_name: "Tectune Manufacturing Pvt Ltd",
+              trade_name: "Tectune",
+              gstin: "27AABCU9603R1ZM",
+              pan: "AABCU9603R",
+              registration_type: "regular",
+              state_code: "27",
+              address_line1: "Plot 12",
+              address_line2: null,
+              city: "Pune",
+              pincode: "411001",
+              phone: null,
+              email: null,
+              bank_name: null,
+              bank_account_no: null,
+              bank_ifsc: null,
+              upi_id: null,
+              invoice_terms: null,
+              invoice_declaration: null,
+            },
+            financial_years: [],
+            series: [],
+            print_preferences: {
+              template_id: "classic",
+              show_logo: true,
+              show_bank_details: true,
+              show_upi_qr: true,
+              show_signature_box: true,
+              footer_note: null,
+            },
+          };
+        case "get_app_info":
+          return { name: "billify", version: "0.1.0", schema_version: 6 };
+        case "check_db_health":
+          return { ok: true, sqlite_version: "3.46.0" };
+        case "list_parties":
+          return { items: [sampleVendor], total: 1 };
+        case "list_items":
+          return { items: [sampleItem], total: 1 };
+        case "list_purchase_bills":
+          return { items: [sampleSummary], total: 1 };
+        case "get_purchase_bill":
+          return sampleDetail;
+        case "check_vendor_invoice_duplicate":
+          return false;
+        case "list_party_open_purchase_bills":
+          return [
+            {
+              id: "pb-1",
+              doc_number: "SUPP-26-009",
+              doc_date: "2026-07-02",
+              due_date: "2026-08-01",
+              effective_due_date: "2026-08-01",
+              party_id: "vendor-1",
+              party_name: "Bharat Steel Components",
+              grand_total: "1180.00",
+              note_adjustment: "0.00",
+              net_collectible: "1180.00",
+              settled_amount: "0.00",
+              outstanding_amount: "1180.00",
+              days_past_due: 0,
+              ageing_bucket: "not_due",
+            },
+          ];
+        case "calc_invoice_preview":
+          return {
+            tax_regime: "intra_state",
+            lines: [
+              {
+                line_no: 1,
+                hsn_sac: "7208",
+                quantity: "1",
+                unit_price: "100.00",
+                discount_amount: "0.00",
+                gross: "100.00",
+                taxable_value: "100.00",
+                gst_rate_bps: 1800,
+                cess_bps: 0,
+                cgst: "9.00",
+                sgst: "9.00",
+                igst: "0.00",
+                cess: "0.00",
+                total_tax: "18.00",
+                line_total: "118.00",
+              },
+            ],
+            total_gross: "100.00",
+            total_discount: "0.00",
+            total_taxable: "100.00",
+            total_cgst: "9.00",
+            total_sgst: "9.00",
+            total_igst: "0.00",
+            total_cess: "0.00",
+            total_tax: "18.00",
+            round_off: "0.00",
+            grand_total: "118.00",
+            amount_in_words: "Rupees One Hundred Eighteen Only",
+            hsn_summary: [],
+          };
+        default:
+          return null;
+      }
+    });
+  }
+
+  function renderAt(path: string) {
+    const router = createMemoryRouter(routes, { initialEntries: [path] });
+    return render(
+      <AppProviders>
+        <RouterProvider router={router} />
+      </AppProviders>,
+    );
+  }
+
+  it("renders PurchasesPage register and filters purchase returns", async () => {
+    const user = userEvent.setup();
+    const listCalls: Array<{ doc_type: string | null }> = [];
+    mockCommands((cmd, args) => {
+      if (cmd === "list_purchase_bills") {
+        listCalls.push((args as { input: { doc_type: string | null } }).input);
+      }
+      return undefined;
+    });
+
+    renderAt("/purchases");
+    expect(await screen.findByText("SUPP-26-009")).toBeInTheDocument();
+    expect(screen.getByText("Bharat Steel Components")).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("tab", { name: "Purchase Returns (Debit Notes)" }),
+    );
+    await waitFor(() => {
+      expect(listCalls.some((c) => c.doc_type === "purchase_return")).toBe(
+        true,
+      );
+    });
+  });
+
+  it("creates, checks duplicate, validates ITC reason, and posts a purchase bill", async () => {
+    const user = userEvent.setup();
+    mockCommands((cmd) => {
+      if (cmd === "check_vendor_invoice_duplicate") return true;
+      if (cmd === "create_purchase_draft") {
+        return { ...sampleDetail, id: "pb-draft", status: "draft", doc_number: null };
+      }
+      if (cmd === "post_purchase_bill") {
+        return { ...sampleDetail, id: "pb-draft", status: "posted" };
+      }
+      return undefined;
+    });
+
+    renderAt("/purchases/new");
+
+    const invNoInput = await screen.findByLabelText(
+      /Vendor invoice \/ bill no/i,
+    );
+    await user.type(invNoInput, "SUPP-26-009");
+    await user.selectOptions(screen.getByLabelText(/Vendor \*/i), "vendor-1");
+
+    expect(
+      await screen.findByText(/Duplicate vendor invoice number/i),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Select item/i }));
+    await user.click(await screen.findByText(/Steel Sheet 2mm/i));
+    await waitFor(() => {
+      expect(
+        (screen.getByLabelText(/Rate \(₹\) \*/i) as HTMLInputElement).value,
+      ).toBe("100.00");
+    });
+
+    // Switch line ITC to blocked_17_5 without reason and verify validation error
+    await user.selectOptions(
+      screen.getByLabelText(/ITC Eligibility \(GSTR-3B\) \*/i),
+      "blocked_17_5",
+    );
+    await user.click(screen.getByRole("button", { name: "Post purchase bill" }));
+    expect(
+      await screen.findByText(/Specify Section 17\(5\) blocked-credit reason/i),
+    ).toBeInTheDocument();
+
+    // Provide ITC reason and confirm posting
+    await user.type(
+      screen.getByLabelText(/ITC Classification Reason/i),
+      "Motor vehicle purchase",
+    );
+    await user.click(screen.getByRole("button", { name: "Post purchase bill" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Confirm & Post" }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/PB-0001 — SUPP-26-009/i)).toBeInTheDocument();
+    });
+  });
+
+  it("renders PurchaseBillDetailPage with ITC breakdown, payment allocation dialog, and cancel", async () => {
+    const user = userEvent.setup();
+    let cancelled = false;
+    mockCommands((cmd) => {
+      if (cmd === "cancel_purchase_bill") {
+        cancelled = true;
+        return {
+          ...sampleDetail,
+          status: "cancelled",
+          cancel_reason: "Entered in wrong GSTIN",
+        };
+      }
+      if (cmd === "get_purchase_bill" && cancelled) {
+        return {
+          ...sampleDetail,
+          status: "cancelled",
+          cancel_reason: "Entered in wrong GSTIN",
+        };
+      }
+      return undefined;
+    });
+
+    renderAt("/purchases/pb-1");
+
+    expect(await screen.findByText(/PB-0001 — SUPP-26-009/i)).toBeInTheDocument();
+    expect(screen.getByText(/Eligible ITC \(Table 4A\)/i)).toBeInTheDocument();
+    expect(screen.getAllByText("₹100.00").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("₹80.00")).toBeInTheDocument();
+
+    // Open Record vendor payment dialog (reusing RecordReceiptDialog)
+    await user.click(
+      screen.getByRole("button", { name: "Record vendor payment" }),
+    );
+    expect(
+      await screen.findByRole("heading", { name: /Record/i }),
+    ).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+
+    // Cancel bill with audit reason
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.type(
+      await screen.findByLabelText(/Cancellation reason/i),
+      "Entered in wrong GSTIN",
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Confirm cancellation" }),
+    );
+
+    expect(
+      await screen.findByText(/Entered in wrong GSTIN/i),
+    ).toBeInTheDocument();
+  });
+});

@@ -12,7 +12,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ItemPicker, QuickAddPartyDialog } from "@/components";
+import {
+  DocumentLineItemsSection,
+  ItemPicker,
+  QuickAddPartyDialog,
+} from "@/components";
 import { formatINR } from "@/lib/format";
 import { IpcError } from "@/lib/ipc";
 import { useUIStore } from "@/stores/ui-store";
@@ -788,202 +792,26 @@ export function SalesInvoiceEditorPage() {
           </div>
         )}
 
-        <div className="diagnostic space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="m-0">Line items</h2>
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1">
-                <label
-                  htmlFor="invoice_discount_pct"
-                  className="text-xs font-medium"
-                >
-                  Invoice discount %
-                </label>
-                <input
-                  id="invoice_discount_pct"
-                  type="text"
-                  placeholder="0"
-                  className="min-h-[44px] w-20 rounded border border-input bg-background px-2 py-1 text-sm"
-                  {...register("invoice_discount_pct")}
-                />
-                <button
-                  type="button"
-                  onClick={applyInvoiceDiscountToLines}
-                  className="min-h-[44px] text-xs"
-                >
-                  Apply to lines
-                </button>
-              </div>
-              <button
-                type="button"
-                onClick={() => append(emptyLine())}
-                className="min-h-[44px] bg-secondary text-secondary-foreground text-sm"
-              >
-                + Add line (Ctrl+Enter)
-              </button>
-            </div>
-          </div>
-
-          <div className="space-y-3">
-            {fields.map((field, idx) => {
-              const lineVal = watched.lines?.[idx];
-              const previewLine = previewQuery.data?.lines[idx];
-              const lineErr = errors.lines?.[idx];
-              return (
-                <div
-                  key={field.id}
-                  className="grid gap-2 rounded-md border border-border p-3 sm:grid-cols-2 lg:grid-cols-12"
-                >
-                  <div className="lg:col-span-3">
-                    <span className="block text-xs font-medium">
-                      Item #{idx + 1} *
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setPickingLineIndex(idx)}
-                      className="mt-1 flex min-h-[44px] w-full items-center justify-between rounded border border-input bg-background px-2 py-1 text-left text-sm"
-                    >
-                      <span className="truncate">
-                        {lineVal?.item_name || "Select item…"}
-                      </span>
-                      {lineVal?.hsn_sac && (
-                        <span className="ml-1 font-mono text-xs text-muted-foreground">
-                          {lineVal.hsn_sac}
-                        </span>
-                      )}
-                    </button>
-                    {lineErr?.item_id && (
-                      <p role="alert" className="mt-1 text-xs text-destructive">
-                        {lineErr.item_id.message}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="lg:col-span-1">
-                    <label
-                      htmlFor={`line_qty_${idx}`}
-                      className="block text-xs font-medium"
-                    >
-                      Qty *
-                    </label>
-                    <input
-                      id={`line_qty_${idx}`}
-                      type="text"
-                      className="mt-1 min-h-[44px] w-full rounded border border-input bg-background px-2 py-1 text-sm"
-                      {...register(`lines.${idx}.quantity`)}
-                      ref={(el) => {
-                        register(`lines.${idx}.quantity`).ref(el);
-                        qtyRefs.current[idx] = el;
-                      }}
-                    />
-                    {lineErr?.quantity && (
-                      <p role="alert" className="mt-1 text-xs text-destructive">
-                        {lineErr.quantity.message}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="lg:col-span-2">
-                    <label
-                      htmlFor={`line_price_${idx}`}
-                      className="block text-xs font-medium"
-                    >
-                      Rate (₹) *
-                    </label>
-                    <input
-                      id={`line_price_${idx}`}
-                      type="text"
-                      className="mt-1 min-h-[44px] w-full rounded border border-input bg-background px-2 py-1 text-sm"
-                      {...register(`lines.${idx}.unit_price`)}
-                    />
-                    {lineErr?.unit_price && (
-                      <p role="alert" className="mt-1 text-xs text-destructive">
-                        {lineErr.unit_price.message}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="lg:col-span-2">
-                    <label
-                      htmlFor={`line_disc_kind_${idx}`}
-                      className="block text-xs font-medium"
-                    >
-                      Discount
-                    </label>
-                    <div className="mt-1 flex gap-1">
-                      <select
-                        id={`line_disc_kind_${idx}`}
-                        className="min-h-[44px] rounded border border-input bg-background px-1 text-xs"
-                        {...register(`lines.${idx}.discount_kind`)}
-                      >
-                        <option value="none">None</option>
-                        <option value="percent">%</option>
-                        <option value="amount">₹</option>
-                      </select>
-                      {lineVal?.discount_kind !== "none" && (
-                        <input
-                          aria-label={`Line ${idx + 1} discount value`}
-                          type="text"
-                          className="min-h-[44px] w-full rounded border border-input bg-background px-2 py-1 text-sm"
-                          {...register(`lines.${idx}.discount_value`)}
-                        />
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="lg:col-span-2">
-                    <label
-                      htmlFor={`line_treat_${idx}`}
-                      className="block text-xs font-medium"
-                    >
-                      Tax &amp; Inclusive
-                    </label>
-                    <div className="mt-1 flex items-center gap-2">
-                      <select
-                        id={`line_treat_${idx}`}
-                        className="min-h-[44px] flex-1 rounded border border-input bg-background px-1 text-xs"
-                        {...register(`lines.${idx}.treatment`)}
-                      >
-                        <option value="taxable">Taxable</option>
-                        <option value="exempt">Exempt</option>
-                        <option value="nil_rated">Nil rated</option>
-                        <option value="zero_rated">Zero rated</option>
-                        <option value="non_gst">Non-GST</option>
-                      </select>
-                      <label className="flex min-h-[44px] items-center gap-1 text-xs">
-                        <input
-                          type="checkbox"
-                          {...register(`lines.${idx}.tax_inclusive`)}
-                        />
-                        Incl.
-                      </label>
-                    </div>
-                  </div>
-
-                  <div className="flex items-end justify-between gap-2 lg:col-span-2">
-                    <div className="text-right text-xs">
-                      <div className="text-muted-foreground">Line total</div>
-                      <div className="font-semibold">
-                        {previewLine
-                          ? formatINR(previewLine.line_total)
-                          : "—"}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={fields.length <= 1}
-                      onClick={() => remove(idx)}
-                      aria-label={`Remove line ${idx + 1}`}
-                      className="min-h-[44px] min-w-[44px] text-xs text-destructive"
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+        <DocumentLineItemsSection
+          fields={fields}
+          lines={watched.lines ?? []}
+          lineErrors={errors.lines}
+          previewLines={previewQuery.data?.lines}
+          invoiceDiscountPctProps={register("invoice_discount_pct")}
+          onApplyInvoiceDiscount={applyInvoiceDiscountToLines}
+          onAddLine={() => append(emptyLine())}
+          onRemoveLine={remove}
+          onPickItem={(idx) => setPickingLineIndex(idx)}
+          registerQuantity={(idx) => register(`lines.${idx}.quantity`)}
+          onQtyRef={(idx, el) => {
+            qtyRefs.current[idx] = el;
+          }}
+          registerUnitPrice={(idx) => register(`lines.${idx}.unit_price`)}
+          registerDiscountKind={(idx) => register(`lines.${idx}.discount_kind`)}
+          registerDiscountValue={(idx) => register(`lines.${idx}.discount_value`)}
+          registerTreatment={(idx) => register(`lines.${idx}.treatment`)}
+          registerTaxInclusive={(idx) => register(`lines.${idx}.tax_inclusive`)}
+        />
 
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="diagnostic">

@@ -58,7 +58,7 @@ Offline-first GST billing, invoicing and inventory management desktop app for In
 - ⏹️ Partial fulfilment and document linking
 
 ### Purchases & Expenses
-- ⏹️ Purchase orders and vendor bills
+- ✅ Vendor bills & purchase returns (debit notes, Section 17(5) ITC classification, reverse-charge self-assessment, vendor invoice duplicate check, vendor ledger integration)
 - ⏹️ Expense recording with categories
 
 ### Inventory

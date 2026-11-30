@@ -9,3 +9,10 @@ export {
   ItemPicker,
   type ItemPickerProps,
 } from "@/components/common/ItemPicker";
+export {
+  DocumentLineItemsSection,
+  type DocumentLineErrors,
+  type DocumentLineItemsSectionProps,
+  type DocumentLinePreviewTotal,
+  type DocumentLineSummary,
+} from "@/components/common/DocumentLineItemsSection";

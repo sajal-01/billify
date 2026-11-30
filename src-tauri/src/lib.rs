@@ -66,7 +66,15 @@ fn bindings() -> tauri_specta::Builder<tauri::Wry> {
             commands::list_party_open_invoices,
             commands::get_outstanding_ageing,
             commands::get_party_ledger,
-            commands::export_party_ledger_pdf
+            commands::export_party_ledger_pdf,
+            commands::list_party_open_purchase_bills,
+            commands::create_purchase_draft,
+            commands::update_purchase_draft,
+            commands::post_purchase_bill,
+            commands::cancel_purchase_bill,
+            commands::get_purchase_bill,
+            commands::list_purchase_bills,
+            commands::check_vendor_invoice_duplicate
         ])
         .error_handling(tauri_specta::ErrorHandlingMode::Result)
 }

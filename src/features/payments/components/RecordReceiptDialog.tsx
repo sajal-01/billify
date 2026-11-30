@@ -18,6 +18,7 @@ import { usePartiesList } from "@/features/parties/api/parties-api";
 import {
   useEditPaymentAllocations,
   usePartyOpenInvoices,
+  usePartyOpenPurchaseBills,
   useRecordPayment,
 } from "@/features/payments/api/payments-api";
 import {
@@ -110,6 +111,14 @@ export function RecordReceiptDialog({
       ? watchedPartyId
       : undefined,
   );
+  const openBillsQuery = usePartyOpenPurchaseBills(
+    scope,
+    open && watchedPaymentType === "payment" && watchedPartyId
+      ? watchedPartyId
+      : undefined,
+  );
+  const activeOpenDocsQuery =
+    watchedPaymentType === "payment" ? openBillsQuery : openInvoicesQuery;
 
   // Reset form defaults when dialog opens
   useEffect(() => {
@@ -129,14 +138,14 @@ export function RecordReceiptDialog({
     });
   }, [open, defaultPartyId, defaultAmount, defaultPaymentType, form]);
 
-  // Synchronize open invoices into allocations table cleanly
+  // Synchronize open invoices or open purchase bills into allocations table cleanly
   useEffect(() => {
     if (!open) return;
-    if (watchedPaymentType !== "receipt" || !watchedPartyId) {
+    if (!watchedPartyId) {
       replace([]);
       return;
     }
-    const list = openInvoicesQuery.data;
+    const list = activeOpenDocsQuery.data;
     if (!list) return;
     const rows: PaymentAllocationRowValues[] = list.map((inv) => {
       const preselect = defaultInvoiceId === inv.id;
@@ -156,7 +165,7 @@ export function RecordReceiptDialog({
     open,
     watchedPaymentType,
     watchedPartyId,
-    openInvoicesQuery.data,
+    activeOpenDocsQuery.data,
     defaultInvoiceId,
     replace,
   ]);
@@ -185,17 +194,14 @@ export function RecordReceiptDialog({
     if (!scope) return;
     setSubmitError(null);
 
-    const activeAllocs =
-      values.payment_type === "receipt"
-        ? values.allocations
-            .filter((r) => r.selected)
-            .map((r) => ({
-              invoice_id: r.invoice_id,
-              cash_amount: r.cash_amount || "0.00",
-              tds_amount: r.tds_amount || "0.00",
-              discount_allowed: r.discount_allowed || "0.00",
-            }))
-        : [];
+    const activeAllocs = values.allocations
+      .filter((r) => r.selected)
+      .map((r) => ({
+        invoice_id: r.invoice_id,
+        cash_amount: r.cash_amount || "0.00",
+        tds_amount: r.tds_amount || "0.00",
+        discount_allowed: r.discount_allowed || "0.00",
+      }));
 
     try {
       const saved = await recordMutation.mutateAsync({
@@ -435,11 +441,13 @@ export function RecordReceiptDialog({
             )}
           </div>
 
-          {watchedPaymentType === "receipt" && watchedPartyId && (
+          {watchedPartyId && (
             <div className="space-y-2 rounded-lg border border-border p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="m-0 text-sm font-semibold">
-                  Allocate to Open Invoices (optional — unallocated becomes advance)
+                  {watchedPaymentType === "payment"
+                    ? "Allocate to Open Purchase Bills (optional — unallocated becomes advance)"
+                    : "Allocate to Open Invoices (optional — unallocated becomes advance)"}
                 </h3>
                 <span className="text-xs text-muted-foreground">
                   Unallocated advance:{" "}
@@ -449,9 +457,9 @@ export function RecordReceiptDialog({
                 </span>
               </div>
 
-              {openInvoicesQuery.isPending ? (
+              {activeOpenDocsQuery.isPending ? (
                 <p role="status" className="text-xs">
-                  Loading open invoices…
+                  Loading open documents…
                 </p>
               ) : fields.length === 0 ? (
                 <p className="m-0 text-xs text-muted-foreground">
@@ -606,8 +614,20 @@ export function EditPaymentAllocationsDialog({
   const editMutation = useEditPaymentAllocations(scope);
   const openInvoicesQuery = usePartyOpenInvoices(
     scope,
-    open && payment ? payment.party_id : undefined,
+    open && payment && payment.payment_type === "receipt"
+      ? payment.party_id
+      : undefined,
   );
+  const openBillsQuery = usePartyOpenPurchaseBills(
+    scope,
+    open && payment && payment.payment_type === "payment"
+      ? payment.party_id
+      : undefined,
+  );
+  const openDocsData =
+    payment?.payment_type === "payment"
+      ? openBillsQuery.data
+      : openInvoicesQuery.data;
 
   const sessionKey = `${open ? "1" : "0"}:${payment?.id ?? ""}`;
   const activeOverrides = useMemo(
@@ -622,9 +642,7 @@ export function EditPaymentAllocationsDialog({
     );
     const merged: PaymentAllocationRowValues[] = [];
     for (const a of payment.allocations) {
-      const openInv = openInvoicesQuery.data?.find(
-        (o) => o.id === a.invoice_id,
-      );
+      const openInv = openDocsData?.find((o) => o.id === a.invoice_id);
       const currentDuePaise =
         decimalRupeesToPaise(openInv?.outstanding_amount ?? "0.00") ?? 0;
       const alreadySettledPaise = decimalRupeesToPaise(a.total_settled) ?? 0;
@@ -642,7 +660,7 @@ export function EditPaymentAllocationsDialog({
       };
       merged.push({ ...base, ...(activeOverrides[a.invoice_id] ?? {}) });
     }
-    for (const o of openInvoicesQuery.data ?? []) {
+    for (const o of openDocsData ?? []) {
       if (!existingMap.has(o.id)) {
         const base: PaymentAllocationRowValues = {
           invoice_id: o.id,
@@ -658,7 +676,7 @@ export function EditPaymentAllocationsDialog({
       }
     }
     return merged;
-  }, [open, payment, openInvoicesQuery.data, activeOverrides]);
+  }, [open, payment, openDocsData, activeOverrides]);
 
   function updateRowOverride(
     invoiceId: string,
