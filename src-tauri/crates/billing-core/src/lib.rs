@@ -6,6 +6,7 @@
 pub mod gstin;
 pub mod itc;
 pub mod ledger;
+pub mod manufacturing;
 pub mod stock;
 pub mod tax;
 

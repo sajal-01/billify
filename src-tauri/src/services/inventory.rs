@@ -311,7 +311,7 @@ fn resolve_warehouse(
     default_wh.ok_or_else(|| AppError::internal("no_default_warehouse"))
 }
 
-fn load_negative_stock_policy(conn: &Connection) -> Result<NegativeStockPolicy, AppError> {
+pub fn load_negative_stock_policy(conn: &Connection) -> Result<NegativeStockPolicy, AppError> {
     let raw: Option<String> = conn
         .query_row(
             "SELECT negative_stock_policy FROM business_profile WHERE is_active = 1 LIMIT 1",

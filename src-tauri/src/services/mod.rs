@@ -5,6 +5,7 @@ pub mod audit;
 pub mod catalog;
 pub mod gst_preview;
 pub mod inventory;
+pub mod manufacturing;
 pub mod parties;
 pub mod payments;
 pub mod pdf_export;

@@ -17,6 +17,12 @@ use crate::{
             StockAdjustmentInput, StockMutationResult, StockSummaryItemDto,
             UpdateItemTrackingFlagsInput, WarehouseDto,
         },
+        manufacturing::{
+            BomDto, BomInput, CancelProductionOrderInput, CompleteProductionOrderInput,
+            ListBomsInput, ListBomsResult, ListProductionOrdersInput, ListProductionOrdersResult,
+            ProductionFeasibilityDto, ProductionOrderDto, ProductionOrderInput,
+            StartProductionOrderInput,
+        },
         parties::{
             ListPartiesInput, ListPartiesResult, PartyCsvCommitResult, PartyCsvPreviewResult,
             PartyDto, PartyDuplicateCheck, PartyInput, PartyMutationResult,
@@ -991,6 +997,183 @@ pub async fn update_item_tracking_flags(
     let db = Arc::clone(&db);
     tauri::async_runtime::spawn_blocking(move || {
         services::inventory::update_item_tracking_flags(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_bom(
+    db: tauri::State<'_, Arc<Database>>,
+    input: BomInput,
+) -> Result<BomDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::manufacturing::create_bom(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn update_bom(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+    input: BomInput,
+) -> Result<BomDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::manufacturing::update_bom(&db, id, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_bom_active(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+    is_active: bool,
+) -> Result<BomDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::manufacturing::set_bom_active(&db, id, is_active)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_bom(db: tauri::State<'_, Arc<Database>>, id: String) -> Result<BomDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::manufacturing::get_bom(&db, id))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_boms(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ListBomsInput,
+) -> Result<ListBomsResult, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::manufacturing::list_boms(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn check_production_feasibility(
+    db: tauri::State<'_, Arc<Database>>,
+    finished_item_id: String,
+    qty: String,
+) -> Result<ProductionFeasibilityDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::manufacturing::check_production_feasibility(&db, finished_item_id, qty)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_production_order_draft(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ProductionOrderInput,
+) -> Result<ProductionOrderDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::manufacturing::create_production_order_draft(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn update_production_order_draft(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+    input: ProductionOrderInput,
+) -> Result<ProductionOrderDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::manufacturing::update_production_order_draft(&db, id, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn start_production_order(
+    db: tauri::State<'_, Arc<Database>>,
+    input: StartProductionOrderInput,
+) -> Result<ProductionOrderDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::manufacturing::start_production_order(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn complete_production_order(
+    db: tauri::State<'_, Arc<Database>>,
+    input: CompleteProductionOrderInput,
+) -> Result<ProductionOrderDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::manufacturing::complete_production_order(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn cancel_production_order(
+    db: tauri::State<'_, Arc<Database>>,
+    input: CancelProductionOrderInput,
+) -> Result<ProductionOrderDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::manufacturing::cancel_production_order(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_production_order(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+) -> Result<ProductionOrderDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::manufacturing::get_production_order(&db, id)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_production_orders(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ListProductionOrdersInput,
+) -> Result<ListProductionOrdersResult, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::manufacturing::list_production_orders(&db, input)
     })
     .await
     .map_err(|_| AppError::internal("database_worker"))?

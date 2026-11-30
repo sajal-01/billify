@@ -75,6 +75,19 @@ export const commands = {
 	getNegativeStockPolicy: (options?: InvokeOptions) => typedError<NegativeStockPolicyDto, AppError_Serialize>(__TAURI_INVOKE("get_negative_stock_policy", undefined, options)),
 	setNegativeStockPolicy: (policy: string, options?: InvokeOptions) => typedError<NegativeStockPolicyDto, AppError_Serialize>(__TAURI_INVOKE("set_negative_stock_policy", { policy }, options)),
 	updateItemTrackingFlags: (input: UpdateItemTrackingFlagsInput, options?: InvokeOptions) => typedError<StockSummaryItemDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_item_tracking_flags", { input }, options)),
+	createBom: (input: BomInput_Deserialize, options?: InvokeOptions) => typedError<BomDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_bom", { input }, options)),
+	updateBom: (id: string, input: BomInput_Deserialize, options?: InvokeOptions) => typedError<BomDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_bom", { id, input }, options)),
+	setBomActive: (id: string, isActive: boolean, options?: InvokeOptions) => typedError<BomDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("set_bom_active", { id, isActive }, options)),
+	getBom: (id: string, options?: InvokeOptions) => typedError<BomDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_bom", { id }, options)),
+	listBoms: (input: ListBomsInput_Deserialize, options?: InvokeOptions) => typedError<ListBomsResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("list_boms", { input }, options)),
+	checkProductionFeasibility: (finishedItemId: string, qty: string, options?: InvokeOptions) => typedError<ProductionFeasibilityDto, AppError_Serialize>(__TAURI_INVOKE("check_production_feasibility", { finishedItemId, qty }, options)),
+	createProductionOrderDraft: (input: ProductionOrderInput_Deserialize, options?: InvokeOptions) => typedError<ProductionOrderDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_production_order_draft", { input }, options)),
+	updateProductionOrderDraft: (id: string, input: ProductionOrderInput_Deserialize, options?: InvokeOptions) => typedError<ProductionOrderDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_production_order_draft", { id, input }, options)),
+	startProductionOrder: (input: StartProductionOrderInput, options?: InvokeOptions) => typedError<ProductionOrderDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("start_production_order", { input }, options)),
+	completeProductionOrder: (input: CompleteProductionOrderInput_Deserialize, options?: InvokeOptions) => typedError<ProductionOrderDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("complete_production_order", { input }, options)),
+	cancelProductionOrder: (input: CancelProductionOrderInput_Deserialize, options?: InvokeOptions) => typedError<ProductionOrderDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("cancel_production_order", { input }, options)),
+	getProductionOrder: (id: string, options?: InvokeOptions) => typedError<ProductionOrderDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_production_order", { id }, options)),
+	listProductionOrders: (input: ListProductionOrdersInput_Deserialize, options?: InvokeOptions) => typedError<ListProductionOrdersResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("list_production_orders", { input }, options)),
 };
 
 /* Types */
@@ -143,6 +156,88 @@ export type AppInfo = {
 	device_id: string,
 };
 
+export type BomComponentDto = BomComponentDto_Serialize | BomComponentDto_Deserialize;
+
+export type BomComponentDto_Deserialize = {
+	id: string,
+	line_no: number,
+	component_item_id: string,
+	component_item_name: string,
+	component_sku?: string | null,
+	unit_code: string,
+	qty: string,
+	scrap_bp: number,
+	current_stock: string,
+	wac_cost: string,
+	purchase_price: string,
+};
+
+export type BomComponentDto_Serialize = {
+	id: string,
+	line_no: number,
+	component_item_id: string,
+	component_item_name: string,
+	component_sku: string | null,
+	unit_code: string,
+	qty: string,
+	scrap_bp: number,
+	current_stock: string,
+	wac_cost: string,
+	purchase_price: string,
+};
+
+export type BomComponentInput = {
+	component_item_id: string,
+	qty: string,
+	scrap_bp: number,
+};
+
+export type BomDto = BomDto_Serialize | BomDto_Deserialize;
+
+export type BomDto_Deserialize = {
+	id: string,
+	finished_item_id: string,
+	finished_item_name: string,
+	finished_sku?: string | null,
+	finished_unit_code: string,
+	version: number,
+	is_active: boolean,
+	notes?: string | null,
+	is_used: boolean,
+	created_at: string,
+	updated_at: string,
+	components: BomComponentDto_Deserialize[],
+};
+
+export type BomDto_Serialize = {
+	id: string,
+	finished_item_id: string,
+	finished_item_name: string,
+	finished_sku: string | null,
+	finished_unit_code: string,
+	version: number,
+	is_active: boolean,
+	notes: string | null,
+	is_used: boolean,
+	created_at: string,
+	updated_at: string,
+	components: BomComponentDto_Serialize[],
+};
+
+export type BomInput = BomInput_Serialize | BomInput_Deserialize;
+
+export type BomInput_Deserialize = {
+	finished_item_id: string,
+	notes?: string | null,
+	components: BomComponentInput[],
+};
+
+export type BomInput_Serialize = {
+	finished_item_id: string,
+	notes: string | null,
+	components: BomComponentInput[],
+};
+
 export type BusinessProfileDto = BusinessProfileDto_Serialize | BusinessProfileDto_Deserialize;
 
 export type BusinessProfileDto_Deserialize = {
@@ -205,6 +300,46 @@ export type BusinessSettingsDto_Serialize = {
 	profile: BusinessProfileDto_Serialize,
 	active_financial_year: FinancialYearDto | null,
 	document_series: DocumentSeriesDto[],
+};
+
+export type CancelProductionOrderInput = CancelProductionOrderInput_Serialize | CancelProductionOrderInput_Deserialize;
+
+export type CancelProductionOrderInput_Deserialize = {
+	id: string,
+	reason: string,
+	cancellation_date?: string | null,
+	allow_negative_stock_warning: boolean,
+};
+
+export type CancelProductionOrderInput_Serialize = {
+	id: string,
+	reason: string,
+	cancellation_date: string | null,
+	allow_negative_stock_warning: boolean,
+};
+
+export type CompleteProductionOrderInput = CompleteProductionOrderInput_Serialize | CompleteProductionOrderInput_Deserialize;
+
+export type CompleteProductionOrderInput_Deserialize = {
+	id: string,
+	produced_qty?: string | null,
+	completion_date: string,
+	labour_cost?: string | null,
+	overhead_cost?: string | null,
+	wastage_qty?: string | null,
+	wastage_notes?: string | null,
+	allow_negative_stock_warning: boolean,
+};
+
+export type CompleteProductionOrderInput_Serialize = {
+	id: string,
+	produced_qty: string | null,
+	completion_date: string,
+	labour_cost: string | null,
+	overhead_cost: string | null,
+	wastage_qty: string | null,
+	wastage_notes: string | null,
+	allow_negative_stock_warning: boolean,
 };
 
 export type CompleteSetupInput = CompleteSetupInput_Serialize | CompleteSetupInput_Deserialize;
@@ -548,6 +683,36 @@ export type ItemStockLedgerResult_Serialize = {
 	total: number,
 };
 
+export type ListBomsInput = ListBomsInput_Serialize | ListBomsInput_Deserialize;
+
+export type ListBomsInput_Deserialize = {
+	search?: string | null,
+	active_only?: boolean | null,
+	finished_item_id?: string | null,
+	limit?: number | null,
+	offset?: number | null,
+};
+
+export type ListBomsInput_Serialize = {
+	search: string | null,
+	active_only: boolean | null,
+	finished_item_id: string | null,
+	limit: number | null,
+	offset: number | null,
+};
+
+export type ListBomsResult = ListBomsResult_Serialize | ListBomsResult_Deserialize;
+
+export type ListBomsResult_Deserialize = {
+	items: BomDto_Deserialize[],
+	total: number,
+};
+
+export type ListBomsResult_Serialize = {
+	items: BomDto_Serialize[],
+	total: number,
+};
+
 export type ListItemsInput = ListItemsInput_Serialize | ListItemsInput_Deserialize;
 
 export type ListItemsInput_Deserialize = {
@@ -683,6 +848,44 @@ export type ListPaymentsResult_Deserialize = {
 
 export type ListPaymentsResult_Serialize = {
 	items: PaymentSummaryDto_Serialize[],
+	total: number,
+};
+
+export type ListProductionOrdersInput = ListProductionOrdersInput_Serialize | ListProductionOrdersInput_Deserialize;
+
+export type ListProductionOrdersInput_Deserialize = {
+	financial_year_id?: string | null,
+	/**  `"all"` | `"draft"` | `"in_progress"` | `"completed"` | `"cancelled"` */
+	status?: string | null,
+	finished_item_id?: string | null,
+	date_from?: string | null,
+	date_to?: string | null,
+	search?: string | null,
+	limit?: number | null,
+	offset?: number | null,
+};
+
+export type ListProductionOrdersInput_Serialize = {
+	financial_year_id: string | null,
+	/**  `"all"` | `"draft"` | `"in_progress"` | `"completed"` | `"cancelled"` */
+	status: string | null,
+	finished_item_id: string | null,
+	date_from: string | null,
+	date_to: string | null,
+	search: string | null,
+	limit: number | null,
+	offset: number | null,
+};
+
+export type ListProductionOrdersResult = ListProductionOrdersResult_Serialize | ListProductionOrdersResult_Deserialize;
+
+export type ListProductionOrdersResult_Deserialize = {
+	items: ProductionOrderSummaryDto_Deserialize[],
+	total: number,
+};
+
+export type ListProductionOrdersResult_Serialize = {
+	items: ProductionOrderSummaryDto_Serialize[],
 	total: number,
 };
 
@@ -1345,6 +1548,192 @@ export type PreviewRegistrationType = "regular" | "composition" | "unregistered"
 
 export type PreviewTaxTreatment = "taxable" | "exempt" | "nil_rated" | "zero_rated" | "non_gst";
 
+export type ProductionFeasibilityComponentDto = {
+	component_item_id: string,
+	component_item_name: string,
+	unit_code: string,
+	bom_qty: string,
+	scrap_bp: number,
+	required_qty: string,
+	available_qty: string,
+	shortfall_qty: string,
+	unit_cost: string,
+	line_cost: string,
+	is_cost_estimated: boolean,
+	has_zero_cost: boolean,
+};
+
+export type ProductionFeasibilityDto = {
+	finished_item_id: string,
+	finished_item_name: string,
+	finished_unit_code: string,
+	bom_id: string,
+	bom_version: number,
+	requested_qty: string,
+	negative_stock_policy: string,
+	can_produce: boolean,
+	has_shortage: boolean,
+	requires_warning_confirmation: boolean,
+	blocked_by_policy: boolean,
+	cost_estimated: boolean,
+	has_zero_cost: boolean,
+	estimated_components_cost: string,
+	components: ProductionFeasibilityComponentDto[],
+};
+
+export type ProductionOrderComponentDto = {
+	id: string,
+	line_no: number,
+	component_item_id: string,
+	item_name_snapshot: string,
+	unit_code_snapshot: string,
+	bom_qty: string,
+	scrap_bp: number,
+	required_qty: string,
+	consumed_qty: string,
+	unit_cost: string,
+	line_cost: string,
+	is_cost_estimated: boolean,
+};
+
+export type ProductionOrderDto = ProductionOrderDto_Serialize | ProductionOrderDto_Deserialize;
+
+export type ProductionOrderDto_Deserialize = {
+	id: string,
+	series_id: string,
+	doc_number?: string | null,
+	status: string,
+	bom_id: string,
+	bom_version: number,
+	finished_item_id: string,
+	finished_item_name: string,
+	finished_sku?: string | null,
+	finished_unit_code: string,
+	financial_year_id: string,
+	planned_qty: string,
+	produced_qty?: string | null,
+	start_date: string,
+	completion_date?: string | null,
+	labour_cost: string,
+	overhead_cost: string,
+	total_cost: string,
+	unit_cost: string,
+	rounding_remainder: string,
+	cost_estimated: boolean,
+	wastage_qty?: string | null,
+	wastage_notes?: string | null,
+	notes?: string | null,
+	cancel_reason?: string | null,
+	started_at?: string | null,
+	completed_at?: string | null,
+	cancelled_at?: string | null,
+	created_at: string,
+	updated_at: string,
+	components: ProductionOrderComponentDto[],
+};
+
+export type ProductionOrderDto_Serialize = {
+	id: string,
+	series_id: string,
+	doc_number: string | null,
+	status: string,
+	bom_id: string,
+	bom_version: number,
+	finished_item_id: string,
+	finished_item_name: string,
+	finished_sku: string | null,
+	finished_unit_code: string,
+	financial_year_id: string,
+	planned_qty: string,
+	produced_qty: string | null,
+	start_date: string,
+	completion_date: string | null,
+	labour_cost: string,
+	overhead_cost: string,
+	total_cost: string,
+	unit_cost: string,
+	rounding_remainder: string,
+	cost_estimated: boolean,
+	wastage_qty: string | null,
+	wastage_notes: string | null,
+	notes: string | null,
+	cancel_reason: string | null,
+	started_at: string | null,
+	completed_at: string | null,
+	cancelled_at: string | null,
+	created_at: string,
+	updated_at: string,
+	components: ProductionOrderComponentDto[],
+};
+
+export type ProductionOrderInput = ProductionOrderInput_Serialize | ProductionOrderInput_Deserialize;
+
+export type ProductionOrderInput_Deserialize = {
+	finished_item_id: string,
+	bom_id?: string | null,
+	series_id?: string | null,
+	financial_year_id: string,
+	planned_qty: string,
+	start_date: string,
+	labour_cost: string,
+	overhead_cost: string,
+	notes?: string | null,
+	idempotency_key?: string | null,
+};
+
+export type ProductionOrderInput_Serialize = {
+	finished_item_id: string,
+	bom_id: string | null,
+	series_id: string | null,
+	financial_year_id: string,
+	planned_qty: string,
+	start_date: string,
+	labour_cost: string,
+	overhead_cost: string,
+	notes: string | null,
+	idempotency_key: string | null,
+};
+
+export type ProductionOrderSummaryDto = ProductionOrderSummaryDto_Serialize | ProductionOrderSummaryDto_Deserialize;
+
+export type ProductionOrderSummaryDto_Deserialize = {
+	id: string,
+	doc_number?: string | null,
+	status: string,
+	bom_id: string,
+	bom_version: number,
+	finished_item_id: string,
+	finished_item_name: string,
+	finished_unit_code: string,
+	planned_qty: string,
+	produced_qty?: string | null,
+	start_date: string,
+	completion_date?: string | null,
+	total_cost: string,
+	unit_cost: string,
+	cost_estimated: boolean,
+	created_at: string,
+};
+
+export type ProductionOrderSummaryDto_Serialize = {
+	id: string,
+	doc_number: string | null,
+	status: string,
+	bom_id: string,
+	bom_version: number,
+	finished_item_id: string,
+	finished_item_name: string,
+	finished_unit_code: string,
+	planned_qty: string,
+	produced_qty: string | null,
+	start_date: string,
+	completion_date: string | null,
+	total_cost: string,
+	unit_cost: string,
+	cost_estimated: boolean,
+	created_at: string,
+};
+
 export type PurchaseBillDto = PurchaseBillDto_Serialize | PurchaseBillDto_Deserialize;
 
 export type PurchaseBillDto_Deserialize = {
@@ -1973,6 +2362,11 @@ export type SetupStatus_Serialize = {
 	is_complete: boolean,
 	business_id: string | null,
 	financial_year_id: string | null,
+};
+
+export type StartProductionOrderInput = {
+	id: string,
+	allow_negative_stock_warning: boolean,
 };
 
 export type StateOption = {

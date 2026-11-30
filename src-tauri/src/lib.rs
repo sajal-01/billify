@@ -83,7 +83,20 @@ fn bindings() -> tauri_specta::Builder<tauri::Wry> {
             commands::set_opening_stock,
             commands::get_negative_stock_policy,
             commands::set_negative_stock_policy,
-            commands::update_item_tracking_flags
+            commands::update_item_tracking_flags,
+            commands::create_bom,
+            commands::update_bom,
+            commands::set_bom_active,
+            commands::get_bom,
+            commands::list_boms,
+            commands::check_production_feasibility,
+            commands::create_production_order_draft,
+            commands::update_production_order_draft,
+            commands::start_production_order,
+            commands::complete_production_order,
+            commands::cancel_production_order,
+            commands::get_production_order,
+            commands::list_production_orders
         ])
         .error_handling(tauri_specta::ErrorHandlingMode::Result)
 }
