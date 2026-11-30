@@ -25,6 +25,21 @@ export const commands = {
 	previewPartiesCsvImport: (bytes: number[], options?: InvokeOptions) => typedError<PartyCsvPreviewResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("preview_parties_csv_import", { bytes }, options)),
 	commitPartiesCsvImport: (bytes: number[], options?: InvokeOptions) => typedError<PartyCsvCommitResult, AppError_Serialize>(__TAURI_INVOKE("commit_parties_csv_import", { bytes }, options)),
 	exportPartiesCsv: (input: ListPartiesInput_Deserialize, options?: InvokeOptions) => typedError<string, AppError_Serialize>(__TAURI_INVOKE("export_parties_csv", { input }, options)),
+	listUnits: (activeOnly: boolean, options?: InvokeOptions) => typedError<UnitDto[], AppError_Serialize>(__TAURI_INVOKE("list_units", { activeOnly }, options)),
+	createUnit: (input: CreateUnitInput, options?: InvokeOptions) => typedError<UnitDto, AppError_Serialize>(__TAURI_INVOKE("create_unit", { input }, options)),
+	toggleUnitActive: (code: string, isActive: boolean, options?: InvokeOptions) => typedError<UnitDto, AppError_Serialize>(__TAURI_INVOKE("toggle_unit_active", { code, isActive }, options)),
+	listTaxRates: (options?: InvokeOptions) => typedError<TaxRateDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_tax_rates", undefined, options)),
+	searchHsnSac: (search: string | null, itemType: string | null, options?: InvokeOptions) => typedError<HsnSacDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("search_hsn_sac", { search, itemType }, options)),
+	createHsnSac: (input: CreateHsnSacInput_Deserialize, options?: InvokeOptions) => typedError<HsnSacDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_hsn_sac", { input }, options)),
+	createItem: (input: ItemInput_Deserialize, options?: InvokeOptions) => typedError<ItemDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_item", { input }, options)),
+	updateItem: (id: string, input: ItemInput_Deserialize, options?: InvokeOptions) => typedError<ItemDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_item", { id, input }, options)),
+	deactivateItem: (id: string, options?: InvokeOptions) => typedError<ItemDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("deactivate_item", { id }, options)),
+	restoreItem: (id: string, options?: InvokeOptions) => typedError<ItemDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("restore_item", { id }, options)),
+	getItem: (id: string, options?: InvokeOptions) => typedError<ItemDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_item", { id }, options)),
+	listItems: (input: ListItemsInput_Deserialize, options?: InvokeOptions) => typedError<ListItemsResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("list_items", { input }, options)),
+	previewItemsCsvImport: (bytes: number[], options?: InvokeOptions) => typedError<ItemCsvPreviewResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("preview_items_csv_import", { bytes }, options)),
+	commitItemsCsvImport: (bytes: number[], options?: InvokeOptions) => typedError<ItemCsvCommitResult, AppError_Serialize>(__TAURI_INVOKE("commit_items_csv_import", { bytes }, options)),
+	exportItemsCsv: (input: ListItemsInput_Deserialize, options?: InvokeOptions) => typedError<string, AppError_Serialize>(__TAURI_INVOKE("export_items_csv", { input }, options)),
 };
 
 /* Types */
@@ -179,6 +194,27 @@ export type CompleteSetupInput_Serialize = {
 	payment_prefix: string,
 };
 
+export type CreateHsnSacInput = CreateHsnSacInput_Serialize | CreateHsnSacInput_Deserialize;
+
+export type CreateHsnSacInput_Deserialize = {
+	code: string,
+	description: string,
+	item_type: string,
+	default_rate_id?: string | null,
+};
+
+export type CreateHsnSacInput_Serialize = {
+	code: string,
+	description: string,
+	item_type: string,
+	default_rate_id: string | null,
+};
+
+export type CreateUnitInput = {
+	code: string,
+	description: string,
+};
+
 export type DbHealth = {
 	healthy: boolean,
 };
@@ -198,6 +234,30 @@ export type FinancialYearDto = {
 	end_date: string,
 	is_active: boolean,
 	is_locked: boolean,
+};
+
+export type HsnSacDto = HsnSacDto_Serialize | HsnSacDto_Deserialize;
+
+export type HsnSacDto_Deserialize = {
+	id: string,
+	code: string,
+	description: string,
+	item_type: string,
+	default_rate_id?: string | null,
+	default_rate_bps?: number | null,
+	default_cess_bps?: number | null,
+	is_active: boolean,
+};
+
+export type HsnSacDto_Serialize = {
+	id: string,
+	code: string,
+	description: string,
+	item_type: string,
+	default_rate_id: string | null,
+	default_rate_bps: number | null,
+	default_cess_bps: number | null,
+	is_active: boolean,
 };
 
 export type InvoicePreviewInput = {
@@ -230,6 +290,172 @@ export type InvoicePreviewResult = {
 	grand_total: string,
 	reverse_charge_tax: string,
 	amount_in_words: string,
+};
+
+export type ItemCsvCommitResult = {
+	imported_count: number,
+};
+
+export type ItemCsvPreviewResult = ItemCsvPreviewResult_Serialize | ItemCsvPreviewResult_Deserialize;
+
+export type ItemCsvPreviewResult_Deserialize = {
+	total_rows: number,
+	valid_rows: number,
+	error_rows: number,
+	rows: ItemCsvPreviewRow_Deserialize[],
+};
+
+export type ItemCsvPreviewResult_Serialize = {
+	total_rows: number,
+	valid_rows: number,
+	error_rows: number,
+	rows: ItemCsvPreviewRow_Serialize[],
+};
+
+export type ItemCsvPreviewRow = ItemCsvPreviewRow_Serialize | ItemCsvPreviewRow_Deserialize;
+
+export type ItemCsvPreviewRow_Deserialize = {
+	row_number: number,
+	name: string,
+	sku?: string | null,
+	unit_code: string,
+	valid: boolean,
+	warnings: string[],
+	errors: { [key in string]: string },
+};
+
+export type ItemCsvPreviewRow_Serialize = {
+	row_number: number,
+	name: string,
+	sku: string | null,
+	unit_code: string,
+	valid: boolean,
+	warnings: string[],
+	errors: { [key in string]: string },
+};
+
+export type ItemDto = ItemDto_Serialize | ItemDto_Deserialize;
+
+export type ItemDto_Deserialize = {
+	id: string,
+	name: string,
+	sku?: string | null,
+	hsn_sac_id?: string | null,
+	hsn_sac_code?: string | null,
+	unit_code: string,
+	unit_description: string,
+	tax_rate_id?: string | null,
+	tax_rate_bps?: number | null,
+	cess_bps?: number | null,
+	tax_rate_description?: string | null,
+	sale_price: string,
+	purchase_price: string,
+	is_service: boolean,
+	track_stock: boolean,
+	reorder_level: number,
+	tax_inclusive: boolean,
+	is_active: boolean,
+	deleted_at?: string | null,
+	created_at: string,
+	updated_at: string,
+};
+
+export type ItemDto_Serialize = {
+	id: string,
+	name: string,
+	sku: string | null,
+	hsn_sac_id: string | null,
+	hsn_sac_code: string | null,
+	unit_code: string,
+	unit_description: string,
+	tax_rate_id: string | null,
+	tax_rate_bps: number | null,
+	cess_bps: number | null,
+	tax_rate_description: string | null,
+	sale_price: string,
+	purchase_price: string,
+	is_service: boolean,
+	track_stock: boolean,
+	reorder_level: number,
+	tax_inclusive: boolean,
+	is_active: boolean,
+	deleted_at: string | null,
+	created_at: string,
+	updated_at: string,
+};
+
+export type ItemInput = ItemInput_Serialize | ItemInput_Deserialize;
+
+export type ItemInput_Deserialize = {
+	name: string,
+	sku?: string | null,
+	hsn_sac_id?: string | null,
+	unit_code: string,
+	tax_rate_id?: string | null,
+	sale_price: string,
+	purchase_price: string,
+	is_service: boolean,
+	track_stock: boolean,
+	reorder_level: number,
+	tax_inclusive: boolean,
+};
+
+export type ItemInput_Serialize = {
+	name: string,
+	sku: string | null,
+	hsn_sac_id: string | null,
+	unit_code: string,
+	tax_rate_id: string | null,
+	sale_price: string,
+	purchase_price: string,
+	is_service: boolean,
+	track_stock: boolean,
+	reorder_level: number,
+	tax_inclusive: boolean,
+};
+
+export type ListItemsInput = ListItemsInput_Serialize | ListItemsInput_Deserialize;
+
+export type ListItemsInput_Deserialize = {
+	search?: string | null,
+	/**  `"all"` | `"goods"` | `"services"` */
+	item_type?: string | null,
+	/**  `"active"` | `"inactive"` | `"all"` */
+	active_filter?: string | null,
+	low_stock_only?: boolean | null,
+	/**  `"name"` | `"sku"` | `"sale_price"` | `"purchase_price"` | `"created_at"` */
+	sort_by?: string | null,
+	/**  `"asc"` | `"desc"` */
+	sort_dir?: string | null,
+	limit?: number | null,
+	offset?: number | null,
+};
+
+export type ListItemsInput_Serialize = {
+	search: string | null,
+	/**  `"all"` | `"goods"` | `"services"` */
+	item_type: string | null,
+	/**  `"active"` | `"inactive"` | `"all"` */
+	active_filter: string | null,
+	low_stock_only: boolean | null,
+	/**  `"name"` | `"sku"` | `"sale_price"` | `"purchase_price"` | `"created_at"` */
+	sort_by: string | null,
+	/**  `"asc"` | `"desc"` */
+	sort_dir: string | null,
+	limit: number | null,
+	offset: number | null,
+};
+
+export type ListItemsResult = ListItemsResult_Serialize | ListItemsResult_Deserialize;
+
+export type ListItemsResult_Deserialize = {
+	items: ItemDto_Deserialize[],
+	total: number,
+};
+
+export type ListItemsResult_Serialize = {
+	items: ItemDto_Serialize[],
+	total: number,
 };
 
 export type ListPartiesInput = ListPartiesInput_Serialize | ListPartiesInput_Deserialize;
@@ -515,6 +741,30 @@ export type StateOption = {
 	code: string,
 	name: string,
 	is_ut: boolean,
+};
+
+export type TaxRateDto = TaxRateDto_Serialize | TaxRateDto_Deserialize;
+
+export type TaxRateDto_Deserialize = {
+	id: string,
+	rate_bps: number,
+	cess_bps: number,
+	description: string,
+	effective_from?: string | null,
+};
+
+export type TaxRateDto_Serialize = {
+	id: string,
+	rate_bps: number,
+	cess_bps: number,
+	description: string,
+	effective_from: string | null,
+};
+
+export type UnitDto = {
+	code: string,
+	description: string,
+	is_active: boolean,
 };
 
 export type UpdateBusinessProfileInput = UpdateBusinessProfileInput_Serialize | UpdateBusinessProfileInput_Deserialize;

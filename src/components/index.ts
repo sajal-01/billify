@@ -5,3 +5,7 @@ export {
   QuickAddPartyDialog,
   type QuickAddPartyDialogProps,
 } from "@/components/common/QuickAddPartyDialog";
+export {
+  ItemPicker,
+  type ItemPickerProps,
+} from "@/components/common/ItemPicker";

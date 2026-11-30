@@ -47,6 +47,20 @@ void i18n.use(initReactI18next).init({
           ledgerPlaceholder: "Party ledger will appear here once transactions and payments are enabled.",
           invoicesPlaceholder: "Linked sales and purchase invoices will appear here once invoicing is enabled.",
         },
+        catalog: {
+          title: "Items & Catalog",
+          subtitle: "Manage goods, services, HSN/SAC codes, UQC units, and GST rates.",
+          addItem: "Add item",
+          editItem: "Edit item",
+          manageUnits: "Manage units",
+          importCsv: "Import CSV",
+          exportCsv: "Export CSV",
+          searchPlaceholder: "Search by item name, SKU, or HSN/SAC…",
+          empty: "No items match your current filters.",
+          loading: "Loading catalog…",
+          errorLoad: "Unable to load items.",
+          retry: "Retry",
+        },
       },
     },
     hi: {
@@ -66,6 +80,12 @@ void i18n.use(initReactI18next).init({
         parties: {
           title: "पक्ष",
           addParty: "नया पक्ष जोड़ें",
+          importCsv: "CSV आयात",
+          exportCsv: "CSV निर्यात",
+        },
+        catalog: {
+          title: "वस्तुएँ और सेवाएँ",
+          addItem: "नई वस्तु जोड़ें",
           importCsv: "CSV आयात",
           exportCsv: "CSV निर्यात",
         },

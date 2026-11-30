@@ -5,6 +5,11 @@ use crate::{
     db::Database,
     services::{
         self, AppError, AppInfo, DbHealth,
+        catalog::{
+            CreateHsnSacInput, CreateUnitInput, HsnSacDto, ItemCsvCommitResult,
+            ItemCsvPreviewResult, ItemDto, ItemInput, ListItemsInput, ListItemsResult, TaxRateDto,
+            UnitDto,
+        },
         gst_preview::{InvoicePreviewInput, InvoicePreviewResult},
         parties::{
             ListPartiesInput, ListPartiesResult, PartyCsvCommitResult, PartyCsvPreviewResult,
@@ -272,6 +277,196 @@ pub async fn export_parties_csv(
 ) -> Result<String, AppError> {
     let db = Arc::clone(&db);
     tauri::async_runtime::spawn_blocking(move || services::parties::export_parties_csv(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_units(
+    db: tauri::State<'_, Arc<Database>>,
+    active_only: bool,
+) -> Result<Vec<UnitDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::catalog::list_units(&db, active_only))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_unit(
+    db: tauri::State<'_, Arc<Database>>,
+    input: CreateUnitInput,
+) -> Result<UnitDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::catalog::create_unit(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn toggle_unit_active(
+    db: tauri::State<'_, Arc<Database>>,
+    code: String,
+    is_active: bool,
+) -> Result<UnitDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::catalog::toggle_unit_active(&db, code, is_active)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_tax_rates(
+    db: tauri::State<'_, Arc<Database>>,
+) -> Result<Vec<TaxRateDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::catalog::list_tax_rates(&db))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn search_hsn_sac(
+    db: tauri::State<'_, Arc<Database>>,
+    search: Option<String>,
+    item_type: Option<String>,
+) -> Result<Vec<HsnSacDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::catalog::search_hsn_sac(&db, search, item_type)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_hsn_sac(
+    db: tauri::State<'_, Arc<Database>>,
+    input: CreateHsnSacInput,
+) -> Result<HsnSacDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::catalog::create_hsn_sac(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_item(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ItemInput,
+) -> Result<ItemDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::catalog::create_item(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn update_item(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+    input: ItemInput,
+) -> Result<ItemDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::catalog::update_item(&db, id, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn deactivate_item(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+) -> Result<ItemDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::catalog::deactivate_item(&db, id))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn restore_item(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+) -> Result<ItemDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::catalog::restore_item(&db, id))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_item(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+) -> Result<ItemDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::catalog::get_item(&db, id))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_items(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ListItemsInput,
+) -> Result<ListItemsResult, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::catalog::list_items(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn preview_items_csv_import(
+    db: tauri::State<'_, Arc<Database>>,
+    bytes: Vec<u8>,
+) -> Result<ItemCsvPreviewResult, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::catalog::preview_items_csv_import(&db, bytes)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn commit_items_csv_import(
+    db: tauri::State<'_, Arc<Database>>,
+    bytes: Vec<u8>,
+) -> Result<ItemCsvCommitResult, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::catalog::commit_items_csv_import(&db, bytes)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn export_items_csv(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ListItemsInput,
+) -> Result<String, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::catalog::export_items_csv(&db, input))
         .await
         .map_err(|_| AppError::internal("database_worker"))?
 }

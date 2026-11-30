@@ -56,7 +56,7 @@ Offline-first GST billing, invoicing and inventory management desktop app for In
 - ✅ Setup wizard UI (registration, GSTIN, addresses, FY, bank/UPI, numbering, router guard)
 - ✅ Business profile & logo upload settings
 - ✅ Party CRUD screens with address management, duplicate checks, quick-add dialog, and CSV import/export
-- ⏹️ Item/service CRUD with HSN lookup and tax assignment
+- ✅ Item/service CRUD with HSN/SAC picker, UQC unit manager, GST rate selection, ItemPicker, and CSV import/export
 
 ### Sales & Invoicing
 - ⏹️ Sales invoice creation with line editor

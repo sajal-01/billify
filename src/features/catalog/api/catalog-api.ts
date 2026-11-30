@@ -1,0 +1,200 @@
+// Copyright (c) 2026-27 tectune.in. All rights reserved.
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
+
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { unwrapCommand } from "@/lib/ipc";
+import { type QueryScope } from "@/lib/ipc/query-keys";
+import {
+  commands,
+  type CreateHsnSacInput,
+  type CreateUnitInput,
+  type ItemInput,
+  type ListItemsInput,
+} from "@/types/generated/bindings";
+import { catalogKeys } from "@/features/catalog/api/query-keys";
+
+export type ItemListFilters = {
+  search: string;
+  itemType: "all" | "goods" | "services";
+  activeFilter: "active" | "inactive" | "all";
+  lowStockOnly: boolean;
+  sortBy: "name" | "sku" | "sale_price" | "purchase_price" | "created_at";
+  sortDir: "asc" | "desc";
+  limit: number;
+  offset: number;
+};
+
+export function toListItemsInput(filters: ItemListFilters): ListItemsInput {
+  return {
+    search: filters.search.trim() || null,
+    item_type: filters.itemType,
+    active_filter: filters.activeFilter,
+    low_stock_only: filters.lowStockOnly,
+    sort_by: filters.sortBy,
+    sort_dir: filters.sortDir,
+    limit: filters.limit,
+    offset: filters.offset,
+  };
+}
+
+export function useItemsList(
+  scope: QueryScope | null,
+  filters: ItemListFilters,
+) {
+  return useQuery({
+    queryKey: scope
+      ? catalogKeys.list(scope, filters)
+      : [...catalogKeys.all, "unscoped", filters],
+    queryFn: () => unwrapCommand(commands.listItems(toListItemsInput(filters))),
+    enabled: scope !== null,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useUnitsList(activeOnly = true) {
+  return useQuery({
+    queryKey: [...catalogKeys.all, "units", activeOnly],
+    queryFn: () => unwrapCommand(commands.listUnits(activeOnly)),
+  });
+}
+
+export function useCreateUnit() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateUnitInput) =>
+      unwrapCommand(commands.createUnit(input)),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: [...catalogKeys.all, "units"],
+      });
+    },
+  });
+}
+
+export function useToggleUnitActive() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ code, isActive }: { code: string; isActive: boolean }) =>
+      unwrapCommand(commands.toggleUnitActive(code, isActive)),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: [...catalogKeys.all, "units"],
+      });
+    },
+  });
+}
+
+export function useTaxRatesList() {
+  return useQuery({
+    queryKey: [...catalogKeys.all, "tax-rates"],
+    queryFn: () => unwrapCommand(commands.listTaxRates()),
+  });
+}
+
+export function useSearchHsnSac(
+  search: string,
+  itemType: "goods" | "services" | "all" = "all",
+) {
+  return useQuery({
+    queryKey: [...catalogKeys.all, "hsn-sac", search.trim(), itemType],
+    queryFn: () =>
+      unwrapCommand(
+        commands.searchHsnSac(
+          search.trim() || null,
+          itemType === "all" ? null : itemType,
+        ),
+      ),
+  });
+}
+
+export function useCreateHsnSac() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateHsnSacInput) =>
+      unwrapCommand(commands.createHsnSac(input)),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: [...catalogKeys.all, "hsn-sac"],
+      });
+    },
+  });
+}
+
+export function useCreateItem(scope: QueryScope | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ItemInput) =>
+      unwrapCommand(commands.createItem(input)),
+    onSuccess: () => {
+      if (scope) {
+        void queryClient.invalidateQueries({ queryKey: catalogKeys.scope(scope) });
+      }
+    },
+  });
+}
+
+export function useUpdateItem(scope: QueryScope | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: ItemInput }) =>
+      unwrapCommand(commands.updateItem(id, input)),
+    onSuccess: () => {
+      if (scope) {
+        void queryClient.invalidateQueries({ queryKey: catalogKeys.scope(scope) });
+      }
+    },
+  });
+}
+
+export function useDeactivateItem(scope: QueryScope | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => unwrapCommand(commands.deactivateItem(id)),
+    onSuccess: () => {
+      if (scope) {
+        void queryClient.invalidateQueries({ queryKey: catalogKeys.scope(scope) });
+      }
+    },
+  });
+}
+
+export function useRestoreItem(scope: QueryScope | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => unwrapCommand(commands.restoreItem(id)),
+    onSuccess: () => {
+      if (scope) {
+        void queryClient.invalidateQueries({ queryKey: catalogKeys.scope(scope) });
+      }
+    },
+  });
+}
+
+export function usePreviewItemsCsv() {
+  return useMutation({
+    mutationFn: (bytes: number[]) =>
+      unwrapCommand(commands.previewItemsCsvImport(bytes)),
+  });
+}
+
+export function useCommitItemsCsv(scope: QueryScope | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (bytes: number[]) =>
+      unwrapCommand(commands.commitItemsCsvImport(bytes)),
+    onSuccess: () => {
+      if (scope) {
+        void queryClient.invalidateQueries({ queryKey: catalogKeys.scope(scope) });
+      }
+    },
+  });
+}
+
+export function exportItemsCsv(filters: ItemListFilters): Promise<string> {
+  return unwrapCommand(commands.exportItemsCsv(toListItemsInput(filters)));
+}

@@ -33,7 +33,22 @@ fn bindings() -> tauri_specta::Builder<tauri::Wry> {
             commands::list_parties,
             commands::preview_parties_csv_import,
             commands::commit_parties_csv_import,
-            commands::export_parties_csv
+            commands::export_parties_csv,
+            commands::list_units,
+            commands::create_unit,
+            commands::toggle_unit_active,
+            commands::list_tax_rates,
+            commands::search_hsn_sac,
+            commands::create_hsn_sac,
+            commands::create_item,
+            commands::update_item,
+            commands::deactivate_item,
+            commands::restore_item,
+            commands::get_item,
+            commands::list_items,
+            commands::preview_items_csv_import,
+            commands::commit_items_csv_import,
+            commands::export_items_csv
         ])
         .error_handling(tauri_specta::ErrorHandlingMode::Result)
 }
