@@ -623,6 +623,7 @@ pub fn complete_setup(db: &Database, input: CompleteSetupInput) -> Result<SetupS
         ("purchase_order", "PO"),
         ("delivery_challan", "DC"),
         ("journal", "JV"),
+        ("production", "PROD"),
     ] {
         tx.execute(
             "INSERT INTO document_series (id, doc_type, prefix, next_number, financial_year_id, device_id, created_at, updated_at)
@@ -1166,7 +1167,7 @@ mod tests {
 
         let settings = get_business_settings(&db, dir.path()).unwrap();
         assert_eq!(settings.profile.legal_name, "Tectune Industries Pvt Ltd");
-        assert_eq!(settings.document_series.len(), 11);
+        assert_eq!(settings.document_series.len(), 12);
         assert_eq!(
             settings.active_financial_year.as_ref().unwrap().label,
             "2026-27"

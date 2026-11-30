@@ -1,7 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension};
 use rusqlite_migration::{M, Migrations};
 use std::{path::Path, sync::Mutex, time::Duration};
 
@@ -16,6 +16,7 @@ const MIGRATION_SQL: &[&str] = &[
     include_str!("0005.sql"),
     include_str!("0006.sql"),
     include_str!("0007.sql"),
+    include_str!("0008.sql"),
 ];
 
 fn migrations() -> Migrations<'static> {
@@ -66,7 +67,19 @@ fn open_with_backup(
         ));
         backup(&conn, &backup_path)?;
     }
-    migrations().to_latest(&mut conn)?;
+    if (version as usize) < MIGRATION_SQL.len() {
+        // Table-rebuild migrations (e.g. 0008.sql rebuilding document_series) require
+        // foreign_keys=OFF outside the migration transaction, then immediate FK verification.
+        conn.execute_batch("PRAGMA foreign_keys=OFF;")?;
+        migrations().to_latest(&mut conn)?;
+        conn.execute_batch("PRAGMA foreign_keys=ON;")?;
+        let fk_violation: Option<String> = conn
+            .query_row("PRAGMA foreign_key_check", [], |r| r.get(0))
+            .optional()?;
+        if fk_violation.is_some() {
+            return Err("Foreign key integrity check failed after migration".into());
+        }
+    }
     let tx = conn.transaction()?;
     let has_device: bool = tx.query_row(
         "SELECT EXISTS(SELECT 1 FROM device_info WHERE singleton=1)",

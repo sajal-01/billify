@@ -75,7 +75,7 @@ fn migrations_are_idempotent_and_pragmas_are_per_connection() {
             ("foreign_keys", 1),
             ("busy_timeout", 5000),
             ("synchronous", 2),
-            ("user_version", 7),
+            ("user_version", 8),
         ] {
             let actual: u32 = conn
                 .query_row(&format!("PRAGMA {pragma}"), [], |r| r.get(0))
@@ -162,4 +162,149 @@ fn online_backup_preserves_device_identity() {
     .unwrap();
     let restored = db::open(&restored_path).unwrap();
     assert_eq!(identity(&conn), identity(&restored.0.lock().unwrap()));
+}
+
+#[test]
+fn upgrade_from_v7_preserves_stock_movements_triggers_and_series() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("billing.sqlite");
+
+    // Seed schema v7 with existing stock_movements, financial_years, and document_series rows
+    {
+        let mut conn = Connection::open(&path).unwrap();
+        conn.execute_batch("PRAGMA foreign_keys=ON;").unwrap();
+        db::migrations_prefix_for_test(7)
+            .to_latest(&mut conn)
+            .unwrap();
+        conn.execute(
+            "INSERT INTO device_info (singleton, device_id, created_at)
+             VALUES (1, 'dev-v7', '2026-04-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO business_profile (id, legal_name, registration_type, state_code, device_id, created_at, updated_at)
+             VALUES ('biz-1', 'Test Mfg', 'regular', '27', 'dev-v7', '2026-04-01T00:00:00Z', '2026-04-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO financial_years (id, label, start_date, end_date, is_active, is_locked, device_id, created_at, updated_at)
+             VALUES ('fy-1', '2026-27', '2026-04-01', '2027-03-31', 1, 0, 'dev-v7', '2026-04-01T00:00:00Z', '2026-04-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO document_series (id, doc_type, prefix, next_number, financial_year_id, device_id, created_at, updated_at)
+             VALUES ('ser-inv', 'sales_invoice', 'INV', 2, 'fy-1', 'dev-v7', '2026-04-01T00:00:00Z', '2026-04-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO items (id, name, unit_code, sale_price_paise, purchase_price_paise, is_service, track_stock, device_id, created_at, updated_at)
+             VALUES ('item-raw', 'Steel Plate', 'KGS', 20000, 15000, 0, 1, 'dev-v7', '2026-04-01T00:00:00Z', '2026-04-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO parties (id, name, party_type, device_id, created_at, updated_at)
+             VALUES ('party-1', 'Buyer One', 'customer', 'dev-v7', '2026-04-01T00:00:00Z', '2026-04-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO sales_invoices (
+                id, doc_type, series_id, doc_number, doc_date, financial_year_id, business_id, party_id,
+                supplier_state_code, supplier_registration_type, party_name_snapshot, place_of_supply_state_code,
+                document_kind, tax_regime, status, issued_at, device_id, created_at, updated_at
+             ) VALUES (
+                'inv-1', 'sales_invoice', 'ser-inv', 'INV-0001', '2026-04-05', 'fy-1', 'biz-1', 'party-1',
+                '27', 'regular', 'Buyer One', '27', 'tax_invoice', 'intra_state_sgst', 'issued',
+                '2026-04-05T00:00:00Z', 'dev-v7', '2026-04-01T00:00:00Z', '2026-04-05T00:00:00Z'
+             )",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO stock_movements (
+                id, item_id, warehouse_id, movement_date, direction, quantity_thousandths,
+                source_doc_type, unit_cost_paise, running_stock_thousandths, running_wac_paise,
+                device_id, created_at
+             ) VALUES (
+                'mov-old', 'item-raw', 'wh-main', '2026-04-01', 'in', 25000,
+                'opening_stock', 15000, 25000, 15000, 'dev-v7', '2026-04-01T00:00:00Z'
+             )",
+            [],
+        )
+        .unwrap();
+    }
+
+    // Upgrade to v8 (table rebuilds for document_series & stock_movements) with pre-migration backup
+    let upgraded = db::open(&path).unwrap();
+    assert!(
+        std::fs::read_dir(temp.path())
+            .unwrap()
+            .filter_map(Result::ok)
+            .any(|e| e.file_name().to_string_lossy().contains("pre-migration"))
+    );
+
+    let conn = upgraded.0.lock().unwrap();
+    assert_eq!(
+        conn.query_row("PRAGMA user_version", [], |r| r.get::<_, u32>(0))
+            .unwrap(),
+        8
+    );
+
+    // Existing stock_movements row survives & triggers stay active
+    let qty: i64 = conn
+        .query_row(
+            "SELECT quantity_thousandths FROM stock_movements WHERE id = 'mov-old'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(qty, 25_000);
+    assert!(
+        conn.execute(
+            "UPDATE stock_movements SET quantity_thousandths = 1 WHERE id = 'mov-old'",
+            [],
+        )
+        .is_err()
+    );
+    assert!(
+        conn.execute("DELETE FROM stock_movements WHERE id = 'mov-old'", [])
+            .is_err()
+    );
+
+    // New production stock movement types are allowed
+    conn.execute(
+        "INSERT INTO stock_movements (
+            id, item_id, warehouse_id, movement_date, direction, quantity_thousandths,
+            source_doc_type, unit_cost_paise, running_stock_thousandths, running_wac_paise,
+            device_id, created_at
+         ) VALUES (
+            'mov-prod', 'item-raw', 'wh-main', '2026-04-06', 'out', 5000,
+            'production_consume', 15000, 20000, 15000, 'dev-v7', '2026-04-06T00:00:00Z'
+         )",
+        [],
+    )
+    .unwrap();
+
+    // Production series was backfilled and existing sales invoice FK survived rebuild
+    let prod_prefix: String = conn
+        .query_row(
+            "SELECT prefix FROM document_series WHERE financial_year_id = 'fy-1' AND doc_type = 'production'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(prod_prefix, "PROD");
+    let inv_series: String = conn
+        .query_row(
+            "SELECT ds.prefix FROM sales_invoices si JOIN document_series ds ON ds.id = si.series_id WHERE si.id = 'inv-1'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(inv_series, "INV");
 }
