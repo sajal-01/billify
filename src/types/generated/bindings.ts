@@ -66,6 +66,15 @@ export const commands = {
 	getPurchaseBill: (id: string, options?: InvokeOptions) => typedError<PurchaseBillDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_purchase_bill", { id }, options)),
 	listPurchaseBills: (input: ListPurchaseBillsInput_Deserialize, options?: InvokeOptions) => typedError<ListPurchaseBillsResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("list_purchase_bills", { input }, options)),
 	checkVendorInvoiceDuplicate: (vendorId: string, financialYearId: string, vendorInvoiceNo: string, docType: string, excludeId: string | null, options?: InvokeOptions) => typedError<boolean, AppError_Serialize>(__TAURI_INVOKE("check_vendor_invoice_duplicate", { vendorId, financialYearId, vendorInvoiceNo, docType, excludeId }, options)),
+	listWarehouses: (options?: InvokeOptions) => typedError<WarehouseDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_warehouses", undefined, options)),
+	getStockSummary: (input: ListStockSummaryInput_Deserialize, options?: InvokeOptions) => typedError<ListStockSummaryResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_stock_summary", { input }, options)),
+	getLowStockItems: (warehouseId: string | null, options?: InvokeOptions) => typedError<StockSummaryItemDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("get_low_stock_items", { warehouseId }, options)),
+	getItemStockLedger: (input: ItemStockLedgerInput_Deserialize, options?: InvokeOptions) => typedError<ItemStockLedgerResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_item_stock_ledger", { input }, options)),
+	createStockAdjustment: (input: StockAdjustmentInput_Deserialize, options?: InvokeOptions) => typedError<StockMutationResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_stock_adjustment", { input }, options)),
+	setOpeningStock: (input: OpeningStockInput_Deserialize, options?: InvokeOptions) => typedError<StockMutationResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("set_opening_stock", { input }, options)),
+	getNegativeStockPolicy: (options?: InvokeOptions) => typedError<NegativeStockPolicyDto, AppError_Serialize>(__TAURI_INVOKE("get_negative_stock_policy", undefined, options)),
+	setNegativeStockPolicy: (policy: string, options?: InvokeOptions) => typedError<NegativeStockPolicyDto, AppError_Serialize>(__TAURI_INVOKE("set_negative_stock_policy", { policy }, options)),
+	updateItemTrackingFlags: (input: UpdateItemTrackingFlagsInput, options?: InvokeOptions) => typedError<StockSummaryItemDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_item_tracking_flags", { input }, options)),
 };
 
 /* Types */
@@ -505,6 +514,40 @@ export type ItemInput_Serialize = {
 	tax_inclusive: boolean,
 };
 
+export type ItemStockLedgerInput = ItemStockLedgerInput_Serialize | ItemStockLedgerInput_Deserialize;
+
+export type ItemStockLedgerInput_Deserialize = {
+	item_id: string,
+	warehouse_id?: string | null,
+	from_date?: string | null,
+	to_date?: string | null,
+	limit?: number | null,
+	offset?: number | null,
+};
+
+export type ItemStockLedgerInput_Serialize = {
+	item_id: string,
+	warehouse_id: string | null,
+	from_date: string | null,
+	to_date: string | null,
+	limit: number | null,
+	offset: number | null,
+};
+
+export type ItemStockLedgerResult = ItemStockLedgerResult_Serialize | ItemStockLedgerResult_Deserialize;
+
+export type ItemStockLedgerResult_Deserialize = {
+	item: StockSummaryItemDto_Deserialize,
+	movements: StockMovementDto_Deserialize[],
+	total: number,
+};
+
+export type ItemStockLedgerResult_Serialize = {
+	item: StockSummaryItemDto_Serialize,
+	movements: StockMovementDto_Serialize[],
+	total: number,
+};
+
 export type ListItemsInput = ListItemsInput_Serialize | ListItemsInput_Deserialize;
 
 export type ListItemsInput_Deserialize = {
@@ -739,6 +782,46 @@ export type ListSalesInvoicesResult_Serialize = {
 	total: number,
 };
 
+export type ListStockSummaryInput = ListStockSummaryInput_Serialize | ListStockSummaryInput_Deserialize;
+
+export type ListStockSummaryInput_Deserialize = {
+	search?: string | null,
+	warehouse_id?: string | null,
+	low_stock_only?: boolean | null,
+	include_untracked?: boolean | null,
+	limit?: number | null,
+	offset?: number | null,
+};
+
+export type ListStockSummaryInput_Serialize = {
+	search: string | null,
+	warehouse_id: string | null,
+	low_stock_only: boolean | null,
+	include_untracked: boolean | null,
+	limit: number | null,
+	offset: number | null,
+};
+
+export type ListStockSummaryResult = ListStockSummaryResult_Serialize | ListStockSummaryResult_Deserialize;
+
+export type ListStockSummaryResult_Deserialize = {
+	items: StockSummaryItemDto_Deserialize[],
+	total: number,
+	total_stock_value: string,
+	low_stock_count: number,
+};
+
+export type ListStockSummaryResult_Serialize = {
+	items: StockSummaryItemDto_Serialize[],
+	total: number,
+	total_stock_value: string,
+	low_stock_count: number,
+};
+
+export type NegativeStockPolicyDto = {
+	policy: string,
+};
+
 export type OpenInvoiceDto = OpenInvoiceDto_Serialize | OpenInvoiceDto_Deserialize;
 
 export type OpenInvoiceDto_Deserialize = {
@@ -773,6 +856,36 @@ export type OpenInvoiceDto_Serialize = {
 	outstanding_amount: string,
 	days_past_due: number,
 	ageing_bucket: string,
+};
+
+export type OpeningStockInput = OpeningStockInput_Serialize | OpeningStockInput_Deserialize;
+
+export type OpeningStockInput_Deserialize = {
+	item_id: string,
+	warehouse_id?: string | null,
+	as_of_date: string,
+	quantity: string,
+	/**  Optional unit cost; defaults to catalog purchase price. */
+	unit_cost?: string | null,
+	notes?: string | null,
+	batch_no?: string | null,
+	serial_no?: string | null,
+	expiry_date?: string | null,
+	idempotency_key?: string | null,
+};
+
+export type OpeningStockInput_Serialize = {
+	item_id: string,
+	warehouse_id: string | null,
+	as_of_date: string,
+	quantity: string,
+	/**  Optional unit cost; defaults to catalog purchase price. */
+	unit_cost: string | null,
+	notes: string | null,
+	batch_no: string | null,
+	serial_no: string | null,
+	expiry_date: string | null,
+	idempotency_key: string | null,
 };
 
 export type PartyAgeingSummaryDto = {
@@ -1868,6 +1981,144 @@ export type StateOption = {
 	is_ut: boolean,
 };
 
+export type StockAdjustmentInput = StockAdjustmentInput_Serialize | StockAdjustmentInput_Deserialize;
+
+export type StockAdjustmentInput_Deserialize = {
+	item_id: string,
+	warehouse_id?: string | null,
+	movement_date: string,
+	/**  `"in"` | `"out"` */
+	direction: string,
+	quantity: string,
+	/**  Optional unit cost for `"in"` adjustment; defaults to current WAC or catalog purchase price. */
+	unit_cost?: string | null,
+	reason: string,
+	batch_no?: string | null,
+	serial_no?: string | null,
+	expiry_date?: string | null,
+	idempotency_key?: string | null,
+};
+
+export type StockAdjustmentInput_Serialize = {
+	item_id: string,
+	warehouse_id: string | null,
+	movement_date: string,
+	/**  `"in"` | `"out"` */
+	direction: string,
+	quantity: string,
+	/**  Optional unit cost for `"in"` adjustment; defaults to current WAC or catalog purchase price. */
+	unit_cost: string | null,
+	reason: string,
+	batch_no: string | null,
+	serial_no: string | null,
+	expiry_date: string | null,
+	idempotency_key: string | null,
+};
+
+export type StockMovementDto = StockMovementDto_Serialize | StockMovementDto_Deserialize;
+
+export type StockMovementDto_Deserialize = {
+	id: string,
+	item_id: string,
+	item_name: string,
+	unit_code: string,
+	warehouse_id: string,
+	warehouse_name: string,
+	movement_date: string,
+	direction: string,
+	quantity: string,
+	source_doc_type: string,
+	source_doc_id?: string | null,
+	source_doc_number?: string | null,
+	source_line_id?: string | null,
+	unit_cost: string,
+	running_stock: string,
+	running_wac: string,
+	reason?: string | null,
+	batch_no?: string | null,
+	serial_no?: string | null,
+	expiry_date?: string | null,
+	created_at: string,
+};
+
+export type StockMovementDto_Serialize = {
+	id: string,
+	item_id: string,
+	item_name: string,
+	unit_code: string,
+	warehouse_id: string,
+	warehouse_name: string,
+	movement_date: string,
+	direction: string,
+	quantity: string,
+	source_doc_type: string,
+	source_doc_id: string | null,
+	source_doc_number: string | null,
+	source_line_id: string | null,
+	unit_cost: string,
+	running_stock: string,
+	running_wac: string,
+	reason: string | null,
+	batch_no: string | null,
+	serial_no: string | null,
+	expiry_date: string | null,
+	created_at: string,
+};
+
+export type StockMutationResult = StockMutationResult_Serialize | StockMutationResult_Deserialize;
+
+export type StockMutationResult_Deserialize = {
+	movement: StockMovementDto_Deserialize,
+	warning?: string | null,
+};
+
+export type StockMutationResult_Serialize = {
+	movement: StockMovementDto_Serialize,
+	warning: string | null,
+};
+
+export type StockSummaryItemDto = StockSummaryItemDto_Serialize | StockSummaryItemDto_Deserialize;
+
+export type StockSummaryItemDto_Deserialize = {
+	item_id: string,
+	item_name: string,
+	sku?: string | null,
+	hsn_sac_code?: string | null,
+	unit_code: string,
+	warehouse_id: string,
+	warehouse_name: string,
+	track_stock: boolean,
+	track_batch: boolean,
+	track_serial: boolean,
+	has_expiry: boolean,
+	reorder_level: number,
+	current_stock: string,
+	wac_cost: string,
+	stock_value: string,
+	is_low_stock: boolean,
+	last_movement_date?: string | null,
+};
+
+export type StockSummaryItemDto_Serialize = {
+	item_id: string,
+	item_name: string,
+	sku: string | null,
+	hsn_sac_code: string | null,
+	unit_code: string,
+	warehouse_id: string,
+	warehouse_name: string,
+	track_stock: boolean,
+	track_batch: boolean,
+	track_serial: boolean,
+	has_expiry: boolean,
+	reorder_level: number,
+	current_stock: string,
+	wac_cost: string,
+	stock_value: string,
+	is_low_stock: boolean,
+	last_movement_date: string | null,
+};
+
 export type TaxRateDto = TaxRateDto_Serialize | TaxRateDto_Deserialize;
 
 export type TaxRateDto_Deserialize = {
@@ -1940,9 +2191,36 @@ export type UpdateBusinessProfileInput_Serialize = {
 	invoice_footer: string | null,
 };
 
+export type UpdateItemTrackingFlagsInput = {
+	item_id: string,
+	track_batch: boolean,
+	track_serial: boolean,
+	has_expiry: boolean,
+};
+
 export type UpdateSeriesPrefixInput = {
 	id: string,
 	prefix: string,
+};
+
+export type WarehouseDto = WarehouseDto_Serialize | WarehouseDto_Deserialize;
+
+export type WarehouseDto_Deserialize = {
+	id: string,
+	name: string,
+	code: string,
+	address?: string | null,
+	is_default: boolean,
+	is_active: boolean,
+};
+
+export type WarehouseDto_Serialize = {
+	id: string,
+	name: string,
+	code: string,
+	address: string | null,
+	is_default: boolean,
+	is_active: boolean,
 };
 
 /* Tauri Specta runtime */

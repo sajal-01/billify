@@ -15,6 +15,10 @@ import {
   useUploadBusinessLogo,
 } from "@/features/setup/api/setup-api";
 import {
+  useNegativeStockPolicy,
+  useSetNegativeStockPolicy,
+} from "@/features/inventory/api/inventory-api";
+import {
   businessProfileSchema,
   type BusinessProfileValues,
 } from "@/features/setup/schemas/setup-schema";
@@ -36,6 +40,8 @@ export function SettingsPage() {
   const updateProfile = useUpdateBusinessProfile(scope);
   const uploadLogo = useUploadBusinessLogo(scope);
   const updateSeries = useUpdateDocumentSeriesPrefixes(scope);
+  const negStockPolicy = useNegativeStockPolicy(scope);
+  const setNegStockPolicy = useSetNegativeStockPolicy(scope);
 
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -392,6 +398,44 @@ export function SettingsPage() {
             >
               {updateSeries.isPending ? "Saving…" : "Save numbering prefixes"}
             </button>
+          </section>
+
+          <section className="diagnostic space-y-3" aria-label="Inventory settings">
+            <h2>Inventory &amp; negative stock policy</h2>
+            <p className="m-0 text-sm text-muted-foreground">
+              Choose how Billify handles outward sales or stock adjustments when an
+              item&apos;s on-hand quantity would go below zero.
+            </p>
+            <div className="max-w-sm">
+              <label htmlFor="settings_neg_stock_policy" className="block text-sm font-medium">
+                Negative stock policy
+              </label>
+              <select
+                id="settings_neg_stock_policy"
+                value={negStockPolicy.data?.policy ?? "warn"}
+                disabled={negStockPolicy.isPending || setNegStockPolicy.isPending}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setStatusMessage(null);
+                  setErrorMessage(null);
+                  void setNegStockPolicy
+                    .mutateAsync(val)
+                    .then(() => setStatusMessage(`Negative stock policy saved (${val}).`))
+                    .catch((err: unknown) =>
+                      setErrorMessage(
+                        err instanceof IpcError
+                          ? err.message
+                          : "Unable to save negative stock policy.",
+                      ),
+                    );
+                }}
+                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+              >
+                <option value="block">Block (prevent negative stock)</option>
+                <option value="warn">Warn (allow with alert)</option>
+                <option value="allow">Allow (no alert)</option>
+              </select>
+            </div>
           </section>
         </>
       )}

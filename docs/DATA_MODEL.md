@@ -1,6 +1,6 @@
 # Billify Data Model (Master Data Foundation)
 
-This document captures the SQLite relational schema introduced in migrations `0001.sql` through `0006.sql`. All tables use `STRICT` typing, UUIDv7 `TEXT` primary keys for business records, UTC ISO-8601 `created_at`/`updated_at` timestamps, and `device_id` provenance (`docs/ARCHITECTURE.md`).
+This document captures the SQLite relational schema introduced in migrations `0001.sql` through `0007.sql`. All tables use `STRICT` typing, UUIDv7 `TEXT` primary keys for business records, UTC ISO-8601 `created_at`/`updated_at` timestamps, and `device_id` provenance (`docs/ARCHITECTURE.md`).
 
 ## Entity-Relationship Diagram
 
@@ -312,3 +312,7 @@ erDiagram
    - `idx_purchase_bills_vendor_inv_unique` prevents duplicate non-cancelled vendor invoice numbers (`COLLATE NOCASE`) within `(vendor_id, financial_year_id, doc_type)`.
    - `payment_allocations` supports exactly one target (`invoice_id` XOR `purchase_bill_id`) via `CHECK` constraint and `idx_payment_alloc_bill_active` for vendor bill settlements.
    - `eligible_itc_paise`, `ineligible_itc_paise`, and `blocked_itc_17_5_paise` store exact Rust ITC sums (`billing_core::itc::aggregate_purchase_itc`); `vendor_payable_paise` excludes self-assessed GST when `is_reverse_charge = 1`.
+11. **Inventory, Warehouses & Append-Only Stock Ledger (`0007.sql`)**:
+   - `warehouses`: stores physical stock locations with a seeded default warehouse (`wh-main` / `MAIN`) and partial uniqueness `idx_warehouses_single_default` (`is_default = 1 AND is_active = 1`). Hard deletes blocked by `warehouses_no_delete`.
+   - `stock_movements`: append-only ledger tracking every inventory delta (`opening_stock`, `sales_invoice`, `sales_invoice_cancel`, `credit_note`, `credit_note_cancel`, `debit_note`, `debit_note_cancel`, `purchase_bill`, `purchase_bill_cancel`, `purchase_return`, `purchase_return_cancel`, `adjustment`). `quantity_thousandths` stores integer thousandths (3 decimal places), `unit_cost_paise` and `running_wac_paise` store integer paise, and `stock_movements_no_update` / `stock_movements_no_delete` triggers enforce append-only immutability.
+   - `items` adds optional `track_batch`, `track_serial`, and `has_expiry` flags (`0` by default); `business_profile` adds `negative_stock_policy` (`'block' | 'warn' | 'allow'`, defaulting to `'warn'`).

@@ -1021,9 +1021,9 @@ pub fn list_items(db: &Database, input: ListItemsInput) -> Result<ListItemsResul
     }
 
     if input.low_stock_only.unwrap_or(false) {
-        // Placeholder until inventory stock-on-hand ledger is implemented:
-        // filters stock-tracked items with a configured reorder threshold.
-        where_clauses.push("i.track_stock = 1 AND i.reorder_level > 0");
+        where_clauses.push(
+            "i.track_stock = 1 AND i.reorder_level > 0 AND COALESCE((SELECT SUM(CASE WHEN m.direction = 'in' THEN m.quantity_thousandths ELSE -m.quantity_thousandths END) FROM stock_movements m WHERE m.item_id = i.id), 0) <= (i.reorder_level * 1000)",
+        );
     }
 
     if let Some(search) = input

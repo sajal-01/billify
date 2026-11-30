@@ -6,6 +6,7 @@ import { Command } from "cmdk";
 import { formatINR } from "@/lib/format";
 import { useUIStore } from "@/stores/ui-store";
 import { useItemsList } from "@/features/catalog/api/catalog-api";
+import { useStockOnHandMap } from "@/features/inventory/api/inventory-api";
 import type { ItemDto } from "@/types/generated/bindings";
 
 export type ItemPickerProps = {
@@ -46,6 +47,7 @@ export function ItemPicker({
     limit: 50,
     offset: 0,
   });
+  const { map: stockMap } = useStockOnHandMap(scope);
 
   const items = itemsQuery.data?.items ?? [];
 
@@ -65,11 +67,14 @@ export function ItemPicker({
               : "No active items found."}
           </Command.Empty>
           {items.map((item) => {
+            const stockEntry = stockMap.get(item.id);
             const stockLabel = item.is_service
               ? "Service"
-              : item.track_stock
-                ? "Stock: Tracked (ledger pending)"
-                : "Stock: Untracked";
+              : !item.track_stock
+                ? "Stock: Untracked"
+                : stockEntry
+                  ? `Stock: ${stockEntry.current_stock} ${item.unit_code}${stockEntry.is_low_stock ? " (Low)" : ""}`
+                  : "Stock: Tracked";
             return (
               <Command.Item
                 key={item.id}

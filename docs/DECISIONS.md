@@ -136,3 +136,17 @@ very large supported values recursively group crore rather than adding new units
 - **Deferred Prompt 11 stock integration hook**:
   - `services::purchases::notify_purchase_stock_hook` defines the `PurchaseStockEvent` contract (`BillPosted`, `BillCancelled`, `ReturnPosted`, `ReturnCancelled`) as an explicit no-op until Step 11 implements stock ledger postings.
 
+## Step 11 Inventory, Weighted Average Cost, and Negative Stock Policy (2026-12-01)
+
+- **Quantities & Weighted Average Cost (WAC) arithmetic (`billing_core::stock`)**:
+  - Quantities use integer thousandths (`1.000` = `1_000` thousandths, max 3 decimal places); costs and valuations use integer paise (`i64`, `i128` intermediates). No floats or SQL `REAL` are used anywhere.
+  - On inward receipt when `current_stock > 0`: `new_wac_paise = (current_stock_thou * current_wac_paise + inward_qty_thou * inward_unit_cost_paise) / (current_stock_thou + inward_qty_thou)` with integer truncation toward zero (max rounding variance: 1 paisa per inward receipt). When `current_stock <= 0` and resulting stock `> 0`, WAC resets cleanly to `inward_unit_cost_paise`.
+  - On ordinary outward dispatch (`sales_invoice`, `debit_note`, outward `adjustment`): goods issue at `current_wac_paise` and leave WAC unchanged (resetting to `0` when stock drops to `<= 0`).
+  - On purchase receipt reversals (`purchase_bill_cancel`, `purchase_return`): `reverse_weighted_average_cost` removes `reversed_qty_thou * reversed_unit_cost_paise` from inventory value so cancelling a purchase restores prior WAC.
+  - Landed purchase cost uses `taxable_value_paise` when `itc_eligibility = 'eligible'` (creditable input GST), and `taxable_value_paise + total_tax_paise` when ITC is `'ineligible'` or `'blocked_17_5'`.
+- **Negative stock policy (`block | warn | allow`, default `warn`)**:
+  - Stored on `business_profile.negative_stock_policy` and editable from both Inventory and Settings. Defaults to `'warn'` so Indian SME workflows that bill prior to entering opening balances or purchase bills are not blocked by surprise, while `'block'` enforces strict transaction rollback (`INSUFFICIENT_STOCK`) whenever stock would drop below zero.
+- **Warehouses & optional batch/serial/expiry scope**:
+  - Migration `0007.sql` seeds a single default warehouse (`wh-main` / `MAIN`) while keeping `warehouse_id` FK foreign-keyed on every `stock_movements` row for multi-location readiness.
+  - `items` carries `track_batch`, `track_serial`, and `has_expiry` flags, and `stock_movements` records optional `batch_no`, `serial_no`, and `expiry_date` on opening stock and adjustments; per-line batch allocation during sales/purchase entry remains deferred to a future batch-picking pass.
+

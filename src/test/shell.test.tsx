@@ -119,7 +119,7 @@ it("navigates and changes theme and language through the keyboard palette", asyn
   await waitFor(() => expect(document.documentElement).not.toHaveClass("dark"));
 });
 it("keeps unfinished routes and 404 inside the shell", async () => {
-  const router = mount("/inventory");
+  const router = mount("/reports");
   expect(await screen.findByText(/Coming soon/)).toBeInTheDocument();
   await act(() => router.navigate("/missing"));
   expect(

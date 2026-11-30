@@ -10,6 +10,7 @@ use crate::{
         AppError,
         audit::record_audit,
         gst_preview::{PreviewDiscount, PreviewHsnSummaryRow, map_hsn_summary_rows},
+        inventory::{PurchaseStockEvent, apply_purchase_stock_hook},
     },
 };
 use billing_core::{
@@ -27,47 +28,6 @@ use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params, types
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::{collections::BTreeMap, str::FromStr};
-
-/// Service-level integration hook for Prompt 11 (`features/inventory` stock ledger).
-#[derive(Debug, Clone)]
-pub enum PurchaseStockEvent {
-    BillPosted {
-        bill_id: String,
-        doc_type: String,
-        line_count: usize,
-    },
-    BillCancelled {
-        bill_id: String,
-        doc_type: String,
-    },
-}
-
-/// Prompt 11 stock integration point (explicit no-op in Step 10).
-fn notify_purchase_stock_hook(_tx: &Connection, event: &PurchaseStockEvent) {
-    // TODO(Prompt 11): write append-only stock_movements inward/return entries
-    // for goods (`!is_service_snapshot`) when stock ledger tables ship.
-    match event {
-        PurchaseStockEvent::BillPosted {
-            doc_type,
-            line_count,
-            ..
-        } => {
-            tracing::debug!(
-                operation = "purchase_stock_hook_posted",
-                doc_type = doc_type.as_str(),
-                line_count,
-                "Purchase stock hook invoked (no-op pending Prompt 11)"
-            );
-        }
-        PurchaseStockEvent::BillCancelled { doc_type, .. } => {
-            tracing::debug!(
-                operation = "purchase_stock_hook_cancelled",
-                doc_type = doc_type.as_str(),
-                "Purchase stock cancellation hook invoked (no-op pending Prompt 11)"
-            );
-        }
-    }
-}
 
 #[derive(Debug, Clone, Deserialize, Type)]
 pub struct PurchaseBillLineInput {
@@ -1473,14 +1433,16 @@ pub fn post_purchase_bill(db: &Database, id: String) -> Result<PurchaseBillDto, 
     )
     .map_err(|_| AppError::internal("mark_purchase_posted"))?;
 
-    notify_purchase_stock_hook(
+    apply_purchase_stock_hook(
         &tx,
         &PurchaseStockEvent::BillPosted {
             bill_id: id.clone(),
             doc_type: existing.doc_type.clone(),
-            line_count: existing.lines.len(),
+            bill_date: existing.bill_date.clone(),
+            device_id: dev_id.clone(),
+            now: now.clone(),
         },
-    );
+    )?;
 
     record_audit(
         &tx,
@@ -1558,13 +1520,17 @@ pub fn cancel_purchase_bill(
     )
     .map_err(|_| AppError::internal("mark_purchase_cancelled"))?;
 
-    notify_purchase_stock_hook(
+    apply_purchase_stock_hook(
         &tx,
         &PurchaseStockEvent::BillCancelled {
             bill_id: id.clone(),
             doc_type: existing.doc_type.clone(),
+            bill_date: existing.bill_date.clone(),
+            reason: clean_reason.clone(),
+            device_id: dev_id.clone(),
+            now: now.clone(),
         },
-    );
+    )?;
 
     record_audit(
         &tx,

@@ -62,9 +62,9 @@ Offline-first GST billing, invoicing and inventory management desktop app for In
 - ⏹️ Expense recording with categories
 
 ### Inventory
-- ⏹️ Stock movement ledger
-- ⏹️ Batch tracking
-- ⏹️ Stock reports (on-hand, low-stock, valuation)
+- ✅ Stock movement ledger (append-only, transactional sales/purchase/return/cancel hooks, opening stock, adjustments)
+- 🟡 Batch / serial / expiry tracking (optional per-item flags & movement metadata implemented; per-invoice batch picking deferred)
+- ✅ Stock reports (on-hand, low-stock alerts, weighted average cost valuation, configurable negative-stock policy)
 
 ### Payments & Ledgers
 - ✅ Receipts and payments with allocation (multi-invoice, partial/advance, TDS & discount adjustments, cheque tracking, governed reversals)

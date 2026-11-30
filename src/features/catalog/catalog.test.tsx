@@ -297,9 +297,7 @@ describe("CatalogPage, ItemForm, CSV Import, and ItemPicker", () => {
     );
 
     const itemRow = await screen.findByText(/Thermal Printer/);
-    expect(
-      screen.getByText(/NOS · Stock: Tracked \(ledger pending\)/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/NOS · Stock: Tracked/)).toBeInTheDocument();
     await user.click(itemRow);
     expect(onSelect).toHaveBeenCalledWith(sampleItems[0]);
   });

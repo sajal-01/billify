@@ -17,6 +17,7 @@ use crate::{
         AppError,
         audit::record_audit,
         gst_preview::{PreviewDiscount, PreviewHsnSummaryRow, map_hsn_summary_rows},
+        inventory::{SalesStockEvent, apply_sales_stock_hook},
     },
 };
 use billing_core::{
@@ -1316,6 +1317,17 @@ pub fn issue_sales_invoice(db: &Database, id: String) -> Result<SalesInvoiceDto,
     .map_err(|_| AppError::internal("refresh_issue_lines"))?;
     insert_lines_tx(&tx, &id, &computed, &dev_id, &now)?;
 
+    apply_sales_stock_hook(
+        &tx,
+        &SalesStockEvent::Issued {
+            invoice_id: id.clone(),
+            doc_type: computed.doc_type.clone(),
+            doc_date: recompute_input.doc_date.clone(),
+            device_id: dev_id.clone(),
+            now: now.clone(),
+        },
+    )?;
+
     tx.execute(
         "UPDATE sales_invoices SET
             doc_number = ?1, status = 'issued', issued_at = ?2, updated_at = ?2,
@@ -1417,6 +1429,18 @@ pub fn cancel_sales_invoice(
         params![now, clean_reason, id],
     )
     .map_err(|_| AppError::internal("cancel_invoice_exec"))?;
+
+    apply_sales_stock_hook(
+        &tx,
+        &SalesStockEvent::Cancelled {
+            invoice_id: id.clone(),
+            doc_type: existing.doc_type.clone(),
+            doc_date: existing.doc_date.clone(),
+            reason: clean_reason.clone(),
+            device_id: dev_id.clone(),
+            now: now.clone(),
+        },
+    )?;
 
     record_audit(
         &tx,

@@ -74,7 +74,16 @@ fn bindings() -> tauri_specta::Builder<tauri::Wry> {
             commands::cancel_purchase_bill,
             commands::get_purchase_bill,
             commands::list_purchase_bills,
-            commands::check_vendor_invoice_duplicate
+            commands::check_vendor_invoice_duplicate,
+            commands::list_warehouses,
+            commands::get_stock_summary,
+            commands::get_low_stock_items,
+            commands::get_item_stock_ledger,
+            commands::create_stock_adjustment,
+            commands::set_opening_stock,
+            commands::get_negative_stock_policy,
+            commands::set_negative_stock_policy,
+            commands::update_item_tracking_flags
         ])
         .error_handling(tauri_specta::ErrorHandlingMode::Result)
 }

@@ -6,6 +6,7 @@
 pub mod gstin;
 pub mod itc;
 pub mod ledger;
+pub mod stock;
 pub mod tax;
 
 /// Fixed-scale quantities and rates; serde is configured for decimal strings.

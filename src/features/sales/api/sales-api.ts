@@ -17,6 +17,7 @@ import {
   type SalesInvoiceInput,
 } from "@/types/generated/bindings";
 import { salesKeys } from "@/features/sales/api/query-keys";
+import { inventoryKeys } from "@/features/inventory/api/query-keys";
 
 export type SalesListFilters = {
   docType: "all" | "sales_invoice" | "credit_note" | "debit_note";
@@ -128,6 +129,9 @@ export function useIssueSalesInvoice(scope: QueryScope | null) {
     onSuccess: () => {
       if (scope) {
         void queryClient.invalidateQueries({ queryKey: salesKeys.scope(scope) });
+        void queryClient.invalidateQueries({
+          queryKey: inventoryKeys.scope(scope),
+        });
       }
     },
   });
@@ -141,6 +145,9 @@ export function useCancelSalesInvoice(scope: QueryScope | null) {
     onSuccess: () => {
       if (scope) {
         void queryClient.invalidateQueries({ queryKey: salesKeys.scope(scope) });
+        void queryClient.invalidateQueries({
+          queryKey: inventoryKeys.scope(scope),
+        });
       }
     },
   });

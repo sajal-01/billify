@@ -16,6 +16,7 @@ import {
 } from "@/types/generated/bindings";
 import { purchasesKeys } from "@/features/purchases/api/query-keys";
 import { paymentsKeys } from "@/features/payments/api/query-keys";
+import { inventoryKeys } from "@/features/inventory/api/query-keys";
 
 export type PurchaseListFilters = {
   docType: "all" | "purchase_bill" | "purchase_return";
@@ -156,6 +157,7 @@ export function usePostPurchaseBill(scope: QueryScope | null) {
         void qc.invalidateQueries({ queryKey: purchasesKeys.lists(scope) });
         qc.setQueryData(purchasesKeys.detail(scope, posted.id), posted);
         void qc.invalidateQueries({ queryKey: paymentsKeys.all });
+        void qc.invalidateQueries({ queryKey: inventoryKeys.scope(scope) });
       }
     },
   });
@@ -171,6 +173,7 @@ export function useCancelPurchaseBill(scope: QueryScope | null) {
         void qc.invalidateQueries({ queryKey: purchasesKeys.lists(scope) });
         qc.setQueryData(purchasesKeys.detail(scope, cancelled.id), cancelled);
         void qc.invalidateQueries({ queryKey: paymentsKeys.all });
+        void qc.invalidateQueries({ queryKey: inventoryKeys.scope(scope) });
       }
     },
   });
