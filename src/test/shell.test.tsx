@@ -19,16 +19,24 @@ beforeEach(() => {
     sidebarOpen: true,
   });
   vi.mocked(invoke).mockReset();
-  vi.mocked(invoke).mockImplementation(async (command) =>
-    command === "app_info"
-      ? {
-          name: "Billing test",
-          version: "0.1.0",
-          schema_version: 1,
-          device_id: "device-test",
-        }
-      : { healthy: true },
-  );
+  vi.mocked(invoke).mockImplementation(async (command) => {
+    if (command === "app_info") {
+      return {
+        name: "Billing test",
+        version: "0.1.0",
+        schema_version: 3,
+        device_id: "device-test",
+      };
+    }
+    if (command === "get_setup_status") {
+      return {
+        is_complete: true,
+        business_id: "biz-test",
+        financial_year_id: "fy-test",
+      };
+    }
+    return { healthy: true };
+  });
 });
 function mount(path = "/") {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
@@ -41,9 +49,6 @@ function mount(path = "/") {
 }
 it("shows actual IPC metadata and Rust health", async () => {
   mount();
-  expect(
-    screen.getByText("Loading application information…"),
-  ).toBeInTheDocument();
   expect(await screen.findByText("device-test")).toBeInTheDocument();
   expect(screen.getByText("Billing test")).toBeInTheDocument();
   expect(
@@ -52,15 +57,38 @@ it("shows actual IPC metadata and Rust health", async () => {
   expect(invoke).toHaveBeenCalledWith("db_health", undefined, undefined);
 });
 it("recovers from IPC errors with explicit retry", async () => {
-  vi.mocked(invoke).mockRejectedValue({
-    code: "DB_ERROR",
-    message: "Safe failure",
+  vi.mocked(invoke).mockImplementation(async (command) => {
+    if (command === "get_setup_status") {
+      return {
+        is_complete: true,
+        business_id: "biz-test",
+        financial_year_id: "fy-test",
+      };
+    }
+    if (command === "app_info") {
+      return {
+        name: "Billing test",
+        version: "0.1.0",
+        schema_version: 3,
+        device_id: "device-test",
+      };
+    }
+    throw { code: "DB_ERROR", message: "Safe failure" };
   });
   mount();
   expect(
     await screen.findByText("Unable to check database health."),
   ).toBeInTheDocument();
-  vi.mocked(invoke).mockResolvedValue({ healthy: false });
+  vi.mocked(invoke).mockImplementation(async (command) => {
+    if (command === "get_setup_status") {
+      return {
+        is_complete: true,
+        business_id: "biz-test",
+        financial_year_id: "fy-test",
+      };
+    }
+    return { healthy: false };
+  });
   await userEvent.click(
     screen.getByRole("button", { name: "Retry database health" }),
   );
@@ -89,7 +117,7 @@ it("navigates and changes theme and language through the keyboard palette", asyn
 });
 it("keeps unfinished routes and 404 inside the shell", async () => {
   const router = mount("/purchases");
-  expect(screen.getByText(/Coming soon/)).toBeInTheDocument();
+  expect(await screen.findByText(/Coming soon/)).toBeInTheDocument();
   await act(() => router.navigate("/missing"));
   expect(
     screen.getByRole("heading", { name: "Page not found" }),

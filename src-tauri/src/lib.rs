@@ -16,7 +16,14 @@ fn bindings() -> tauri_specta::Builder<tauri::Wry> {
         .commands(tauri_specta::collect_commands![
             commands::app_info,
             commands::db_health,
-            commands::calc_invoice_preview
+            commands::calc_invoice_preview,
+            commands::get_setup_status,
+            commands::list_states,
+            commands::complete_setup,
+            commands::get_business_settings,
+            commands::update_business_profile,
+            commands::upload_business_logo,
+            commands::update_document_series_prefixes
         ])
         .error_handling(tauri_specta::ErrorHandlingMode::Result)
 }

@@ -8,6 +8,13 @@ export const commands = {
 	appInfo: (options?: InvokeOptions) => typedError<AppInfo, AppError_Serialize>(__TAURI_INVOKE("app_info", undefined, options)),
 	dbHealth: (options?: InvokeOptions) => typedError<DbHealth, AppError_Serialize>(__TAURI_INVOKE("db_health", undefined, options)),
 	calcInvoicePreview: (input: InvoicePreviewInput, options?: InvokeOptions) => typedError<InvoicePreviewResult, AppError_Serialize>(__TAURI_INVOKE("calc_invoice_preview", { input }, options)),
+	getSetupStatus: (options?: InvokeOptions) => typedError<SetupStatus_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_setup_status", undefined, options)),
+	listStates: (options?: InvokeOptions) => typedError<StateOption[], AppError_Serialize>(__TAURI_INVOKE("list_states", undefined, options)),
+	completeSetup: (input: CompleteSetupInput_Deserialize, options?: InvokeOptions) => typedError<SetupStatus_Serialize, AppError_Serialize>(__TAURI_INVOKE("complete_setup", { input }, options)),
+	getBusinessSettings: (options?: InvokeOptions) => typedError<BusinessSettingsDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_business_settings", undefined, options)),
+	updateBusinessProfile: (input: UpdateBusinessProfileInput_Deserialize, options?: InvokeOptions) => typedError<BusinessSettingsDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_business_profile", { input }, options)),
+	uploadBusinessLogo: (bytes: number[], options?: InvokeOptions) => typedError<string, AppError_Serialize>(__TAURI_INVOKE("upload_business_logo", { bytes }, options)),
+	updateDocumentSeriesPrefixes: (updates: UpdateSeriesPrefixInput[], options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("update_document_series_prefixes", { updates }, options)),
 };
 
 /* Types */
@@ -32,8 +39,155 @@ export type AppInfo = {
 	device_id: string,
 };
 
+export type BusinessProfileDto = BusinessProfileDto_Serialize | BusinessProfileDto_Deserialize;
+
+export type BusinessProfileDto_Deserialize = {
+	id: string,
+	legal_name: string,
+	trade_name?: string | null,
+	gstin?: string | null,
+	pan?: string | null,
+	registration_type: string,
+	address_line1?: string | null,
+	address_line2?: string | null,
+	city?: string | null,
+	state_code?: string | null,
+	pincode?: string | null,
+	phone?: string | null,
+	email?: string | null,
+	logo_data_url?: string | null,
+	bank_name?: string | null,
+	bank_account_no?: string | null,
+	bank_ifsc?: string | null,
+	bank_branch?: string | null,
+	bank_upi_id?: string | null,
+	invoice_terms?: string | null,
+	invoice_footer?: string | null,
+};
+
+export type BusinessProfileDto_Serialize = {
+	id: string,
+	legal_name: string,
+	trade_name: string | null,
+	gstin: string | null,
+	pan: string | null,
+	registration_type: string,
+	address_line1: string | null,
+	address_line2: string | null,
+	city: string | null,
+	state_code: string | null,
+	pincode: string | null,
+	phone: string | null,
+	email: string | null,
+	logo_data_url: string | null,
+	bank_name: string | null,
+	bank_account_no: string | null,
+	bank_ifsc: string | null,
+	bank_branch: string | null,
+	bank_upi_id: string | null,
+	invoice_terms: string | null,
+	invoice_footer: string | null,
+};
+
+export type BusinessSettingsDto = BusinessSettingsDto_Serialize | BusinessSettingsDto_Deserialize;
+
+export type BusinessSettingsDto_Deserialize = {
+	profile: BusinessProfileDto_Deserialize,
+	active_financial_year?: FinancialYearDto | null,
+	document_series: DocumentSeriesDto[],
+};
+
+export type BusinessSettingsDto_Serialize = {
+	profile: BusinessProfileDto_Serialize,
+	active_financial_year: FinancialYearDto | null,
+	document_series: DocumentSeriesDto[],
+};
+
+export type CompleteSetupInput = CompleteSetupInput_Serialize | CompleteSetupInput_Deserialize;
+
+export type CompleteSetupInput_Deserialize = {
+	legal_name: string,
+	trade_name?: string | null,
+	registration_type: string,
+	gstin?: string | null,
+	pan?: string | null,
+	address_line1?: string | null,
+	address_line2?: string | null,
+	city?: string | null,
+	state_code: string,
+	pincode?: string | null,
+	phone?: string | null,
+	email?: string | null,
+	bank_name?: string | null,
+	bank_account_no?: string | null,
+	bank_ifsc?: string | null,
+	bank_branch?: string | null,
+	bank_upi_id?: string | null,
+	invoice_terms?: string | null,
+	invoice_footer?: string | null,
+	fy_label: string,
+	fy_start_date: string,
+	fy_end_date: string,
+	sales_invoice_prefix: string,
+	credit_note_prefix: string,
+	debit_note_prefix: string,
+	quotation_prefix: string,
+	purchase_invoice_prefix: string,
+	receipt_prefix: string,
+	payment_prefix: string,
+};
+
+export type CompleteSetupInput_Serialize = {
+	legal_name: string,
+	trade_name: string | null,
+	registration_type: string,
+	gstin: string | null,
+	pan: string | null,
+	address_line1: string | null,
+	address_line2: string | null,
+	city: string | null,
+	state_code: string,
+	pincode: string | null,
+	phone: string | null,
+	email: string | null,
+	bank_name: string | null,
+	bank_account_no: string | null,
+	bank_ifsc: string | null,
+	bank_branch: string | null,
+	bank_upi_id: string | null,
+	invoice_terms: string | null,
+	invoice_footer: string | null,
+	fy_label: string,
+	fy_start_date: string,
+	fy_end_date: string,
+	sales_invoice_prefix: string,
+	credit_note_prefix: string,
+	debit_note_prefix: string,
+	quotation_prefix: string,
+	purchase_invoice_prefix: string,
+	receipt_prefix: string,
+	payment_prefix: string,
+};
+
 export type DbHealth = {
 	healthy: boolean,
+};
+
+export type DocumentSeriesDto = {
+	id: string,
+	doc_type: string,
+	prefix: string,
+	next_number: number,
+	financial_year_id: string,
+};
+
+export type FinancialYearDto = {
+	id: string,
+	label: string,
+	start_date: string,
+	end_date: string,
+	is_active: boolean,
+	is_locked: boolean,
 };
 
 export type InvoicePreviewInput = {
@@ -124,6 +278,79 @@ export type PreviewLineResult = {
 export type PreviewRegistrationType = "regular" | "composition" | "unregistered";
 
 export type PreviewTaxTreatment = "taxable" | "exempt" | "nil_rated" | "zero_rated" | "non_gst";
+
+export type SetupStatus = SetupStatus_Serialize | SetupStatus_Deserialize;
+
+export type SetupStatus_Deserialize = {
+	is_complete: boolean,
+	business_id?: string | null,
+	financial_year_id?: string | null,
+};
+
+export type SetupStatus_Serialize = {
+	is_complete: boolean,
+	business_id: string | null,
+	financial_year_id: string | null,
+};
+
+export type StateOption = {
+	code: string,
+	name: string,
+	is_ut: boolean,
+};
+
+export type UpdateBusinessProfileInput = UpdateBusinessProfileInput_Serialize | UpdateBusinessProfileInput_Deserialize;
+
+export type UpdateBusinessProfileInput_Deserialize = {
+	id: string,
+	legal_name: string,
+	trade_name?: string | null,
+	registration_type: string,
+	gstin?: string | null,
+	pan?: string | null,
+	address_line1?: string | null,
+	address_line2?: string | null,
+	city?: string | null,
+	state_code: string,
+	pincode?: string | null,
+	phone?: string | null,
+	email?: string | null,
+	bank_name?: string | null,
+	bank_account_no?: string | null,
+	bank_ifsc?: string | null,
+	bank_branch?: string | null,
+	bank_upi_id?: string | null,
+	invoice_terms?: string | null,
+	invoice_footer?: string | null,
+};
+
+export type UpdateBusinessProfileInput_Serialize = {
+	id: string,
+	legal_name: string,
+	trade_name: string | null,
+	registration_type: string,
+	gstin: string | null,
+	pan: string | null,
+	address_line1: string | null,
+	address_line2: string | null,
+	city: string | null,
+	state_code: string,
+	pincode: string | null,
+	phone: string | null,
+	email: string | null,
+	bank_name: string | null,
+	bank_account_no: string | null,
+	bank_ifsc: string | null,
+	bank_branch: string | null,
+	bank_upi_id: string | null,
+	invoice_terms: string | null,
+	invoice_footer: string | null,
+};
+
+export type UpdateSeriesPrefixInput = {
+	id: string,
+	prefix: string,
+};
 
 /* Tauri Specta runtime */
 async function typedError<T, E>(result: Promise<T>): Promise<{ status: "ok"; data: T } | { status: "error"; error: E }> {

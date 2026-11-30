@@ -1,11 +1,15 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-import { Link, type RouteObject } from "react-router";
+import { useEffect } from "react";
+import { Link, Navigate, Outlet, useLocation, type RouteObject } from "react-router";
 import { useTranslation } from "react-i18next";
 import { AppShell } from "@/app/layout/AppShell/AppShell";
 import { RouteError } from "@/components/common/ErrorBoundary";
 import { useAppInfo, useDbHealth } from "@/lib/ipc";
+import { useSetupStatus } from "@/features/setup/api/setup-api";
+import { SetupWizardPage } from "@/features/setup/pages/SetupWizardPage";
+import { useUIStore } from "@/stores/ui-store";
 import { SalesPage } from "@/features/sales/pages/SalesPage";
 import { PartiesPage } from "@/features/parties/pages/PartiesPage";
 import { CatalogPage } from "@/features/catalog/pages/CatalogPage";
@@ -93,28 +97,86 @@ function ComingSoon({ section }: { section: string }) {
     </section>
   );
 }
+function SetupGuard() {
+  const location = useLocation();
+  const status = useSetupStatus();
+  const activeBusinessId = useUIStore((s) => s.activeBusinessId);
+  const activeFinancialYearId = useUIStore((s) => s.activeFinancialYearId);
+  const setActiveContext = useUIStore((s) => s.setActiveContext);
+
+  useEffect(() => {
+    if (!status.data?.is_complete) return;
+    const bId = status.data.business_id ?? null;
+    const fyId = status.data.financial_year_id ?? null;
+    if (bId !== activeBusinessId || fyId !== activeFinancialYearId) {
+      setActiveContext(bId, fyId);
+    }
+  }, [
+    status.data,
+    activeBusinessId,
+    activeFinancialYearId,
+    setActiveContext,
+  ]);
+
+  if (status.isPending) {
+    return <p role="status">Checking business setup…</p>;
+  }
+  if (status.isError) {
+    return (
+      <div role="alert">
+        <p>Unable to verify business setup status.</p>
+        <button
+          type="button"
+          onClick={() => {
+            void status.refetch();
+          }}
+        >
+          Retry setup check
+        </button>
+      </div>
+    );
+  }
+
+  const onSetupRoute = location.pathname === "/setup";
+  if (!status.data.is_complete && !onSetupRoute) {
+    return <Navigate to="/setup" replace />;
+  }
+  if (status.data.is_complete && onSetupRoute) {
+    return <Navigate to="/" replace />;
+  }
+  return <Outlet />;
+}
+
 export const routes: RouteObject[] = [
   {
     element: <AppShell />,
     errorElement: <RouteError />,
     children: [
-      { index: true, element: <Dashboard /> },
-      { path: "sales", element: <SalesPage /> },
-      { path: "parties", element: <PartiesPage /> },
-      { path: "items", element: <CatalogPage /> },
-      { path: "settings", element: <SettingsPage /> },
-      ...["purchases", "inventory", "payments", "reports"].map((section) => ({
-        path: section,
-        element: <ComingSoon section={section} />,
-      })),
       {
-        path: "*",
-        element: (
-          <section>
-            <h1>Page not found</h1>
-            <Link to="/">Return to dashboard</Link>
-          </section>
-        ),
+        element: <SetupGuard />,
+        children: [
+          { path: "setup", element: <SetupWizardPage /> },
+          { index: true, element: <Dashboard /> },
+          { path: "sales", element: <SalesPage /> },
+          { path: "parties", element: <PartiesPage /> },
+          { path: "items", element: <CatalogPage /> },
+          { path: "settings", element: <SettingsPage /> },
+          ...["purchases", "inventory", "payments", "reports"].map(
+            (section) => ({
+              path: section,
+              element: <ComingSoon section={section} />,
+            }),
+          ),
+          {
+            path: "*",
+            element: (
+              <section>
+                <h1>Page not found</h1>
+                <Link to="/">Return to dashboard</Link>
+              </section>
+            ),
+          },
+        ],
       },
     ],
   },
