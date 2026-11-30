@@ -33,6 +33,7 @@ erDiagram
         TEXT registration_type
         TEXT state_code FK
         TEXT logo_path
+        TEXT negative_stock_policy
         INTEGER is_active
         TEXT deleted_at
         TEXT device_id
@@ -273,6 +274,43 @@ erDiagram
     document_series ||--o{ purchase_bills : "series_id"
     purchase_bills ||--o{ purchase_bill_lines : "bill_id"
     items ||--o{ purchase_bill_lines : "item_id"
+
+    warehouses {
+        TEXT id PK
+        TEXT name UK
+        TEXT code UK
+        INTEGER is_default
+        INTEGER is_active
+        TEXT deleted_at
+        TEXT device_id
+        TEXT created_at
+        TEXT updated_at
+    }
+
+    stock_movements {
+        TEXT id PK
+        TEXT item_id FK
+        TEXT warehouse_id FK
+        TEXT movement_date
+        TEXT direction
+        INTEGER quantity_thousandths
+        TEXT source_doc_type
+        TEXT source_doc_id
+        TEXT source_line_id
+        INTEGER unit_cost_paise
+        INTEGER running_stock_thousandths
+        INTEGER running_wac_paise
+        TEXT reason
+        TEXT batch_no
+        TEXT serial_no
+        TEXT expiry_date
+        TEXT idempotency_key UK
+        TEXT device_id
+        TEXT created_at
+    }
+
+    items ||--o{ stock_movements : "item_id"
+    warehouses ||--o{ stock_movements : "warehouse_id"
 ```
 
 ## Key Invariants & Policies
@@ -290,9 +328,10 @@ erDiagram
 4. **Gapless Numbering & Cancellation**:
    - `issue_sales_invoice` allocates `{prefix}-{next_number:04}` and increments `document_series.next_number` inside `TransactionBehavior::Immediate`.
    - `cancel_sales_invoice` requires a non-empty `cancel_reason`, preserves the allocated `doc_number`, and permanently locks the row. Hard deletion is blocked by `sales_invoices_no_delete`.
-5. **Money & Rates**:
+5. **Money, Rates & Quantities (`billing-core`)**:
    - All money columns (`*_paise`) are `INTEGER` paise; no `REAL` or floating-point columns exist anywhere.
    - All GST/cess rates (`rate_bps`, `cess_bps`) are `INTEGER` basis points (`100` bps = `1%`).
+   - All stock quantities use **one fixed scale of 3 decimal places stored as integer thousandths** (`1.000` = `1_000` thousandths via `billing_core::stock::parse_quantity_thousandths`). `stock_movements.quantity_thousandths` (`> 0`) and `stock_movements.running_stock_thousandths` store integer thousandths; `sales_invoice_lines.quantity_str` and `purchase_bill_lines.quantity_str` enforce `scale() <= 3`; `items.reorder_level` is an integer unit threshold multiplied by `1000` in SQL comparisons.
 6. **Soft Deletes & Append-Only Audit**:
    - Business master records (`business_profile`, `parties`, `items`) use `is_active` (`0`/`1`) and `deleted_at` instead of `DELETE`.
    - `audit_log` enforces append-only immutability via SQLite `BEFORE UPDATE` and `BEFORE DELETE` triggers (`audit_log_no_update`, `audit_log_no_delete`).
@@ -313,6 +352,15 @@ erDiagram
    - `payment_allocations` supports exactly one target (`invoice_id` XOR `purchase_bill_id`) via `CHECK` constraint and `idx_payment_alloc_bill_active` for vendor bill settlements.
    - `eligible_itc_paise`, `ineligible_itc_paise`, and `blocked_itc_17_5_paise` store exact Rust ITC sums (`billing_core::itc::aggregate_purchase_itc`); `vendor_payable_paise` excludes self-assessed GST when `is_reverse_charge = 1`.
 11. **Inventory, Warehouses & Append-Only Stock Ledger (`0007.sql`)**:
-   - `warehouses`: stores physical stock locations with a seeded default warehouse (`wh-main` / `MAIN`) and partial uniqueness `idx_warehouses_single_default` (`is_default = 1 AND is_active = 1`). Hard deletes blocked by `warehouses_no_delete`.
-   - `stock_movements`: append-only ledger tracking every inventory delta (`opening_stock`, `sales_invoice`, `sales_invoice_cancel`, `credit_note`, `credit_note_cancel`, `debit_note`, `debit_note_cancel`, `purchase_bill`, `purchase_bill_cancel`, `purchase_return`, `purchase_return_cancel`, `adjustment`). `quantity_thousandths` stores integer thousandths (3 decimal places), `unit_cost_paise` and `running_wac_paise` store integer paise, and `stock_movements_no_update` / `stock_movements_no_delete` triggers enforce append-only immutability.
+   - `warehouses`: stores physical stock locations with a seeded default warehouse (`wh-main` / `MAIN`) and partial uniqueness `idx_warehouses_single_default` (`is_default = 1 AND is_active = 1`). Hard deletes are blocked by `warehouses_no_delete`.
+   - `stock_movements`: append-only ledger enforcing immutability via `stock_movements_no_update` and `stock_movements_no_delete`. Both `quantity_thousandths` and `running_stock_thousandths` store integer thousandths (3 decimal places); `unit_cost_paise` and `running_wac_paise` store integer paise.
+   - `stock_movements.source_doc_type` *(the schema column corresponding to `source_type`)* restricts origin types via SQLite `CHECK` constraint to:
+     - `'opening_stock'`
+     - `'sales_invoice'`, `'sales_invoice_cancel'`
+     - `'credit_note'`, `'credit_note_cancel'`
+     - `'debit_note'`, `'debit_note_cancel'`
+     - `'purchase_bill'`, `'purchase_bill_cancel'`
+     - `'purchase_return'`, `'purchase_return_cancel'`
+     - `'adjustment'`
+   - Financial-year lock (`financial_years.is_locked = 1`) and `audit_log` (`entity = 'stock_movements'`) are enforced on every stock mutation inside `inventory::record_stock_movement_tx`.
    - `items` adds optional `track_batch`, `track_serial`, and `has_expiry` flags (`0` by default); `business_profile` adds `negative_stock_policy` (`'block' | 'warn' | 'allow'`, defaulting to `'warn'`).

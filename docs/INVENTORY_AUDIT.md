@@ -26,3 +26,11 @@ Verified across `src-tauri/src/`: `INSERT INTO stock_movements` occurs **only** 
 - `services::inventory::set_opening_stock` -> `record_stock_movement_tx`
 
 Bypass count: **0**.
+
+## Step 2 Resolution Summary
+
+- **Items 1 & 4 (`docs/DATA_MODEL.md`)**: Added `warehouses` and `stock_movements` to the ER diagram, explicitly documented `stock_movements.source_doc_type` (spec `source_type`) with all 12 allowed enum values, and documented the unified 3-decimal integer thousandths quantity scale across all stock quantities. Kept existing physical column `source_doc_type` without requiring a destructive table-rebuild migration.
+- **Item 5 (`record_stock_movement_tx` return contract)**: Added `unit_cost_paise` (unit cost applied to the posted movement) alongside `running_wac_paise` on `StockMovementRecorded`.
+- **Item 6 (`get_current_wac` & `get_stock_on_hand`)**: Exposed `pub fn get_current_wac(tx: &Connection, item_id: &str) -> Result<i64, AppError>` and `pub fn get_stock_on_hand(tx: &Connection, item_id: &str) -> Result<i64, AppError>` in `src-tauri/src/services/inventory.rs`.
+- **Item 7 (FY lock & universal `audit_log`)**: Enforced `financial_years.is_locked = 1` rejection (`FY_LOCKED`) and centralized `record_audit(tx, "stock_movements", ...)` directly inside `record_stock_movement_tx` so every stock mutation (sales, purchases, returns, cancellations, adjustments, opening stock) is audited uniformly.
+

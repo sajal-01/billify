@@ -7,10 +7,12 @@ use billify_lib::{
         catalog::{ItemInput, create_item, search_hsn_sac},
         gst_preview::PreviewDiscount,
         inventory::{
-            ItemStockLedgerInput, ListStockSummaryInput, OpeningStockInput, StockAdjustmentInput,
-            UpdateItemTrackingFlagsInput, create_stock_adjustment, get_item_stock_ledger,
-            get_low_stock_items, get_negative_stock_policy, get_stock_summary, list_warehouses,
-            set_negative_stock_policy, set_opening_stock, update_item_tracking_flags,
+            ItemStockLedgerInput, ListStockSummaryInput, OpeningStockInput, OutwardCostMode,
+            RecordStockMovementParams, StockAdjustmentInput, UpdateItemTrackingFlagsInput,
+            create_stock_adjustment, get_current_wac, get_item_stock_ledger, get_low_stock_items,
+            get_negative_stock_policy, get_stock_on_hand, get_stock_summary, list_warehouses,
+            record_stock_movement_tx, set_negative_stock_policy, set_opening_stock,
+            update_item_tracking_flags,
         },
         parties::{PartyInput, create_party},
         purchases::{
@@ -24,7 +26,10 @@ use billify_lib::{
         setup::{CompleteSetupInput, complete_setup},
     },
 };
-use billing_core::{gstin::compute_gstin_checksum, stock::parse_quantity_thousandths};
+use billing_core::{
+    gstin::compute_gstin_checksum,
+    stock::{StockDirection, parse_quantity_thousandths},
+};
 use std::{sync::Arc, thread};
 
 fn valid_gstin(state: &str, pan: &str) -> String {
@@ -881,4 +886,195 @@ fn item_tracking_flags_and_batch_serial_expiry_metadata() {
     assert_eq!(res.movement.batch_no.as_deref(), Some("BATCH-26A"));
     assert_eq!(res.movement.serial_no.as_deref(), Some("SN-001"));
     assert_eq!(res.movement.expiry_date.as_deref(), Some("2028-04-05"));
+}
+
+#[test]
+fn transactional_helpers_unit_costs_fy_lock_and_audit_log() {
+    let temp = tempfile::tempdir().unwrap();
+    let db = db::open(&temp.path().join("billing.sqlite")).unwrap();
+    let s = seed_all(&db);
+
+    // 1. Inside a transaction, get_stock_on_hand and get_current_wac start at 0,
+    // and record_stock_movement_tx returns both movement unit_cost_paise and running_wac_paise.
+    {
+        let mut conn = db.0.lock().unwrap();
+        let dev_id: String = conn
+            .query_row(
+                "SELECT device_id FROM device_info WHERE singleton = 1",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        let tx = conn.transaction().unwrap();
+        assert_eq!(get_stock_on_hand(&tx, &s.tracked_item_id).unwrap(), 0);
+        assert_eq!(get_current_wac(&tx, &s.tracked_item_id).unwrap(), 0);
+
+        let rec_in = record_stock_movement_tx(
+            &tx,
+            RecordStockMovementParams {
+                item_id: &s.tracked_item_id,
+                warehouse_id: None,
+                movement_date: "2026-04-01",
+                direction: StockDirection::In,
+                quantity_thousandths: 10_000,
+                source_doc_type: "opening_stock",
+                source_doc_id: None,
+                source_line_id: None,
+                unit_cost_paise: 10_000,
+                outward_cost_mode: OutwardCostMode::IssueAtCurrentWac,
+                reason: Some("Tx helper test"),
+                batch_no: None,
+                serial_no: None,
+                expiry_date: None,
+                idempotency_key: None,
+                device_id: &dev_id,
+                now: "2026-04-01T00:00:00Z",
+            },
+        )
+        .unwrap();
+        assert_eq!(rec_in.unit_cost_paise, 10_000);
+        assert_eq!(rec_in.running_wac_paise, 10_000);
+        assert_eq!(get_stock_on_hand(&tx, &s.tracked_item_id).unwrap(), 10_000);
+        assert_eq!(get_current_wac(&tx, &s.tracked_item_id).unwrap(), 10_000);
+
+        let rec_out = record_stock_movement_tx(
+            &tx,
+            RecordStockMovementParams {
+                item_id: &s.tracked_item_id,
+                warehouse_id: None,
+                movement_date: "2026-04-02",
+                direction: StockDirection::Out,
+                quantity_thousandths: 4_000,
+                source_doc_type: "adjustment",
+                source_doc_id: None,
+                source_line_id: None,
+                unit_cost_paise: 0,
+                outward_cost_mode: OutwardCostMode::IssueAtCurrentWac,
+                reason: Some("Out at WAC"),
+                batch_no: None,
+                serial_no: None,
+                expiry_date: None,
+                idempotency_key: None,
+                device_id: &dev_id,
+                now: "2026-04-02T00:00:00Z",
+            },
+        )
+        .unwrap();
+        assert_eq!(rec_out.unit_cost_paise, 10_000);
+        assert_eq!(rec_out.running_wac_paise, 10_000);
+        assert_eq!(get_stock_on_hand(&tx, &s.tracked_item_id).unwrap(), 6_000);
+        assert_eq!(get_current_wac(&tx, &s.tracked_item_id).unwrap(), 10_000);
+        tx.commit().unwrap();
+    }
+
+    // 2. Document stock mutations (sales invoice + purchase bill) also emit audit_log rows
+    let si_draft = create_sales_draft(
+        &db,
+        SalesInvoiceInput {
+            doc_type: "sales_invoice".into(),
+            linked_invoice_id: None,
+            note_reason: None,
+            series_id: None,
+            doc_date: "2026-04-10".into(),
+            due_date: None,
+            financial_year_id: s.fy_id.clone(),
+            party_id: s.customer_id,
+            buyer_type: Some("registered".into()),
+            place_of_supply_state_code: Some("27".into()),
+            is_reverse_charge: false,
+            round_off_enabled: true,
+            notes: None,
+            idempotency_key: None,
+            client_expected_grand_total: None,
+            lines: vec![SalesInvoiceLineInput {
+                item_id: s.tracked_item_id.clone(),
+                quantity: "2".into(),
+                unit_price: None,
+                discount: PreviewDiscount::None,
+                tax_inclusive: None,
+                treatment: None,
+            }],
+        },
+    )
+    .unwrap();
+    issue_sales_invoice(&db, si_draft.id).unwrap();
+
+    {
+        let conn = db.0.lock().unwrap();
+        let mov_count: i64 = conn
+            .query_row("SELECT COUNT(*) FROM stock_movements", [], |r| r.get(0))
+            .unwrap();
+        let audit_count: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM audit_log WHERE entity = 'stock_movements'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(mov_count, 3);
+        assert_eq!(audit_count, mov_count);
+
+        // Lock FY 2026-27
+        conn.execute(
+            "UPDATE financial_years SET is_locked = 1 WHERE id = ?1",
+            [&s.fy_id],
+        )
+        .unwrap();
+    }
+
+    // 3. Direct stock writes (adjustments & opening stock) inside a locked FY are rejected with FY_LOCKED
+    let fresh_tracked = create_item(
+        &db,
+        ItemInput {
+            name: "Fresh Tracked Item".into(),
+            sku: Some("FRSH-1".into()),
+            hsn_sac_id: None,
+            unit_code: "NOS".into(),
+            tax_rate_id: Some("tr-nil".into()),
+            sale_price: "50.00".into(),
+            purchase_price: "30.00".into(),
+            is_service: false,
+            track_stock: true,
+            reorder_level: 1,
+            tax_inclusive: false,
+        },
+    )
+    .unwrap();
+
+    let locked_adj = create_stock_adjustment(
+        &db,
+        StockAdjustmentInput {
+            item_id: s.tracked_item_id,
+            warehouse_id: None,
+            movement_date: "2026-04-15".into(),
+            direction: "in".into(),
+            quantity: "1".into(),
+            unit_cost: Some("100.00".into()),
+            reason: "Blocked by FY lock".into(),
+            batch_no: None,
+            serial_no: None,
+            expiry_date: None,
+            idempotency_key: None,
+        },
+    )
+    .unwrap_err();
+    assert_eq!(locked_adj.code, "FY_LOCKED");
+
+    let locked_opening = set_opening_stock(
+        &db,
+        OpeningStockInput {
+            item_id: fresh_tracked.id,
+            warehouse_id: None,
+            as_of_date: "2026-04-01".into(),
+            quantity: "5".into(),
+            unit_cost: None,
+            notes: None,
+            batch_no: None,
+            serial_no: None,
+            expiry_date: None,
+            idempotency_key: None,
+        },
+    )
+    .unwrap_err();
+    assert_eq!(locked_opening.code, "FY_LOCKED");
 }
