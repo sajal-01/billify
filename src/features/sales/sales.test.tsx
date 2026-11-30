@@ -1,0 +1,525 @@
+// Copyright (c) 2026-27 tectune.in. All rights reserved.
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
+
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { invoke } from "@tauri-apps/api/core";
+import { AppProviders } from "@/app/providers/AppProviders";
+import { routes } from "@/app/router/routes";
+import {
+  percentStringToBps,
+  salesInvoiceFormSchema,
+} from "@/features/sales/schemas/sales-schema";
+import { useUIStore } from "@/stores/ui-store";
+import type {
+  ItemDto,
+  PartyDto,
+  SalesInvoiceDto,
+  SalesInvoiceSummaryDto,
+} from "@/types/generated/bindings";
+
+vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
+
+const sampleParty: PartyDto = {
+  id: "party-1",
+  name: "Acme Traders",
+  party_type: "customer",
+  gstin: "29AAPFU0939F1Z0",
+  pan: "AAPFU0939F",
+  billing_address_line1: "MG Road",
+  billing_address_line2: null,
+  billing_city: "Bengaluru",
+  billing_state_code: "29",
+  billing_pincode: "560001",
+  shipping_address_line1: null,
+  shipping_address_line2: null,
+  shipping_city: null,
+  shipping_state_code: "29",
+  shipping_pincode: null,
+  phone: null,
+  email: null,
+  credit_days: 30,
+  credit_limit: "0.00",
+  opening_balance: "0.00",
+  opening_balance_type: "dr",
+  is_active: true,
+  deleted_at: null,
+  created_at: "2026-12-01T00:00:00Z",
+  updated_at: "2026-12-01T00:00:00Z",
+};
+
+const sampleItem: ItemDto = {
+  id: "item-1",
+  name: "Router X",
+  sku: "RTR-1",
+  hsn_sac_id: "hsn-8471",
+  hsn_sac_code: "8471",
+  unit_code: "NOS",
+  unit_description: "Numbers",
+  tax_rate_id: "tr-18",
+  tax_rate_bps: 1800,
+  cess_bps: 0,
+  tax_rate_description: "Standard rate (18%)",
+  sale_price: "200.00",
+  purchase_price: "120.00",
+  is_service: false,
+  track_stock: true,
+  reorder_level: 2,
+  tax_inclusive: false,
+  is_active: true,
+  deleted_at: null,
+  created_at: "2026-12-01T00:00:00Z",
+  updated_at: "2026-12-01T00:00:00Z",
+};
+
+const sampleSummary: SalesInvoiceSummaryDto = {
+  id: "inv-1",
+  doc_type: "sales_invoice",
+  linked_invoice_id: null,
+  doc_number: "INV-0001",
+  doc_date: "2026-06-15",
+  due_date: "2026-07-15",
+  party_id: "party-1",
+  party_name_snapshot: "Acme Traders",
+  party_gstin_snapshot: "29AAPFU0939F1Z0",
+  total_taxable: "200.00",
+  total_tax: "36.00",
+  grand_total: "236.00",
+  status: "issued",
+};
+
+const sampleDetail: SalesInvoiceDto = {
+  id: "inv-1",
+  doc_type: "sales_invoice",
+  linked_invoice_id: null,
+  note_reason: null,
+  series_id: "ser-1",
+  doc_number: "INV-0001",
+  doc_date: "2026-06-15",
+  due_date: "2026-07-15",
+  financial_year_id: "fy-1",
+  business_id: "biz-1",
+  party_id: "party-1",
+  buyer_type: "registered",
+  supplier_gstin: "27AAPFU0939F1ZV",
+  supplier_state_code: "27",
+  supplier_registration_type: "regular",
+  party_name_snapshot: "Acme Traders",
+  party_gstin_snapshot: "29AAPFU0939F1Z0",
+  party_pan_snapshot: "AAPFU0939F",
+  party_billing_address_snapshot: "MG Road, Bengaluru, 29, 560001",
+  party_billing_state_code_snapshot: "29",
+  party_shipping_address_snapshot: null,
+  party_shipping_state_code_snapshot: "29",
+  place_of_supply_state_code: "29",
+  document_kind: "tax_invoice",
+  tax_regime: "inter_state_igst",
+  is_reverse_charge: false,
+  round_off_enabled: true,
+  total_gross: "200.00",
+  total_discount: "0.00",
+  total_taxable: "200.00",
+  total_cgst: "0.00",
+  total_sgst: "0.00",
+  total_igst: "36.00",
+  total_cess: "0.00",
+  total_tax: "36.00",
+  round_off: "0.00",
+  grand_total: "236.00",
+  notes: "Deliver ASAP",
+  status: "issued",
+  issued_at: "2026-06-15T10:00:00Z",
+  cancelled_at: null,
+  cancel_reason: null,
+  created_at: "2026-06-15T09:50:00Z",
+  updated_at: "2026-06-15T10:00:00Z",
+  lines: [
+    {
+      id: "line-1",
+      line_no: 1,
+      item_id: "item-1",
+      item_name_snapshot: "Router X",
+      item_sku_snapshot: "RTR-1",
+      hsn_sac_snapshot: "8471",
+      unit_code_snapshot: "NOS",
+      is_service_snapshot: false,
+      quantity: "1",
+      unit_price: "200.00",
+      discount_kind: "none",
+      discount_value: 0,
+      discount_amount: "0.00",
+      gross: "200.00",
+      taxable_value: "200.00",
+      gst_rate_bps: 1800,
+      cess_bps: 0,
+      tax_inclusive: false,
+      treatment: "taxable",
+      cgst: "0.00",
+      sgst: "0.00",
+      igst: "36.00",
+      cess: "0.00",
+      total_tax: "36.00",
+      line_total: "236.00",
+    },
+  ],
+};
+
+describe("salesInvoiceFormSchema and percent conversion", () => {
+  it("validates invoice lines, dates, linked note rules, and bps conversion", () => {
+    expect(percentStringToBps("12.5")).toBe(1250);
+    expect(percentStringToBps("10")).toBe(1000);
+    expect(percentStringToBps("101")).toBeNull();
+
+    const valid = {
+      doc_type: "sales_invoice" as const,
+      linked_invoice_id: "",
+      note_reason: "",
+      doc_date: "2026-06-15",
+      due_date: "2026-07-15",
+      party_id: "party-1",
+      buyer_type: "registered" as const,
+      place_of_supply_state_code: "29",
+      is_reverse_charge: false,
+      round_off_enabled: true,
+      invoice_discount_pct: "",
+      notes: "",
+      lines: [
+        {
+          item_id: "item-1",
+          item_name: "Router X",
+          hsn_sac: "8471",
+          unit_code: "NOS",
+          gst_rate_bps: 1800,
+          cess_bps: 0,
+          quantity: "1.500",
+          unit_price: "200.00",
+          discount_kind: "none" as const,
+          discount_value: "",
+          tax_inclusive: false,
+          treatment: "taxable" as const,
+        },
+      ],
+    };
+    expect(salesInvoiceFormSchema.safeParse(valid).success).toBe(true);
+    expect(
+      salesInvoiceFormSchema.safeParse({
+        ...valid,
+        due_date: "2026-06-01",
+      }).success,
+    ).toBe(false);
+    expect(
+      salesInvoiceFormSchema.safeParse({
+        ...valid,
+        doc_type: "credit_note" as const,
+        linked_invoice_id: "",
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe("Money safety regression check", () => {
+  it("never uses parseFloat or Number() on money paths in src/", () => {
+    const rawModules = import.meta.glob<string>("/src/**/*.{ts,tsx}", {
+      query: "?raw",
+      import: "default",
+      eager: true,
+    });
+
+    const checkedFiles = Object.entries(rawModules).filter(([filePath]) => {
+      if (filePath.includes("/generated/") || filePath.includes("/test/")) {
+        return false;
+      }
+      return !filePath.includes(".test.");
+    });
+
+    expect(checkedFiles.length).toBeGreaterThan(10);
+
+    for (const [filePath, content] of checkedFiles) {
+      expect(
+        content,
+        `Forbidden parseFloat() found in ${filePath}`,
+      ).not.toMatch(/\bparseFloat\s*\(/);
+      if (
+        filePath.includes("/features/sales/") ||
+        filePath.includes("/features/parties/") ||
+        filePath.includes("/features/catalog/")
+      ) {
+        expect(
+          content,
+          `Forbidden Number() coercion found in ${filePath}`,
+        ).not.toMatch(/\bNumber\s*\(/);
+      }
+    }
+  });
+});
+
+describe("SalesPage, SalesInvoiceEditorPage, and SalesInvoiceDetailPage", () => {
+  beforeEach(() => {
+    useUIStore.setState({
+      activeBusinessId: "biz-1",
+      activeFinancialYearId: "fy-1",
+      paletteOpen: false,
+    });
+    vi.mocked(invoke).mockReset();
+  });
+
+  function mockSalesCommands(
+    custom?: (cmd: string, args: unknown) => unknown,
+  ) {
+    vi.mocked(invoke).mockImplementation(async (command, args) => {
+      if (custom) {
+        const res = custom(command, args);
+        if (res !== undefined) return res;
+      }
+      if (command === "get_setup_status") {
+        return {
+          is_complete: true,
+          business_id: "biz-1",
+          financial_year_id: "fy-1",
+        };
+      }
+      if (command === "list_states") {
+        return [
+          { code: "27", name: "Maharashtra", is_ut: false },
+          { code: "29", name: "Karnataka", is_ut: false },
+        ];
+      }
+      if (command === "get_business_settings") {
+        return {
+          profile: {
+            id: "biz-1",
+            legal_name: "Tectune",
+            trade_name: null,
+            gstin: "27AAPFU0939F1ZV",
+            pan: "AAPFU0939F",
+            registration_type: "regular",
+            address_line1: null,
+            address_line2: null,
+            city: null,
+            state_code: "27",
+            pincode: null,
+            phone: null,
+            email: null,
+            logo_data_url: null,
+            bank_name: null,
+            bank_account_no: null,
+            bank_ifsc: null,
+            bank_branch: null,
+            bank_upi_id: null,
+            invoice_terms: "Net 30",
+            invoice_footer: null,
+          },
+          active_financial_year: {
+            id: "fy-1",
+            label: "2026-27",
+            start_date: "2026-04-01",
+            end_date: "2027-03-31",
+            is_active: true,
+            is_locked: false,
+          },
+          document_series: [],
+        };
+      }
+      if (command === "list_parties") {
+        return { items: [sampleParty], total: 1 };
+      }
+      if (command === "list_items") {
+        return { items: [sampleItem], total: 1 };
+      }
+      if (command === "list_sales_invoices") {
+        return { items: [sampleSummary], total: 1 };
+      }
+      if (command === "get_sales_invoice") {
+        return sampleDetail;
+      }
+      if (command === "calc_invoice_preview") {
+        return {
+          document_kind: "tax_invoice",
+          tax_regime: "inter_state_igst",
+          state_tax_kind: "none",
+          is_reverse_charge: false,
+          lines: [
+            {
+              hsn_sac: "8471",
+              quantity: "1",
+              unit_price: "200.00",
+              gross: "200.00",
+              discount: "0.00",
+              taxable_value: "200.00",
+              gst_rate_bps: 1800,
+              cess_bps: 0,
+              cgst: "0.00",
+              sgst: "0.00",
+              igst: "36.00",
+              cess: "0.00",
+              total_tax: "36.00",
+              line_total: "236.00",
+            },
+          ],
+          hsn_summary: [],
+          total_gross: "200.00",
+          total_discount: "0.00",
+          total_taxable: "200.00",
+          total_cgst: "0.00",
+          total_sgst: "0.00",
+          total_igst: "36.00",
+          total_cess: "0.00",
+          total_tax: "36.00",
+          subtotal_before_round_off: "236.00",
+          round_off: "0.00",
+          grand_total: "236.00",
+          reverse_charge_tax: "0.00",
+          amount_in_words: "Rupees Two Hundred Thirty Six Only",
+        };
+      }
+      return { healthy: true };
+    });
+  }
+
+  function mount(path = "/sales") {
+    const router = createMemoryRouter(routes, { initialEntries: [path] });
+    render(
+      <AppProviders>
+        <RouterProvider router={router} />
+      </AppProviders>,
+    );
+    return router;
+  }
+
+  it("renders sales list, filters, and navigates to detail on Enter", async () => {
+    const user = userEvent.setup();
+    mockSalesCommands();
+    const router = mount("/sales");
+
+    const numCell = await screen.findByText("INV-0001");
+    expect(numCell).toBeInTheDocument();
+    expect(screen.getByText("₹236.00")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "Credit Notes" }));
+    await waitFor(() =>
+      expect(invoke).toHaveBeenCalledWith(
+        "list_sales_invoices",
+        expect.objectContaining({
+          input: expect.objectContaining({ doc_type: "credit_note" }),
+        }),
+        undefined,
+      ),
+    );
+
+    const liveRow = (await screen.findByText("INV-0001")).closest("tr");
+    liveRow?.focus();
+    await user.keyboard("{Enter}");
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe("/sales/inv-1"),
+    );
+  });
+
+  it("validates editor, adds/deletes lines, previews via Rust, and issues with confirmation", async () => {
+    const user = userEvent.setup();
+    mockSalesCommands((cmd) => {
+      if (cmd === "create_sales_draft") {
+        return { ...sampleDetail, status: "draft", doc_number: null };
+      }
+      if (cmd === "issue_sales_invoice") {
+        return sampleDetail;
+      }
+      return undefined;
+    });
+    const router = mount("/sales/new");
+
+    // Validation errors on empty submit
+    await user.click(await screen.findByRole("button", { name: "Save draft" }));
+    expect(
+      await screen.findByText("Select a customer/party."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Select an item.")).toBeInTheDocument();
+
+    // Select party -> auto-fills PoS to 29
+    await user.selectOptions(screen.getByLabelText("Party (Customer) *"), "party-1");
+    expect(screen.getByLabelText("Place of supply *")).toHaveValue("29");
+
+    // Add and remove a second line
+    await user.click(
+      screen.getByRole("button", { name: /\+ Add line/ }),
+    );
+    expect(screen.getByLabelText("Remove line 2")).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Remove line 2"));
+
+    // Pick item on line 1 via ItemPicker dialog
+    await user.click(screen.getByRole("button", { name: "Select item…" }));
+    await user.click(await screen.findByText("Router X (RTR-1)"));
+
+    // Debounced calc_invoice_preview updates totals
+    expect(await screen.findAllByText("₹236.00")).not.toHaveLength(0);
+    expect(
+      screen.getByText("Rupees Two Hundred Thirty Six Only"),
+    ).toBeInTheDocument();
+
+    // Issue invoice -> confirmation dialog -> confirm
+    await user.click(screen.getByRole("button", { name: "Issue invoice" }));
+    expect(
+      await screen.findByRole("heading", { name: "Confirm issue" }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Confirm issue" }));
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe("/sales/inv-1"),
+    );
+    expect(
+      await screen.findByRole("heading", { name: "INV-0001" }),
+    ).toBeInTheDocument();
+  });
+
+  it("supports cancel with required reason and credit note creation from detail view", async () => {
+    const user = userEvent.setup();
+    let cancelled = false;
+    mockSalesCommands((cmd) => {
+      if (cmd === "cancel_sales_invoice") {
+        cancelled = true;
+        return {
+          ...sampleDetail,
+          status: "cancelled",
+          cancel_reason: "Wrong price",
+        };
+      }
+      if (cmd === "get_sales_invoice") {
+        return cancelled
+          ? { ...sampleDetail, status: "cancelled", cancel_reason: "Wrong price" }
+          : sampleDetail;
+      }
+      return undefined;
+    });
+
+    const router = mount("/sales/inv-1");
+    await screen.findByRole("heading", { name: "INV-0001" });
+
+    // Credit note navigation
+    await user.click(
+      screen.getByRole("button", { name: "Create credit note" }),
+    );
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe("/sales/new"),
+    );
+    expect(router.state.location.search).toContain("docType=credit_note");
+    expect(router.state.location.search).toContain("linkedInvoiceId=inv-1");
+
+    // Navigate back to detail and test cancel dialog validation
+    const router2 = mount("/sales/inv-1");
+    await screen.findByRole("heading", { name: "INV-0001" });
+    await user.click(screen.getByRole("button", { name: "Cancel invoice" }));
+    await user.click(screen.getByRole("button", { name: "Confirm cancel" }));
+    expect(
+      await screen.findByText("Cancellation reason is required."),
+    ).toBeInTheDocument();
+
+    await user.type(
+      screen.getByLabelText("Cancellation reason *"),
+      "Wrong price",
+    );
+    await user.click(screen.getByRole("button", { name: "Confirm cancel" }));
+    expect(await screen.findByText("Wrong price")).toBeInTheDocument();
+    expect(router2.state.location.pathname).toBe("/sales/inv-1");
+  });
+});

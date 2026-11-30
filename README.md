@@ -60,13 +60,13 @@ Offline-first GST billing, invoicing and inventory management desktop app for In
 
 ### Sales & Invoicing
 - ✅ Sales invoice & credit/debit note backend (draft/issue/cancel/duplicate, atomic gapless numbering, snapshot & SQLite trigger immutability, FY locks)
-- ⏹️ Sales invoice creation UI with line editor
+- ✅ Sales invoice creation UI with line editor, live Rust preview, autosave, cancel & credit/debit note flows
 - ⏹️ GST-compliant invoice PDF generation
 - ⏹️ UPI QR code on invoices
 
 ### Connected Documents
 - ⏹️ Quotation → Sales Order → Delivery Challan → Invoice flow
-- ✅ Credit/debit notes backend (linked to issued sales invoices)
+- ✅ Credit/debit notes (backend + UI linked to issued sales invoices)
 - ⏹️ Partial fulfilment and document linking
 
 ### Purchases & Expenses

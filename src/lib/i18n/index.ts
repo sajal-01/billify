@@ -61,6 +61,16 @@ void i18n.use(initReactI18next).init({
           errorLoad: "Unable to load items.",
           retry: "Retry",
         },
+        sales: {
+          title: "Sales Invoices",
+          subtitle: "Create GST invoices, credit notes, and debit notes.",
+          newInvoice: "New invoice",
+          searchPlaceholder: "Search by invoice number or party name…",
+          empty: "No sales documents match your current filters.",
+          loading: "Loading sales documents…",
+          errorLoad: "Unable to load sales documents.",
+          retry: "Retry",
+        },
       },
     },
     hi: {
@@ -88,6 +98,10 @@ void i18n.use(initReactI18next).init({
           addItem: "नई वस्तु जोड़ें",
           importCsv: "CSV आयात",
           exportCsv: "CSV निर्यात",
+        },
+        sales: {
+          title: "बिक्री चालान",
+          newInvoice: "नया चालान",
         },
       },
     },

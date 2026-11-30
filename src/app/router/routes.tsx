@@ -11,6 +11,8 @@ import { useSetupStatus } from "@/features/setup/api/setup-api";
 import { SetupWizardPage } from "@/features/setup/pages/SetupWizardPage";
 import { useUIStore } from "@/stores/ui-store";
 import { SalesPage } from "@/features/sales/pages/SalesPage";
+import { SalesInvoiceEditorPage } from "@/features/sales/pages/SalesInvoiceEditorPage";
+import { SalesInvoiceDetailPage } from "@/features/sales/pages/SalesInvoiceDetailPage";
 import { PartiesPage } from "@/features/parties/pages/PartiesPage";
 import { PartyDetailPage } from "@/features/parties/pages/PartyDetailPage";
 import { CatalogPage } from "@/features/catalog/pages/CatalogPage";
@@ -159,6 +161,9 @@ export const routes: RouteObject[] = [
           { path: "setup", element: <SetupWizardPage /> },
           { index: true, element: <Dashboard /> },
           { path: "sales", element: <SalesPage /> },
+          { path: "sales/new", element: <SalesInvoiceEditorPage /> },
+          { path: "sales/:invoiceId", element: <SalesInvoiceDetailPage /> },
+          { path: "sales/:invoiceId/edit", element: <SalesInvoiceEditorPage /> },
           { path: "parties", element: <PartiesPage /> },
           { path: "parties/:partyId", element: <PartyDetailPage /> },
           { path: "items", element: <CatalogPage /> },

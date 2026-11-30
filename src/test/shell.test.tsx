@@ -105,7 +105,10 @@ it("navigates and changes theme and language through the keyboard palette", asyn
   await waitFor(() => expect(router.state.location.pathname).toBe("/sales"));
   expect(screen.getByRole("heading", { name: "Sales" })).toBeInTheDocument();
   await user.keyboard("{Control>}k{/Control}");
-  await user.type(screen.getByRole("combobox"), "Theme: dark");
+  await user.type(
+    screen.getByRole("combobox", { name: "Command palette" }),
+    "Theme: dark",
+  );
   await user.keyboard("{Enter}");
   await waitFor(() => expect(document.documentElement).toHaveClass("dark"));
   await user.click(screen.getByRole("button", { name: "Change language" }));
