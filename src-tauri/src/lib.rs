@@ -1,0 +1,140 @@
+mod commands;
+pub mod db;
+mod integrations;
+mod services;
+
+pub use billing_core;
+
+use std::sync::Arc;
+use tauri::Manager;
+
+fn bindings() -> tauri_specta::Builder<tauri::Wry> {
+    tauri_specta::Builder::new()
+        .commands(tauri_specta::collect_commands![
+            commands::app_info,
+            commands::db_health
+        ])
+        .error_handling(tauri_specta::ErrorHandlingMode::Result)
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let bindings = bindings();
+    #[cfg(all(desktop, debug_assertions))]
+    export_bindings(&bindings).expect("Failed to export IPC bindings");
+    let builder = tauri::Builder::default();
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| {
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.unminimize();
+            let _ = window.set_focus();
+        }
+    }));
+    builder
+        .invoke_handler(bindings.invoke_handler())
+        .setup(|app| {
+            let path = app.path().app_data_dir()?;
+            let (database, log_guard) = tauri::async_runtime::block_on(
+                tauri::async_runtime::spawn_blocking(move || -> db::DbResult<_> {
+                    std::fs::create_dir_all(&path)?;
+                    let appender = tracing_appender::rolling::Builder::new()
+                        .rotation(tracing_appender::rolling::Rotation::DAILY)
+                        .filename_prefix("backend")
+                        .max_log_files(7)
+                        .build(path.join("logs"))?;
+                    let (writer, guard) = tracing_appender::non_blocking(appender);
+                    let _ = tracing_subscriber::fmt()
+                        .with_ansi(false)
+                        .with_target(false)
+                        .with_writer(writer)
+                        .try_init();
+                    let database = db::open(&path.join("billing.sqlite")).inspect_err(|_| {
+                        tracing::error!(
+                            operation = "database_startup",
+                            "Database initialization failed"
+                        );
+                    })?;
+                    Ok((database, guard))
+                }),
+            )?
+            .map_err(|_| std::io::Error::other("Database initialization failed"))?;
+            app.manage(Arc::new(database));
+            app.manage(log_guard);
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("Application startup failed");
+}
+
+#[cfg(any(all(desktop, debug_assertions), test))]
+fn export_bindings(
+    builder: &tauri_specta::Builder<tauri::Wry>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../src/types/generated/bindings.ts"
+    );
+    builder.export(specta_typescript::Typescript::default(), path)?;
+    // rc.29 emits one `any` assertion in its generic Result runtime. Normalize
+    // it to the declared error type without weakening project lint settings.
+    let generated = std::fs::read_to_string(path)?;
+    let generated = normalize_bindings(&generated)?;
+    std::fs::write(path, generated)?;
+    Ok(())
+}
+
+#[cfg(any(all(desktop, debug_assertions), test))]
+fn normalize_bindings(generated: &str) -> Result<String, std::io::Error> {
+    const EXPECTED: &str = "error: e as any";
+    if generated.matches(EXPECTED).count() != 1 {
+        return Err(std::io::Error::other(
+            "Expected exactly one Specta Result assertion",
+        ));
+    }
+    let normalized = generated.replace(EXPECTED, "error: e as E");
+    if normalized
+        .split(|c: char| !c.is_alphanumeric() && c != '_' && c != '$')
+        .any(|token| token == "any")
+    {
+        return Err(std::io::Error::other(
+            "Unexpected any token in generated bindings",
+        ));
+    }
+    Ok(normalized)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn normalization_rejects_generator_drift() {
+        for input in [
+            "",
+            "error: e as E",
+            "error: e as any; error: e as any",
+            "error: e as any; type Unsafe = any;",
+        ] {
+            assert!(
+                super::normalize_bindings(input).is_err(),
+                "accepted {input:?}"
+            );
+        }
+        let normalized = super::normalize_bindings("error: e as any; const company = 1;").unwrap();
+        assert_eq!(normalized, "error: e as E; const company = 1;");
+    }
+    #[test]
+    fn export_bindings() {
+        super::export_bindings(&super::bindings()).unwrap();
+        let generated = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../src/types/generated/bindings.ts"
+        ))
+        .unwrap();
+        assert_eq!(generated.matches("error: e as E").count(), 1);
+        assert!(
+            !generated
+                .split(|c: char| !c.is_alphanumeric() && c != '_' && c != '$')
+                .any(|token| token == "any")
+        );
+        assert!(!generated.contains("greet"));
+    }
+}

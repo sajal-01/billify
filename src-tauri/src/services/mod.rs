@@ -1,0 +1,100 @@
+use serde::Serialize;
+use specta::Type;
+
+#[derive(Debug, Serialize, Type)]
+pub struct AppError {
+    pub code: String,
+    pub message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fields: Option<std::collections::BTreeMap<String, String>>,
+}
+
+impl AppError {
+    pub fn internal(operation: &'static str) -> Self {
+        // Do not log SQL, paths, command arguments, or database error text.
+        tracing::error!(operation, "Backend operation failed");
+        Self {
+            code: "INTERNAL_ERROR".into(),
+            message: "The operation could not be completed. Please restart and try again.".into(),
+            fields: None,
+        }
+    }
+}
+
+#[derive(Serialize, Type)]
+pub struct AppInfo {
+    pub name: String,
+    pub version: String,
+    pub schema_version: u32,
+    pub device_id: String,
+}
+
+#[derive(Serialize, Type)]
+pub struct DbHealth {
+    pub healthy: bool,
+}
+
+pub fn app_info(db: &crate::db::Database) -> Result<AppInfo, AppError> {
+    let conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let schema_version = conn
+        .query_row("PRAGMA user_version", [], |r| r.get(0))
+        .map_err(|_| AppError::internal("schema_version"))?;
+    let device_id = conn
+        .query_row(
+            "SELECT device_id FROM device_info WHERE singleton=1",
+            [],
+            |r| r.get(0),
+        )
+        .map_err(|_| AppError::internal("device_identity"))?;
+    Ok(AppInfo {
+        name: env!("CARGO_PKG_NAME").into(),
+        version: env!("CARGO_PKG_VERSION").into(),
+        schema_version,
+        device_id,
+    })
+}
+
+pub fn db_health(db: &crate::db::Database) -> Result<DbHealth, AppError> {
+    let conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let mut stmt = conn
+        .prepare("PRAGMA quick_check")
+        .map_err(|_| AppError::internal("quick_check"))?;
+    let rows = stmt
+        .query_map([], |r| r.get::<_, String>(0))
+        .map_err(|_| AppError::internal("quick_check"))?;
+    let mut healthy = true;
+    for row in rows {
+        healthy &= row.map_err(|_| AppError::internal("quick_check"))? == "ok";
+    }
+    Ok(DbHealth { healthy })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn errors_have_only_safe_contract_fields() {
+        let value = serde_json::to_value(AppError::internal("test_operation")).unwrap();
+        assert_eq!(value.as_object().unwrap().len(), 2);
+        assert_eq!(value["code"], "INTERNAL_ERROR");
+        assert!(!value.to_string().contains("test_operation"));
+    }
+    #[test]
+    fn metadata_and_health_use_migrated_database() {
+        let temp = tempfile::tempdir().unwrap();
+        let db = crate::db::open(&temp.path().join("billing.sqlite")).unwrap();
+        let info = app_info(&db).unwrap();
+        assert_eq!(info.schema_version, 1);
+        assert_eq!(
+            uuid::Uuid::parse_str(&info.device_id)
+                .unwrap()
+                .get_version_num(),
+            7
+        );
+        assert!(db_health(&db).unwrap().healthy);
+    }
+}

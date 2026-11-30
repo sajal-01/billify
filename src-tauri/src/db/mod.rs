@@ -1,0 +1,102 @@
+use rusqlite::Connection;
+use rusqlite_migration::{M, Migrations};
+use std::{path::Path, sync::Mutex, time::Duration};
+
+pub struct Database(pub Mutex<Connection>);
+pub type DbResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
+
+const MIGRATION_SQL: &[&str] = &[include_str!("0001.sql")];
+
+fn migrations() -> Migrations<'static> {
+    Migrations::new(MIGRATION_SQL.iter().map(|sql| M::up(sql)).collect())
+}
+
+pub fn open(path: &Path) -> DbResult<Database> {
+    open_with_backup(path, |conn, backup| {
+        conn.backup(
+            rusqlite::MAIN_DB,
+            backup,
+            None::<fn(rusqlite::backup::Progress)>,
+        )?;
+        Ok(())
+    })
+}
+
+fn open_with_backup(
+    path: &Path,
+    backup: impl FnOnce(&Connection, &Path) -> DbResult<()>,
+) -> DbResult<Database> {
+    let existed = path.exists();
+    let mut conn = Connection::open(path)?;
+    conn.busy_timeout(Duration::from_millis(5000))?;
+    conn.execute_batch(
+        "PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;",
+    )?;
+    let version: u32 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    if existed && (version as usize) < MIGRATION_SQL.len() {
+        // Never overwrite a previous recovery point, including after a failed migration.
+        let backup_path = path.with_file_name(format!(
+            "billing.pre-migration-{}.sqlite",
+            uuid::Uuid::now_v7()
+        ));
+        backup(&conn, &backup_path)?;
+    }
+    migrations().to_latest(&mut conn)?;
+    let tx = conn.transaction()?;
+    let has_device: bool = tx.query_row(
+        "SELECT EXISTS(SELECT 1 FROM device_info WHERE singleton=1)",
+        [],
+        |r| r.get(0),
+    )?;
+    if !has_device {
+        tx.execute(
+            "INSERT INTO device_info(singleton, device_id, created_at) VALUES (1, ?1, ?2)",
+            rusqlite::params![
+                uuid::Uuid::now_v7().to_string(),
+                chrono::Utc::now().to_rfc3339()
+            ],
+        )?;
+    }
+    tx.commit()?;
+    Ok(Database(Mutex::new(conn)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn backup_failure_prevents_migration() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("billing.sqlite");
+        let conn = Connection::open(&path).unwrap();
+        conn.execute_batch("CREATE TABLE recovery_marker(value TEXT); INSERT INTO recovery_marker VALUES ('retained');").unwrap();
+        let mut attempted = false;
+        let result = open_with_backup(&path, |_, _| {
+            attempted = true;
+            Err(std::io::Error::other("injected backup failure").into())
+        });
+        assert!(attempted);
+        assert!(result.is_err());
+        assert_eq!(
+            conn.query_row("PRAGMA user_version", [], |r| r.get::<_, u32>(0))
+                .unwrap(),
+            0
+        );
+        assert_eq!(
+            conn.query_row(
+                "SELECT count(*) FROM sqlite_schema WHERE name IN ('app_meta', 'device_info')",
+                [],
+                |r| r.get::<_, u32>(0)
+            )
+            .unwrap(),
+            0
+        );
+        assert_eq!(
+            conn.query_row("SELECT value FROM recovery_marker", [], |r| r
+                .get::<_, String>(0))
+                .unwrap(),
+            "retained"
+        );
+    }
+}

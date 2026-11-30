@@ -1,0 +1,70 @@
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
+
+export type Language = "en" | "hi";
+type Preferences = {
+  sidebarOpen: boolean;
+  theme: "system" | "light" | "dark";
+  language: Language;
+};
+type Session = {
+  paletteOpen: boolean;
+  activeBusinessId: string | null;
+  activeFinancialYearId: string | null;
+};
+type UIState = Preferences &
+  Session & {
+    setPreferences: (preferences: Partial<Preferences>) => void;
+    setPaletteOpen: (open: boolean) => void;
+    setActiveContext: (
+      businessId: string | null,
+      financialYearId: string | null,
+    ) => void;
+  };
+
+export const useUIStore = create<UIState>()(
+  persist(
+    (set) => ({
+      sidebarOpen: true,
+      theme: "system",
+      language: "en",
+      paletteOpen: false,
+      activeBusinessId: null,
+      activeFinancialYearId: null,
+      setPreferences: (preferences) => set(preferences),
+      setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
+      setActiveContext: (activeBusinessId, activeFinancialYearId) =>
+        set({ activeBusinessId, activeFinancialYearId }),
+    }),
+    {
+      name: "billing-ui-preferences",
+      version: 1,
+      partialize: ({ sidebarOpen, theme, language }) => ({
+        sidebarOpen,
+        theme,
+        language,
+      }),
+      // Whitelist hydration as well as writes: never restore session IDs or records.
+      merge: (persisted, current) => {
+        const preferences = persisted as Partial<Preferences> | null;
+        return {
+          ...current,
+          sidebarOpen:
+            typeof preferences?.sidebarOpen === "boolean"
+              ? preferences.sidebarOpen
+              : current.sidebarOpen,
+          theme:
+            preferences?.theme === "light" ||
+            preferences?.theme === "dark" ||
+            preferences?.theme === "system"
+              ? preferences.theme
+              : current.theme,
+          language:
+            preferences?.language === "hi" || preferences?.language === "en"
+              ? preferences.language
+              : current.language,
+        };
+      },
+    },
+  ),
+);
