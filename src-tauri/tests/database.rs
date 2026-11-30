@@ -75,7 +75,7 @@ fn migrations_are_idempotent_and_pragmas_are_per_connection() {
             ("foreign_keys", 1),
             ("busy_timeout", 5000),
             ("synchronous", 2),
-            ("user_version", 8),
+            ("user_version", 9),
         ] {
             let actual: u32 = conn
                 .query_row(&format!("PRAGMA {pragma}"), [], |r| r.get(0))
@@ -252,7 +252,7 @@ fn upgrade_from_v7_preserves_stock_movements_triggers_and_series() {
     assert_eq!(
         conn.query_row("PRAGMA user_version", [], |r| r.get::<_, u32>(0))
             .unwrap(),
-        8
+        9
     );
 
     // Existing stock_movements row survives & triggers stay active
@@ -307,4 +307,140 @@ fn upgrade_from_v7_preserves_stock_movements_triggers_and_series() {
         )
         .unwrap();
     assert_eq!(inv_series, "INV");
+}
+
+#[test]
+fn upgrade_from_v8_adds_accounting_and_preserves_data() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("billing.sqlite");
+
+    {
+        let mut conn = Connection::open(&path).unwrap();
+        conn.execute_batch("PRAGMA foreign_keys=ON;").unwrap();
+        db::migrations_prefix_for_test(8)
+            .to_latest(&mut conn)
+            .unwrap();
+        conn.execute(
+            "INSERT INTO device_info (singleton, device_id, created_at)
+             VALUES (1, 'dev-v8', '2026-04-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO financial_years (id, label, start_date, end_date, is_active, is_locked, device_id, created_at, updated_at)
+             VALUES ('fy-1', '2026-27', '2026-04-01', '2027-03-31', 1, 0, 'dev-v8', '2026-04-01T00:00:00Z', '2026-04-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO parties (id, name, party_type, device_id, created_at, updated_at)
+             VALUES ('p-1', 'Customer V8', 'customer', 'dev-v8', '2026-04-01T00:00:00Z', '2026-04-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+    }
+
+    let upgraded = db::open(&path).unwrap();
+    assert!(
+        std::fs::read_dir(temp.path())
+            .unwrap()
+            .filter_map(Result::ok)
+            .any(|e| e.file_name().to_string_lossy().contains("pre-migration"))
+    );
+
+    let conn = upgraded.0.lock().unwrap();
+    assert_eq!(
+        conn.query_row("PRAGMA user_version", [], |r| r.get::<_, u32>(0))
+            .unwrap(),
+        9
+    );
+    let schema_ver: String = conn
+        .query_row(
+            "SELECT value FROM app_meta WHERE key = 'schema_version'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(schema_ver, "9");
+
+    let acct_count: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM accounts WHERE is_system = 1",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(acct_count, 30);
+
+    // Existing v8 data survived
+    let party_name: String = conn
+        .query_row("SELECT name FROM parties WHERE id = 'p-1'", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    assert_eq!(party_name, "Customer V8");
+
+    // System account protection & no-delete triggers work
+    assert!(
+        conn.execute("DELETE FROM accounts WHERE id = 'acct-1000'", [])
+            .is_err()
+    );
+    assert!(
+        conn.execute(
+            "UPDATE accounts SET is_active = 0 WHERE id = 'acct-1000'",
+            [],
+        )
+        .is_err()
+    );
+
+    // Append-only triggers and CHECK constraints on journal_entries & journal_lines
+    conn.execute(
+        "INSERT INTO journal_entries (
+            id, entry_date, source_doc_type, source_doc_id, narration, financial_year_id,
+            status, device_id, created_at, updated_at
+         ) VALUES (
+            'je-1', '2026-04-05', 'party_opening', 'p-1', 'Test entry', 'fy-1',
+            'posted', 'dev-v8', '2026-04-05T00:00:00Z', '2026-04-05T00:00:00Z'
+         )",
+        [],
+    )
+    .unwrap();
+    assert!(
+        conn.execute(
+            "INSERT INTO journal_lines (
+                id, journal_entry_id, line_no, account_id, debit_paise, credit_paise, device_id, created_at
+             ) VALUES ('jl-bad', 'je-1', 1, 'acct-1000', 100, 100, 'dev-v8', '2026-04-05T00:00:00Z')",
+            [],
+        )
+        .is_err()
+    );
+    conn.execute(
+        "INSERT INTO journal_lines (
+            id, journal_entry_id, line_no, account_id, debit_paise, credit_paise, device_id, created_at
+         ) VALUES ('jl-1', 'je-1', 1, 'acct-1000', 100, 0, 'dev-v8', '2026-04-05T00:00:00Z')",
+        [],
+    )
+    .unwrap();
+    assert!(
+        conn.execute(
+            "UPDATE journal_entries SET narration = 'tamper' WHERE id = 'je-1'",
+            [],
+        )
+        .is_err()
+    );
+    assert!(
+        conn.execute("DELETE FROM journal_entries WHERE id = 'je-1'", [])
+            .is_err()
+    );
+    assert!(
+        conn.execute(
+            "UPDATE journal_lines SET debit_paise = 200 WHERE id = 'jl-1'",
+            [],
+        )
+        .is_err()
+    );
+    assert!(
+        conn.execute("DELETE FROM journal_lines WHERE id = 'jl-1'", [])
+            .is_err()
+    );
 }
