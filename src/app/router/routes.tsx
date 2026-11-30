@@ -22,6 +22,10 @@ import { PaymentsPage } from "@/features/payments/pages/PaymentsPage";
 import { CatalogPage } from "@/features/catalog/pages/CatalogPage";
 import { StockSummaryPage } from "@/features/inventory/pages/StockSummaryPage";
 import { ItemStockLedgerPage } from "@/features/inventory/pages/ItemStockLedgerPage";
+import { ProductionPage } from "@/features/production/pages/ProductionPage";
+import { BomEditorPage } from "@/features/production/pages/BomEditorPage";
+import { ProductionOrderEditorPage } from "@/features/production/pages/ProductionOrderEditorPage";
+import { ProductionOrderDetailPage } from "@/features/production/pages/ProductionOrderDetailPage";
 import { SettingsPage } from "@/features/settings/pages/SettingsPage";
 
 function Dashboard() {
@@ -179,6 +183,12 @@ export const routes: RouteObject[] = [
           { path: "items", element: <CatalogPage /> },
           { path: "inventory", element: <StockSummaryPage /> },
           { path: "inventory/:itemId", element: <ItemStockLedgerPage /> },
+          { path: "production", element: <ProductionPage /> },
+          { path: "production/boms/new", element: <BomEditorPage /> },
+          { path: "production/boms/:bomId/edit", element: <BomEditorPage /> },
+          { path: "production/orders/new", element: <ProductionOrderEditorPage /> },
+          { path: "production/orders/:orderId", element: <ProductionOrderDetailPage /> },
+          { path: "production/orders/:orderId/edit", element: <ProductionOrderEditorPage /> },
           { path: "payments", element: <PaymentsPage /> },
           { path: "settings", element: <SettingsPage /> },
           ...["reports"].map(

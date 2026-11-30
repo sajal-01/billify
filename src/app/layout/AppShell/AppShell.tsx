@@ -14,6 +14,7 @@ export const sections = [
   "parties",
   "items",
   "inventory",
+  "production",
   "payments",
   "reports",
   "settings",
