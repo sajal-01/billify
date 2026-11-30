@@ -15,7 +15,12 @@ use crate::{
             ListPartiesInput, ListPartiesResult, PartyCsvCommitResult, PartyCsvPreviewResult,
             PartyDto, PartyDuplicateCheck, PartyInput, PartyMutationResult,
         },
-        pdf_export::{ExportSalesInvoicePdfInput, ExportedPdfResult},
+        payments::{
+            AgeingQueryInput, AgeingReportDto, ListPaymentsInput, ListPaymentsResult,
+            OpenInvoiceDto, PartyLedgerDto, PartyLedgerInput, PaymentAllocationInput, PaymentDto,
+            RecordPaymentInput,
+        },
+        pdf_export::{ExportPartyLedgerPdfInput, ExportSalesInvoicePdfInput, ExportedPdfResult},
         sales::{
             ListSalesInvoicesInput, ListSalesInvoicesResult, SalesInvoiceDto, SalesInvoiceInput,
         },
@@ -588,6 +593,155 @@ pub async fn export_sales_invoice_pdf(
         .map_err(|_| AppError::internal("app_data_dir"))?;
     tauri::async_runtime::spawn_blocking(move || {
         services::pdf_export::export_sales_invoice_pdf(&db, &data_dir, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn record_payment(
+    db: tauri::State<'_, Arc<Database>>,
+    input: RecordPaymentInput,
+) -> Result<PaymentDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::payments::record_payment(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn edit_payment_allocations(
+    db: tauri::State<'_, Arc<Database>>,
+    payment_id: String,
+    allocations: Vec<PaymentAllocationInput>,
+) -> Result<PaymentDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::payments::edit_payment_allocations(&db, payment_id, allocations)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn update_cheque_status(
+    db: tauri::State<'_, Arc<Database>>,
+    payment_id: String,
+    cheque_status: String,
+) -> Result<PaymentDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::payments::update_cheque_status(&db, payment_id, cheque_status)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn reverse_payment(
+    db: tauri::State<'_, Arc<Database>>,
+    payment_id: String,
+    reversal_date: String,
+    reason: String,
+    mark_cheque_bounced: bool,
+) -> Result<PaymentDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::payments::reverse_payment(
+            &db,
+            payment_id,
+            reversal_date,
+            reason,
+            mark_cheque_bounced,
+        )
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_payment(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+) -> Result<PaymentDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::payments::get_payment(&db, id))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_payments(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ListPaymentsInput,
+) -> Result<ListPaymentsResult, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::payments::list_payments(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_party_open_invoices(
+    db: tauri::State<'_, Arc<Database>>,
+    party_id: String,
+    as_of_date: Option<String>,
+) -> Result<Vec<OpenInvoiceDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::payments::list_party_open_invoices(&db, party_id, as_of_date)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_outstanding_ageing(
+    db: tauri::State<'_, Arc<Database>>,
+    input: AgeingQueryInput,
+) -> Result<AgeingReportDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::payments::get_outstanding_ageing(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_party_ledger(
+    db: tauri::State<'_, Arc<Database>>,
+    input: PartyLedgerInput,
+) -> Result<PartyLedgerDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::payments::get_party_ledger(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn export_party_ledger_pdf(
+    app: tauri::AppHandle,
+    db: tauri::State<'_, Arc<Database>>,
+    input: ExportPartyLedgerPdfInput,
+) -> Result<ExportedPdfResult, AppError> {
+    let db = Arc::clone(&db);
+    let data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|_| AppError::internal("app_data_dir"))?;
+    tauri::async_runtime::spawn_blocking(move || {
+        services::pdf_export::export_party_ledger_pdf(&db, &data_dir, input)
     })
     .await
     .map_err(|_| AppError::internal("database_worker"))?

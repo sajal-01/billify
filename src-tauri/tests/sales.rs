@@ -446,7 +446,7 @@ fn upgrade_from_schema_v3_with_data_preserves_master_data_and_takes_backup() {
         let ver: u32 = conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(ver, 4);
+        assert_eq!(ver, 5);
         let dev: String = conn
             .query_row(
                 "SELECT device_id FROM device_info WHERE singleton=1",

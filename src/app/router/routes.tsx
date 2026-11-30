@@ -15,6 +15,7 @@ import { SalesInvoiceEditorPage } from "@/features/sales/pages/SalesInvoiceEdito
 import { SalesInvoiceDetailPage } from "@/features/sales/pages/SalesInvoiceDetailPage";
 import { PartiesPage } from "@/features/parties/pages/PartiesPage";
 import { PartyDetailPage } from "@/features/parties/pages/PartyDetailPage";
+import { PaymentsPage } from "@/features/payments/pages/PaymentsPage";
 import { CatalogPage } from "@/features/catalog/pages/CatalogPage";
 import { SettingsPage } from "@/features/settings/pages/SettingsPage";
 
@@ -167,8 +168,9 @@ export const routes: RouteObject[] = [
           { path: "parties", element: <PartiesPage /> },
           { path: "parties/:partyId", element: <PartyDetailPage /> },
           { path: "items", element: <CatalogPage /> },
+          { path: "payments", element: <PaymentsPage /> },
           { path: "settings", element: <SettingsPage /> },
-          ...["purchases", "inventory", "payments", "reports"].map(
+          ...["purchases", "inventory", "reports"].map(
             (section) => ({
               path: section,
               element: <ComingSoon section={section} />,

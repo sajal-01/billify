@@ -21,6 +21,7 @@ import {
   useSalesInvoiceDetail,
 } from "@/features/sales/api/sales-api";
 import { InvoicePrintPreviewDialog } from "@/features/sales/components/InvoicePrintPreviewDialog";
+import { RecordReceiptDialog } from "@/features/payments/components/RecordReceiptDialog";
 
 function todayISO(): string {
   const d = new Date();
@@ -45,6 +46,7 @@ export function SalesInvoiceDetailPage() {
 
   const [cancelOpen, setCancelOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [receiptOpen, setReceiptOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
   const [cancelFieldErr, setCancelFieldErr] = useState<string | null>(null);
@@ -177,6 +179,13 @@ export function SalesInvoiceDetailPage() {
             <>
               {doc.doc_type === "sales_invoice" && (
                 <>
+                  <button
+                    type="button"
+                    onClick={() => setReceiptOpen(true)}
+                    className="min-h-[44px] min-w-[44px] bg-primary text-primary-foreground"
+                  >
+                    Record receipt
+                  </button>
                   <button
                     type="button"
                     onClick={() =>
@@ -365,6 +374,15 @@ export function SalesInvoiceDetailPage() {
         onOpenChange={setPreviewOpen}
         invoice={doc}
         scope={scope}
+      />
+
+      <RecordReceiptDialog
+        open={receiptOpen}
+        onOpenChange={setReceiptOpen}
+        scope={scope}
+        defaultPartyId={doc.party_id}
+        defaultInvoiceId={doc.id}
+        defaultAmount={doc.grand_total}
       />
 
       {doc.notes && (

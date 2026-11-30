@@ -196,6 +196,42 @@ erDiagram
     sales_invoices ||--o{ sales_invoices : "linked_invoice_id (CN/DN)"
     sales_invoices ||--o{ sales_invoice_lines : "invoice_id"
     items ||--o{ sales_invoice_lines : "item_id"
+
+    payments {
+        TEXT id PK
+        TEXT business_id FK
+        TEXT financial_year_id FK
+        TEXT party_id FK
+        TEXT series_id FK
+        TEXT doc_number
+        TEXT payment_type
+        TEXT payment_date
+        TEXT mode
+        TEXT cheque_status
+        INTEGER amount_paise
+        INTEGER tds_paise
+        INTEGER discount_allowed_paise
+        TEXT status
+        INTEGER is_reversal
+        TEXT reversed_payment_id FK
+    }
+
+    payment_allocations {
+        TEXT id PK
+        TEXT payment_id FK
+        TEXT invoice_id FK
+        INTEGER amount_paise
+        INTEGER tds_paise
+        INTEGER discount_allowed_paise
+        INTEGER is_active
+    }
+
+    parties ||--o{ payments : "party_id"
+    financial_years ||--o{ payments : "financial_year_id"
+    document_series ||--o{ payments : "series_id"
+    payments ||--o| payments : "reversed_payment_id"
+    payments ||--o{ payment_allocations : "payment_id"
+    sales_invoices ||--o{ payment_allocations : "invoice_id"
 ```
 
 ## Key Invariants & Policies
@@ -223,3 +259,10 @@ erDiagram
    - `idx_parties_gstin`: `UNIQUE(gstin) WHERE gstin IS NOT NULL AND is_active = 1`.
    - `idx_items_sku`: `UNIQUE(sku) WHERE sku IS NOT NULL AND is_active = 1`.
    - `idx_sales_invoices_doc_number`: `UNIQUE(financial_year_id, doc_type, doc_number) WHERE doc_number IS NOT NULL`.
+   - `idx_payments_doc_number`: `UNIQUE(financial_year_id, payment_type, doc_number)`.
+   - `idx_payment_alloc_active`: `UNIQUE(payment_id, invoice_id) WHERE is_active = 1`.
+8. **No Stored Mutable Party or Invoice Balances (`0005.sql`)**:
+   - Party balances, open invoice dues, unallocated advances, historical ageing buckets, and chronological ledger running balances are always derived in Rust (`billing_core::ledger` + `services::payments`) from source records (`parties`, `sales_invoices`, `payments`, `payment_allocations`) and filtered by `as_of_date`. No cached balance columns exist on `parties` or `sales_invoices`.
+9. **Immutability & Reversals for Payments**:
+   - `payments_no_delete` and `payment_allocations_no_delete` block SQL `DELETE`.
+   - `reverse_payment` marks the original row `status = 'reversed'`, soft-deactivates active allocations (`is_active = 0`), and inserts an immutable reversing `payments` entry (`is_reversal = 1`, `reversed_payment_id`) with its own gapless number so point-in-time historical ledgers remain accurate.

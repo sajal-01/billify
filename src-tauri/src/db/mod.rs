@@ -13,6 +13,7 @@ const MIGRATION_SQL: &[&str] = &[
     include_str!("0002.sql"),
     include_str!("0003.sql"),
     include_str!("0004.sql"),
+    include_str!("0005.sql"),
 ];
 
 fn migrations() -> Migrations<'static> {

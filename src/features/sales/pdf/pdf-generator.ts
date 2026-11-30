@@ -11,9 +11,11 @@ import {
   type PdfCopyLabel,
   type PdfTemplateKind,
 } from "./invoice-doc-def";
+import { buildLedgerPdfDefinition } from "./ledger-doc-def";
 import { buildUpiPaymentUri, generateUpiQrSvg } from "./upi-qr";
 import type {
   BusinessProfileDto,
+  PartyLedgerDto,
   SalesInvoiceDto,
 } from "@/types/generated/bindings";
 
@@ -57,6 +59,15 @@ export interface GenerateInvoicePdfInput {
   copyLabel: PdfCopyLabel;
 }
 
+async function renderDocDefinitionToBytes(
+  docDef: TDocumentDefinitions,
+): Promise<Uint8Array> {
+  const pdfMake = await getPdfMakeClient();
+  const created = pdfMake.createPdf(docDef);
+  const buf = await created.getBuffer();
+  return new Uint8Array(buf);
+}
+
 export async function generateSalesInvoicePdfBytes(
   input: GenerateInvoicePdfInput,
 ): Promise<Uint8Array> {
@@ -73,8 +84,18 @@ export async function generateSalesInvoicePdfBytes(
     ...input,
     upiQrSvg,
   });
-  const pdfMake = await getPdfMakeClient();
-  const created = pdfMake.createPdf(docDef);
-  const buf = await created.getBuffer();
-  return new Uint8Array(buf);
+  return renderDocDefinitionToBytes(docDef);
+}
+
+export interface GenerateLedgerPdfInput {
+  ledger: PartyLedgerDto;
+  business: BusinessProfileDto;
+  stateNames: Record<string, string>;
+}
+
+export async function generatePartyLedgerPdfBytes(
+  input: GenerateLedgerPdfInput,
+): Promise<Uint8Array> {
+  const docDef = buildLedgerPdfDefinition(input);
+  return renderDocDefinitionToBytes(docDef);
 }

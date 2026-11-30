@@ -5,6 +5,7 @@ pub mod audit;
 pub mod catalog;
 pub mod gst_preview;
 pub mod parties;
+pub mod payments;
 pub mod pdf_export;
 pub mod sales;
 pub mod setup;
@@ -99,7 +100,7 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let db = crate::db::open(&temp.path().join("billing.sqlite")).unwrap();
         let info = app_info(&db).unwrap();
-        assert_eq!(info.schema_version, 4);
+        assert_eq!(info.schema_version, 5);
         assert_eq!(
             uuid::Uuid::parse_str(&info.device_id)
                 .unwrap()

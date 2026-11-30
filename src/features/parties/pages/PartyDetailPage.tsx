@@ -21,6 +21,7 @@ import {
   useRestoreParty,
 } from "@/features/parties/api/parties-api";
 import { PartyForm } from "@/features/parties/components/PartyForm";
+import { PartyLedgerPanel } from "@/features/payments/components/PartyLedgerPanel";
 
 export function PartyDetailPage() {
   const { partyId } = useParams();
@@ -196,11 +197,7 @@ export function PartyDetailPage() {
         </TabsContent>
 
         <TabsContent value="ledger" className="pt-3">
-          <div className="diagnostic">
-            <p className="m-0 text-muted-foreground">
-              {t("parties.ledgerPlaceholder")}
-            </p>
-          </div>
+          <PartyLedgerPanel partyId={party.id} scope={scope} />
         </TabsContent>
 
         <TabsContent value="invoices" className="pt-3">

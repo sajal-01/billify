@@ -28,6 +28,12 @@ pub struct ExportSalesInvoicePdfInput {
     pub pdf_bytes: Vec<u8>,
 }
 
+#[derive(Debug, Clone, Deserialize, Type)]
+pub struct ExportPartyLedgerPdfInput {
+    pub party_id: String,
+    pub pdf_bytes: Vec<u8>,
+}
+
 #[derive(Debug, Clone, Serialize, Type)]
 pub struct ExportedPdfResult {
     pub file_name: String,
@@ -53,6 +59,72 @@ fn sanitize_slug(raw: &str) -> String {
     }
 }
 
+fn validate_pdf_payload(pdf_bytes: &[u8]) -> Result<(), AppError> {
+    if pdf_bytes.len() < 8 || pdf_bytes.len() > MAX_PDF_BYTES {
+        return Err(AppError {
+            code: "VALIDATION_ERROR".into(),
+            message: "PDF payload size is invalid.".into(),
+            fields: None,
+        });
+    }
+    if !pdf_bytes.starts_with(b"%PDF-") {
+        return Err(AppError {
+            code: "VALIDATION_ERROR".into(),
+            message: "Payload is not a valid PDF document.".into(),
+            fields: None,
+        });
+    }
+    Ok(())
+}
+
+fn write_and_audit_pdf(
+    conn: &mut rusqlite::Connection,
+    data_dir: &Path,
+    entity: &str,
+    entity_id: &str,
+    file_name: String,
+    audit_meta: serde_json::Value,
+    pdf_bytes: &[u8],
+) -> Result<ExportedPdfResult, AppError> {
+    let dev_id: String = conn
+        .query_row(
+            "SELECT device_id FROM device_info WHERE singleton = 1",
+            [],
+            |r| r.get(0),
+        )
+        .map_err(|_| AppError::internal("device_identity"))?;
+
+    let relative_path = format!("exports/{file_name}");
+    let exports_dir = data_dir.join("exports");
+    std::fs::create_dir_all(&exports_dir).map_err(|_| AppError::internal("pdf_export_mkdir"))?;
+    let target_path = exports_dir.join(&file_name);
+    std::fs::write(&target_path, pdf_bytes).map_err(|_| AppError::internal("pdf_export_write"))?;
+
+    let tx = conn
+        .transaction()
+        .map_err(|_| AppError::internal("pdf_export_tx"))?;
+    record_audit(
+        &tx,
+        entity,
+        entity_id,
+        "update",
+        Some(&dev_id),
+        None,
+        Some(&audit_meta.to_string()),
+        &dev_id,
+    )
+    .map_err(|_| AppError::internal("pdf_export_audit"))?;
+    tx.commit()
+        .map_err(|_| AppError::internal("pdf_export_commit"))?;
+
+    Ok(ExportedPdfResult {
+        file_name,
+        relative_path,
+        export_path: target_path.to_string_lossy().into_owned(),
+        size_bytes: u32::try_from(pdf_bytes.len()).unwrap_or(u32::MAX),
+    })
+}
+
 pub fn export_sales_invoice_pdf(
     db: &Database,
     data_dir: &Path,
@@ -75,20 +147,7 @@ pub fn export_sales_invoice_pdf(
             fields: None,
         });
     }
-    if input.pdf_bytes.len() < 8 || input.pdf_bytes.len() > MAX_PDF_BYTES {
-        return Err(AppError {
-            code: "VALIDATION_ERROR".into(),
-            message: "PDF payload size is invalid.".into(),
-            fields: None,
-        });
-    }
-    if !input.pdf_bytes.starts_with(b"%PDF-") {
-        return Err(AppError {
-            code: "VALIDATION_ERROR".into(),
-            message: "Payload is not a valid PDF document.".into(),
-            fields: None,
-        });
-    }
+    validate_pdf_payload(&input.pdf_bytes)?;
 
     let mut conn =
         db.0.lock()
@@ -109,14 +168,6 @@ pub fn export_sales_invoice_pdf(
         fields: None,
     })?;
 
-    let dev_id: String = conn
-        .query_row(
-            "SELECT device_id FROM device_info WHERE singleton = 1",
-            [],
-            |r| r.get(0),
-        )
-        .map_err(|_| AppError::internal("device_identity"))?;
-
     let base_name = match doc_number {
         Some(num) if !num.trim().is_empty() => sanitize_slug(&num),
         _ => format!(
@@ -125,45 +176,62 @@ pub fn export_sales_invoice_pdf(
         ),
     };
     let file_name = format!("{base_name}-{}-{}.pdf", input.template, input.copy_label);
-    let relative_path = format!("exports/{file_name}");
-
-    let exports_dir = data_dir.join("exports");
-    std::fs::create_dir_all(&exports_dir).map_err(|_| AppError::internal("pdf_export_mkdir"))?;
-    let target_path = exports_dir.join(&file_name);
-    std::fs::write(&target_path, &input.pdf_bytes)
-        .map_err(|_| AppError::internal("pdf_export_write"))?;
-
-    let tx = conn
-        .transaction()
-        .map_err(|_| AppError::internal("pdf_export_tx"))?;
-    record_audit(
-        &tx,
+    let audit_meta = serde_json::json!({
+        "event": "export_pdf",
+        "template": input.template,
+        "copy_label": input.copy_label,
+        "file_name": file_name,
+    });
+    write_and_audit_pdf(
+        &mut conn,
+        data_dir,
         "sales_invoices",
         &input.invoice_id,
-        "update",
-        Some(&dev_id),
-        None,
-        Some(
-            &serde_json::json!({
-                "event": "export_pdf",
-                "template": input.template,
-                "copy_label": input.copy_label,
-                "file_name": file_name,
-            })
-            .to_string(),
-        ),
-        &dev_id,
-    )
-    .map_err(|_| AppError::internal("pdf_export_audit"))?;
-    tx.commit()
-        .map_err(|_| AppError::internal("pdf_export_commit"))?;
-
-    Ok(ExportedPdfResult {
         file_name,
-        relative_path,
-        export_path: target_path.to_string_lossy().into_owned(),
-        size_bytes: u32::try_from(input.pdf_bytes.len()).unwrap_or(u32::MAX),
-    })
+        audit_meta,
+        &input.pdf_bytes,
+    )
+}
+
+pub fn export_party_ledger_pdf(
+    db: &Database,
+    data_dir: &Path,
+    input: ExportPartyLedgerPdfInput,
+) -> Result<ExportedPdfResult, AppError> {
+    validate_pdf_payload(&input.pdf_bytes)?;
+
+    let mut conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+
+    let party_name: String = conn
+        .query_row(
+            "SELECT name FROM parties WHERE id = ?1",
+            params![input.party_id],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(|_| AppError::internal("ledger_pdf_party_lookup"))?
+        .ok_or_else(|| AppError {
+            code: "NOT_FOUND".into(),
+            message: "Party not found.".into(),
+            fields: None,
+        })?;
+
+    let file_name = format!("LEDGER-{}.pdf", sanitize_slug(&party_name));
+    let audit_meta = serde_json::json!({
+        "event": "export_ledger_pdf",
+        "file_name": file_name,
+    });
+    write_and_audit_pdf(
+        &mut conn,
+        data_dir,
+        "parties",
+        &input.party_id,
+        file_name,
+        audit_meta,
+        &input.pdf_bytes,
+    )
 }
 
 #[cfg(test)]

@@ -67,8 +67,8 @@ Offline-first GST billing, invoicing and inventory management desktop app for In
 - ⏹️ Stock reports (on-hand, low-stock, valuation)
 
 ### Payments & Ledgers
-- ⏹️ Receipts and payments with allocation
-- ⏹️ Party ledgers and ageing reports
+- ✅ Receipts and payments with allocation (multi-invoice, partial/advance, TDS & discount adjustments, cheque tracking, governed reversals)
+- ✅ Party ledgers and ageing reports (running balance oracle, historical as-of ageing buckets, printable A4 ledger statement)
 
 ### Reports
 - ⏹️ Sales/purchase registers

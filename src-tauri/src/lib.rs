@@ -56,7 +56,17 @@ fn bindings() -> tauri_specta::Builder<tauri::Wry> {
             commands::duplicate_sales_invoice_as_draft,
             commands::get_sales_invoice,
             commands::list_sales_invoices,
-            commands::export_sales_invoice_pdf
+            commands::export_sales_invoice_pdf,
+            commands::record_payment,
+            commands::edit_payment_allocations,
+            commands::update_cheque_status,
+            commands::reverse_payment,
+            commands::get_payment,
+            commands::list_payments,
+            commands::list_party_open_invoices,
+            commands::get_outstanding_ageing,
+            commands::get_party_ledger,
+            commands::export_party_ledger_pdf
         ])
         .error_handling(tauri_specta::ErrorHandlingMode::Result)
 }

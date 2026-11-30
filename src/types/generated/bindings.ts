@@ -48,9 +48,63 @@ export const commands = {
 	getSalesInvoice: (id: string, options?: InvokeOptions) => typedError<SalesInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_sales_invoice", { id }, options)),
 	listSalesInvoices: (input: ListSalesInvoicesInput_Deserialize, options?: InvokeOptions) => typedError<ListSalesInvoicesResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("list_sales_invoices", { input }, options)),
 	exportSalesInvoicePdf: (input: ExportSalesInvoicePdfInput, options?: InvokeOptions) => typedError<ExportedPdfResult, AppError_Serialize>(__TAURI_INVOKE("export_sales_invoice_pdf", { input }, options)),
+	recordPayment: (input: RecordPaymentInput_Deserialize, options?: InvokeOptions) => typedError<PaymentDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("record_payment", { input }, options)),
+	editPaymentAllocations: (paymentId: string, allocations: PaymentAllocationInput_Deserialize[], options?: InvokeOptions) => typedError<PaymentDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("edit_payment_allocations", { paymentId, allocations }, options)),
+	updateChequeStatus: (paymentId: string, chequeStatus: string, options?: InvokeOptions) => typedError<PaymentDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_cheque_status", { paymentId, chequeStatus }, options)),
+	reversePayment: (paymentId: string, reversalDate: string, reason: string, markChequeBounced: boolean, options?: InvokeOptions) => typedError<PaymentDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("reverse_payment", { paymentId, reversalDate, reason, markChequeBounced }, options)),
+	getPayment: (id: string, options?: InvokeOptions) => typedError<PaymentDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_payment", { id }, options)),
+	listPayments: (input: ListPaymentsInput_Deserialize, options?: InvokeOptions) => typedError<ListPaymentsResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("list_payments", { input }, options)),
+	listPartyOpenInvoices: (partyId: string, asOfDate: string | null, options?: InvokeOptions) => typedError<OpenInvoiceDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_party_open_invoices", { partyId, asOfDate }, options)),
+	getOutstandingAgeing: (input: AgeingQueryInput_Deserialize, options?: InvokeOptions) => typedError<AgeingReportDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_outstanding_ageing", { input }, options)),
+	getPartyLedger: (input: PartyLedgerInput_Deserialize, options?: InvokeOptions) => typedError<PartyLedgerDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_party_ledger", { input }, options)),
+	exportPartyLedgerPdf: (input: ExportPartyLedgerPdfInput, options?: InvokeOptions) => typedError<ExportedPdfResult, AppError_Serialize>(__TAURI_INVOKE("export_party_ledger_pdf", { input }, options)),
 };
 
 /* Types */
+export type AgeingQueryInput = AgeingQueryInput_Serialize | AgeingQueryInput_Deserialize;
+
+export type AgeingQueryInput_Deserialize = {
+	as_of_date: string,
+	party_id?: string | null,
+	financial_year_id?: string | null,
+};
+
+export type AgeingQueryInput_Serialize = {
+	as_of_date: string,
+	party_id: string | null,
+	financial_year_id: string | null,
+};
+
+export type AgeingReportDto = AgeingReportDto_Serialize | AgeingReportDto_Deserialize;
+
+export type AgeingReportDto_Deserialize = {
+	as_of_date: string,
+	not_due: string,
+	days_0_30: string,
+	days_31_60: string,
+	days_61_90: string,
+	days_90_plus: string,
+	total_invoiced_outstanding: string,
+	total_unallocated_advance: string,
+	total_net_outstanding: string,
+	parties: PartyAgeingSummaryDto[],
+	open_invoices: OpenInvoiceDto_Deserialize[],
+};
+
+export type AgeingReportDto_Serialize = {
+	as_of_date: string,
+	not_due: string,
+	days_0_30: string,
+	days_31_60: string,
+	days_61_90: string,
+	days_90_plus: string,
+	total_invoiced_outstanding: string,
+	total_unallocated_advance: string,
+	total_net_outstanding: string,
+	parties: PartyAgeingSummaryDto[],
+	open_invoices: OpenInvoiceDto_Serialize[],
+};
+
 export type AppError = AppError_Serialize | AppError_Deserialize;
 
 export type AppError_Deserialize = {
@@ -233,6 +287,11 @@ export type DocumentSeriesDto = {
 	prefix: string,
 	next_number: number,
 	financial_year_id: string,
+};
+
+export type ExportPartyLedgerPdfInput = {
+	party_id: string,
+	pdf_bytes: number[],
 };
 
 export type ExportSalesInvoicePdfInput = {
@@ -524,6 +583,58 @@ export type ListPartiesResult_Serialize = {
 	total: number,
 };
 
+export type ListPaymentsInput = ListPaymentsInput_Serialize | ListPaymentsInput_Deserialize;
+
+export type ListPaymentsInput_Deserialize = {
+	financial_year_id?: string | null,
+	party_id?: string | null,
+	/**  `"all"` | `"receipt"` | `"payment"` */
+	payment_type?: string | null,
+	/**  `"all"` | `"cash"` | `"bank"` | `"upi"` | `"cheque"` | `"card"` | `"other"` */
+	mode?: string | null,
+	/**  `"all"` | `"posted"` | `"reversed"` */
+	status?: string | null,
+	date_from?: string | null,
+	date_to?: string | null,
+	unallocated_only?: boolean | null,
+	search?: string | null,
+	sort_by?: string | null,
+	sort_dir?: string | null,
+	limit?: number | null,
+	offset?: number | null,
+};
+
+export type ListPaymentsInput_Serialize = {
+	financial_year_id: string | null,
+	party_id: string | null,
+	/**  `"all"` | `"receipt"` | `"payment"` */
+	payment_type: string | null,
+	/**  `"all"` | `"cash"` | `"bank"` | `"upi"` | `"cheque"` | `"card"` | `"other"` */
+	mode: string | null,
+	/**  `"all"` | `"posted"` | `"reversed"` */
+	status: string | null,
+	date_from: string | null,
+	date_to: string | null,
+	unallocated_only: boolean | null,
+	search: string | null,
+	sort_by: string | null,
+	sort_dir: string | null,
+	limit: number | null,
+	offset: number | null,
+};
+
+export type ListPaymentsResult = ListPaymentsResult_Serialize | ListPaymentsResult_Deserialize;
+
+export type ListPaymentsResult_Deserialize = {
+	items: PaymentSummaryDto_Deserialize[],
+	total: number,
+};
+
+export type ListPaymentsResult_Serialize = {
+	items: PaymentSummaryDto_Serialize[],
+	total: number,
+};
+
 export type ListSalesInvoicesInput = ListSalesInvoicesInput_Serialize | ListSalesInvoicesInput_Deserialize;
 
 export type ListSalesInvoicesInput_Deserialize = {
@@ -572,6 +683,56 @@ export type ListSalesInvoicesResult_Deserialize = {
 export type ListSalesInvoicesResult_Serialize = {
 	items: SalesInvoiceSummaryDto_Serialize[],
 	total: number,
+};
+
+export type OpenInvoiceDto = OpenInvoiceDto_Serialize | OpenInvoiceDto_Deserialize;
+
+export type OpenInvoiceDto_Deserialize = {
+	id: string,
+	doc_number?: string | null,
+	doc_date: string,
+	due_date?: string | null,
+	effective_due_date: string,
+	party_id: string,
+	party_name: string,
+	grand_total: string,
+	note_adjustment: string,
+	net_collectible: string,
+	settled_amount: string,
+	outstanding_amount: string,
+	days_past_due: number,
+	ageing_bucket: string,
+};
+
+export type OpenInvoiceDto_Serialize = {
+	id: string,
+	doc_number: string | null,
+	doc_date: string,
+	due_date: string | null,
+	effective_due_date: string,
+	party_id: string,
+	party_name: string,
+	grand_total: string,
+	note_adjustment: string,
+	net_collectible: string,
+	settled_amount: string,
+	outstanding_amount: string,
+	days_past_due: number,
+	ageing_bucket: string,
+};
+
+export type PartyAgeingSummaryDto = {
+	party_id: string,
+	party_name: string,
+	party_type: string,
+	not_due: string,
+	days_0_30: string,
+	days_31_60: string,
+	days_61_90: string,
+	days_90_plus: string,
+	total_invoiced_outstanding: string,
+	unallocated_advance: string,
+	net_outstanding: string,
 };
 
 export type PartyCsvCommitResult = {
@@ -728,6 +889,74 @@ export type PartyInput_Serialize = {
 	opening_balance_type: string,
 };
 
+export type PartyLedgerDto = PartyLedgerDto_Serialize | PartyLedgerDto_Deserialize;
+
+export type PartyLedgerDto_Deserialize = {
+	party_id: string,
+	party_name: string,
+	party_gstin?: string | null,
+	from_date?: string | null,
+	to_date?: string | null,
+	period_opening_balance: string,
+	/**  `"dr"` | `"cr"` */
+	period_opening_balance_type: string,
+	total_debits: string,
+	total_credits: string,
+	closing_balance: string,
+	/**  `"dr"` | `"cr"` */
+	closing_balance_type: string,
+	open_invoices_due: string,
+	unallocated_advance: string,
+	lines: PartyLedgerLineDto[],
+};
+
+export type PartyLedgerDto_Serialize = {
+	party_id: string,
+	party_name: string,
+	party_gstin: string | null,
+	from_date: string | null,
+	to_date: string | null,
+	period_opening_balance: string,
+	/**  `"dr"` | `"cr"` */
+	period_opening_balance_type: string,
+	total_debits: string,
+	total_credits: string,
+	closing_balance: string,
+	/**  `"dr"` | `"cr"` */
+	closing_balance_type: string,
+	open_invoices_due: string,
+	unallocated_advance: string,
+	lines: PartyLedgerLineDto[],
+};
+
+export type PartyLedgerInput = PartyLedgerInput_Serialize | PartyLedgerInput_Deserialize;
+
+export type PartyLedgerInput_Deserialize = {
+	party_id: string,
+	from_date?: string | null,
+	to_date?: string | null,
+};
+
+export type PartyLedgerInput_Serialize = {
+	party_id: string,
+	from_date: string | null,
+	to_date: string | null,
+};
+
+export type PartyLedgerLineDto = {
+	id: string,
+	date: string,
+	entry_kind: string,
+	doc_number: string,
+	description: string,
+	reference_id: string,
+	debit: string,
+	credit: string,
+	running_balance: string,
+	/**  `"dr"` | `"cr"` */
+	running_balance_type: string,
+};
+
 export type PartyMutationResult = PartyMutationResult_Serialize | PartyMutationResult_Deserialize;
 
 export type PartyMutationResult_Deserialize = {
@@ -738,6 +967,156 @@ export type PartyMutationResult_Deserialize = {
 export type PartyMutationResult_Serialize = {
 	party: PartyDto_Serialize,
 	warnings: string[],
+};
+
+export type PaymentAllocationDto = PaymentAllocationDto_Serialize | PaymentAllocationDto_Deserialize;
+
+export type PaymentAllocationDto_Deserialize = {
+	id: string,
+	invoice_id: string,
+	invoice_doc_number?: string | null,
+	invoice_doc_date: string,
+	cash_amount: string,
+	tds_amount: string,
+	discount_allowed: string,
+	total_settled: string,
+};
+
+export type PaymentAllocationDto_Serialize = {
+	id: string,
+	invoice_id: string,
+	invoice_doc_number: string | null,
+	invoice_doc_date: string,
+	cash_amount: string,
+	tds_amount: string,
+	discount_allowed: string,
+	total_settled: string,
+};
+
+export type PaymentAllocationInput = PaymentAllocationInput_Serialize | PaymentAllocationInput_Deserialize;
+
+export type PaymentAllocationInput_Deserialize = {
+	invoice_id: string,
+	/**  Cash/bank/UPI portion applied from this payment toward the invoice. */
+	cash_amount: string,
+	/**  TDS deducted by customer / withheld (adjustment). Optional decimal string, defaults to "0.00". */
+	tds_amount?: string | null,
+	/**  Cash / settlement discount allowed (adjustment). Optional decimal string, defaults to "0.00". */
+	discount_allowed?: string | null,
+};
+
+export type PaymentAllocationInput_Serialize = {
+	invoice_id: string,
+	/**  Cash/bank/UPI portion applied from this payment toward the invoice. */
+	cash_amount: string,
+	/**  TDS deducted by customer / withheld (adjustment). Optional decimal string, defaults to "0.00". */
+	tds_amount: string | null,
+	/**  Cash / settlement discount allowed (adjustment). Optional decimal string, defaults to "0.00". */
+	discount_allowed: string | null,
+};
+
+export type PaymentDto = PaymentDto_Serialize | PaymentDto_Deserialize;
+
+export type PaymentDto_Deserialize = {
+	id: string,
+	business_id: string,
+	financial_year_id: string,
+	party_id: string,
+	party_name: string,
+	series_id: string,
+	doc_number: string,
+	payment_type: string,
+	payment_date: string,
+	mode: string,
+	reference?: string | null,
+	bank_account?: string | null,
+	cheque_number?: string | null,
+	cheque_date?: string | null,
+	cheque_status?: string | null,
+	amount: string,
+	allocated_amount: string,
+	unallocated_amount: string,
+	tds_amount: string,
+	discount_allowed: string,
+	notes?: string | null,
+	status: string,
+	is_reversal: boolean,
+	reversed_payment_id?: string | null,
+	reversal_reason?: string | null,
+	created_at: string,
+	updated_at: string,
+	allocations: PaymentAllocationDto_Deserialize[],
+};
+
+export type PaymentDto_Serialize = {
+	id: string,
+	business_id: string,
+	financial_year_id: string,
+	party_id: string,
+	party_name: string,
+	series_id: string,
+	doc_number: string,
+	payment_type: string,
+	payment_date: string,
+	mode: string,
+	reference: string | null,
+	bank_account: string | null,
+	cheque_number: string | null,
+	cheque_date: string | null,
+	cheque_status: string | null,
+	amount: string,
+	allocated_amount: string,
+	unallocated_amount: string,
+	tds_amount: string,
+	discount_allowed: string,
+	notes: string | null,
+	status: string,
+	is_reversal: boolean,
+	reversed_payment_id: string | null,
+	reversal_reason: string | null,
+	created_at: string,
+	updated_at: string,
+	allocations: PaymentAllocationDto_Serialize[],
+};
+
+export type PaymentSummaryDto = PaymentSummaryDto_Serialize | PaymentSummaryDto_Deserialize;
+
+export type PaymentSummaryDto_Deserialize = {
+	id: string,
+	doc_number: string,
+	payment_type: string,
+	payment_date: string,
+	party_id: string,
+	party_name: string,
+	mode: string,
+	reference?: string | null,
+	cheque_status?: string | null,
+	amount: string,
+	allocated_amount: string,
+	unallocated_amount: string,
+	tds_amount: string,
+	discount_allowed: string,
+	status: string,
+	is_reversal: boolean,
+};
+
+export type PaymentSummaryDto_Serialize = {
+	id: string,
+	doc_number: string,
+	payment_type: string,
+	payment_date: string,
+	party_id: string,
+	party_name: string,
+	mode: string,
+	reference: string | null,
+	cheque_status: string | null,
+	amount: string,
+	allocated_amount: string,
+	unallocated_amount: string,
+	tds_amount: string,
+	discount_allowed: string,
+	status: string,
+	is_reversal: boolean,
 };
 
 export type PreviewBuyerType = "registered" | "unregistered" | "export_with_payment" | "export_without_payment" | "sez_with_payment" | "sez_without_payment";
@@ -796,6 +1175,48 @@ export type PreviewLineResult = {
 export type PreviewRegistrationType = "regular" | "composition" | "unregistered";
 
 export type PreviewTaxTreatment = "taxable" | "exempt" | "nil_rated" | "zero_rated" | "non_gst";
+
+export type RecordPaymentInput = RecordPaymentInput_Serialize | RecordPaymentInput_Deserialize;
+
+export type RecordPaymentInput_Deserialize = {
+	/**  `"receipt"` | `"payment"` */
+	payment_type: string,
+	party_id: string,
+	financial_year_id: string,
+	series_id?: string | null,
+	/**  Calendar date `YYYY-MM-DD`. */
+	payment_date: string,
+	/**  `"cash"` | `"bank"` | `"upi"` | `"cheque"` | `"card"` | `"other"` */
+	mode: string,
+	reference?: string | null,
+	bank_account?: string | null,
+	cheque_number?: string | null,
+	cheque_date?: string | null,
+	amount: string,
+	notes?: string | null,
+	idempotency_key?: string | null,
+	allocations: PaymentAllocationInput_Deserialize[],
+};
+
+export type RecordPaymentInput_Serialize = {
+	/**  `"receipt"` | `"payment"` */
+	payment_type: string,
+	party_id: string,
+	financial_year_id: string,
+	series_id: string | null,
+	/**  Calendar date `YYYY-MM-DD`. */
+	payment_date: string,
+	/**  `"cash"` | `"bank"` | `"upi"` | `"cheque"` | `"card"` | `"other"` */
+	mode: string,
+	reference: string | null,
+	bank_account: string | null,
+	cheque_number: string | null,
+	cheque_date: string | null,
+	amount: string,
+	notes: string | null,
+	idempotency_key: string | null,
+	allocations: PaymentAllocationInput_Serialize[],
+};
 
 export type SalesInvoiceDto = SalesInvoiceDto_Serialize | SalesInvoiceDto_Deserialize;
 
