@@ -7,6 +7,7 @@ import type { InvokeOptions } from "@tauri-apps/api/core";
 export const commands = {
 	appInfo: (options?: InvokeOptions) => typedError<AppInfo, AppError_Serialize>(__TAURI_INVOKE("app_info", undefined, options)),
 	dbHealth: (options?: InvokeOptions) => typedError<DbHealth, AppError_Serialize>(__TAURI_INVOKE("db_health", undefined, options)),
+	calcInvoicePreview: (input: InvoicePreviewInput, options?: InvokeOptions) => typedError<InvoicePreviewResult, AppError_Serialize>(__TAURI_INVOKE("calc_invoice_preview", { input }, options)),
 };
 
 /* Types */
@@ -34,6 +35,95 @@ export type AppInfo = {
 export type DbHealth = {
 	healthy: boolean,
 };
+
+export type InvoicePreviewInput = {
+	registration_type: PreviewRegistrationType,
+	supplier_state_code: string,
+	place_of_supply_state_code: string,
+	buyer_type: PreviewBuyerType,
+	is_reverse_charge: boolean,
+	round_off_enabled: boolean,
+	lines: PreviewLineInput[],
+};
+
+export type InvoicePreviewResult = {
+	document_kind: string,
+	tax_regime: string,
+	state_tax_kind: string,
+	is_reverse_charge: boolean,
+	lines: PreviewLineResult[],
+	hsn_summary: PreviewHsnSummaryRow[],
+	total_gross: string,
+	total_discount: string,
+	total_taxable: string,
+	total_cgst: string,
+	total_sgst: string,
+	total_igst: string,
+	total_cess: string,
+	total_tax: string,
+	subtotal_before_round_off: string,
+	round_off: string,
+	grand_total: string,
+	reverse_charge_tax: string,
+	amount_in_words: string,
+};
+
+export type PreviewBuyerType = "registered" | "unregistered" | "export_with_payment" | "export_without_payment" | "sez_with_payment" | "sez_without_payment";
+
+export type PreviewDiscount = { kind: "none" } | 
+/**  Percentage in basis points (`0..=10000`). */
+{ kind: "percent_bps"; value: number } | 
+/**  Fixed discount amount as decimal rupee string. */
+{ kind: "amount"; value: string };
+
+export type PreviewHsnSummaryRow = {
+	hsn_sac: string,
+	gst_rate_bps: number,
+	cess_bps: number,
+	total_quantity: string,
+	taxable_value: string,
+	cgst: string,
+	sgst: string,
+	igst: string,
+	cess: string,
+	total_tax: string,
+};
+
+export type PreviewLineInput = {
+	hsn_sac: string,
+	/**  Decimal string with up to 3 decimal places. */
+	quantity: string,
+	/**  Unit price as decimal rupee string. */
+	unit_price: string,
+	discount: PreviewDiscount,
+	/**  GST rate in basis points (`0..=10000`). */
+	gst_rate_bps: number,
+	/**  Cess rate in basis points (`>= 0`). */
+	cess_bps: number,
+	tax_inclusive: boolean,
+	treatment: PreviewTaxTreatment,
+};
+
+export type PreviewLineResult = {
+	hsn_sac: string,
+	quantity: string,
+	unit_price: string,
+	gross: string,
+	discount: string,
+	taxable_value: string,
+	gst_rate_bps: number,
+	cess_bps: number,
+	cgst: string,
+	sgst: string,
+	igst: string,
+	cess: string,
+	total_tax: string,
+	line_total: string,
+};
+
+export type PreviewRegistrationType = "regular" | "composition" | "unregistered";
+
+export type PreviewTaxTreatment = "taxable" | "exempt" | "nil_rated" | "zero_rated" | "non_gst";
 
 /* Tauri Specta runtime */
 async function typedError<T, E>(result: Promise<T>): Promise<{ status: "ok"; data: T } | { status: "error"; error: E }> {

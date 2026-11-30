@@ -1,5 +1,8 @@
 //! Pure financial primitives. IPC money is always a decimal string, never a float.
 
+pub mod gstin;
+pub mod tax;
+
 /// Fixed-scale quantities and rates; serde is configured for decimal strings.
 pub use rust_decimal::Decimal;
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]

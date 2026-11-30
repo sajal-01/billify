@@ -1,6 +1,9 @@
 use crate::{
     db::Database,
-    services::{self, AppError, AppInfo, DbHealth},
+    services::{
+        self, AppError, AppInfo, DbHealth,
+        gst_preview::{InvoicePreviewInput, InvoicePreviewResult},
+    },
 };
 use std::sync::Arc;
 
@@ -20,4 +23,10 @@ pub async fn db_health(db: tauri::State<'_, Arc<Database>>) -> Result<DbHealth, 
     tauri::async_runtime::spawn_blocking(move || services::db_health(&db))
         .await
         .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn calc_invoice_preview(input: InvoicePreviewInput) -> Result<InvoicePreviewResult, AppError> {
+    services::gst_preview::calc_invoice_preview(input)
 }

@@ -12,7 +12,8 @@ fn bindings() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::new()
         .commands(tauri_specta::collect_commands![
             commands::app_info,
-            commands::db_health
+            commands::db_health,
+            commands::calc_invoice_preview
         ])
         .error_handling(tauri_specta::ErrorHandlingMode::Result)
 }
