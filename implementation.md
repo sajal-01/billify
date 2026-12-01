@@ -40,7 +40,7 @@ No database, accounting engine, inventory system, navigation, report generator, 
 4. Is manufacturing, job work, consignment, or negative stock required? **Resolved (2026-12-01):** Manufacturing: **YES** (single-level BOM and production orders). Job work: **NO** (future work). Consignment: **NO**. Negative stock: per `business_profile.negative_stock_policy` (`block` | `warn` | `allow`, default `warn`).
 5. Required invoice paper sizes, languages, thermal printers, branding, and existing sample invoices.
 6. Required imports from Excel or existing software, opening balances, and historical data depth.
-7. Preferred e-way bill/e-invoice provider, available credentials, onboarding requirements, and budget.
+7. **Resolved (2026-12-01, step 15):** e-invoicing and e-way bill are offline JSON export only; direct GSP/IRP calls are design-only. Provider choice, credentials, onboarding and budget are deferred until direct integration is approved.
 8. Whether sharing means user-confirmed sharing or automatic sending with delivery tracking.
 9. Inventory valuation method and accounting policies, agreed with the CA.
 10. Backup protection and recovery? **Resolved (2026-12-01, step 14):** verified manual and rolling SQLite backups, optional password encryption on manual backups, complete data exports, and validated atomic restore. Live database encryption remains deferred.
@@ -53,9 +53,9 @@ No database, accounting engine, inventory system, navigation, report generator, 
 - **Complete requested v1:**
   - `[IMPLEMENTED — v1]` credit/debit notes.
   - `[NOT BUILT — v1 (planned in prompts 13-18)]` linked sales/purchase documents (quotations, proforma, sales orders, delivery challans, purchase orders, GRNs) and partial fulfilment, complete CA/GST reports (day book, trial balance, P&L, GSTR-1/3B summaries, standalone HSN summary, exports), and validated sharing workflows.
-  - `[NOT BUILT — v1.1]` e-way bill integration (and standalone Android parity verification beyond desktop).
+  - `[IN SCOPE — step 15]` Offline e-invoice and e-way bill JSON export for manual portal upload, limited to officially verified formats. Standalone Android parity verification remains deferred.
 - **Later (`[DEFERRED — later]` unless explicitly required):** multi-device synchronization, concurrent multi-user access, full batch management (batch master, batch-specific prices, stock reservations, multi-batch invoice allocation, expiry alerts, batch availability reports), multi-location warehouse transfers, item-specific unit conversion tables, sub-assembly/by-product/multi-level manufacturing, job work, consignment, payroll, bank feeds, full statutory return filing, and automated WhatsApp/email delivery.
-- E-invoicing (IRP) `[NOT BUILT — v1.1 / applicability gate]` is a separate applicability gate: if legally required for the intended business, it becomes a release prerequisite rather than an optional later feature.
+- An offline export is not registration or movement authorization. If legally required for a business, completing the official portal workflow remains a release prerequisite.
 
 ## 3. Architecture and technology choices
 
@@ -262,7 +262,11 @@ Eligible movement document -> e-way bill workflow             [NOT BUILT — v1.
 - `[DEFERRED — later]` Automated WhatsApp requires an approved Business Platform integration, consent/templates where applicable, media upload, credentials, and possible fees. Automated email requires a provider or secure SMTP configuration.
 - `[NOT BUILT — v1 (planned in prompts 13-18)]` Sending files externally shares customer data; require explicit confirmation, protect credentials in OS-backed storage, and avoid logging message/document contents unnecessarily.
 
-### I. E-way bills and applicability-driven e-invoicing (`[NOT BUILT — v1.1 / later]` applicability gate)
+### I. Offline e-invoice and e-way bill export (step 15)
+
+Export verified portal JSON from issued invoices; document legal limits and schema versions from official sources. Keep IRN, acknowledgement and signed QR storage separate from immutable invoice data. Direct GSP/IRP calls are design-only: define the Rust adapter boundary with inert stubs, and require OS-backed credential storage for any future implementation.
+
+#### Deferred live workflows
 
 - `[NOT BUILT — v1.1]` Build an adapter boundary for an authorized provider/direct API route where eligible. Validate onboarding and sandbox availability early.
 - `[NOT BUILT — v1.1]` Capture movement reason, origin/destination, dispatch/delivery details, transporter, distance, vehicle/mode, and relevant source-document information.

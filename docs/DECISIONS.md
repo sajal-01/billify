@@ -193,3 +193,7 @@ very large supported values recursively group crore rather than adding new units
   ## Step 14 scope amendment — data safety (2026-12-01)
 
   Step 14 explicitly brings optional password protection for manual backup files into v1, replacing its previous deferral. Operational backups, restore and complete portable exports are approved now to make upgrades and disaster recovery testable. Live database encryption, background work while the app is closed, and multi-device synchronization are not in scope.
+
+## Step 15 scope amendment — e-invoicing and e-way bills (2026-12-01)
+
+Step 15 moves verified offline JSON export into v1 so operators can upload issued-invoice data manually without provider credentials. Direct GSP/IRP calls are design-only. Registration, cancellation and live transport updates remain deferred; future credentials must stay in the OS credential store.
