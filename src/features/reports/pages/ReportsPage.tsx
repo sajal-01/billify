@@ -99,26 +99,26 @@ export function ReportsPage() {
       </div>
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as ReportsTabValue)}>
-        <TabsList className="flex flex-wrap group-data-horizontal/tabs:h-auto">
-          <TabsTrigger value="trial-balance" className="min-h-11">
+        <TabsList>
+          <TabsTrigger value="trial-balance">
             Trial Balance
           </TabsTrigger>
-          <TabsTrigger value="ledger" className="min-h-11">
+          <TabsTrigger value="ledger">
             Account Ledger
           </TabsTrigger>
-          <TabsTrigger value="day-book" className="min-h-11">
+          <TabsTrigger value="day-book">
             Day Book
           </TabsTrigger>
-          <TabsTrigger value="statements" className="min-h-11">
+          <TabsTrigger value="statements">
             P&amp;L &amp; Balance Sheet
           </TabsTrigger>
-          <TabsTrigger value="reconciliation" className="min-h-11">
+          <TabsTrigger value="reconciliation">
             Reconciliation
           </TabsTrigger>
-          <TabsTrigger value="coa" className="min-h-11">
+          <TabsTrigger value="coa">
             Chart of Accounts
           </TabsTrigger>
-          <TabsTrigger value="operational" className="min-h-11">
+          <TabsTrigger value="operational">
             {t("reports.operational.tab")}
           </TabsTrigger>
         </TabsList>

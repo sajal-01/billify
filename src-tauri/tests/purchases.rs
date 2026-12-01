@@ -405,3 +405,85 @@ fn purchase_bills_itc_uniqueness_returns_rcm_and_vendor_payments() {
     .unwrap();
     assert_eq!(list.total, 3);
 }
+
+#[test]
+fn purchase_order_issues_without_stock_or_gl_and_converts_to_purchase_bill() {
+    let temp = tempfile::tempdir().unwrap();
+    let database = db::open(&temp.path().join("po.sqlite")).unwrap();
+    let (fy_id, reg_vendor_id, _, item_id) = seed_vendor_and_item(&database);
+
+    let po_draft = create_purchase_draft(
+        &database,
+        PurchaseBillInput {
+            doc_type: "purchase_order".into(),
+            linked_bill_id: None,
+            return_reason: None,
+            series_id: None,
+            vendor_invoice_no: String::new(),
+            vendor_invoice_date: String::new(),
+            bill_date: "2026-07-01".into(),
+            due_date: Some("2026-07-15".into()),
+            financial_year_id: fy_id.clone(),
+            vendor_id: reg_vendor_id,
+            supplier_registration_type: Some("regular".into()),
+            place_of_supply_state_code: Some("27".into()),
+            is_reverse_charge: false,
+            round_off_enabled: true,
+            notes: Some("Deliver to warehouse".into()),
+            idempotency_key: None,
+            client_expected_grand_total: None,
+            lines: vec![PurchaseBillLineInput {
+                item_id,
+                quantity: "5.000".into(),
+                unit_price: Some("200.00".into()),
+                discount: PreviewDiscount::None,
+                tax_inclusive: None,
+                treatment: Some("taxable".into()),
+                itc_eligibility: "eligible".into(),
+                itc_reason: None,
+            }],
+        },
+    )
+    .unwrap();
+    let posted_po = post_purchase_bill(&database, po_draft.id).unwrap();
+    assert_eq!(posted_po.doc_type, "purchase_order");
+    assert_eq!(posted_po.doc_number.as_deref(), Some("PO-0001"));
+
+    {
+        let conn = database.0.lock().unwrap();
+        let mov_count: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM stock_movements WHERE source_doc_id = ?1",
+                [&posted_po.id],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(
+            mov_count, 0,
+            "purchase_order must not create stock movements"
+        );
+
+        let je_count: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM journal_entries WHERE source_doc_id = ?1",
+                [&posted_po.id],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(
+            je_count, 0,
+            "purchase_order must not create journal entries"
+        );
+    }
+
+    let converted = billify_lib::services::purchases::duplicate_purchase_as_doc_type(
+        &database,
+        posted_po.id,
+        Some("purchase_bill".into()),
+        "2026-07-02".into(),
+        fy_id,
+    )
+    .unwrap();
+    assert_eq!(converted.doc_type, "purchase_bill");
+    assert_eq!(converted.status, "draft");
+}

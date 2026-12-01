@@ -422,4 +422,75 @@ describe("PaymentsPage, RecordReceiptDialog, and PartyLedgerPanel", () => {
       await screen.findByText(/Saved LEDGER-Acme-Traders\.pdf/),
     ).toBeInTheDocument();
   });
+
+  it("supports partial installment payments lower than invoice due without over-allocation error", async () => {
+    const user = userEvent.setup();
+    const recorded: unknown[] = [];
+    mockCommands((cmd, args) => {
+      if (cmd === "record_payment") {
+        recorded.push(args);
+        return {
+          ...samplePaymentSummary,
+          id: "pay-partial",
+          doc_number: "RCPT-0002",
+          amount: "100.00",
+          unallocated_amount: "0.00",
+          allocations: [],
+        };
+      }
+      return undefined;
+    });
+
+    const { RecordReceiptDialog } = await import(
+      "@/features/payments/components/RecordReceiptDialog"
+    );
+    const { QueryClient, QueryClientProvider } = await import(
+      "@tanstack/react-query"
+    );
+    const qc = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={qc}>
+        <RecordReceiptDialog
+          open={true}
+          onOpenChange={() => {}}
+          scope={{ businessId: "biz-1", financialYearId: "fy-1" }}
+          defaultPartyId="party-1"
+          defaultInvoiceId="inv-1"
+          defaultAmount="236.00"
+        />
+      </QueryClientProvider>,
+    );
+
+    const cashInput = (await screen.findByLabelText(
+      "Cash for INV-0001",
+    )) as HTMLInputElement;
+    expect(cashInput.value).toBe("236.00");
+
+    const amountInput = screen.getByLabelText(
+      "Amount received / paid (₹) *",
+    ) as HTMLInputElement;
+    await user.clear(amountInput);
+    await user.type(amountInput, "100.00");
+
+    expect(cashInput.value).toBe("100.00");
+    await user.click(screen.getByRole("button", { name: "Save payment" }));
+
+    await waitFor(() => expect(recorded).toHaveLength(1));
+    expect(recorded[0]).toEqual({
+      input: expect.objectContaining({
+        amount: "100.00",
+        allocations: [
+          {
+            invoice_id: "inv-1",
+            cash_amount: "100.00",
+            tds_amount: "0.00",
+            discount_allowed: "0.00",
+          },
+        ],
+      }),
+    });
+  });
 });

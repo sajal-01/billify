@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
 import { z } from "zod";
+import { validatePhoneValue } from "@/lib/phone";
 import { isValidGstin } from "@/features/setup/schemas/setup-schema";
 
 const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
@@ -32,7 +33,11 @@ export const partyFormSchema = z
     shipping_pincode: optionalTrimmed,
     phone: optionalTrimmed,
     email: optionalTrimmed,
-    credit_days: z.number().int().min(0, "Credit days cannot be negative."),
+    credit_days: z
+      .number()
+      .int()
+      .min(0, "Credit days cannot be negative.")
+      .optional(),
     credit_limit: z
       .string()
       .trim()
@@ -124,6 +129,14 @@ export const partyFormSchema = z
         code: z.ZodIssueCode.custom,
         path: ["email"],
         message: "Enter a valid email address.",
+      });
+    }
+    const phoneErr = validatePhoneValue(data.phone);
+    if (phoneErr) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["phone"],
+        message: phoneErr,
       });
     }
   });

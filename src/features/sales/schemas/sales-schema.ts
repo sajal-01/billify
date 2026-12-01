@@ -31,6 +31,9 @@ export function bpsToPercentString(bps: number): string {
 
 export const salesDocTypes = [
   "sales_invoice",
+  "proforma_invoice",
+  "quotation",
+  "delivery_challan",
   "credit_note",
   "debit_note",
 ] as const;

@@ -1,8 +1,12 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Command } from "cmdk";
+import {
+  ADD_NEW_DROPDOWN_VALUE,
+  DROPDOWN_ADD_OPTION_CLASS,
+} from "@/components";
 import { IpcError } from "@/lib/ipc";
 import {
   useCreateHsnSac,
@@ -26,9 +30,11 @@ export function HsnPicker({
   onSelect,
   error,
 }: HsnPickerProps) {
+  const panelId = useId();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [creating, setCreating] = useState(false);
+  const [lastCreated, setLastCreated] = useState<HsnSacDto | null>(null);
 
   const [newCode, setNewCode] = useState("");
   const [newDesc, setNewDesc] = useState("");
@@ -38,7 +44,9 @@ export function HsnPicker({
   const hsnQuery = useSearchHsnSac(search, itemType);
   const createHsn = useCreateHsnSac();
   const options = hsnQuery.data ?? [];
-  const selected = options.find((h) => h.id === value);
+  const selected =
+    options.find((h) => h.id === value) ??
+    (lastCreated?.id === value ? lastCreated : undefined);
 
   async function handleCreateHsn() {
     setCreateErr(null);
@@ -59,6 +67,7 @@ export function HsnPicker({
         item_type: parsed.data.item_type,
         default_rate_id: parsed.data.default_rate_id || null,
       });
+      setLastCreated(created);
       onSelect(created);
       setCreating(false);
       setOpen(false);
@@ -74,27 +83,23 @@ export function HsnPicker({
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <label htmlFor="hsn_picker_trigger" className="block text-sm font-medium">
-          HSN / SAC
-        </label>
-        <button
-          type="button"
-          onClick={() => {
-            setOpen(true);
-            setCreating((c) => !c);
-          }}
-          className="min-h-11 text-xs"
-        >
-          {creating ? "Search existing HSN" : "+ Add custom HSN/SAC"}
-        </button>
-      </div>
+      <label htmlFor="hsn_picker_trigger" className="block text-sm font-medium">
+        HSN / SAC
+      </label>
 
       <button
         id="hsn_picker_trigger"
         type="button"
         aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
+        aria-controls={open ? panelId : undefined}
+        onClick={() => {
+          if (open) {
+            setOpen(false);
+            setCreating(false);
+          } else {
+            setOpen(true);
+          }
+        }}
         className="flex min-h-11 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-left text-sm"
       >
         <span>
@@ -114,7 +119,10 @@ export function HsnPicker({
       )}
 
       {open && !creating && (
-        <div className="rounded-md border border-border bg-popover p-2">
+        <div
+          id={panelId}
+          className="rounded-md border border-border bg-popover p-2"
+        >
           <Command label="Search HSN/SAC" shouldFilter={false}>
             <Command.Input
               value={search}
@@ -123,9 +131,24 @@ export function HsnPicker({
               aria-label="Search HSN or SAC code"
             />
             <Command.List className="max-h-48 overflow-auto">
-              <Command.Empty className="p-2 text-xs text-muted-foreground">
-                No matching HSN/SAC codes.
-              </Command.Empty>
+              <Command.Item
+                value={ADD_NEW_DROPDOWN_VALUE}
+                onSelect={() => {
+                  setCreating(true);
+                  setCreateErr(null);
+                  if (!newCode && /^\d{4,8}$/.test(search.trim())) {
+                    setNewCode(search.trim());
+                  }
+                }}
+                className={DROPDOWN_ADD_OPTION_CLASS}
+              >
+                + Add custom HSN/SAC
+              </Command.Item>
+              {options.length === 0 && (
+                <p className="m-0 p-2 text-xs text-muted-foreground">
+                  No matching HSN/SAC codes.
+                </p>
+              )}
               {options.map((hsn) => (
                 <Command.Item
                   key={hsn.id}
@@ -157,8 +180,20 @@ export function HsnPicker({
       )}
 
       {open && creating && (
-        <div className="space-y-3 rounded-md border border-border bg-muted/40 p-3">
-          <p className="m-0 text-xs font-semibold">Add custom HSN/SAC</p>
+        <div
+          id={panelId}
+          className="space-y-3 rounded-md border border-border bg-muted/40 p-3"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <p className="m-0 text-xs font-semibold">Add custom HSN/SAC</p>
+            <button
+              type="button"
+              onClick={() => setCreating(false)}
+              className="min-h-11 text-xs text-primary underline"
+            >
+              Search existing HSN
+            </button>
+          </div>
           {createErr && (
             <p role="alert" className="m-0 text-xs text-destructive">
               {createErr}

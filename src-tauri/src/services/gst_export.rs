@@ -50,7 +50,8 @@ fn check_issued(conn: &Connection, input: &GstPortalExportInput) -> Result<(), A
     let is_issued: bool = conn
         .query_row(
             "SELECT EXISTS (SELECT 1 FROM sales_invoices
-          WHERE id = ?1 AND business_id = ?2 AND financial_year_id = ?3 AND status = 'issued')",
+          WHERE id = ?1 AND business_id = ?2 AND financial_year_id = ?3 AND status = 'issued'
+            AND doc_type IN ('sales_invoice', 'credit_note', 'debit_note'))",
             params![input.invoice_id, input.business_id, input.financial_year_id],
             |r| r.get(0),
         )

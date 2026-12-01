@@ -16,3 +16,18 @@ export {
   type DocumentLinePreviewTotal,
   type DocumentLineSummary,
 } from "@/components/common/DocumentLineItemsSection";
+export {
+  ADD_NEW_DROPDOWN_VALUE,
+  DROPDOWN_ADD_OPTION_CLASS,
+  SelectWithAddNew,
+  type SelectWithAddNewProps,
+} from "@/components/common/SelectWithAddNew";
+export {
+  PhoneInput,
+  type PhoneInputProps,
+} from "@/components/common/PhoneInput";
+export { ColorWheelPicker } from "@/components/common/ColorWheelPicker";
+export {
+  DocumentTemplateFieldsPanel,
+  type DocumentTemplateDraftState,
+} from "@/components/common/DocumentTemplateFieldsPanel";

@@ -25,6 +25,10 @@ use crate::{
             StockAdjustmentInput, StockMutationResult, StockSummaryItemDto,
             UpdateItemTrackingFlagsInput, WarehouseDto,
         },
+        invoice_templates::{
+            DocumentTemplateConfigDto, SaveDocumentTemplateConfigInput,
+            SaveTemplateDesignSettingsInput, TemplateDesignSettingsDto,
+        },
         manufacturing::{
             BomDto, BomInput, CancelProductionOrderInput, CompleteProductionOrderInput,
             ListBomsInput, ListBomsResult, ListProductionOrdersInput, ListProductionOrdersResult,
@@ -40,7 +44,10 @@ use crate::{
             OpenInvoiceDto, PartyLedgerDto, PartyLedgerInput, PaymentAllocationInput, PaymentDto,
             RecordPaymentInput,
         },
-        pdf_export::{ExportPartyLedgerPdfInput, ExportSalesInvoicePdfInput, ExportedPdfResult},
+        pdf_export::{
+            ExportPartyLedgerPdfInput, ExportPurchasePdfInput, ExportSalesInvoicePdfInput,
+            ExportedPdfResult,
+        },
         purchases::{
             ListPurchaseBillsInput, ListPurchaseBillsResult, PurchaseBillDto, PurchaseBillInput,
         },
@@ -48,8 +55,8 @@ use crate::{
             ListSalesInvoicesInput, ListSalesInvoicesResult, SalesInvoiceDto, SalesInvoiceInput,
         },
         setup::{
-            BusinessSettingsDto, CompleteSetupInput, SetupStatus, StateOption,
-            UpdateBusinessProfileInput, UpdateSeriesPrefixInput,
+            BusinessSettingsDto, CompleteSetupInput, InvoiceTemplatePreferenceDto, SetupStatus,
+            StateOption, UpdateBusinessProfileInput, UpdateSeriesPrefixInput,
         },
     },
 };
@@ -187,6 +194,131 @@ pub async fn update_document_series_prefixes(
     let db = Arc::clone(&db);
     tauri::async_runtime::spawn_blocking(move || {
         services::setup::update_document_series_prefixes(&db, updates)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_invoice_template_preference(
+    db: tauri::State<'_, Arc<Database>>,
+) -> Result<InvoiceTemplatePreferenceDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::setup::get_invoice_template_preference(&db)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn remove_business_logo(db: tauri::State<'_, Arc<Database>>) -> Result<(), AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::setup::remove_business_logo(&db))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn upload_business_signature(
+    db: tauri::State<'_, Arc<Database>>,
+    bytes: Vec<u8>,
+) -> Result<String, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::setup::upload_business_signature(&db, &bytes)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn remove_business_signature(
+    db: tauri::State<'_, Arc<Database>>,
+) -> Result<(), AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::setup::remove_business_signature(&db))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn validate_and_encode_image(bytes: Vec<u8>) -> Result<String, AppError> {
+    tauri::async_runtime::spawn_blocking(move || services::setup::encode_validated_image(&bytes))
+        .await
+        .map_err(|_| AppError::internal("image_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_template_design_settings(
+    db: tauri::State<'_, Arc<Database>>,
+) -> Result<TemplateDesignSettingsDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::invoice_templates::get_template_design_settings(&db)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn save_template_design_settings(
+    db: tauri::State<'_, Arc<Database>>,
+    input: SaveTemplateDesignSettingsInput,
+) -> Result<TemplateDesignSettingsDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::invoice_templates::save_template_design_settings(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_document_template_config(
+    db: tauri::State<'_, Arc<Database>>,
+    doc_scope: String,
+    doc_id: String,
+) -> Result<Option<DocumentTemplateConfigDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::invoice_templates::get_document_template_config(&db, doc_scope, doc_id)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn save_document_template_config(
+    db: tauri::State<'_, Arc<Database>>,
+    input: SaveDocumentTemplateConfigInput,
+) -> Result<DocumentTemplateConfigDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::invoice_templates::save_document_template_config(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_invoice_template_preference(
+    db: tauri::State<'_, Arc<Database>>,
+    template_id: String,
+) -> Result<InvoiceTemplatePreferenceDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::setup::set_invoice_template_preference(&db, template_id)
     })
     .await
     .map_err(|_| AppError::internal("database_worker"))?
@@ -588,6 +720,29 @@ pub async fn duplicate_sales_invoice_as_draft(
 
 #[tauri::command]
 #[specta::specta]
+pub async fn duplicate_sales_document_as_type(
+    db: tauri::State<'_, Arc<Database>>,
+    source_id: String,
+    target_doc_type: Option<String>,
+    target_doc_date: String,
+    target_financial_year_id: String,
+) -> Result<SalesInvoiceDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::sales::duplicate_sales_document_as_type(
+            &db,
+            source_id,
+            target_doc_type,
+            target_doc_date,
+            target_financial_year_id,
+        )
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
 pub async fn get_sales_invoice(
     db: tauri::State<'_, Arc<Database>>,
     id: String,
@@ -918,6 +1073,48 @@ pub async fn list_purchase_bills(
     let db = Arc::clone(&db);
     tauri::async_runtime::spawn_blocking(move || {
         services::purchases::list_purchase_bills(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn duplicate_purchase_as_doc_type(
+    db: tauri::State<'_, Arc<Database>>,
+    source_id: String,
+    target_doc_type: Option<String>,
+    target_bill_date: String,
+    target_financial_year_id: String,
+) -> Result<PurchaseBillDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::purchases::duplicate_purchase_as_doc_type(
+            &db,
+            source_id,
+            target_doc_type,
+            target_bill_date,
+            target_financial_year_id,
+        )
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn export_purchase_pdf(
+    app: tauri::AppHandle,
+    db: tauri::State<'_, Arc<Database>>,
+    input: ExportPurchasePdfInput,
+) -> Result<ExportedPdfResult, AppError> {
+    let db = Arc::clone(&db);
+    let data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|_| AppError::internal("app_data_dir"))?;
+    tauri::async_runtime::spawn_blocking(move || {
+        services::pdf_export::export_purchase_pdf(&db, &data_dir, input)
     })
     .await
     .map_err(|_| AppError::internal("database_worker"))?

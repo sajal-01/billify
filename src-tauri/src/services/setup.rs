@@ -14,6 +14,22 @@ use specta::Type;
 use std::{collections::BTreeMap, path::Path};
 
 const MAX_LOGO_BYTES: usize = 2 * 1024 * 1024; // 2 MiB
+const EMBEDDED_SIGNATURE_KEY: &str = "business.signature_data_url";
+
+pub(crate) fn is_valid_template_id(id: &str) -> bool {
+    matches!(
+        id,
+        "tax_gst_bill"
+            | "tax_invoice_format"
+            | "construction_work"
+            | "proforma_invoice"
+            | "quotation"
+            | "delivery_challan"
+            | "purchase_order"
+            | "classic"
+            | "modern_blue"
+    )
+}
 
 #[derive(Debug, Clone, Serialize, Type)]
 pub struct SetupStatus {
@@ -78,6 +94,11 @@ pub struct BusinessSettingsDto {
     pub profile: BusinessProfileDto,
     pub active_financial_year: Option<FinancialYearDto>,
     pub document_series: Vec<DocumentSeriesDto>,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct InvoiceTemplatePreferenceDto {
+    pub template_id: String,
 }
 
 #[derive(Debug, Deserialize, Type)]
@@ -618,13 +639,20 @@ pub fn complete_setup(db: &Database, input: CompleteSetupInput) -> Result<SetupS
         )
         .map_err(|_| AppError::internal("setup_insert_series"))?;
     }
+    let user_version: u32 = tx
+        .pragma_query_value(None, "user_version", |r| r.get(0))
+        .unwrap_or(0);
     for (doc_type, prefix) in [
+        ("proforma_invoice", "PI"),
         ("sales_order", "SO"),
         ("purchase_order", "PO"),
         ("delivery_challan", "DC"),
         ("journal", "JV"),
         ("production", "PROD"),
     ] {
+        if doc_type == "proforma_invoice" && user_version < 11 {
+            continue;
+        }
         tx.execute(
             "INSERT INTO document_series (id, doc_type, prefix, next_number, financial_year_id, device_id, created_at, updated_at)
              VALUES (?1, ?2, ?3, 1, ?4, ?5, ?6, ?6)",
@@ -730,29 +758,37 @@ fn load_logo_data_url(data_dir: &Path, logo_rel: Option<&str>) -> Option<String>
         .then(|| logo_url(ext, &bytes))
 }
 
-fn embedded_logo(conn: &Connection) -> rusqlite::Result<Option<String>> {
+pub(crate) fn is_valid_image_data_url(value: &str) -> bool {
+    if value.len() > MAX_LOGO_BYTES.div_ceil(3) * 4 + 32 {
+        return false;
+    }
+    value.split_once(',').is_some_and(|(prefix, data)| {
+        matches!(
+            prefix,
+            "data:image/png;base64" | "data:image/jpeg;base64" | "data:image/webp;base64"
+        ) && !data.is_empty()
+            && data
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'='))
+    })
+}
+
+fn read_meta_image(conn: &Connection, key: &str) -> rusqlite::Result<Option<String>> {
     conn.query_row(
         "SELECT value FROM app_meta WHERE key = ?1 AND length(value) <= ?2",
-        params![
-            EMBEDDED_LOGO_KEY,
-            (MAX_LOGO_BYTES.div_ceil(3) * 4 + 24) as i64
-        ],
+        params![key, (MAX_LOGO_BYTES.div_ceil(3) * 4 + 32) as i64],
         |r| r.get::<_, String>(0),
     )
     .optional()
-    .map(|logo| {
-        logo.filter(|value| {
-            value.split_once(',').is_some_and(|(prefix, data)| {
-                matches!(
-                    prefix,
-                    "data:image/png;base64" | "data:image/jpeg;base64" | "data:image/webp;base64"
-                ) && !data.is_empty()
-                    && data
-                        .bytes()
-                        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'='))
-            })
-        })
-    })
+    .map(|img| img.filter(|value| is_valid_image_data_url(value)))
+}
+
+fn embedded_logo(conn: &Connection) -> rusqlite::Result<Option<String>> {
+    read_meta_image(conn, EMBEDDED_LOGO_KEY)
+}
+
+pub(crate) fn embedded_signature(conn: &Connection) -> rusqlite::Result<Option<String>> {
+    read_meta_image(conn, EMBEDDED_SIGNATURE_KEY)
 }
 
 fn save_embedded_logo(conn: &Connection, logo: &str) -> rusqlite::Result<()> {
@@ -1039,33 +1075,37 @@ fn detect_image_ext(bytes: &[u8]) -> Option<&'static str> {
     }
 }
 
-pub fn upload_business_logo(
-    db: &Database,
-    _data_dir: &Path,
-    bytes: &[u8],
-) -> Result<String, AppError> {
+pub(crate) fn encode_validated_image(bytes: &[u8]) -> Result<String, AppError> {
     if bytes.is_empty() || bytes.len() > MAX_LOGO_BYTES {
         let mut fields = BTreeMap::new();
         fields.insert(
-            "logo".into(),
-            "Logo must be between 1 byte and 2 MB.".into(),
+            "image".into(),
+            "Image must be between 1 byte and 2 MB.".into(),
         );
         return Err(validation_fields_error(
             fields,
-            "Logo must be between 1 byte and 2 MB.",
+            "Image must be between 1 byte and 2 MB.",
         ));
     }
 
     let ext = detect_image_ext(bytes).ok_or_else(|| {
         let mut fields = BTreeMap::new();
         fields.insert(
-            "logo".into(),
+            "image".into(),
             "Only PNG, JPEG, or WebP images are supported.".into(),
         );
         validation_fields_error(fields, "Only PNG, JPEG, or WebP images are supported.")
     })?;
 
-    let logo = logo_url(ext, bytes);
+    Ok(logo_url(ext, bytes))
+}
+
+pub fn upload_business_logo(
+    db: &Database,
+    _data_dir: &Path,
+    bytes: &[u8],
+) -> Result<String, AppError> {
+    let logo = encode_validated_image(bytes)?;
     let rel_path = "embedded";
 
     let mut conn =
@@ -1111,6 +1151,117 @@ pub fn upload_business_logo(
     tx.commit().map_err(|_| AppError::internal("logo_commit"))?;
 
     Ok(logo)
+}
+
+pub fn remove_business_logo(db: &Database) -> Result<(), AppError> {
+    let mut conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let dev_id = device_id(&conn)?;
+    let tx = conn
+        .transaction()
+        .map_err(|_| AppError::internal("logo_remove_tx"))?;
+    let biz_id: Option<String> = tx
+        .query_row(
+            "SELECT id FROM business_profile WHERE is_active = 1 LIMIT 1",
+            [],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(|_| AppError::internal("logo_remove_lookup"))?;
+    let Some(biz_id) = biz_id else {
+        return Err(AppError {
+            code: "NOT_FOUND".into(),
+            message: "Business profile not found.".into(),
+            fields: None,
+        });
+    };
+    let now = chrono::Utc::now().to_rfc3339();
+    tx.execute(
+        "UPDATE business_profile SET logo_path = NULL, updated_at = ?1 WHERE id = ?2",
+        params![now, biz_id],
+    )
+    .map_err(|_| AppError::internal("logo_remove_update"))?;
+    tx.execute(
+        "INSERT INTO app_meta (key, value) VALUES (?1, '')
+         ON CONFLICT(key) DO UPDATE SET value = ''",
+        [EMBEDDED_LOGO_KEY],
+    )
+    .map_err(|_| AppError::internal("logo_remove_meta"))?;
+    record_audit(
+        &tx,
+        "business_profile",
+        &biz_id,
+        "update",
+        Some(&dev_id),
+        None,
+        Some(&serde_json::json!({ "logo_removed": true }).to_string()),
+        &dev_id,
+    )
+    .map_err(|_| AppError::internal("logo_remove_audit"))?;
+    tx.commit()
+        .map_err(|_| AppError::internal("logo_remove_commit"))?;
+    Ok(())
+}
+
+pub fn upload_business_signature(db: &Database, bytes: &[u8]) -> Result<String, AppError> {
+    let sig = encode_validated_image(bytes)?;
+    let mut conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let dev_id = device_id(&conn)?;
+    let tx = conn
+        .transaction()
+        .map_err(|_| AppError::internal("sig_tx"))?;
+    tx.execute(
+        "INSERT INTO app_meta (key, value) VALUES (?1, ?2)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        params![EMBEDDED_SIGNATURE_KEY, sig],
+    )
+    .map_err(|_| AppError::internal("sig_write"))?;
+    record_audit(
+        &tx,
+        "app_meta",
+        EMBEDDED_SIGNATURE_KEY,
+        "update",
+        Some(&dev_id),
+        None,
+        Some(&serde_json::json!({ "signature_updated": true }).to_string()),
+        &dev_id,
+    )
+    .map_err(|_| AppError::internal("sig_audit"))?;
+    tx.commit().map_err(|_| AppError::internal("sig_commit"))?;
+    Ok(sig)
+}
+
+pub fn remove_business_signature(db: &Database) -> Result<(), AppError> {
+    let mut conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let dev_id = device_id(&conn)?;
+    let tx = conn
+        .transaction()
+        .map_err(|_| AppError::internal("sig_remove_tx"))?;
+    tx.execute(
+        "INSERT INTO app_meta (key, value) VALUES (?1, '')
+         ON CONFLICT(key) DO UPDATE SET value = ''",
+        [EMBEDDED_SIGNATURE_KEY],
+    )
+    .map_err(|_| AppError::internal("sig_remove_meta"))?;
+    record_audit(
+        &tx,
+        "app_meta",
+        EMBEDDED_SIGNATURE_KEY,
+        "update",
+        Some(&dev_id),
+        None,
+        Some(&serde_json::json!({ "signature_removed": true }).to_string()),
+        &dev_id,
+    )
+    .map_err(|_| AppError::internal("sig_remove_audit"))?;
+    tx.commit()
+        .map_err(|_| AppError::internal("sig_remove_commit"))?;
+    Ok(())
 }
 
 pub fn update_document_series_prefixes(
@@ -1169,6 +1320,94 @@ pub fn update_document_series_prefixes(
     tx.commit()
         .map_err(|_| AppError::internal("series_commit"))?;
     Ok(())
+}
+
+const INVOICE_TEMPLATE_META_KEY: &str = "sales.invoice_template";
+
+pub fn get_invoice_template_preference(
+    db: &Database,
+) -> Result<InvoiceTemplatePreferenceDto, AppError> {
+    let conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let stored: Option<String> = conn
+        .query_row(
+            "SELECT value FROM app_meta WHERE key = ?1",
+            [INVOICE_TEMPLATE_META_KEY],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(|_| AppError::internal("invoice_template_read"))?;
+    let template_id = stored
+        .as_deref()
+        .filter(|id| is_valid_template_id(id))
+        .unwrap_or("classic")
+        .to_owned();
+    Ok(InvoiceTemplatePreferenceDto { template_id })
+}
+
+pub fn set_invoice_template_preference(
+    db: &Database,
+    template_id: String,
+) -> Result<InvoiceTemplatePreferenceDto, AppError> {
+    let trimmed = template_id.trim();
+    if !is_valid_template_id(trimmed) {
+        let mut fields = BTreeMap::new();
+        fields.insert(
+            "template_id".into(),
+            "Unsupported invoice template selection.".into(),
+        );
+        return Err(validation_fields_error(
+            fields,
+            "Invalid invoice template selection.",
+        ));
+    }
+
+    let mut conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let dev_id = device_id(&conn)?;
+    let tx = conn
+        .transaction()
+        .map_err(|_| AppError::internal("invoice_template_tx"))?;
+
+    let prev: Option<String> = tx
+        .query_row(
+            "SELECT value FROM app_meta WHERE key = ?1",
+            [INVOICE_TEMPLATE_META_KEY],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(|_| AppError::internal("invoice_template_lookup"))?;
+
+    tx.execute(
+        "INSERT INTO app_meta (key, value) VALUES (?1, ?2)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        params![INVOICE_TEMPLATE_META_KEY, trimmed],
+    )
+    .map_err(|_| AppError::internal("invoice_template_write"))?;
+
+    record_audit(
+        &tx,
+        "app_meta",
+        INVOICE_TEMPLATE_META_KEY,
+        "update",
+        Some(&dev_id),
+        Some(
+            &serde_json::json!({ "template_id": prev.unwrap_or_else(|| "classic".into()) })
+                .to_string(),
+        ),
+        Some(&serde_json::json!({ "template_id": trimmed }).to_string()),
+        &dev_id,
+    )
+    .map_err(|_| AppError::internal("invoice_template_audit"))?;
+
+    tx.commit()
+        .map_err(|_| AppError::internal("invoice_template_commit"))?;
+
+    Ok(InvoiceTemplatePreferenceDto {
+        template_id: trimmed.to_owned(),
+    })
 }
 
 #[cfg(test)]
@@ -1240,7 +1479,7 @@ mod tests {
 
         let settings = get_business_settings(&db, dir.path()).unwrap();
         assert_eq!(settings.profile.legal_name, "Tectune Industries Pvt Ltd");
-        assert_eq!(settings.document_series.len(), 12);
+        assert_eq!(settings.document_series.len(), 13);
         assert_eq!(
             settings.active_financial_year.as_ref().unwrap().label,
             "2026-27"
@@ -1324,5 +1563,24 @@ mod tests {
         assert!(fields.contains_key("gstin"));
         assert!(fields.contains_key("pincode"));
         assert!(fields.contains_key("fy_end_date"));
+    }
+
+    #[test]
+    fn invoice_template_preference_defaults_and_persists() {
+        let (_dir, db) = test_db();
+        complete_setup(&db, sample_setup_input()).unwrap();
+
+        let initial = get_invoice_template_preference(&db).unwrap();
+        assert_eq!(initial.template_id, "classic");
+
+        let updated = set_invoice_template_preference(&db, "modern_blue".into()).unwrap();
+        assert_eq!(updated.template_id, "modern_blue");
+        assert_eq!(
+            get_invoice_template_preference(&db).unwrap().template_id,
+            "modern_blue"
+        );
+
+        let invalid = set_invoice_template_preference(&db, "unknown".into()).unwrap_err();
+        assert_eq!(invalid.code, "VALIDATION_ERROR");
     }
 }

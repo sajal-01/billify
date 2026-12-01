@@ -14,7 +14,17 @@ export const commands = {
 	getBusinessSettings: (options?: InvokeOptions) => typedError<BusinessSettingsDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_business_settings", undefined, options)),
 	updateBusinessProfile: (input: UpdateBusinessProfileInput_Deserialize, options?: InvokeOptions) => typedError<BusinessSettingsDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_business_profile", { input }, options)),
 	uploadBusinessLogo: (bytes: number[], options?: InvokeOptions) => typedError<string, AppError_Serialize>(__TAURI_INVOKE("upload_business_logo", { bytes }, options)),
+	removeBusinessLogo: (options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("remove_business_logo", undefined, options)),
+	uploadBusinessSignature: (bytes: number[], options?: InvokeOptions) => typedError<string, AppError_Serialize>(__TAURI_INVOKE("upload_business_signature", { bytes }, options)),
+	removeBusinessSignature: (options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("remove_business_signature", undefined, options)),
+	validateAndEncodeImage: (bytes: number[], options?: InvokeOptions) => typedError<string, AppError_Serialize>(__TAURI_INVOKE("validate_and_encode_image", { bytes }, options)),
 	updateDocumentSeriesPrefixes: (updates: UpdateSeriesPrefixInput[], options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("update_document_series_prefixes", { updates }, options)),
+	getInvoiceTemplatePreference: (options?: InvokeOptions) => typedError<InvoiceTemplatePreferenceDto, AppError_Serialize>(__TAURI_INVOKE("get_invoice_template_preference", undefined, options)),
+	setInvoiceTemplatePreference: (templateId: string, options?: InvokeOptions) => typedError<InvoiceTemplatePreferenceDto, AppError_Serialize>(__TAURI_INVOKE("set_invoice_template_preference", { templateId }, options)),
+	getTemplateDesignSettings: (options?: InvokeOptions) => typedError<TemplateDesignSettingsDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_template_design_settings", undefined, options)),
+	saveTemplateDesignSettings: (input: SaveTemplateDesignSettingsInput_Deserialize, options?: InvokeOptions) => typedError<TemplateDesignSettingsDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("save_template_design_settings", { input }, options)),
+	getDocumentTemplateConfig: (docScope: string, docId: string, options?: InvokeOptions) => typedError<DocumentTemplateConfigDto_Serialize | null, AppError_Serialize>(__TAURI_INVOKE("get_document_template_config", { docScope, docId }, options)),
+	saveDocumentTemplateConfig: (input: SaveDocumentTemplateConfigInput_Deserialize, options?: InvokeOptions) => typedError<DocumentTemplateConfigDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("save_document_template_config", { input }, options)),
 	checkPartyDuplicates: (name: string | null, gstin: string | null, excludeId: string | null, options?: InvokeOptions) => typedError<PartyDuplicateCheck, AppError_Serialize>(__TAURI_INVOKE("check_party_duplicates", { name, gstin, excludeId }, options)),
 	createParty: (input: PartyInput_Deserialize, options?: InvokeOptions) => typedError<PartyMutationResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_party", { input }, options)),
 	updateParty: (id: string, input: PartyInput_Deserialize, options?: InvokeOptions) => typedError<PartyMutationResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_party", { id, input }, options)),
@@ -45,6 +55,7 @@ export const commands = {
 	issueSalesInvoice: (id: string, options?: InvokeOptions) => typedError<SalesInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("issue_sales_invoice", { id }, options)),
 	cancelSalesInvoice: (id: string, reason: string, options?: InvokeOptions) => typedError<SalesInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("cancel_sales_invoice", { id, reason }, options)),
 	duplicateSalesInvoiceAsDraft: (sourceId: string, targetDocDate: string, targetFinancialYearId: string, options?: InvokeOptions) => typedError<SalesInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("duplicate_sales_invoice_as_draft", { sourceId, targetDocDate, targetFinancialYearId }, options)),
+	duplicateSalesDocumentAsType: (sourceId: string, targetDocType: string | null, targetDocDate: string, targetFinancialYearId: string, options?: InvokeOptions) => typedError<SalesInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("duplicate_sales_document_as_type", { sourceId, targetDocType, targetDocDate, targetFinancialYearId }, options)),
 	getSalesInvoice: (id: string, options?: InvokeOptions) => typedError<SalesInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_sales_invoice", { id }, options)),
 	listSalesInvoices: (input: ListSalesInvoicesInput_Deserialize, options?: InvokeOptions) => typedError<ListSalesInvoicesResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("list_sales_invoices", { input }, options)),
 	exportSalesInvoicePdf: (input: ExportSalesInvoicePdfInput, options?: InvokeOptions) => typedError<ExportedPdfResult, AppError_Serialize>(__TAURI_INVOKE("export_sales_invoice_pdf", { input }, options)),
@@ -66,6 +77,8 @@ export const commands = {
 	cancelPurchaseBill: (id: string, reason: string, options?: InvokeOptions) => typedError<PurchaseBillDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("cancel_purchase_bill", { id, reason }, options)),
 	getPurchaseBill: (id: string, options?: InvokeOptions) => typedError<PurchaseBillDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_purchase_bill", { id }, options)),
 	listPurchaseBills: (input: ListPurchaseBillsInput_Deserialize, options?: InvokeOptions) => typedError<ListPurchaseBillsResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("list_purchase_bills", { input }, options)),
+	duplicatePurchaseAsDocType: (sourceId: string, targetDocType: string | null, targetBillDate: string, targetFinancialYearId: string, options?: InvokeOptions) => typedError<PurchaseBillDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("duplicate_purchase_as_doc_type", { sourceId, targetDocType, targetBillDate, targetFinancialYearId }, options)),
+	exportPurchasePdf: (input: ExportPurchasePdfInput, options?: InvokeOptions) => typedError<ExportedPdfResult, AppError_Serialize>(__TAURI_INVOKE("export_purchase_pdf", { input }, options)),
 	checkVendorInvoiceDuplicate: (vendorId: string, financialYearId: string, vendorInvoiceNo: string, docType: string, excludeId: string | null, options?: InvokeOptions) => typedError<boolean, AppError_Serialize>(__TAURI_INVOKE("check_vendor_invoice_duplicate", { vendorId, financialYearId, vendorInvoiceNo, docType, excludeId }, options)),
 	listWarehouses: (options?: InvokeOptions) => typedError<WarehouseDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_warehouses", undefined, options)),
 	getStockSummary: (input: ListStockSummaryInput_Deserialize, options?: InvokeOptions) => typedError<ListStockSummaryResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_stock_summary", { input }, options)),
@@ -796,8 +809,49 @@ export type DocumentSeriesDto = {
 	financial_year_id: string,
 };
 
+export type DocumentTemplateConfigDto = DocumentTemplateConfigDto_Serialize | DocumentTemplateConfigDto_Deserialize;
+
+export type DocumentTemplateConfigDto_Deserialize = {
+	id: string,
+	doc_scope: string,
+	doc_id: string,
+	template_id: string,
+	accent_color?: string | null,
+	document_title?: string | null,
+	meta_json: string,
+	logo_mode: string,
+	logo_data_url?: string | null,
+	signature_mode: string,
+	signature_data_url?: string | null,
+	updated_at: string,
+};
+
+export type DocumentTemplateConfigDto_Serialize = {
+	id: string,
+	doc_scope: string,
+	doc_id: string,
+	template_id: string,
+	accent_color: string | null,
+	document_title: string | null,
+	meta_json: string,
+	logo_mode: string,
+	logo_data_url: string | null,
+	signature_mode: string,
+	signature_data_url: string | null,
+	updated_at: string,
+};
+
 export type ExportPartyLedgerPdfInput = {
 	party_id: string,
+	pdf_bytes: number[],
+};
+
+export type ExportPurchasePdfInput = {
+	bill_id: string,
+	/**  `"a4"` | `"a5"` | `"thermal80"` */
+	template: string,
+	/**  `"original"` | `"duplicate"` | `"triplicate"` */
+	copy_label: string,
 	pdf_bytes: number[],
 };
 
@@ -930,6 +984,10 @@ export type InvoicePreviewResult = {
 	grand_total: string,
 	reverse_charge_tax: string,
 	amount_in_words: string,
+};
+
+export type InvoiceTemplatePreferenceDto = {
+	template_id: string,
 };
 
 export type ItemCsvCommitResult = {
@@ -2819,6 +2877,66 @@ export type SalesInvoiceSummaryDto_Serialize = {
 	status: string,
 };
 
+export type SaveDocumentTemplateConfigInput = SaveDocumentTemplateConfigInput_Serialize | SaveDocumentTemplateConfigInput_Deserialize;
+
+export type SaveDocumentTemplateConfigInput_Deserialize = {
+	/**  `"sales"` | `"purchase"` */
+	doc_scope: string,
+	doc_id: string,
+	template_id: string,
+	accent_color?: string | null,
+	document_title?: string | null,
+	meta_json: string,
+	/**  `"default"` | `"custom"` | `"hidden"` */
+	logo_mode: string,
+	logo_data_url?: string | null,
+	/**  `"default"` | `"custom"` | `"hidden"` */
+	signature_mode: string,
+	signature_data_url?: string | null,
+};
+
+export type SaveDocumentTemplateConfigInput_Serialize = {
+	/**  `"sales"` | `"purchase"` */
+	doc_scope: string,
+	doc_id: string,
+	template_id: string,
+	accent_color: string | null,
+	document_title: string | null,
+	meta_json: string,
+	/**  `"default"` | `"custom"` | `"hidden"` */
+	logo_mode: string,
+	logo_data_url: string | null,
+	/**  `"default"` | `"custom"` | `"hidden"` */
+	signature_mode: string,
+	signature_data_url: string | null,
+};
+
+export type SaveTemplateDesignSettingsInput = SaveTemplateDesignSettingsInput_Serialize | SaveTemplateDesignSettingsInput_Deserialize;
+
+export type SaveTemplateDesignSettingsInput_Deserialize = {
+	default_sales_template: string,
+	accent_color: string,
+	website?: string | null,
+	bank_account_holder?: string | null,
+	bank_account_type?: string | null,
+	country_of_supply?: string | null,
+	default_declaration?: string | null,
+	default_cheque_note?: string | null,
+	saved_presets_json?: string | null,
+};
+
+export type SaveTemplateDesignSettingsInput_Serialize = {
+	default_sales_template: string,
+	accent_color: string,
+	website: string | null,
+	bank_account_holder: string | null,
+	bank_account_type: string | null,
+	country_of_supply: string | null,
+	default_declaration: string | null,
+	default_cheque_note: string | null,
+	saved_presets_json: string | null,
+};
+
 export type SetupStatus = SetupStatus_Serialize | SetupStatus_Deserialize;
 
 export type SetupStatus_Deserialize = {
@@ -3005,6 +3123,34 @@ export type TaxRateDto_Serialize = {
 	cess_bps: number,
 	description: string,
 	effective_from: string | null,
+};
+
+export type TemplateDesignSettingsDto = TemplateDesignSettingsDto_Serialize | TemplateDesignSettingsDto_Deserialize;
+
+export type TemplateDesignSettingsDto_Deserialize = {
+	default_sales_template: string,
+	accent_color: string,
+	signature_data_url?: string | null,
+	website?: string | null,
+	bank_account_holder?: string | null,
+	bank_account_type?: string | null,
+	country_of_supply: string,
+	default_declaration: string,
+	default_cheque_note: string,
+	saved_presets_json: string,
+};
+
+export type TemplateDesignSettingsDto_Serialize = {
+	default_sales_template: string,
+	accent_color: string,
+	signature_data_url: string | null,
+	website: string | null,
+	bank_account_holder: string | null,
+	bank_account_type: string | null,
+	country_of_supply: string,
+	default_declaration: string,
+	default_cheque_note: string,
+	saved_presets_json: string,
 };
 
 export type TrendPoint = {

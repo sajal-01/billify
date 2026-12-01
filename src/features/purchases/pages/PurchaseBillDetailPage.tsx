@@ -16,10 +16,17 @@ import { IpcError } from "@/lib/ipc";
 import { useUIStore } from "@/stores/ui-store";
 import {
   useCancelPurchaseBill,
+  useDuplicatePurchaseAsDocType,
   usePostPurchaseBill,
   usePurchaseBillDetail,
 } from "@/features/purchases/api/purchases-api";
+import { InvoicePrintPreviewDialog } from "@/features/sales/components/InvoicePrintPreviewDialog";
 import { RecordReceiptDialog } from "@/features/payments/components/RecordReceiptDialog";
+
+function todayISO(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
 
 function itcLabel(code: string): string {
   switch (code) {
@@ -48,9 +55,11 @@ export function PurchaseBillDetailPage() {
   const detailQuery = usePurchaseBillDetail(scope, billId);
   const postMutation = usePostPurchaseBill(scope);
   const cancelMutation = useCancelPurchaseBill(scope);
+  const convertMutation = useDuplicatePurchaseAsDocType(scope);
 
   const [cancelOpen, setCancelOpen] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
   const [cancelFieldErr, setCancelFieldErr] = useState<string | null>(null);
@@ -68,6 +77,26 @@ export function PurchaseBillDetailPage() {
   }
 
   const doc = detailQuery.data;
+
+  async function handleConvertPoToBill() {
+    if (!financialYearId) return;
+    setActionError(null);
+    try {
+      const created = await convertMutation.mutateAsync({
+        sourceId: doc.id,
+        targetDocType: "purchase_bill",
+        targetBillDate: todayISO(),
+        targetFinancialYearId: financialYearId,
+      });
+      void navigate(`/purchases/${created.id}/edit`);
+    } catch (err: unknown) {
+      setActionError(
+        err instanceof IpcError
+          ? err.message
+          : "Unable to convert purchase order to bill.",
+      );
+    }
+  }
 
   async function handlePostDraft() {
     setActionError(null);
@@ -197,6 +226,25 @@ export function PurchaseBillDetailPage() {
               </button>
             </>
           )}
+          {doc.doc_type === "purchase_order" && (
+            <button
+              type="button"
+              disabled={convertMutation.isPending}
+              onClick={() => {
+                void handleConvertPoToBill();
+              }}
+              className="min-h-11 min-w-11 bg-primary text-primary-foreground"
+            >
+              Convert to Purchase Bill
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setPreviewOpen(true)}
+            className="min-h-11 min-w-11"
+          >
+            Print / PDF
+          </button>
         </div>
       </div>
 
@@ -426,6 +474,13 @@ export function PurchaseBillDetailPage() {
         defaultPartyId={doc.vendor_id}
         defaultInvoiceId={doc.id}
         defaultAmount={doc.vendor_payable}
+      />
+
+      <InvoicePrintPreviewDialog
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+        purchaseBill={doc}
+        scope={scope}
       />
     </section>
   );

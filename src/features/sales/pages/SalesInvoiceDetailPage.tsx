@@ -16,6 +16,7 @@ import { IpcError } from "@/lib/ipc";
 import { useUIStore } from "@/stores/ui-store";
 import {
   useCancelSalesInvoice,
+  useDuplicateSalesAsDocType,
   useDuplicateSalesInvoice,
   useIssueSalesInvoice,
   useSalesInvoiceDetail,
@@ -44,6 +45,7 @@ export function SalesInvoiceDetailPage() {
   const issueMutation = useIssueSalesInvoice(scope);
   const cancelMutation = useCancelSalesInvoice(scope);
   const duplicateMutation = useDuplicateSalesInvoice(scope);
+  const convertMutation = useDuplicateSalesAsDocType(scope);
 
   const [cancelOpen, setCancelOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -100,6 +102,26 @@ export function SalesInvoiceDetailPage() {
     } catch (err: unknown) {
       setActionError(
         err instanceof IpcError ? err.message : "Unable to duplicate document.",
+      );
+    }
+  }
+
+  async function handleConvertToInvoice() {
+    if (!financialYearId) return;
+    setActionError(null);
+    try {
+      const converted = await convertMutation.mutateAsync({
+        sourceId: doc.id,
+        targetDocType: "sales_invoice",
+        targetDocDate: todayISO(),
+        targetFinancialYearId: financialYearId,
+      });
+      void navigate(`/sales/${converted.id}/edit`);
+    } catch (err: unknown) {
+      setActionError(
+        err instanceof IpcError
+          ? err.message
+          : "Unable to convert to tax invoice.",
       );
     }
   }
@@ -219,6 +241,20 @@ export function SalesInvoiceDetailPage() {
                 Cancel invoice
               </button>
             </>
+          )}
+          {(doc.doc_type === "quotation" ||
+            doc.doc_type === "proforma_invoice" ||
+            doc.doc_type === "delivery_challan") && (
+            <button
+              type="button"
+              disabled={convertMutation.isPending}
+              onClick={() => {
+                void handleConvertToInvoice();
+              }}
+              className="min-h-11 min-w-11 bg-primary text-primary-foreground"
+            >
+              Convert to Tax Invoice
+            </button>
           )}
           <button
             type="button"

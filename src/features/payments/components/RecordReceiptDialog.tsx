@@ -59,6 +59,10 @@ export function RecordReceiptDialog({
   onRecorded,
 }: RecordReceiptDialogProps) {
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [manualCashState, setManualCashState] = useState<{
+    sessionKey: string;
+    ids: string[];
+  }>({ sessionKey: "", ids: [] });
   const partiesQuery = usePartiesList(scope, {
     search: "",
     partyType: "all",
@@ -120,6 +124,30 @@ export function RecordReceiptDialog({
   const activeOpenDocsQuery =
     watchedPaymentType === "payment" ? openBillsQuery : openInvoicesQuery;
 
+  const manualSessionKey = `${open ? "1" : "0"}:${watchedPaymentType}:${watchedPartyId ?? ""}`;
+  const activeManualIds = useMemo(
+    () =>
+      new Set(
+        manualCashState.sessionKey === manualSessionKey
+          ? manualCashState.ids
+          : [],
+      ),
+    [manualCashState, manualSessionKey],
+  );
+
+  function setRowManual(invoiceId: string, isManual: boolean) {
+    setManualCashState((prev) => {
+      const existing =
+        prev.sessionKey === manualSessionKey ? prev.ids : [];
+      const next = isManual
+        ? existing.includes(invoiceId)
+          ? existing
+          : [...existing, invoiceId]
+        : existing.filter((id) => id !== invoiceId);
+      return { sessionKey: manualSessionKey, ids: next };
+    });
+  }
+
   // Reset form defaults when dialog opens
   useEffect(() => {
     if (!open) return;
@@ -147,17 +175,26 @@ export function RecordReceiptDialog({
     }
     const list = activeOpenDocsQuery.data;
     if (!list) return;
+    const initialPaymentPaise =
+      decimalRupeesToPaise(form.getValues("amount") || "0") ?? 0;
     const rows: PaymentAllocationRowValues[] = list.map((inv) => {
       const preselect = defaultInvoiceId === inv.id;
+      const duePaise = decimalRupeesToPaise(inv.outstanding_amount) ?? 0;
+      const initialCash =
+        preselect && initialPaymentPaise > 0
+          ? paiseToDecimalRupees(Math.min(duePaise, initialPaymentPaise))
+          : preselect
+            ? inv.outstanding_amount
+            : "";
       return {
         invoice_id: inv.id,
         doc_number: inv.doc_number ?? inv.id,
         doc_date: inv.doc_date,
         outstanding_amount: inv.outstanding_amount,
         selected: preselect,
-        cash_amount: preselect ? inv.outstanding_amount : "0.00",
-        tds_amount: "0.00",
-        discount_allowed: "0.00",
+        cash_amount: initialCash,
+        tds_amount: "",
+        discount_allowed: "",
       };
     });
     replace(rows);
@@ -167,8 +204,38 @@ export function RecordReceiptDialog({
     watchedPartyId,
     activeOpenDocsQuery.data,
     defaultInvoiceId,
+    form,
     replace,
   ]);
+
+  function syncAutoAllocatedCash(nextAmountRaw: string) {
+    const nextPaymentPaise = decimalRupeesToPaise(nextAmountRaw || "0");
+    if (nextPaymentPaise === null || nextPaymentPaise <= 0) return;
+
+    const currentAllocs = form.getValues("allocations") ?? [];
+    let manualCashPaise = 0;
+    for (const row of currentAllocs) {
+      if (!row.selected) continue;
+      if (activeManualIds.has(row.invoice_id)) {
+        manualCashPaise += decimalRupeesToPaise(row.cash_amount || "0") ?? 0;
+      }
+    }
+
+    let remainingPaise = Math.max(0, nextPaymentPaise - manualCashPaise);
+    currentAllocs.forEach((row, idx) => {
+      if (!row.selected || activeManualIds.has(row.invoice_id)) {
+        return;
+      }
+      const duePaise = decimalRupeesToPaise(row.outstanding_amount) ?? 0;
+      const assignedPaise = Math.min(duePaise, remainingPaise);
+      remainingPaise -= assignedPaise;
+      form.setValue(
+        `allocations.${idx}.cash_amount`,
+        assignedPaise > 0 ? paiseToDecimalRupees(assignedPaise) : "",
+        { shouldDirty: true, shouldValidate: true },
+      );
+    });
+  }
 
   const liveSummary = useMemo(() => {
     const paymentPaise = decimalRupeesToPaise(watchedAmount || "0") ?? 0;
@@ -239,6 +306,8 @@ export function RecordReceiptDialog({
       }
     }
   }
+
+  const amountField = form.register("amount");
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -366,7 +435,11 @@ export function RecordReceiptDialog({
                 type="text"
                 inputMode="decimal"
                 placeholder="0.00"
-                {...form.register("amount")}
+                {...amountField}
+                onChange={(e) => {
+                  void amountField.onChange(e);
+                  syncAutoAllocatedCash(e.target.value);
+                }}
                 className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
               />
               {form.formState.errors.amount && (
@@ -480,7 +553,11 @@ export function RecordReceiptDialog({
                       </tr>
                     </thead>
                     <tbody>
-                      {fields.map((field, index) => (
+                      {fields.map((field, index) => {
+                        const cashField = form.register(
+                          `allocations.${index}.cash_amount`,
+                        );
+                        return (
                         <tr key={field.id} className="border-b">
                           <td className="p-2">
                             <input
@@ -492,17 +569,65 @@ export function RecordReceiptDialog({
                                 form.setValue(
                                   `allocations.${index}.selected`,
                                   checked,
+                                  { shouldValidate: true },
                                 );
-                                if (checked) {
-                                  const cur = form.getValues(
+                                if (!checked) {
+                                  setRowManual(field.invoice_id, false);
+                                  form.setValue(
                                     `allocations.${index}.cash_amount`,
+                                    "",
+                                    { shouldValidate: true },
                                   );
-                                  if (!cur || cur === "0.00") {
-                                    form.setValue(
-                                      `allocations.${index}.cash_amount`,
-                                      field.outstanding_amount,
-                                    );
-                                  }
+                                  return;
+                                }
+                                setRowManual(field.invoice_id, false);
+                                const curAllocs =
+                                  form.getValues("allocations") ?? [];
+                                let otherCashPaise = 0;
+                                curAllocs.forEach((row, rIdx) => {
+                                  if (rIdx === index || !row.selected) return;
+                                  otherCashPaise +=
+                                    decimalRupeesToPaise(
+                                      row.cash_amount || "0",
+                                    ) ?? 0;
+                                });
+                                const duePaise =
+                                  decimalRupeesToPaise(
+                                    field.outstanding_amount,
+                                  ) ?? 0;
+                                const curAmountRaw =
+                                  form.getValues("amount") || "";
+                                const paymentPaise =
+                                  decimalRupeesToPaise(curAmountRaw) ?? 0;
+                                if (paymentPaise > 0) {
+                                  const remainingPaise = Math.max(
+                                    0,
+                                    paymentPaise - otherCashPaise,
+                                  );
+                                  const nextCash = Math.min(
+                                    duePaise,
+                                    remainingPaise,
+                                  );
+                                  form.setValue(
+                                    `allocations.${index}.cash_amount`,
+                                    nextCash > 0
+                                      ? paiseToDecimalRupees(nextCash)
+                                      : "",
+                                    { shouldValidate: true },
+                                  );
+                                } else {
+                                  form.setValue(
+                                    `allocations.${index}.cash_amount`,
+                                    field.outstanding_amount,
+                                    { shouldValidate: true },
+                                  );
+                                  form.setValue(
+                                    "amount",
+                                    paiseToDecimalRupees(
+                                      otherCashPaise + duePaise,
+                                    ),
+                                    { shouldDirty: true, shouldValidate: true },
+                                  );
                                 }
                               }}
                               className="h-5 w-5"
@@ -521,10 +646,13 @@ export function RecordReceiptDialog({
                             <input
                               type="text"
                               inputMode="decimal"
+                              placeholder="0.00"
                               aria-label={`Cash for ${field.doc_number}`}
-                              {...form.register(
-                                `allocations.${index}.cash_amount`,
-                              )}
+                              {...cashField}
+                              onChange={(e) => {
+                                void cashField.onChange(e);
+                                setRowManual(field.invoice_id, true);
+                              }}
                               className="min-h-11 w-24 rounded border border-input px-2 py-1"
                             />
                           </td>
@@ -532,6 +660,7 @@ export function RecordReceiptDialog({
                             <input
                               type="text"
                               inputMode="decimal"
+                              placeholder="0.00"
                               aria-label={`TDS for ${field.doc_number}`}
                               {...form.register(
                                 `allocations.${index}.tds_amount`,
@@ -543,6 +672,7 @@ export function RecordReceiptDialog({
                             <input
                               type="text"
                               inputMode="decimal"
+                              placeholder="0.00"
                               aria-label={`Discount for ${field.doc_number}`}
                               {...form.register(
                                 `allocations.${index}.discount_allowed`,
@@ -551,7 +681,8 @@ export function RecordReceiptDialog({
                             />
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -668,9 +799,9 @@ export function EditPaymentAllocationsDialog({
           doc_date: o.doc_date,
           outstanding_amount: o.outstanding_amount,
           selected: false,
-          cash_amount: "0.00",
-          tds_amount: "0.00",
-          discount_allowed: "0.00",
+          cash_amount: "",
+          tds_amount: "",
+          discount_allowed: "",
         };
         merged.push({ ...base, ...(activeOverrides[o.id] ?? {}) });
       }
@@ -771,7 +902,8 @@ export function EditPaymentAllocationsDialog({
                           updateRowOverride(r.invoice_id, {
                             selected: checked,
                             cash_amount:
-                              checked && r.cash_amount === "0.00"
+                              checked &&
+                              (!r.cash_amount || r.cash_amount === "0.00")
                                 ? r.outstanding_amount
                                 : r.cash_amount,
                           });
@@ -784,6 +916,8 @@ export function EditPaymentAllocationsDialog({
                     <td className="p-2">
                       <input
                         type="text"
+                        inputMode="decimal"
+                        placeholder="0.00"
                         aria-label={`Allocated cash for ${r.doc_number}`}
                         value={r.cash_amount}
                         onChange={(e) => {
@@ -797,6 +931,8 @@ export function EditPaymentAllocationsDialog({
                     <td className="p-2">
                       <input
                         type="text"
+                        inputMode="decimal"
+                        placeholder="0.00"
                         aria-label={`Allocated TDS for ${r.doc_number}`}
                         value={r.tds_amount}
                         onChange={(e) => {

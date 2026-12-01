@@ -347,7 +347,13 @@ export function PaymentsPage() {
                           </div>
                         )}
                       </td>
-                      <td className="p-2 text-right font-semibold">
+                      <td
+                        className={`p-2 text-right font-semibold ${
+                          item.payment_type === "receipt"
+                            ? "text-success"
+                            : "text-destructive"
+                        }`}
+                      >
                         {formatINR(item.amount)}
                       </td>
                       <td className="p-2 text-right">
@@ -472,7 +478,15 @@ export function PaymentsPage() {
                 </div>
                 <div className="diagnostic m-0">
                   <div className="text-xs text-muted-foreground">Net outstanding</div>
-                  <div className="mt-1 font-bold">
+                  <div
+                    className={`mt-1 font-bold ${
+                      ageingQuery.data.total_net_outstanding.startsWith("-")
+                        ? "text-success"
+                        : ageingQuery.data.total_net_outstanding !== "0.00"
+                          ? "text-destructive"
+                          : ""
+                    }`}
+                  >
                     {formatINR(ageingQuery.data.total_net_outstanding)}
                   </div>
                 </div>
@@ -511,10 +525,24 @@ export function PaymentsPage() {
                         <td className="p-2 text-right text-destructive">
                           {formatINR(p.days_90_plus)}
                         </td>
-                        <td className="p-2 text-right">
+                        <td
+                          className={`p-2 text-right ${
+                            p.unallocated_advance !== "0.00"
+                              ? "font-medium text-success"
+                              : ""
+                          }`}
+                        >
                           {formatINR(p.unallocated_advance)}
                         </td>
-                        <td className="p-2 text-right font-semibold">
+                        <td
+                          className={`p-2 text-right font-semibold ${
+                            p.net_outstanding.startsWith("-")
+                              ? "text-success"
+                              : p.net_outstanding !== "0.00"
+                                ? "text-destructive"
+                                : ""
+                          }`}
+                        >
                           {formatINR(p.net_outstanding)}
                         </td>
                         <td className="p-2 text-right">

@@ -160,7 +160,7 @@ const RECEIVABLES: &str = ageing_sql!(
            COALESCE(d.due_date, d.doc_date),
            CASE WHEN d.doc_type = 'credit_note' THEN -d.grand_total_paise ELSE d.grand_total_paise END
     FROM sales_invoices d CROSS JOIN cutoff c
-    WHERE d.status = 'issued' AND d.doc_date <= c.as_of"#
+    WHERE d.status = 'issued' AND d.doc_type IN ('sales_invoice', 'credit_note', 'debit_note') AND d.doc_date <= c.as_of"#
 );
 
 const PAYABLES: &str = ageing_sql!(
@@ -173,5 +173,5 @@ const PAYABLES: &str = ageing_sql!(
            COALESCE(d.due_date, d.bill_date),
            CASE WHEN d.doc_type = 'purchase_return' THEN -d.vendor_payable_paise ELSE d.vendor_payable_paise END
     FROM purchase_bills d CROSS JOIN cutoff c
-    WHERE d.status = 'posted' AND d.bill_date <= c.as_of"#
+    WHERE d.status = 'posted' AND d.doc_type IN ('purchase_bill', 'purchase_return') AND d.bill_date <= c.as_of"#
 );

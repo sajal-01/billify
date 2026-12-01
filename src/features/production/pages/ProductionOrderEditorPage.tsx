@@ -62,9 +62,9 @@ export function ProductionOrderEditorPage() {
       finished_item_id: "",
       bom_id: "",
       start_date: todayISO(),
-      planned_qty: "1",
-      labour_cost: "0.00",
-      overhead_cost: "0.00",
+      planned_qty: "",
+      labour_cost: "",
+      overhead_cost: "",
       notes: "",
     },
   });
@@ -85,7 +85,7 @@ export function ProductionOrderEditorPage() {
 
   const watchedFinishedId =
     useWatch({ control, name: "finished_item_id" }) ?? "";
-  const watchedQty = useWatch({ control, name: "planned_qty" }) ?? "1";
+  const watchedQty = (useWatch({ control, name: "planned_qty" }) ?? "").trim() || "1";
 
   const selectedFinishedId =
     watchedFinishedId || activeBoms[0]?.finished_item_id || "";
@@ -106,8 +106,8 @@ export function ProductionOrderEditorPage() {
       financial_year_id: financialYearId,
       planned_qty: values.planned_qty.trim(),
       start_date: values.start_date.trim(),
-      labour_cost: values.labour_cost.trim(),
-      overhead_cost: values.overhead_cost.trim(),
+      labour_cost: values.labour_cost.trim() || "0.00",
+      overhead_cost: values.overhead_cost.trim() || "0.00",
       notes: values.notes?.trim() ? values.notes.trim() : null,
       idempotency_key: null,
     };
@@ -163,13 +163,13 @@ export function ProductionOrderEditorPage() {
       {isEditing && orderQuery.isPending ? (
         <p role="status">Loading order…</p>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-12">
+        <div className="grid gap-4 xl:grid-cols-12">
           <form
             noValidate
             onSubmit={(e) => {
               void handleSubmit(onSubmit)(e);
             }}
-            className="diagnostic space-y-4 lg:col-span-6"
+            className="diagnostic min-w-0 space-y-4 xl:col-span-5"
           >
             <div>
               <label
@@ -223,6 +223,7 @@ export function ProductionOrderEditorPage() {
                   id="po_planned_qty"
                   type="text"
                   inputMode="decimal"
+                  placeholder="1"
                   className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...register("planned_qty")}
                 />
@@ -266,6 +267,7 @@ export function ProductionOrderEditorPage() {
                   id="po_labour_cost"
                   type="text"
                   inputMode="decimal"
+                  placeholder="0.00"
                   className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...register("labour_cost")}
                 />
@@ -287,6 +289,7 @@ export function ProductionOrderEditorPage() {
                   id="po_overhead_cost"
                   type="text"
                   inputMode="decimal"
+                  placeholder="0.00"
                   className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...register("overhead_cost")}
                 />
@@ -334,7 +337,7 @@ export function ProductionOrderEditorPage() {
             </div>
           </form>
 
-          <div className="lg:col-span-6">
+          <div className="min-w-0 xl:col-span-7">
             <FeasibilityCalculatorPanel
               fixedFinishedItemId={selectedFinishedId}
               fixedQty={watchedQty}

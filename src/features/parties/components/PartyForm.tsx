@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { PhoneInput } from "@/components";
 import { IpcError } from "@/lib/ipc";
 import { useUIStore } from "@/stores/ui-store";
 import { useStates } from "@/features/setup/api/setup-api";
@@ -42,7 +43,7 @@ function toPartyInput(data: PartyFormValues): PartyInput {
     shipping_pincode: optNull(data.shipping_pincode),
     phone: optNull(data.phone),
     email: optNull(data.email),
-    credit_days: data.credit_days,
+    credit_days: data.credit_days ?? 0,
     credit_limit: data.credit_limit.trim() || "0.00",
     opening_balance: data.opening_balance.trim() || "0.00",
     opening_balance_type: data.opening_balance_type,
@@ -129,15 +130,16 @@ export function PartyForm({
           shipping_pincode: "",
           phone: "",
           email: "",
-          credit_days: 0,
-          credit_limit: "0.00",
-          opening_balance: "0.00",
+          credit_days: undefined,
+          credit_limit: "",
+          opening_balance: "",
           opening_balance_type: defaultType === "vendor" ? "cr" : "dr",
         },
   });
 
   const watchedName = useWatch({ control, name: "name" }) ?? "";
   const watchedGstin = useWatch({ control, name: "gstin" }) ?? "";
+  const watchedPhone = useWatch({ control, name: "phone" }) ?? "";
 
   // Auto-fill billing_state_code & PAN when a valid 15-char GSTIN is entered
   useEffect(() => {
@@ -295,17 +297,17 @@ export function PartyForm({
           )}
         </div>
 
-        <div>
-          <label htmlFor="party_phone" className="block text-sm font-medium">
-            Phone
-          </label>
-          <input
-            id="party_phone"
-            type="tel"
-            className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
-            {...register("phone")}
-          />
-        </div>
+        <PhoneInput
+          id="party_phone"
+          value={watchedPhone}
+          onChange={(next) =>
+            setValue("phone", next, {
+              shouldDirty: true,
+              shouldValidate: true,
+            })
+          }
+          error={errors.phone?.message}
+        />
 
         <div>
           <label htmlFor="party_email" className="block text-sm font-medium">
@@ -502,8 +504,15 @@ export function PartyForm({
                 id="credit_days"
                 type="number"
                 min={0}
+                placeholder="0"
                 className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
-                {...register("credit_days", { valueAsNumber: true })}
+                {...register("credit_days", {
+                  setValueAs: (v: unknown) => {
+                    const s = String(v ?? "").trim();
+                    if (s === "") return undefined;
+                    return /^\d+$/.test(s) ? parseInt(s, 10) : -1;
+                  },
+                })}
               />
               {errors.credit_days && (
                 <p role="alert" className="mt-1 text-sm text-destructive">
@@ -521,6 +530,8 @@ export function PartyForm({
               <input
                 id="credit_limit"
                 type="text"
+                inputMode="decimal"
+                placeholder="0.00"
                 className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                 {...register("credit_limit")}
               />
@@ -540,6 +551,8 @@ export function PartyForm({
               <input
                 id="opening_balance"
                 type="text"
+                inputMode="decimal"
+                placeholder="0.00"
                 className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                 {...register("opening_balance")}
               />

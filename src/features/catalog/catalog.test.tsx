@@ -301,4 +301,96 @@ describe("CatalogPage, ItemForm, CSV Import, and ItemPicker", () => {
     await user.click(itemRow);
     expect(onSelect).toHaveBeenCalledWith(sampleItems[0]);
   });
+
+  it("renders Add custom HSN/SAC as the first option inside HsnPicker without an external button", async () => {
+    const user = userEvent.setup();
+    mockBaseCommands((cmd) => {
+      if (cmd === "create_hsn_sac") {
+        return {
+          id: "hsn-custom",
+          code: "8473",
+          description: "Printer parts",
+          item_type: "goods",
+          default_rate_id: null,
+          default_rate_bps: null,
+          is_system: false,
+        };
+      }
+      return undefined;
+    });
+
+    mount("/items");
+    await user.click(await screen.findByRole("button", { name: "Add item" }));
+
+    expect(
+      screen.queryByRole("button", { name: /\+ Add custom HSN\/SAC/i }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "HSN / SAC" }));
+    const options = await screen.findAllByRole("option");
+    expect(options[0]).toHaveTextContent("+ Add custom HSN/SAC");
+
+    await user.click(options[0]);
+    await user.type(screen.getByLabelText("Code (4–8 digits) *"), "8473");
+    await user.type(screen.getByLabelText("Description *"), "Printer parts");
+    await user.click(screen.getByRole("button", { name: "Save HSN/SAC" }));
+
+    await waitFor(() =>
+      expect(invoke).toHaveBeenCalledWith(
+        "create_hsn_sac",
+        expect.objectContaining({
+          input: expect.objectContaining({
+            code: "8473",
+            description: "Printer parts",
+          }),
+        }),
+        undefined,
+      ),
+    );
+    expect(
+      await screen.findByRole("button", { name: "HSN / SAC" }),
+    ).toHaveTextContent("8473 — Printer parts");
+  });
+
+  it("places + Add custom unit first in Unit dropdown and uses placeholders instead of prefilled zeros", async () => {
+    const user = userEvent.setup();
+    mockBaseCommands((cmd) => {
+      if (cmd === "create_unit") {
+        return { code: "BOX", description: "Boxes", is_active: true };
+      }
+      return undefined;
+    });
+
+    mount("/items");
+    await user.click(await screen.findByRole("button", { name: "Add item" }));
+
+    const saleInput = screen.getByLabelText("Sale price (₹) *") as HTMLInputElement;
+    const purchaseInput = screen.getByLabelText("Purchase price (₹) *") as HTMLInputElement;
+    expect(saleInput.value).toBe("");
+    expect(saleInput.placeholder).toBe("0.00");
+    expect(purchaseInput.value).toBe("");
+    expect(purchaseInput.placeholder).toBe("0.00");
+
+    const unitSelect = screen.getByLabelText("Unit (UQC) *") as HTMLSelectElement;
+    expect(unitSelect.options[0]?.textContent).toBe("+ Add custom unit");
+    expect(unitSelect.value).toBe("NOS");
+
+    await user.selectOptions(unitSelect, unitSelect.options[0].value);
+    expect(
+      await screen.findByRole("heading", { name: "Manage units (UQC)" }),
+    ).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Unit code"), "box");
+    await user.type(screen.getByLabelText("Unit description"), "Boxes");
+    await user.click(screen.getByRole("button", { name: "Add unit" }));
+
+    await waitFor(() =>
+      expect(invoke).toHaveBeenCalledWith(
+        "create_unit",
+        { input: { code: "BOX", description: "Boxes" } },
+        undefined,
+      ),
+    );
+    await waitFor(() => expect(unitSelect.value).toBe("BOX"));
+  });
 });

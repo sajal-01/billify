@@ -570,4 +570,25 @@ describe("Purchases pages & vendor workflows", () => {
       await screen.findByText(/Entered in wrong GSTIN/i),
     ).toBeInTheDocument();
   });
+
+  it("places Quick add vendor as the first option in the Vendor dropdown without an external button", async () => {
+    const user = userEvent.setup();
+    mockCommands();
+    renderAt("/purchases/new");
+
+    const vendorSelect = (await screen.findByLabelText(
+      /Vendor \*/i,
+    )) as HTMLSelectElement;
+    expect(
+      screen.queryByRole("button", { name: /\+ Quick add vendor/i }),
+    ).not.toBeInTheDocument();
+    expect(vendorSelect.options[0]?.textContent).toBe("+ Quick add vendor");
+    expect(vendorSelect.value).toBe("");
+
+    await user.selectOptions(vendorSelect, vendorSelect.options[0].value);
+    expect(
+      await screen.findByRole("heading", { name: "Quick add party" }),
+    ).toBeInTheDocument();
+    expect(vendorSelect.value).toBe("");
+  });
 });

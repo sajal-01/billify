@@ -147,6 +147,8 @@ export function DocumentLineItemsSection({
                   <input
                     id={`line_qty_${idx}`}
                     type="text"
+                    inputMode="decimal"
+                    placeholder="1"
                     className="mt-1 min-h-11 w-full rounded border border-input bg-background px-2 py-1 text-sm"
                     {...qtyReg}
                     ref={(el) => {
@@ -171,6 +173,8 @@ export function DocumentLineItemsSection({
                   <input
                     id={`line_price_${idx}`}
                     type="text"
+                    inputMode="decimal"
+                    placeholder="0.00"
                     className="mt-1 min-h-11 w-full rounded border border-input bg-background px-2 py-1 text-sm"
                     {...registerUnitPrice(idx)}
                   />
@@ -202,6 +206,8 @@ export function DocumentLineItemsSection({
                       <input
                         aria-label={`Line ${idx + 1} discount value`}
                         type="text"
+                        inputMode="decimal"
+                        placeholder="0"
                         className="min-h-11 w-full rounded border border-input bg-background px-2 py-1 text-sm"
                         {...registerDiscountValue(idx)}
                       />

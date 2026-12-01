@@ -244,6 +244,12 @@ export function PurchasesPage() {
           >
             + Record purchase bill
           </Link>
+          <Link
+            to="/purchases/new?docType=purchase_order"
+            className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-muted"
+          >
+            + New Purchase Order
+          </Link>
         </div>
       </div>
 
@@ -255,13 +261,16 @@ export function PurchasesPage() {
         }}
       >
         <TabsList>
-          <TabsTrigger value="all" className="min-h-11">
+          <TabsTrigger value="all">
             All
           </TabsTrigger>
-          <TabsTrigger value="purchase_bill" className="min-h-11">
+          <TabsTrigger value="purchase_bill">
             Purchase Bills
           </TabsTrigger>
-          <TabsTrigger value="purchase_return" className="min-h-11">
+          <TabsTrigger value="purchase_order">
+            Purchase Orders
+          </TabsTrigger>
+          <TabsTrigger value="purchase_return">
             Purchase Returns (Debit Notes)
           </TabsTrigger>
         </TabsList>
@@ -317,9 +326,8 @@ export function PurchasesPage() {
               </label>
               <input
                 id="purchases_date_from"
-                type="text"
+                type="date"
                 value={dateFrom}
-                placeholder="YYYY-MM-DD"
                 onChange={(e) => {
                   setDateFrom(e.target.value);
                   setOffset(0);
@@ -337,9 +345,8 @@ export function PurchasesPage() {
               </label>
               <input
                 id="purchases_date_to"
-                type="text"
+                type="date"
                 value={dateTo}
-                placeholder="YYYY-MM-DD"
                 onChange={(e) => {
                   setDateTo(e.target.value);
                   setOffset(0);

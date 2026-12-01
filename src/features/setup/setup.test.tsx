@@ -253,4 +253,278 @@ describe("SetupWizardPage and SetupGuard", () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/Step 2 of 5/)).toBeInTheDocument();
   });
+
+  it("lets user select and persist the default sales invoice template in Settings", async () => {
+    const user = userEvent.setup();
+    let currentTemplate = "classic";
+
+    useUIStore.setState({
+      activeBusinessId: "biz-1",
+      activeFinancialYearId: "fy-1",
+      paletteOpen: false,
+    });
+
+    vi.mocked(invoke).mockImplementation(async (command, args) => {
+      if (command === "get_setup_status") {
+        return {
+          is_complete: true,
+          business_id: "biz-1",
+          financial_year_id: "fy-1",
+        };
+      }
+      if (command === "list_states") {
+        return [{ code: "27", name: "Maharashtra", is_ut: false }];
+      }
+      if (command === "get_business_settings") {
+        return {
+          profile: {
+            id: "biz-1",
+            legal_name: "Tectune Industries Pvt Ltd",
+            trade_name: "Tectune",
+            gstin: "27AAPFU0939F1ZV",
+            pan: "AAPFU0939F",
+            registration_type: "regular",
+            address_line1: "Plot 42",
+            address_line2: null,
+            city: "Pune",
+            state_code: "27",
+            pincode: "411001",
+            phone: null,
+            email: null,
+            logo_data_url: null,
+            bank_name: null,
+            bank_account_no: null,
+            bank_ifsc: null,
+            bank_branch: null,
+            bank_upi_id: null,
+            invoice_terms: null,
+            invoice_footer: null,
+          },
+          active_financial_year: {
+            id: "fy-1",
+            label: "2026-27",
+            start_date: "2026-04-01",
+            end_date: "2027-03-31",
+            is_active: true,
+            is_locked: false,
+          },
+          document_series: [],
+        };
+      }
+      if (command === "get_negative_stock_policy") {
+        return { policy: "warn" };
+      }
+      if (command === "get_invoice_template_preference") {
+        return { template_id: currentTemplate };
+      }
+      if (command === "set_invoice_template_preference") {
+        currentTemplate = (args as { templateId: string }).templateId;
+        return { template_id: currentTemplate };
+      }
+      return { healthy: true };
+    });
+
+    mount("/settings");
+    expect(
+      await screen.findByRole("heading", {
+        name: "Default sales invoice template",
+      }),
+    ).toBeInTheDocument();
+
+    const classicRadio = screen.getByLabelText(
+      /Classic Clean GST \(Default\)/i,
+    ) as HTMLInputElement;
+    const modernRadio = screen.getByLabelText(
+      /Modern Blue Banner/i,
+    ) as HTMLInputElement;
+    expect(classicRadio).toBeChecked();
+
+    await user.click(modernRadio);
+    await waitFor(() =>
+      expect(invoke).toHaveBeenCalledWith(
+        "set_invoice_template_preference",
+        { templateId: "modern_blue" },
+        undefined,
+      ),
+    );
+    expect(
+      await screen.findByText(
+        /Default sales invoice template set to Modern Blue Banner/i,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("persists dynamic accent color via ColorWheelPicker, saved template design settings, and default signature upload/removal", async () => {
+    const user = userEvent.setup();
+    let currentSignature: string | null = null;
+    let currentLogo: string | null = "data:image/png;base64,iVBORw0KGgo=";
+    let currentAccent = "#1D4ED8";
+
+    useUIStore.setState({
+      activeBusinessId: "biz-1",
+      activeFinancialYearId: "fy-1",
+      paletteOpen: false,
+    });
+
+    vi.mocked(invoke).mockImplementation(async (command, args) => {
+      if (command === "get_setup_status") {
+        return {
+          is_complete: true,
+          business_id: "biz-1",
+          financial_year_id: "fy-1",
+        };
+      }
+      if (command === "list_states") {
+        return [{ code: "27", name: "Maharashtra", is_ut: false }];
+      }
+      if (command === "get_business_settings") {
+        return {
+          profile: {
+            id: "biz-1",
+            legal_name: "Tectune Industries Pvt Ltd",
+            trade_name: "Tectune",
+            gstin: "27AAPFU0939F1ZV",
+            pan: "AAPFU0939F",
+            registration_type: "regular",
+            address_line1: "Plot 42",
+            address_line2: null,
+            city: "Pune",
+            state_code: "27",
+            pincode: "411001",
+            phone: null,
+            email: null,
+            logo_data_url: currentLogo,
+            bank_name: null,
+            bank_account_no: null,
+            bank_ifsc: null,
+            bank_branch: null,
+            bank_upi_id: null,
+            invoice_terms: null,
+            invoice_footer: null,
+          },
+          active_financial_year: {
+            id: "fy-1",
+            label: "2026-27",
+            start_date: "2026-04-01",
+            end_date: "2027-03-31",
+            is_active: true,
+            is_locked: false,
+          },
+          document_series: [],
+        };
+      }
+      if (command === "get_negative_stock_policy") {
+        return { policy: "warn" };
+      }
+      if (command === "get_invoice_template_preference") {
+        return { template_id: "tax_gst_bill" };
+      }
+      if (command === "get_template_design_settings") {
+        return {
+          default_sales_template: "tax_gst_bill",
+          accent_color: currentAccent,
+          signature_data_url: currentSignature,
+          website: null,
+          bank_account_holder: null,
+          bank_account_type: "Current",
+          country_of_supply: "India",
+          default_declaration: "Declaration",
+          default_cheque_note: "",
+          saved_presets_json: "{}",
+        };
+      }
+      if (command === "save_template_design_settings") {
+        const inp = (args as { input: Record<string, string | null> }).input;
+        currentAccent = inp.accent_color ?? currentAccent;
+        return {
+          default_sales_template: inp.default_sales_template,
+          accent_color: currentAccent,
+          signature_data_url: currentSignature,
+          website: inp.website,
+          bank_account_holder: inp.bank_account_holder,
+          bank_account_type: inp.bank_account_type,
+          country_of_supply: inp.country_of_supply ?? "India",
+          default_declaration: inp.default_declaration ?? "Declaration",
+          default_cheque_note: inp.default_cheque_note ?? "",
+          saved_presets_json: inp.saved_presets_json ?? "{}",
+        };
+      }
+      if (command === "remove_business_logo") {
+        currentLogo = null;
+        return null;
+      }
+      if (command === "upload_business_signature") {
+        currentSignature = "data:image/png;base64,SIGDATA==";
+        return currentSignature;
+      }
+      if (command === "remove_business_signature") {
+        currentSignature = null;
+        return null;
+      }
+      return { healthy: true };
+    });
+
+    mount("/settings");
+    expect(
+      await screen.findByLabelText(/Invoice accent color wheel/i),
+    ).toBeInTheDocument();
+
+    const hexInput = screen.getByLabelText("Hex color");
+    await user.clear(hexInput);
+    await user.type(hexInput, "#16A34A");
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Save template colour & design settings",
+      }),
+    );
+
+    await waitFor(() =>
+      expect(invoke).toHaveBeenCalledWith(
+        "save_template_design_settings",
+        expect.objectContaining({
+          input: expect.objectContaining({
+            accent_color: "#16A34A",
+          }),
+        }),
+        undefined,
+      ),
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: "Remove default logo" }),
+    );
+    await waitFor(() =>
+      expect(invoke).toHaveBeenCalledWith(
+        "remove_business_logo",
+        undefined,
+        undefined,
+      ),
+    );
+
+    const pngFile = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "sig.png", {
+      type: "image/png",
+    });
+    const sigInput = screen.getByLabelText(/Upload signature image/i);
+    await user.upload(sigInput, pngFile);
+    await waitFor(() =>
+      expect(invoke).toHaveBeenCalledWith(
+        "upload_business_signature",
+        expect.any(Object),
+        undefined,
+      ),
+    );
+
+    const removeSigBtn = await screen.findByRole("button", {
+      name: "Remove default signature",
+    });
+    await user.click(removeSigBtn);
+    await waitFor(() =>
+      expect(invoke).toHaveBeenCalledWith(
+        "remove_business_signature",
+        undefined,
+        undefined,
+      ),
+    );
+  });
 });

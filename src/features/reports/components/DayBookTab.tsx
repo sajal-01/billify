@@ -127,12 +127,12 @@ export function DayBookTab({
                       <td className="py-1 pr-2 text-muted-foreground">
                         {line.description ?? ""}
                       </td>
-                      <td className="py-1 pr-2 text-right font-mono">
+                      <td className="py-1 pr-2 text-right font-mono font-medium text-destructive">
                         {line.debit === "0.00"
                           ? ""
                           : `Dr ${formatINR(line.debit)}`}
                       </td>
-                      <td className="py-1 text-right font-mono">
+                      <td className="py-1 text-right font-mono font-medium text-success">
                         {line.credit === "0.00"
                           ? ""
                           : `Cr ${formatINR(line.credit)}`}

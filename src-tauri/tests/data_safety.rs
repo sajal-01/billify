@@ -16,6 +16,7 @@ use billify_lib::{
         data_safety::{apply_pending_restore, backup_to_path, export_all_data, stage_restore},
         gst_preview::PreviewDiscount,
         inventory::{OpeningStockInput, set_opening_stock},
+        invoice_templates::{SaveDocumentTemplateConfigInput, save_document_template_config},
         manufacturing::{
             BomComponentInput, BomInput, CompleteProductionOrderInput, ProductionOrderInput,
             StartProductionOrderInput, complete_production_order, create_bom,
@@ -64,6 +65,7 @@ const BUSINESS_TABLES: &[&str] = &[
     "accounts",
     "journal_entries",
     "journal_lines",
+    "document_template_configs",
 ];
 
 fn seed_business(f: &Fixture) {
@@ -169,11 +171,27 @@ fn seed_business(f: &Fixture) {
             notes: None,
             idempotency_key: None,
             allocations: vec![PaymentAllocationInput {
-                invoice_id: sale.id,
+                invoice_id: sale.id.clone(),
                 cash_amount: "100.00".into(),
                 tds_amount: None,
                 discount_allowed: None,
             }],
+        },
+    )
+    .unwrap();
+    save_document_template_config(
+        &f.db,
+        SaveDocumentTemplateConfigInput {
+            doc_scope: "sales".into(),
+            doc_id: sale.id,
+            template_id: "tax_gst_bill".into(),
+            accent_color: Some("#1E293B".into()),
+            document_title: Some("TAX INVOICE".into()),
+            meta_json: "{}".into(),
+            logo_mode: "default".into(),
+            logo_data_url: None,
+            signature_mode: "default".into(),
+            signature_data_url: None,
         },
     )
     .unwrap();

@@ -11,6 +11,7 @@ import { unwrapCommand } from "@/lib/ipc";
 import { type QueryScope } from "@/lib/ipc/query-keys";
 import {
   commands,
+  type ExportPurchasePdfInput,
   type ListPurchaseBillsInput,
   type PurchaseBillInput,
 } from "@/types/generated/bindings";
@@ -19,7 +20,7 @@ import { paymentsKeys } from "@/features/payments/api/query-keys";
 import { inventoryKeys } from "@/features/inventory/api/query-keys";
 
 export type PurchaseListFilters = {
-  docType: "all" | "purchase_bill" | "purchase_return";
+  docType: "all" | "purchase_bill" | "purchase_order" | "purchase_return";
   status: "all" | "draft" | "posted" | "cancelled";
   vendorId: string;
   dateFrom: string;
@@ -115,7 +116,10 @@ export function useVendorInvoiceDuplicateCheck(params: {
         ),
       ),
     enabled: Boolean(
-      params.vendorId && params.financialYearId && trimmedNo.length > 0,
+      params.vendorId &&
+        params.financialYearId &&
+        trimmedNo.length > 0 &&
+        params.docType !== "purchase_order",
     ),
   });
 }
@@ -176,5 +180,42 @@ export function useCancelPurchaseBill(scope: QueryScope | null) {
         void qc.invalidateQueries({ queryKey: inventoryKeys.scope(scope) });
       }
     },
+  });
+}
+
+export function useDuplicatePurchaseAsDocType(scope: QueryScope | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      sourceId,
+      targetDocType,
+      targetBillDate,
+      targetFinancialYearId,
+    }: {
+      sourceId: string;
+      targetDocType: string | null;
+      targetBillDate: string;
+      targetFinancialYearId: string;
+    }) =>
+      unwrapCommand(
+        commands.duplicatePurchaseAsDocType(
+          sourceId,
+          targetDocType,
+          targetBillDate,
+          targetFinancialYearId,
+        ),
+      ),
+    onSuccess: () => {
+      if (scope) {
+        void qc.invalidateQueries({ queryKey: purchasesKeys.lists(scope) });
+      }
+    },
+  });
+}
+
+export function useExportPurchasePdf() {
+  return useMutation({
+    mutationFn: (input: ExportPurchasePdfInput) =>
+      unwrapCommand(commands.exportPurchasePdf(input)),
   });
 }

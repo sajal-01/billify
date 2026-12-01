@@ -107,11 +107,17 @@ export const productionOrderSchema = z.object({
   labour_cost: z
     .string()
     .trim()
-    .refine((v) => MONEY_REGEX.test(v), "Enter a valid INR amount (e.g. 0.00)."),
+    .refine(
+      (v) => v === "" || MONEY_REGEX.test(v),
+      "Enter a valid INR amount (e.g. 0.00).",
+    ),
   overhead_cost: z
     .string()
     .trim()
-    .refine((v) => MONEY_REGEX.test(v), "Enter a valid INR amount (e.g. 0.00)."),
+    .refine(
+      (v) => v === "" || MONEY_REGEX.test(v),
+      "Enter a valid INR amount (e.g. 0.00).",
+    ),
   notes: z.string().trim().optional().or(z.literal("")),
 });
 
@@ -130,11 +136,11 @@ export const completeProductionSchema = z.object({
   labour_cost: z
     .string()
     .trim()
-    .refine((v) => MONEY_REGEX.test(v), "Enter a valid INR amount."),
+    .refine((v) => v === "" || MONEY_REGEX.test(v), "Enter a valid INR amount."),
   overhead_cost: z
     .string()
     .trim()
-    .refine((v) => MONEY_REGEX.test(v), "Enter a valid INR amount."),
+    .refine((v) => v === "" || MONEY_REGEX.test(v), "Enter a valid INR amount."),
   wastage_qty: z
     .string()
     .trim()

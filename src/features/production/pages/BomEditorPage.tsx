@@ -56,6 +56,7 @@ export function BomEditorPage() {
     control,
     handleSubmit,
     reset,
+    getValues,
     setValue,
     setError,
     formState: { errors, isSubmitting },
@@ -64,7 +65,7 @@ export function BomEditorPage() {
     defaultValues: {
       finished_item_id: "",
       notes: "",
-      components: [{ component_item_id: "", qty: "1", scrap_pct: "0" }],
+      components: [{ component_item_id: "", qty: "", scrap_pct: "" }],
     },
   });
 
@@ -282,7 +283,7 @@ export function BomEditorPage() {
               <button
                 type="button"
                 onClick={() =>
-                  append({ component_item_id: "", qty: "1", scrap_pct: "0" })
+                  append({ component_item_id: "", qty: "", scrap_pct: "" })
                 }
                 className="min-h-11 min-w-11 rounded-md border border-border px-3 text-sm font-medium"
               >
@@ -340,6 +341,7 @@ export function BomEditorPage() {
                           id={`comp_qty_${idx}`}
                           type="text"
                           inputMode="decimal"
+                          placeholder="1"
                           className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                           {...register(`components.${idx}.qty`)}
                         />
@@ -405,6 +407,11 @@ export function BomEditorPage() {
                             item.id,
                             { shouldValidate: true },
                           );
+                          if (!getValues(`components.${idx}.qty`)?.trim()) {
+                            setValue(`components.${idx}.qty`, "1", {
+                              shouldValidate: true,
+                            });
+                          }
                           setPickingCompIdx(null);
                         }}
                       />

@@ -9,29 +9,56 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { formatDate, formatINR, formatQuantity } from "@/lib/format";
+import { normalizeHexColor } from "@/components/common/ColorWheelPicker";
 import { IpcError } from "@/lib/ipc";
 import type { QueryScope } from "@/lib/ipc/query-keys";
-import { useBusinessSettings, useStates } from "@/features/setup/api/setup-api";
-import { useExportSalesInvoicePdf } from "@/features/sales/api/sales-api";
-import { formatBpsRate } from "@/features/sales/pdf/indic-text";
 import {
-  formatBusinessAddress,
-  formatStateWithCode,
+  useBusinessSettings,
+  useDocumentTemplateConfig,
+  useInvoiceTemplatePreference,
+  useSaveDocumentTemplateConfig,
+  useTemplateDesignSettings,
+  useStates,
+  useValidateAndEncodeImage,
+} from "@/features/setup/api/setup-api";
+import { useExportSalesInvoicePdf } from "@/features/sales/api/sales-api";
+import { useExportPurchasePdf } from "@/features/purchases/api/purchases-api";
+import {
+  DynamicDocumentTemplateRenderer,
+  ThermalReceiptPreview,
+} from "@/features/sales/components/InvoicePreviewLayouts";
+import {
   resolveCopyBadge,
-  resolveDocumentTitle,
-  resolveSafeLogoDataUrl,
   type PdfCopyLabel,
   type PdfTemplateKind,
 } from "@/features/sales/pdf/invoice-doc-def";
-import { generateSalesInvoicePdfBytes } from "@/features/sales/pdf/pdf-generator";
+import {
+  generatePrintableDocumentPdfBytes,
+  generateSalesInvoicePdfBytes,
+} from "@/features/sales/pdf/pdf-generator";
+import {
+  mapPurchaseDtoToPrintable,
+  mapSalesDtoToPrintable,
+  normalizeInvoiceDesignTemplate,
+  parseSavedPresets,
+  parseTemplateMeta,
+  resolveDefaultTemplateForDocType,
+  resolveDefaultTitleForDoc,
+  TEMPLATE_CATALOG,
+  type InvoiceDesignTemplate,
+  type PrintableTemplateMeta,
+} from "@/features/sales/pdf/template-model";
 import { buildUpiPaymentUri, generateUpiQrSvg } from "@/features/sales/pdf/upi-qr";
-import type { SalesInvoiceDto } from "@/types/generated/bindings";
+import type {
+  PurchaseBillDto,
+  SalesInvoiceDto,
+} from "@/types/generated/bindings";
 
 interface InvoicePrintPreviewDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  invoice: SalesInvoiceDto;
+  invoice?: SalesInvoiceDto;
+  purchaseBill?: PurchaseBillDto;
   scope: QueryScope | null;
 }
 
@@ -39,21 +66,190 @@ export function InvoicePrintPreviewDialog({
   open,
   onOpenChange,
   invoice,
+  purchaseBill,
   scope,
 }: InvoicePrintPreviewDialogProps) {
-  const [template, setTemplate] = useState<PdfTemplateKind>("a4");
+  const docScope: "sales" | "purchase" = invoice ? "sales" : "purchase";
+  const docId = invoice?.id ?? purchaseBill?.id;
+  const rawDocType =
+    invoice?.doc_type ?? purchaseBill?.doc_type ?? "sales_invoice";
+
+  const [paper, setPaper] = useState<PdfTemplateKind>("a4");
   const [copyLabel, setCopyLabel] = useState<PdfCopyLabel>("original");
   const [qrState, setQrState] = useState<{ uri: string; svg: string } | null>(
     null,
   );
   const [savedInfo, setSavedInfo] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [editMode, setEditMode] = useState(false);
 
   const settingsQuery = useBusinessSettings(scope);
+  const templatePrefQuery = useInvoiceTemplatePreference(scope);
+  const templateDesignQuery = useTemplateDesignSettings(scope);
+  const docConfigQuery = useDocumentTemplateConfig(scope, docScope, docId);
+  const saveDocConfig = useSaveDocumentTemplateConfig(scope);
+  const encodeImage = useValidateAndEncodeImage();
   const statesQuery = useStates();
-  const exportMutation = useExportSalesInvoicePdf();
+  const exportSalesMutation = useExportSalesInvoicePdf();
+  const exportPurchaseMutation = useExportPurchasePdf();
 
   const business = settingsQuery.data?.profile;
+  const tplDesignData = templateDesignQuery.data;
+  const docConfig = docConfigQuery.data;
+
+  const baseDefaultTemplate = resolveDefaultTemplateForDocType(
+    rawDocType,
+    templatePrefQuery.data?.template_id ?? tplDesignData?.default_sales_template,
+  );
+  const activePresets = useMemo(
+    () => parseSavedPresets(tplDesignData?.saved_presets_json),
+    [tplDesignData?.saved_presets_json],
+  );
+
+  // Editable design state hydrated from DB docConfig -> saved presets -> Settings without effect cascades
+  interface PreviewDesignDraftState {
+    sessionKey: string;
+    designDraft: InvoiceDesignTemplate;
+    accentDraft: string;
+    titleDraft: string;
+    logoMode: "default" | "custom" | "hidden";
+    customLogoUrl: string | null;
+    signatureMode: "default" | "custom" | "hidden";
+    customSignatureUrl: string | null;
+    metaDraft: PrintableTemplateMeta;
+  }
+
+  const sessionKey = `${open ? "open" : "closed"}:${docScope}:${docId ?? "none"}`;
+
+  const baseDesignDraft = useMemo<Omit<PreviewDesignDraftState, "sessionKey">>(() => {
+    const chosenTpl = docConfig?.template_id
+      ? normalizeInvoiceDesignTemplate(docConfig.template_id)
+      : baseDefaultTemplate;
+    const preset = activePresets[chosenTpl];
+    const defaultAccent = normalizeHexColor(
+      docConfig?.accent_color ??
+        preset?.accent_color ??
+        tplDesignData?.accent_color,
+      "#1D4ED8",
+    );
+    const defaultTitle =
+      docConfig?.document_title ??
+      preset?.document_title ??
+      resolveDefaultTitleForDoc(
+        rawDocType,
+        invoice?.document_kind ?? "tax_invoice",
+        chosenTpl,
+      );
+
+    return {
+      designDraft: chosenTpl,
+      accentDraft: defaultAccent,
+      titleDraft: defaultTitle,
+      logoMode:
+        docConfig?.logo_mode === "custom" || docConfig?.logo_mode === "hidden"
+          ? docConfig.logo_mode
+          : "default",
+      customLogoUrl: docConfig?.logo_data_url ?? null,
+      signatureMode:
+        docConfig?.signature_mode === "custom" ||
+        docConfig?.signature_mode === "hidden"
+          ? docConfig.signature_mode
+          : "default",
+      customSignatureUrl: docConfig?.signature_data_url ?? null,
+      metaDraft: parseTemplateMeta(docConfig?.meta_json, {
+        country_of_supply: tplDesignData?.country_of_supply || "India",
+        bank_account_holder:
+          tplDesignData?.bank_account_holder ||
+          business?.trade_name ||
+          business?.legal_name ||
+          "",
+        bank_account_type: tplDesignData?.bank_account_type || "Current",
+        cheque_favor_note:
+          preset?.cheque_favor_note ?? tplDesignData?.default_cheque_note ?? "",
+        declaration_text:
+          preset?.declaration_text ??
+          tplDesignData?.default_declaration ??
+          undefined,
+        terms_text: preset?.terms_text ?? business?.invoice_terms ?? "",
+        additional_notes:
+          preset?.additional_notes ??
+          invoice?.notes ??
+          purchaseBill?.notes ??
+          "",
+        hide_bank_details: Boolean(preset?.hide_bank_details),
+        hide_upi_details: Boolean(preset?.hide_upi_details),
+      }),
+    };
+  }, [
+    docConfig,
+    baseDefaultTemplate,
+    activePresets,
+    tplDesignData,
+    rawDocType,
+    invoice?.document_kind,
+    invoice?.notes,
+    purchaseBill?.notes,
+    business?.trade_name,
+    business?.legal_name,
+    business?.invoice_terms,
+  ]);
+
+  const [draftOverride, setDraftOverride] =
+    useState<PreviewDesignDraftState | null>(null);
+
+  const activeDraft =
+    draftOverride && draftOverride.sessionKey === sessionKey
+      ? draftOverride
+      : { sessionKey, ...baseDesignDraft };
+
+  const {
+    designDraft,
+    accentDraft,
+    titleDraft,
+    logoMode,
+    customLogoUrl,
+    signatureMode,
+    customSignatureUrl,
+    metaDraft,
+  } = activeDraft;
+
+  function updateActiveDraft(
+    updater: (prev: PreviewDesignDraftState) => PreviewDesignDraftState,
+  ) {
+    setDraftOverride((prev) => {
+      const base =
+        prev && prev.sessionKey === sessionKey
+          ? prev
+          : { sessionKey, ...baseDesignDraft };
+      return updater(base);
+    });
+  }
+
+  const setDesignDraft = (next: InvoiceDesignTemplate) =>
+    updateActiveDraft((prev) => ({ ...prev, designDraft: next }));
+  const setAccentDraft = (next: string) =>
+    updateActiveDraft((prev) => ({ ...prev, accentDraft: next }));
+  const setTitleDraft = (next: string) =>
+    updateActiveDraft((prev) => ({ ...prev, titleDraft: next }));
+  const setLogoMode = (next: "default" | "custom" | "hidden") =>
+    updateActiveDraft((prev) => ({ ...prev, logoMode: next }));
+  const setCustomLogoUrl = (next: string | null) =>
+    updateActiveDraft((prev) => ({ ...prev, customLogoUrl: next }));
+  const setSignatureMode = (next: "default" | "custom" | "hidden") =>
+    updateActiveDraft((prev) => ({ ...prev, signatureMode: next }));
+  const setCustomSignatureUrl = (next: string | null) =>
+    updateActiveDraft((prev) => ({ ...prev, customSignatureUrl: next }));
+  const setMetaDraft = (
+    updater:
+      | PrintableTemplateMeta
+      | ((prev: PrintableTemplateMeta) => PrintableTemplateMeta),
+  ) =>
+    updateActiveDraft((prev) => ({
+      ...prev,
+      metaDraft:
+        typeof updater === "function" ? updater(prev.metaDraft) : updater,
+    }));
+
   const stateNames = useMemo(() => {
     const map: Record<string, string> = {};
     for (const s of statesQuery.data ?? []) {
@@ -62,17 +258,49 @@ export function InvoicePrintPreviewDialog({
     return map;
   }, [statesQuery.data]);
 
+  const printableDoc = useMemo(() => {
+    if (!business) return null;
+    if (invoice) return mapSalesDtoToPrintable(invoice, business, metaDraft);
+    if (purchaseBill) {
+      return mapPurchaseDtoToPrintable(purchaseBill, business, metaDraft);
+    }
+    return null;
+  }, [business, invoice, purchaseBill, metaDraft]);
+
+  const effectiveLogoUrl =
+    logoMode === "hidden"
+      ? null
+      : logoMode === "custom"
+        ? customLogoUrl
+        : business?.logo_data_url ?? null;
+
+  const effectiveSignatureUrl =
+    signatureMode === "hidden"
+      ? null
+      : signatureMode === "custom"
+        ? customSignatureUrl
+        : tplDesignData?.signature_data_url ?? null;
+
   const payeeName =
-    business?.trade_name?.trim() || business?.legal_name || "Supplier";
+    printableDoc?.issuerName ??
+    business?.trade_name?.trim() ??
+    business?.legal_name ??
+    "Supplier";
+
   const upiUri = useMemo(
     () =>
       buildUpiPaymentUri({
         upiId: business?.bank_upi_id,
         payeeName,
-        amount: invoice.grand_total,
-        docNumber: invoice.doc_number,
+        amount: printableDoc?.grandTotal ?? "0.00",
+        docNumber: printableDoc?.docNumber ?? null,
       }),
-    [business?.bank_upi_id, payeeName, invoice.grand_total, invoice.doc_number],
+    [
+      business?.bank_upi_id,
+      payeeName,
+      printableDoc?.grandTotal,
+      printableDoc?.docNumber,
+    ],
   );
 
   useEffect(() => {
@@ -95,63 +323,204 @@ export function InvoicePrintPreviewDialog({
   const upiQrSvg =
     open && upiUri && qrState?.uri === upiUri ? qrState.svg : null;
 
-  async function handleSavePdf() {
-    if (!business) return;
-    setSavedInfo(null);
+  async function handleLogoFileChange(file: File) {
     setExportError(null);
     try {
-      const bytes = await generateSalesInvoicePdfBytes({
-        invoice,
-        business,
-        stateNames,
-        template,
-        copyLabel,
-      });
-      const result = await exportMutation.mutateAsync({
-        invoice_id: invoice.id,
-        template,
-        copy_label: copyLabel,
-        pdf_bytes: Array.from(bytes),
-      });
-      setSavedInfo(
-        `Saved ${result.file_name} (${result.size_bytes} bytes) to app exports folder: ${result.export_path}`,
-      );
+      const buf = Array.from(new Uint8Array(await file.arrayBuffer()));
+      const dataUrl = await encodeImage.mutateAsync(buf);
+      setLogoMode("custom");
+      setCustomLogoUrl(dataUrl);
     } catch (err: unknown) {
       setExportError(
-        err instanceof IpcError
-          ? err.message
-          : "Unable to generate or export invoice PDF.",
+        err instanceof IpcError ? err.message : "Unable to load selected logo.",
       );
     }
   }
 
-  const safeLogo = resolveSafeLogoDataUrl(business?.logo_data_url);
-  const docTitle = resolveDocumentTitle(invoice);
-  const copyBadge = resolveCopyBadge(copyLabel, invoice);
+  async function handleSignatureFileChange(file: File) {
+    setExportError(null);
+    try {
+      const buf = Array.from(new Uint8Array(await file.arrayBuffer()));
+      const dataUrl = await encodeImage.mutateAsync(buf);
+      setSignatureMode("custom");
+      setCustomSignatureUrl(dataUrl);
+    } catch (err: unknown) {
+      setExportError(
+        err instanceof IpcError
+          ? err.message
+          : "Unable to load selected signature.",
+      );
+    }
+  }
+
+  async function handleSaveTemplateChanges() {
+    if (!docId) return;
+    setSavedInfo(null);
+    setExportError(null);
+    try {
+      await saveDocConfig.mutateAsync({
+        doc_scope: docScope,
+        doc_id: docId,
+        template_id: designDraft,
+        accent_color: normalizeHexColor(accentDraft, "#1D4ED8"),
+        document_title: titleDraft.trim() || null,
+        meta_json: JSON.stringify(metaDraft),
+        logo_mode: logoMode,
+        logo_data_url: logoMode === "custom" ? customLogoUrl : null,
+        signature_mode: signatureMode,
+        signature_data_url:
+          signatureMode === "custom" ? customSignatureUrl : null,
+      });
+      setSavedInfo("Template layout, logo/signature, and editable fields saved.");
+      setEditMode(false);
+    } catch (err: unknown) {
+      setExportError(
+        err instanceof IpcError
+          ? err.message
+          : "Unable to save template changes.",
+      );
+    }
+  }
+
+  async function handleSavePdf() {
+    if (!business || !printableDoc) return;
+    setSavedInfo(null);
+    setExportError(null);
+    try {
+      if (invoice) {
+        const bytes = await generateSalesInvoicePdfBytes({
+          invoice,
+          business,
+          stateNames,
+          template: paper,
+          copyLabel,
+          design: designDraft,
+          accentColor: accentDraft,
+          documentTitle: titleDraft,
+          logoDataUrl: effectiveLogoUrl,
+          signatureDataUrl: effectiveSignatureUrl,
+          meta: metaDraft,
+        });
+        const result = await exportSalesMutation.mutateAsync({
+          invoice_id: invoice.id,
+          template: paper,
+          copy_label: copyLabel,
+          pdf_bytes: Array.from(bytes),
+        });
+        setSavedInfo(
+          `Saved ${result.file_name} (${result.size_bytes} bytes) to app exports folder: ${result.export_path}`,
+        );
+      } else if (purchaseBill) {
+        const bytes = await generatePrintableDocumentPdfBytes({
+          doc: printableDoc,
+          business,
+          stateNames,
+          design: designDraft,
+          template: paper === "a5" ? "a5" : "a4",
+          copyLabel,
+          accentColor: accentDraft,
+          docTitle: titleDraft,
+          logoDataUrl: effectiveLogoUrl,
+          signatureDataUrl: effectiveSignatureUrl,
+          meta: metaDraft,
+        });
+        const result = await exportPurchaseMutation.mutateAsync({
+          bill_id: purchaseBill.id,
+          template: paper === "a5" ? "a5" : "a4",
+          copy_label: copyLabel,
+          pdf_bytes: Array.from(bytes),
+        });
+        setSavedInfo(
+          `Saved ${result.file_name} (${result.size_bytes} bytes) to app exports folder: ${result.export_path}`,
+        );
+      }
+    } catch (err: unknown) {
+      setExportError(
+        err instanceof IpcError
+          ? err.message
+          : "Unable to generate or export document PDF.",
+      );
+    }
+  }
+
+  const copyBadge = invoice
+    ? resolveCopyBadge(copyLabel, invoice)
+    : copyLabel === "original"
+      ? "ORIGINAL FOR RECIPIENT"
+      : copyLabel === "duplicate"
+        ? "DUPLICATE"
+        : "TRIPLICATE FOR SUPPLIER";
+
   const qrImgSrc = upiQrSvg
     ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(upiQrSvg)}`
     : null;
 
+  const isModernBlueShell =
+    paper !== "thermal80" && designDraft === "modern_blue";
+
   const sheetWidthClass =
-    template === "thermal80"
-      ? "mx-auto max-w-[320px] text-xs"
-      : template === "a5"
-        ? "mx-auto max-w-[580px] text-xs"
-        : "mx-auto max-w-[820px] text-sm";
+    paper === "thermal80"
+      ? "mx-auto w-full max-w-[320px] overflow-hidden p-3 text-xs"
+      : paper === "a5"
+        ? `mx-auto w-full max-w-[600px] text-xs ${isModernBlueShell ? "p-0" : "p-2"}`
+        : `mx-auto w-full max-w-[840px] text-sm ${isModernBlueShell ? "p-0" : "p-2"}`;
+
+  const isExporting =
+    exportSalesMutation.isPending || exportPurchaseMutation.isPending;
+
+  const isCustomCardTemplate =
+    designDraft === "classic" && Boolean(invoice);
+  void isCustomCardTemplate;
+
+  const activeTemplateName =
+    TEMPLATE_CATALOG.find((t) => t.id === designDraft)?.name ?? "Template";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-4xl">
+      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-5xl">
         <DialogHeader className="no-print">
-          <DialogTitle>Print & Export PDF</DialogTitle>
+          <DialogTitle>Print &amp; Export PDF</DialogTitle>
           <DialogDescription>
-            Preview GST invoice output, print via system dialog, or save an
-            offline PDF into the app exports folder.
+            Preview and edit using the{" "}
+            <strong>{activeTemplateName}</strong> layout, print via system
+            dialog, or save an offline PDF.
           </DialogDescription>
         </DialogHeader>
 
         <div className="no-print flex flex-wrap items-end justify-between gap-3 border-b border-border pb-3">
           <div className="flex flex-wrap gap-3">
+            <div>
+              <label
+                htmlFor="pdf_design_template"
+                className="block text-xs font-medium"
+              >
+                Template layout
+              </label>
+              <select
+                id="pdf_design_template"
+                value={designDraft}
+                onChange={(e) => {
+                  const next = normalizeInvoiceDesignTemplate(e.target.value);
+                  setDesignDraft(next);
+                  setTitleDraft(
+                    activePresets[next]?.document_title ||
+                      resolveDefaultTitleForDoc(
+                        rawDocType,
+                        invoice?.document_kind ?? "tax_invoice",
+                        next,
+                      ),
+                  );
+                }}
+                className="mt-1 min-h-11 rounded-md border border-input bg-background px-2.5 py-2 text-sm"
+              >
+                {TEMPLATE_CATALOG.map((tpl) => (
+                  <option key={tpl.id} value={tpl.id}>
+                    {tpl.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <div>
               <label
                 htmlFor="pdf_template"
@@ -161,15 +530,18 @@ export function InvoicePrintPreviewDialog({
               </label>
               <select
                 id="pdf_template"
-                value={template}
-                onChange={(e) => setTemplate(e.target.value as PdfTemplateKind)}
-                className="mt-1 min-h-11 rounded-md border border-input bg-background px-3 py-2 text-sm"
+                value={paper}
+                onChange={(e) => setPaper(e.target.value as PdfTemplateKind)}
+                className="mt-1 min-h-11 rounded-md border border-input bg-background px-2.5 py-2 text-sm"
               >
                 <option value="a4">A4 Standard GST</option>
                 <option value="a5">A5 Compact GST</option>
-                <option value="thermal80">Thermal 80 mm Receipt</option>
+                {invoice && (
+                  <option value="thermal80">Thermal 80 mm Receipt</option>
+                )}
               </select>
             </div>
+
             <div>
               <label htmlFor="pdf_copy" className="block text-xs font-medium">
                 Copy label (Rule 48)
@@ -178,16 +550,60 @@ export function InvoicePrintPreviewDialog({
                 id="pdf_copy"
                 value={copyLabel}
                 onChange={(e) => setCopyLabel(e.target.value as PdfCopyLabel)}
-                className="mt-1 min-h-11 rounded-md border border-input bg-background px-3 py-2 text-sm"
+                className="mt-1 min-h-11 rounded-md border border-input bg-background px-2.5 py-2 text-sm"
               >
                 <option value="original">Original for Recipient</option>
                 <option value="duplicate">Duplicate</option>
                 <option value="triplicate">Triplicate for Supplier</option>
               </select>
             </div>
+
+            {editMode && (
+              <div>
+                <label
+                  htmlFor="preview_accent_color"
+                  className="block text-xs font-medium"
+                >
+                  Accent colour
+                </label>
+                <input
+                  id="preview_accent_color"
+                  type="color"
+                  value={normalizeHexColor(accentDraft)}
+                  onChange={(e) =>
+                    setAccentDraft(e.target.value.toUpperCase())
+                  }
+                  className="mt-1 h-11 w-14 cursor-pointer rounded border border-input bg-background p-1"
+                />
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              aria-pressed={editMode}
+              onClick={() => setEditMode((m) => !m)}
+              className={`min-h-11 min-w-11 ${
+                editMode ? "border-primary bg-primary/10 font-semibold" : ""
+              }`}
+            >
+              {editMode ? "Done editing" : "Edit template data"}
+            </button>
+            {editMode && docId && (
+              <button
+                type="button"
+                disabled={saveDocConfig.isPending}
+                onClick={() => {
+                  void handleSaveTemplateChanges();
+                }}
+                className="min-h-11 min-w-11 bg-primary text-primary-foreground"
+              >
+                {saveDocConfig.isPending
+                  ? "Saving…"
+                  : "Save template changes"}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => window.print()}
@@ -197,13 +613,13 @@ export function InvoicePrintPreviewDialog({
             </button>
             <button
               type="button"
-              disabled={!business || exportMutation.isPending}
+              disabled={!business || isExporting}
               onClick={() => {
                 void handleSavePdf();
               }}
               className="min-h-11 min-w-11 bg-primary text-primary-foreground"
             >
-              {exportMutation.isPending ? "Generating PDF…" : "Save PDF"}
+              {isExporting ? "Generating PDF…" : "Save PDF"}
             </button>
           </div>
         </div>
@@ -231,315 +647,85 @@ export function InvoicePrintPreviewDialog({
           conflict.
         </p>
 
-        {!business ? (
+        {!business || !printableDoc ? (
           <p role="status">Loading business profile…</p>
         ) : (
           <div
-            className={`invoice-print-sheet relative rounded-lg border border-border bg-white p-5 text-slate-900 ${sheetWidthClass}`}
+            data-testid="invoice-print-sheet"
+            data-template={paper}
+            data-design={designDraft}
+            className={`invoice-print-sheet relative rounded-lg border border-border bg-white text-slate-900 ${sheetWidthClass}`}
             style={{
               fontFamily:
                 '"Inter Variable", "Noto Sans", "Noto Sans Devanagari", sans-serif',
             }}
           >
-            {invoice.status !== "issued" && (
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 flex items-center justify-center"
-              >
-                <span className="rotate-[-28deg] text-5xl font-bold tracking-widest uppercase opacity-15">
-                  {invoice.status === "cancelled" ? "CANCELLED" : "DRAFT"}
-                </span>
-              </div>
-            )}
-
-            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-3">
-              <div className="flex items-start gap-3">
-                {safeLogo && (
-                  <img
-                    src={safeLogo}
-                    alt={`${payeeName} logo`}
-                    className="h-14 w-14 object-contain"
-                  />
-                )}
-                <div>
-                  <h2 className="m-0 text-base font-bold text-[#0F5E7A]">
-                    {payeeName}
-                  </h2>
-                  {formatBusinessAddress(business) && (
-                    <p className="m-0 text-xs text-slate-600">
-                      {formatBusinessAddress(business)}
-                    </p>
-                  )}
-                  <p className="m-0 text-xs font-medium">
-                    GSTIN: {invoice.supplier_gstin ?? business.gstin ?? "Unregistered"}{" "}
-                    | {formatStateWithCode(invoice.supplier_state_code, stateNames)}
-                  </p>
-                  {(business.phone || business.email) && (
-                    <p className="m-0 text-xs text-slate-600">
-                      {[
-                        business.phone ? `Ph: ${business.phone}` : null,
-                        business.email ? `Email: ${business.email}` : null,
-                      ]
-                        .filter(Boolean)
-                        .join(" | ")}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              <div className="text-right">
-                <div className="text-base font-bold text-[#0F5E7A]">
-                  {docTitle}
-                </div>
-                <div className="text-[11px] font-semibold uppercase text-slate-600">
-                  {copyBadge}
-                </div>
-                <div className="mt-1 text-xs font-semibold">
-                  No: {invoice.doc_number ?? "DRAFT (Unissued)"}
-                </div>
-                <div className="text-xs">
-                  Date: {formatDate(invoice.doc_date)}
-                  {invoice.due_date ? ` | Due: ${formatDate(invoice.due_date)}` : ""}
-                </div>
-                <div className="text-xs">
-                  Reverse Charge: {invoice.is_reverse_charge ? "Yes" : "No"}
-                </div>
-                {invoice.linked_invoice_id && (
-                  <div className="text-xs">
-                    Orig. Invoice:{" "}
-                    {invoice.linked_invoice_number ?? invoice.linked_invoice_id}
-                    {invoice.linked_invoice_date
-                      ? ` (${formatDate(invoice.linked_invoice_date)})`
-                      : ""}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="mt-3 grid gap-3 border-b border-slate-200 pb-3 sm:grid-cols-2">
-              <div>
-                <div className="text-[11px] font-semibold uppercase text-slate-500">
-                  Bill To
-                </div>
-                <div className="font-semibold">{invoice.party_name_snapshot}</div>
-                {invoice.party_billing_address_snapshot && (
-                  <div className="text-xs text-slate-600">
-                    {invoice.party_billing_address_snapshot}
-                  </div>
-                )}
-                <div className="text-xs">
-                  GSTIN: {invoice.party_gstin_snapshot ?? "Unregistered"} |{" "}
-                  {formatStateWithCode(
-                    invoice.party_billing_state_code_snapshot,
-                    stateNames,
-                  )}
-                </div>
-              </div>
-              <div>
-                <div className="text-[11px] font-semibold uppercase text-slate-500">
-                  Place of Supply / Delivery
-                </div>
-                <div className="text-xs">
-                  {invoice.party_shipping_address_snapshot ??
-                    "Same as Billing Address"}
-                </div>
-                <div className="text-xs font-medium">
-                  Place of Supply:{" "}
-                  {formatStateWithCode(
-                    invoice.place_of_supply_state_code,
-                    stateNames,
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <table className="mt-3 w-full border-collapse text-left text-xs">
-              <thead>
-                <tr className="border-b border-slate-300 bg-slate-100">
-                  <th className="p-1.5">#</th>
-                  <th className="p-1.5">Item</th>
-                  <th className="p-1.5">HSN/SAC</th>
-                  <th className="p-1.5 text-right">Qty</th>
-                  <th className="p-1.5 text-right">Rate</th>
-                  <th className="p-1.5 text-right">Taxable</th>
-                  <th className="p-1.5 text-right">GST</th>
-                  <th className="p-1.5 text-right">Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                {invoice.lines.map((line) => (
-                  <tr key={line.id} className="border-b border-slate-200">
-                    <td className="p-1.5">{line.line_no}</td>
-                    <td className="p-1.5">{line.item_name_snapshot}</td>
-                    <td className="p-1.5 font-mono">
-                      {line.hsn_sac_snapshot || "—"}
-                    </td>
-                    <td className="p-1.5 text-right">
-                      {formatQuantity(line.quantity)} {line.unit_code_snapshot}
-                    </td>
-                    <td className="p-1.5 text-right">
-                      {formatINR(line.unit_price)}
-                    </td>
-                    <td className="p-1.5 text-right">
-                      {formatINR(line.taxable_value)}
-                    </td>
-                    <td className="p-1.5 text-right">
-                      {formatINR(line.total_tax)} (
-                      {formatBpsRate(line.gst_rate_bps)})
-                    </td>
-                    <td className="p-1.5 text-right font-semibold">
-                      {formatINR(line.line_total)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-
-            {invoice.hsn_summary.length > 0 && (
-              <div className="mt-3">
-                <div className="mb-1 text-[11px] font-semibold uppercase text-slate-600">
-                  Tax Summary by HSN / SAC
-                </div>
-                <table className="w-full border-collapse text-left text-[11px]">
-                  <thead>
-                    <tr className="border-b border-slate-300 bg-slate-100">
-                      <th className="p-1">HSN/SAC</th>
-                      <th className="p-1 text-right">Taxable</th>
-                      <th className="p-1 text-right">Rate</th>
-                      <th className="p-1 text-right">CGST</th>
-                      <th className="p-1 text-right">SGST/UT</th>
-                      <th className="p-1 text-right">IGST</th>
-                      <th className="p-1 text-right">Total Tax</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {invoice.hsn_summary.map((row) => (
-                      <tr
-                        key={`${row.hsn_sac}-${row.gst_rate_bps}-${row.cess_bps}`}
-                        className="border-b border-slate-200"
-                      >
-                        <td className="p-1 font-mono">{row.hsn_sac || "—"}</td>
-                        <td className="p-1 text-right">
-                          {formatINR(row.taxable_value)}
-                        </td>
-                        <td className="p-1 text-right">
-                          {formatBpsRate(row.gst_rate_bps)}
-                        </td>
-                        <td className="p-1 text-right">
-                          {formatINR(row.cgst)}
-                        </td>
-                        <td className="p-1 text-right">
-                          {formatINR(row.sgst)}
-                        </td>
-                        <td className="p-1 text-right">
-                          {formatINR(row.igst)}
-                        </td>
-                        <td className="p-1 text-right font-semibold">
-                          {formatINR(row.total_tax)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2 text-xs">
-                <div>
-                  <span className="font-semibold text-slate-600">
-                    Amount in words:{" "}
-                  </span>
-                  <span className="font-semibold">
-                    {invoice.amount_in_words}
+            {printableDoc.status !== "issued" &&
+              printableDoc.status !== "posted" && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center"
+                >
+                  <span className="rotate-[-28deg] text-5xl font-bold tracking-widest uppercase opacity-15">
+                    {printableDoc.status === "cancelled"
+                      ? "CANCELLED"
+                      : "DRAFT"}
                   </span>
                 </div>
-                {(business.bank_name ||
-                  business.bank_account_no ||
-                  business.bank_ifsc ||
-                  business.bank_upi_id) && (
-                  <div className="rounded border border-slate-200 p-2">
-                    <div className="font-semibold">Bank & Payment Details</div>
-                    {business.bank_name && (
-                      <div>
-                        Bank: {business.bank_name}
-                        {business.bank_branch ? ` (${business.bank_branch})` : ""}
-                      </div>
-                    )}
-                    {(business.bank_account_no || business.bank_ifsc) && (
-                      <div>
-                        A/c: {business.bank_account_no ?? "—"} | IFSC:{" "}
-                        {business.bank_ifsc ?? "—"}
-                      </div>
-                    )}
-                    {business.bank_upi_id && (
-                      <div className="font-semibold">
-                        UPI: {business.bank_upi_id}
-                      </div>
-                    )}
-                  </div>
-                )}
-                {business.invoice_terms && (
-                  <div>
-                    <div className="font-semibold">Terms & Conditions</div>
-                    <p className="m-0 text-slate-600">{business.invoice_terms}</p>
-                  </div>
-                )}
-              </div>
+              )}
 
-              <div className="space-y-2 text-xs">
-                <div className="rounded border border-slate-200 p-2">
-                  <div className="flex justify-between">
-                    <span>Taxable Value</span>
-                    <span>{formatINR(invoice.total_taxable)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>CGST / SGST / IGST</span>
-                    <span>
-                      {formatINR(invoice.total_cgst)} /{" "}
-                      {formatINR(invoice.total_sgst)} /{" "}
-                      {formatINR(invoice.total_igst)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Round-off</span>
-                    <span>{formatINR(invoice.round_off)}</span>
-                  </div>
-                  <div className="mt-1 flex justify-between border-t border-slate-300 pt-1 text-sm font-bold">
-                    <span>Grand Total</span>
-                    <span>{formatINR(invoice.grand_total)}</span>
-                  </div>
-                </div>
-
-                <div className="flex items-end justify-between gap-3 pt-2">
-                  {qrImgSrc ? (
-                    <div className="text-center">
-                      <img
-                        src={qrImgSrc}
-                        alt="UPI Payment QR code"
-                        className="h-20 w-20 border border-slate-200"
-                      />
-                      <div className="text-[10px] text-slate-600">
-                        Scan to Pay (UPI)
-                      </div>
-                    </div>
-                  ) : (
-                    <div />
-                  )}
-                  <div className="text-right">
-                    <div className="font-semibold">For {payeeName}</div>
-                    <div className="mt-6 text-slate-500">
-                      Authorized Signatory
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {business.invoice_footer && (
-              <div className="mt-3 border-t border-slate-200 pt-2 text-center text-[11px] text-slate-500">
-                {business.invoice_footer}
-              </div>
+            {paper === "thermal80" && invoice ? (
+              <ThermalReceiptPreview
+                invoice={invoice}
+                business={business}
+                stateNames={stateNames}
+                payeeName={payeeName}
+                docTitle={titleDraft}
+                copyBadge={copyBadge}
+                safeLogo={effectiveLogoUrl}
+                qrImgSrc={qrImgSrc}
+              />
+            ) : (
+              <DynamicDocumentTemplateRenderer
+                design={designDraft}
+                doc={printableDoc}
+                business={business}
+                templateSettings={tplDesignData}
+                stateNames={stateNames}
+                docTitle={titleDraft}
+                copyBadge={copyBadge}
+                accentColor={accentDraft}
+                safeLogo={effectiveLogoUrl}
+                safeSignature={effectiveSignatureUrl}
+                logoMode={logoMode === "hidden" ? "hidden" : logoMode}
+                signatureMode={
+                  signatureMode === "hidden" ? "hidden" : signatureMode
+                }
+                qrImgSrc={qrImgSrc}
+                meta={metaDraft}
+                editMode={editMode}
+                rawSalesInvoice={invoice}
+                onTitleChange={setTitleDraft}
+                onMetaChange={(patch) =>
+                  setMetaDraft((prev) => ({ ...prev, ...patch }))
+                }
+                onLogoFileChange={(f) => {
+                  void handleLogoFileChange(f);
+                }}
+                onLogoModeChange={(mode) => {
+                  setLogoMode(mode);
+                  if (mode !== "default") return;
+                  setCustomLogoUrl(null);
+                }}
+                onSignatureFileChange={(f) => {
+                  void handleSignatureFileChange(f);
+                }}
+                onSignatureModeChange={(mode) => {
+                  setSignatureMode(mode);
+                  if (mode !== "default") return;
+                  setCustomSignatureUrl(null);
+                }}
+              />
             )}
           </div>
         )}

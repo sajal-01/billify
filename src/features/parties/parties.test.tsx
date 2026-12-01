@@ -80,6 +80,24 @@ describe("partyFormSchema", () => {
     expect(
       partyFormSchema.safeParse({ ...valid, billing_state_code: "29" }).success,
     ).toBe(false);
+    expect(
+      partyFormSchema.safeParse({
+        ...valid,
+        phone: "+91 8923598626565956",
+      }).success,
+    ).toBe(false);
+    expect(
+      partyFormSchema.safeParse({
+        ...valid,
+        phone: "+44 7700900123",
+      }).success,
+    ).toBe(true);
+    expect(
+      partyFormSchema.safeParse({
+        ...valid,
+        phone: "+65 1234",
+      }).success,
+    ).toBe(false);
   });
 });
 
@@ -324,8 +342,24 @@ describe("PartiesPage, QuickAddPartyDialog, and CSV Import", () => {
     );
 
     await user.type(await screen.findByLabelText("Party name *"), "Quick Co");
+    await user.selectOptions(
+      screen.getByLabelText("Phone country code"),
+      "GB",
+    );
+    await user.type(screen.getByLabelText("Phone"), "7700900123");
     await user.click(screen.getByRole("button", { name: "Save party" }));
 
+    await waitFor(() =>
+      expect(invoke).toHaveBeenCalledWith(
+        "create_party",
+        expect.objectContaining({
+          input: expect.objectContaining({
+            phone: "+44 7700900123",
+          }),
+        }),
+        undefined,
+      ),
+    );
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith(sampleParties[0]));
   });
 });

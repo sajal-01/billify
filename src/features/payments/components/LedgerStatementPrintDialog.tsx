@@ -182,10 +182,18 @@ export function LedgerStatementPrintDialog({
                   <td className="p-1.5">{formatDate(line.date)}</td>
                   <td className="p-1.5 font-mono">{line.doc_number}</td>
                   <td className="p-1.5">{line.description}</td>
-                  <td className="p-1.5 text-right">
+                  <td
+                    className={`p-1.5 text-right ${
+                      line.debit === "0.00" ? "" : "font-medium text-red-700"
+                    }`}
+                  >
                     {line.debit === "0.00" ? "—" : formatINR(line.debit)}
                   </td>
-                  <td className="p-1.5 text-right">
+                  <td
+                    className={`p-1.5 text-right ${
+                      line.credit === "0.00" ? "" : "font-medium text-emerald-700"
+                    }`}
+                  >
                     {line.credit === "0.00" ? "—" : formatINR(line.credit)}
                   </td>
                   <td className="p-1.5 text-right font-semibold">
@@ -198,10 +206,10 @@ export function LedgerStatementPrintDialog({
                 <td className="p-1.5" colSpan={3}>
                   Closing Balance
                 </td>
-                <td className="p-1.5 text-right">
+                <td className="p-1.5 text-right text-red-700">
                   {formatINR(ledger.total_debits)}
                 </td>
-                <td className="p-1.5 text-right">
+                <td className="p-1.5 text-right text-emerald-700">
                   {formatINR(ledger.total_credits)}
                 </td>
                 <td className="p-1.5 text-right">

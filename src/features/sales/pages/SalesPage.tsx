@@ -292,6 +292,30 @@ export function SalesPage() {
           >
             {t("sales.newInvoice")}
           </Link>
+          <Link
+            to="/sales/new?template=construction_work"
+            className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-muted"
+          >
+            + Work Invoice
+          </Link>
+          <Link
+            to="/sales/new?docType=proforma_invoice"
+            className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-muted"
+          >
+            + Proforma
+          </Link>
+          <Link
+            to="/sales/new?docType=quotation"
+            className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-muted"
+          >
+            + Quotation
+          </Link>
+          <Link
+            to="/sales/new?docType=delivery_challan"
+            className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-muted"
+          >
+            + Delivery Challan
+          </Link>
         </div>
       </div>
 
@@ -322,10 +346,14 @@ export function SalesPage() {
             setDocType(val as SalesListFilters["docType"]);
             setOffset(0);
           }}
+          className="max-w-full"
         >
           <TabsList aria-label="Filter by document type">
             <TabsTrigger value="all">All</TabsTrigger>
             <TabsTrigger value="sales_invoice">Invoices</TabsTrigger>
+            <TabsTrigger value="proforma_invoice">Proforma</TabsTrigger>
+            <TabsTrigger value="quotation">Quotations</TabsTrigger>
+            <TabsTrigger value="delivery_challan">Challans</TabsTrigger>
             <TabsTrigger value="credit_note">Credit Notes</TabsTrigger>
             <TabsTrigger value="debit_note">Debit Notes</TabsTrigger>
           </TabsList>
@@ -348,26 +376,24 @@ export function SalesPage() {
         </select>
 
         <input
-          type="text"
+          type="date"
           aria-label="Date from"
-          placeholder="From YYYY-MM-DD"
           value={dateFrom}
           onChange={(e) => {
             setDateFrom(e.target.value);
             setOffset(0);
           }}
-          className="min-h-11 w-36 rounded-md border border-input bg-background px-3 py-2 text-sm"
+          className="min-h-11 rounded-md border border-input bg-background px-3 py-2 text-sm"
         />
         <input
-          type="text"
+          type="date"
           aria-label="Date to"
-          placeholder="To YYYY-MM-DD"
           value={dateTo}
           onChange={(e) => {
             setDateTo(e.target.value);
             setOffset(0);
           }}
-          className="min-h-11 w-36 rounded-md border border-input bg-background px-3 py-2 text-sm"
+          className="min-h-11 rounded-md border border-input bg-background px-3 py-2 text-sm"
         />
       </div>
 

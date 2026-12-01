@@ -758,4 +758,42 @@ describe("SalesPage, SalesInvoiceEditorPage, and SalesInvoiceDetailPage", () => 
     expect(await screen.findByText("Wrong price")).toBeInTheDocument();
     expect(router2.state.location.pathname).toBe("/sales/inv-1");
   });
+
+  it("places Quick add party as the first option in the Party dropdown without an external button", async () => {
+    const user = userEvent.setup();
+    mockSalesCommands();
+    mount("/sales/new");
+
+    const partySelect = (await screen.findByLabelText(
+      "Party (Customer) *",
+    )) as HTMLSelectElement;
+    expect(
+      screen.queryByRole("button", { name: /\+ Quick add party/i }),
+    ).not.toBeInTheDocument();
+    expect(partySelect.options[0]?.textContent).toBe("+ Quick add party");
+    expect(partySelect.value).toBe("");
+
+    await user.selectOptions(partySelect, partySelect.options[0].value);
+    expect(
+      await screen.findByRole("heading", { name: "Quick add party" }),
+    ).toBeInTheDocument();
+    expect(partySelect.value).toBe("");
+  });
+
+  it("displays human-readable invoice numbers for Linked Invoice and uses date pickers", async () => {
+    mockSalesCommands();
+    mount("/sales/new?docType=credit_note&linkedInvoiceId=inv-1");
+
+    const linkedSelect = (await screen.findByLabelText(
+      "Linked Invoice *",
+    )) as HTMLSelectElement;
+    await waitFor(() => expect(linkedSelect.value).toBe("inv-1"));
+    expect(linkedSelect.selectedOptions[0]?.textContent).toContain("INV-0001");
+    expect(
+      (screen.getByLabelText("Document date *") as HTMLInputElement).type,
+    ).toBe("date");
+    expect(
+      (screen.getByLabelText("Due date") as HTMLInputElement).type,
+    ).toBe("date");
+  });
 });

@@ -30,7 +30,8 @@ macro_rules! sales_docs {
         r#"sales_docs AS (
     SELECT d.*, CASE WHEN doc_type = 'credit_note' THEN -1 ELSE 1 END AS sign
     FROM sales_invoices d
-    WHERE status = 'issued' AND (?1 IS NULL OR financial_year_id = ?1)
+    WHERE status = 'issued' AND doc_type IN ('sales_invoice', 'credit_note', 'debit_note')
+      AND (?1 IS NULL OR financial_year_id = ?1)
       AND doc_date BETWEEN ?2 AND ?3
 )"#
     };
@@ -41,7 +42,8 @@ macro_rules! purchase_docs {
         r#"purchase_docs AS (
     SELECT d.*, CASE WHEN doc_type = 'purchase_return' THEN -1 ELSE 1 END AS sign
     FROM purchase_bills d
-    WHERE status = 'posted' AND (?1 IS NULL OR financial_year_id = ?1)
+    WHERE status = 'posted' AND doc_type IN ('purchase_bill', 'purchase_return')
+      AND (?1 IS NULL OR financial_year_id = ?1)
       AND bill_date BETWEEN ?2 AND ?3
 )"#
     };

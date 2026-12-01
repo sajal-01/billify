@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { SelectWithAddNew } from "@/components";
 import { IpcError } from "@/lib/ipc";
 import { useUIStore } from "@/stores/ui-store";
 import {
@@ -13,6 +14,7 @@ import {
   useUpdateItem,
 } from "@/features/catalog/api/catalog-api";
 import { HsnPicker } from "@/features/catalog/components/HsnPicker";
+import { UnitManagerDialog } from "@/features/catalog/components/UnitManagerDialog";
 import {
   itemFormSchema,
   type ItemFormValues,
@@ -32,11 +34,11 @@ function toItemInput(data: ItemFormValues): ItemInput {
     hsn_sac_id: data.hsn_sac_id?.trim() ? data.hsn_sac_id.trim() : null,
     unit_code: data.unit_code.trim().toUpperCase(),
     tax_rate_id: data.tax_rate_id?.trim() ? data.tax_rate_id.trim() : null,
-    sale_price: data.sale_price.trim(),
-    purchase_price: data.purchase_price.trim(),
+    sale_price: data.sale_price.trim() || "0.00",
+    purchase_price: data.purchase_price.trim() || "0.00",
     is_service: data.is_service,
     track_stock: data.is_service ? false : data.track_stock,
-    reorder_level: data.reorder_level,
+    reorder_level: data.reorder_level ?? 0,
     tax_inclusive: data.tax_inclusive,
   };
 }
@@ -52,6 +54,7 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
   const createItem = useCreateItem(scope);
   const updateItem = useUpdateItem(scope);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [unitManagerOpen, setUnitManagerOpen] = useState(false);
 
   const {
     register,
@@ -83,11 +86,11 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
           hsn_sac_id: "",
           unit_code: "NOS",
           tax_rate_id: "tr-18",
-          sale_price: "0.00",
-          purchase_price: "0.00",
+          sale_price: "",
+          purchase_price: "",
           is_service: false,
           track_stock: true,
-          reorder_level: 0,
+          reorder_level: undefined,
           tax_inclusive: false,
         },
   });
@@ -95,6 +98,7 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
   const isService = useWatch({ control, name: "is_service" }) ?? false;
   const trackStock = useWatch({ control, name: "track_stock" }) ?? true;
   const hsnSacId = useWatch({ control, name: "hsn_sac_id" }) ?? "";
+  const unitCode = useWatch({ control, name: "unit_code" }) ?? "NOS";
 
   const taxRates = taxRatesQuery.data ?? [];
   const units = unitsQuery.data ?? [];
@@ -241,21 +245,34 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
           <label htmlFor="item_unit" className="block text-sm font-medium">
             Unit (UQC) *
           </label>
-          <select
+          <SelectWithAddNew
             id="item_unit"
-            className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
-            {...register("unit_code")}
+            value={unitCode}
+            onChange={(next) =>
+              setValue("unit_code", next, {
+                shouldDirty: true,
+                shouldValidate: true,
+              })
+            }
+            addNewLabel="+ Add custom unit"
+            onAddNew={() => setUnitManagerOpen(true)}
+            aria-invalid={errors.unit_code ? true : undefined}
           >
             {units.length > 0 ? (
-              units.map((u) => (
-                <option key={u.code} value={u.code}>
-                  {u.code} — {u.description}
-                </option>
-              ))
+              <>
+                {!units.some((u) => u.code === unitCode) && unitCode && (
+                  <option value={unitCode}>{unitCode}</option>
+                )}
+                {units.map((u) => (
+                  <option key={u.code} value={u.code}>
+                    {u.code} — {u.description}
+                  </option>
+                ))}
+              </>
             ) : (
               <option value="NOS">NOS — Numbers</option>
             )}
-          </select>
+          </SelectWithAddNew>
           {errors.unit_code && (
             <p role="alert" className="mt-1 text-sm text-destructive">
               {errors.unit_code.message}
@@ -293,6 +310,8 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
           <input
             id="item_sale_price"
             type="text"
+            inputMode="decimal"
+            placeholder="0.00"
             className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
             {...register("sale_price")}
           />
@@ -313,6 +332,8 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
           <input
             id="item_purchase_price"
             type="text"
+            inputMode="decimal"
+            placeholder="0.00"
             className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
             {...register("purchase_price")}
           />
@@ -335,8 +356,15 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
               id="item_reorder_level"
               type="number"
               min={0}
+              placeholder="0"
               className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
-              {...register("reorder_level", { valueAsNumber: true })}
+              {...register("reorder_level", {
+                setValueAs: (v: unknown) => {
+                  const s = String(v ?? "").trim();
+                  if (s === "") return undefined;
+                  return /^\d+$/.test(s) ? parseInt(s, 10) : -1;
+                },
+              })}
             />
             {errors.reorder_level && (
               <p role="alert" className="mt-1 text-sm text-destructive">
@@ -371,6 +399,18 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
               : "Save item"}
         </button>
       </div>
+
+      <UnitManagerDialog
+        open={unitManagerOpen}
+        onOpenChange={setUnitManagerOpen}
+        onUnitCreated={(unit) => {
+          setValue("unit_code", unit.code, {
+            shouldDirty: true,
+            shouldValidate: true,
+          });
+          setUnitManagerOpen(false);
+        }}
+      />
     </form>
   );
 }

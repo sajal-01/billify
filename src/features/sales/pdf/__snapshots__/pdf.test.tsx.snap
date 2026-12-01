@@ -10,18 +10,21 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
           "stack": [
             {
               "bold": true,
-              "color": "#0F5E7A",
-              "fontSize": 13,
+              "color": "#1D4ED8",
+              "fontSize": 12,
+              "margin": [
+                0,
+                0,
+                0,
+                2,
+              ],
+              "text": "TAX INVOICE",
+            },
+            {
+              "bold": true,
+              "color": "#0F172A",
+              "fontSize": 16,
               "text": "Tectune Enterprises",
-            },
-            {
-              "color": "#475569",
-              "fontSize": 7.5,
-              "text": "Legal Name: Tectune Enterprises Pvt Ltd",
-            },
-            {
-              "fontSize": 7.5,
-              "text": "Plot 42, MIDC Bhosari, Sector 7, Pune - 411026",
             },
             {
               "bold": true,
@@ -32,11 +35,121 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
                 0,
                 0,
               ],
-              "text": "GSTIN: 27AAPFU0939F1ZV  |  State: Maharashtra (27)",
+              "text": "GSTIN 27AAPFU0939F1ZV   PAN AAPFU0939F   Maharashtra (27)",
+            },
+            {
+              "color": "#334155",
+              "fontSize": 7.5,
+              "margin": [
+                0,
+                2,
+                0,
+                0,
+              ],
+              "text": "Plot 42, MIDC Bhosari, Sector 7, Pune - 411026",
+            },
+            {
+              "color": "#1E293B",
+              "fontSize": 7.5,
+              "margin": [
+                0,
+                2,
+                0,
+                0,
+              ],
+              "text": "Mobile 020-55501234   Email billing@tectune.in",
+            },
+          ],
+          "width": "*",
+        },
+        {
+          "alignment": "right",
+          "bold": true,
+          "color": "#334155",
+          "fontSize": 7.5,
+          "text": "ORIGINAL FOR RECIPIENT",
+          "width": 145,
+        },
+      ],
+      "margin": [
+        0,
+        0,
+        0,
+        8,
+      ],
+    },
+    {
+      "columnGap": 12,
+      "columns": [
+        {
+          "bold": true,
+          "fontSize": 8.5,
+          "text": "Invoice #: INV/26-27/0001",
+          "width": "*",
+        },
+        {
+          "bold": true,
+          "fontSize": 8.5,
+          "text": "Invoice Date: 15/06/2026",
+          "width": "*",
+        },
+        {
+          "bold": true,
+          "fontSize": 8.5,
+          "text": "Due Date: 15/07/2026",
+          "width": "*",
+        },
+      ],
+      "margin": [
+        0,
+        0,
+        0,
+        6,
+      ],
+    },
+    {
+      "columnGap": 12,
+      "columns": [
+        {
+          "stack": [
+            {
+              "color": "#334155",
+              "fontSize": 7.5,
+              "margin": [
+                0,
+                0,
+                0,
+                2,
+              ],
+              "text": "Customer Details:",
+            },
+            {
+              "bold": true,
+              "fontSize": 8.5,
+              "text": [
+                {
+                  "font": "NotoSansDevanagari",
+                  "text": "अपेक्स ट्रेडर्स ",
+                },
+                {
+                  "text": "(Apex Traders)",
+                },
+              ],
+            },
+            {
+              "bold": true,
+              "fontSize": 7.5,
+              "margin": [
+                0,
+                1,
+                0,
+                0,
+              ],
+              "text": "GSTIN: 29BGLPS1234A1Z5",
             },
             {
               "fontSize": 7.5,
-              "text": "Ph: 020-55501234  |  Email: billing@tectune.in  |  PAN: AAPFU0939F",
+              "text": "State: Karnataka (29)",
             },
           ],
           "width": "*",
@@ -44,167 +157,82 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
         {
           "stack": [
             {
-              "alignment": "right",
-              "bold": true,
-              "color": "#0F5E7A",
-              "fontSize": 15,
-              "text": "TAX INVOICE",
-            },
-            {
-              "alignment": "right",
-              "bold": true,
               "color": "#334155",
               "fontSize": 7.5,
               "margin": [
                 0,
-                1,
                 0,
-                4,
+                0,
+                2,
               ],
-              "text": "ORIGINAL FOR RECIPIENT",
+              "text": "Billing address:",
             },
             {
-              "alignment": "right",
-              "bold": true,
-              "text": "Invoice No.: INV/26-27/0001",
-            },
-            {
-              "alignment": "right",
-              "text": "Date: 15/06/2026  |  Due: 15/07/2026",
-            },
-            {
-              "alignment": "right",
-              "text": "Reverse Charge: No",
+              "fontSize": 7.5,
+              "text": "100 MG Road, Bengaluru - 560001",
             },
           ],
-          "width": 210,
+          "width": "*",
+        },
+        {
+          "stack": [
+            {
+              "color": "#334155",
+              "fontSize": 7.5,
+              "margin": [
+                0,
+                0,
+                0,
+                2,
+              ],
+              "text": "Shipping address:",
+            },
+            {
+              "fontSize": 7.5,
+              "text": "Warehouse 3, Whitefield, Bengaluru",
+            },
+          ],
+          "width": "*",
         },
       ],
       "margin": [
         0,
         0,
         0,
-        8,
+        6,
       ],
+    },
+    {
+      "bold": true,
+      "fontSize": 7.5,
+      "margin": [
+        0,
+        0,
+        0,
+        6,
+      ],
+      "text": "Place of Supply: Karnataka (29)",
     },
     {
       "layout": {
         "hLineColor": [Function],
-        "vLineColor": [Function],
+        "hLineWidth": [Function],
+        "vLineWidth": [Function],
       },
       "margin": [
         0,
         0,
         0,
-        8,
+        6,
       ],
       "table": {
         "body": [
           [
             {
-              "margin": [
-                4,
-                4,
-                4,
-                4,
-              ],
-              "stack": [
-                {
-                  "bold": true,
-                  "color": "#475569",
-                  "fontSize": 7.5,
-                  "text": "Bill To (Recipient)",
-                },
-                {
-                  "bold": true,
-                  "fontSize": 9,
-                  "text": [
-                    {
-                      "font": "NotoSansDevanagari",
-                      "text": "अपेक्स ट्रेडर्स ",
-                    },
-                    {
-                      "text": "(Apex Traders)",
-                    },
-                  ],
-                },
-                {
-                  "fontSize": 7.5,
-                  "text": "100 MG Road, Bengaluru - 560001",
-                },
-                {
-                  "bold": true,
-                  "fontSize": 7.5,
-                  "text": "GSTIN/UIN: 29BGLPS1234A1Z5",
-                },
-                {
-                  "fontSize": 7.5,
-                  "text": "State: Karnataka (29)",
-                },
-              ],
-            },
-            {
-              "margin": [
-                4,
-                4,
-                4,
-                4,
-              ],
-              "stack": [
-                {
-                  "bold": true,
-                  "color": "#475569",
-                  "fontSize": 7.5,
-                  "text": "Ship To / Place of Supply",
-                },
-                {
-                  "fontSize": 7.5,
-                  "text": "Warehouse 3, Whitefield, Bengaluru",
-                },
-                {
-                  "bold": true,
-                  "fontSize": 7.5,
-                  "margin": [
-                    0,
-                    2,
-                    0,
-                    0,
-                  ],
-                  "text": "Place of Supply: Karnataka (29)",
-                },
-                {
-                  "fontSize": 7.5,
-                  "text": "Tax Regime: INTER STATE IGST",
-                },
-              ],
-            },
-          ],
-        ],
-        "widths": [
-          "*",
-          "*",
-        ],
-      },
-    },
-    {
-      "layout": {
-        "hLineColor": [Function],
-        "vLineColor": [Function],
-      },
-      "margin": [
-        0,
-        0,
-        0,
-        8,
-      ],
-      "table": {
-        "body": [
-          [
-            {
-              "alignment": "center",
+              "alignment": "left",
               "bold": true,
               "color": "#0F172A",
-              "fillColor": "#EEF2F5",
+              "fillColor": "#FFFFFF",
               "margin": [
                 3,
                 4,
@@ -217,33 +245,33 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
               "alignment": "left",
               "bold": true,
               "color": "#0F172A",
-              "fillColor": "#EEF2F5",
+              "fillColor": "#FFFFFF",
               "margin": [
                 3,
                 4,
                 3,
                 4,
               ],
-              "text": "Item Description",
-            },
-            {
-              "alignment": "center",
-              "bold": true,
-              "color": "#0F172A",
-              "fillColor": "#EEF2F5",
-              "margin": [
-                3,
-                4,
-                3,
-                4,
-              ],
-              "text": "HSN/SAC",
+              "text": "Item",
             },
             {
               "alignment": "right",
               "bold": true,
               "color": "#0F172A",
-              "fillColor": "#EEF2F5",
+              "fillColor": "#FFFFFF",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "Rate / Item",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#FFFFFF",
               "margin": [
                 3,
                 4,
@@ -256,240 +284,7 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
               "alignment": "right",
               "bold": true,
               "color": "#0F172A",
-              "fillColor": "#EEF2F5",
-              "margin": [
-                3,
-                4,
-                3,
-                4,
-              ],
-              "text": "Rate",
-            },
-            {
-              "alignment": "right",
-              "bold": true,
-              "color": "#0F172A",
-              "fillColor": "#EEF2F5",
-              "margin": [
-                3,
-                4,
-                3,
-                4,
-              ],
-              "text": "Disc.",
-            },
-            {
-              "alignment": "right",
-              "bold": true,
-              "color": "#0F172A",
-              "fillColor": "#EEF2F5",
-              "margin": [
-                3,
-                4,
-                3,
-                4,
-              ],
-              "text": "Taxable",
-            },
-            {
-              "alignment": "right",
-              "bold": true,
-              "color": "#0F172A",
-              "fillColor": "#EEF2F5",
-              "margin": [
-                3,
-                4,
-                3,
-                4,
-              ],
-              "text": "GST",
-            },
-            {
-              "alignment": "right",
-              "bold": true,
-              "color": "#0F172A",
-              "fillColor": "#EEF2F5",
-              "margin": [
-                3,
-                4,
-                3,
-                4,
-              ],
-              "text": "Total",
-            },
-          ],
-          [
-            {
-              "alignment": "center",
-              "bold": false,
-              "margin": [
-                3,
-                3,
-                3,
-                3,
-              ],
-              "text": "1",
-            },
-            {
-              "alignment": "left",
-              "bold": false,
-              "margin": [
-                3,
-                3,
-                3,
-                3,
-              ],
-              "text": "Industrial Barcode Scanner (SCN-8471)",
-            },
-            {
-              "alignment": "center",
-              "bold": false,
-              "margin": [
-                3,
-                3,
-                3,
-                3,
-              ],
-              "text": "8471",
-            },
-            {
-              "alignment": "right",
-              "bold": false,
-              "margin": [
-                3,
-                3,
-                3,
-                3,
-              ],
-              "text": "2 NOS",
-            },
-            {
-              "alignment": "right",
-              "bold": false,
-              "margin": [
-                3,
-                3,
-                3,
-                3,
-              ],
-              "text": "₹505.00",
-            },
-            {
-              "alignment": "right",
-              "bold": false,
-              "margin": [
-                3,
-                3,
-                3,
-                3,
-              ],
-              "text": "₹10.00",
-            },
-            {
-              "alignment": "right",
-              "bold": false,
-              "margin": [
-                3,
-                3,
-                3,
-                3,
-              ],
-              "text": "₹1,000.00",
-            },
-            {
-              "alignment": "right",
-              "bold": false,
-              "margin": [
-                3,
-                3,
-                3,
-                3,
-              ],
-              "text": "₹179.60 (18%)",
-            },
-            {
-              "alignment": "right",
-              "bold": true,
-              "margin": [
-                3,
-                3,
-                3,
-                3,
-              ],
-              "text": "₹1,179.60",
-            },
-          ],
-        ],
-        "headerRows": 1,
-        "widths": [
-          20,
-          "*",
-          48,
-          44,
-          48,
-          40,
-          52,
-          62,
-          54,
-        ],
-      },
-    },
-    {
-      "bold": true,
-      "fontSize": 7.5,
-      "margin": [
-        0,
-        0,
-        0,
-        3,
-      ],
-      "text": "Tax Summary by HSN / SAC",
-    },
-    {
-      "layout": {
-        "hLineColor": [Function],
-        "vLineColor": [Function],
-      },
-      "margin": [
-        0,
-        0,
-        0,
-        8,
-      ],
-      "table": {
-        "body": [
-          [
-            {
-              "alignment": "left",
-              "bold": true,
-              "color": "#0F172A",
-              "fillColor": "#EEF2F5",
-              "margin": [
-                3,
-                4,
-                3,
-                4,
-              ],
-              "text": "HSN / SAC",
-            },
-            {
-              "alignment": "right",
-              "bold": true,
-              "color": "#0F172A",
-              "fillColor": "#EEF2F5",
-              "margin": [
-                3,
-                4,
-                3,
-                4,
-              ],
-              "text": "Qty",
-            },
-            {
-              "alignment": "right",
-              "bold": true,
-              "color": "#0F172A",
-              "fillColor": "#EEF2F5",
+              "fillColor": "#FFFFFF",
               "margin": [
                 3,
                 4,
@@ -502,7 +297,469 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
               "alignment": "right",
               "bold": true,
               "color": "#0F172A",
-              "fillColor": "#EEF2F5",
+              "fillColor": "#FFFFFF",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "Tax Amount",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#FFFFFF",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "Amount",
+            },
+          ],
+          [
+            {
+              "alignment": "left",
+              "bold": false,
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "1",
+            },
+            {
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "stack": [
+                {
+                  "bold": true,
+                  "fontSize": 7.5,
+                  "text": "Industrial Barcode Scanner (SCN-8471)",
+                },
+                {
+                  "color": "#475569",
+                  "fontSize": 7,
+                  "margin": [
+                    0,
+                    1,
+                    0,
+                    0,
+                  ],
+                  "text": "HSN: 8471 | Disc: ₹10.00",
+                },
+              ],
+            },
+            {
+              "alignment": "right",
+              "bold": false,
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "₹505.00",
+            },
+            {
+              "alignment": "right",
+              "bold": false,
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "2 NOS",
+            },
+            {
+              "alignment": "right",
+              "bold": false,
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "₹1,000.00",
+            },
+            {
+              "alignment": "right",
+              "bold": false,
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "₹179.60 (18%)",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "₹1,179.60",
+            },
+          ],
+        ],
+        "headerRows": 1,
+        "widths": [
+          20,
+          "*",
+          54,
+          44,
+          58,
+          66,
+          58,
+        ],
+      },
+    },
+    {
+      "columns": [
+        {
+          "text": "",
+          "width": "*",
+        },
+        {
+          "layout": "noBorders",
+          "table": {
+            "body": [
+              [
+                {
+                  "alignment": "right",
+                  "bold": true,
+                  "text": "Taxable Amount",
+                },
+                {
+                  "alignment": "right",
+                  "text": "₹1,000.00",
+                },
+              ],
+              [
+                {
+                  "alignment": "right",
+                  "text": "CGST",
+                },
+                {
+                  "alignment": "right",
+                  "text": "₹0.00",
+                },
+              ],
+              [
+                {
+                  "alignment": "right",
+                  "text": "SGST / UTGST",
+                },
+                {
+                  "alignment": "right",
+                  "text": "₹0.00",
+                },
+              ],
+              [
+                {
+                  "alignment": "right",
+                  "text": "IGST",
+                },
+                {
+                  "alignment": "right",
+                  "text": "₹179.60",
+                },
+              ],
+              [
+                {
+                  "alignment": "right",
+                  "text": "Round-off",
+                },
+                {
+                  "alignment": "right",
+                  "text": "₹0.40",
+                },
+              ],
+              [
+                {
+                  "alignment": "right",
+                  "bold": true,
+                  "fontSize": 12,
+                  "text": "Total",
+                },
+                {
+                  "alignment": "right",
+                  "bold": true,
+                  "fontSize": 12,
+                  "text": "₹1,180.00",
+                },
+              ],
+            ],
+            "widths": [
+              "*",
+              "auto",
+            ],
+          },
+          "width": 220,
+        },
+      ],
+      "margin": [
+        0,
+        0,
+        0,
+        4,
+      ],
+    },
+    {
+      "layout": {
+        "hLineColor": [Function],
+        "hLineWidth": [Function],
+        "vLineWidth": [Function],
+      },
+      "margin": [
+        0,
+        0,
+        0,
+        10,
+      ],
+      "table": {
+        "body": [
+          [
+            {
+              "color": "#334155",
+              "fontSize": 7.5,
+              "margin": [
+                0,
+                3,
+                0,
+                3,
+              ],
+              "text": "Total Items / Qty : 1 / 2.000",
+            },
+            {
+              "margin": [
+                0,
+                3,
+                0,
+                3,
+              ],
+              "stack": [
+                {
+                  "alignment": "right",
+                  "fontSize": 7.5,
+                  "text": "Total amount (in words): Rupees One Thousand One Hundred Eighty Only",
+                },
+                {
+                  "alignment": "right",
+                  "bold": true,
+                  "fontSize": 8.5,
+                  "margin": [
+                    0,
+                    2,
+                    0,
+                    0,
+                  ],
+                  "text": "Amount Payable: ₹1,180.00",
+                },
+              ],
+            },
+          ],
+        ],
+        "widths": [
+          "*",
+          "*",
+        ],
+      },
+    },
+    {
+      "columnGap": 12,
+      "columns": [
+        {
+          "stack": [
+            {
+              "bold": true,
+              "fontSize": 7.5,
+              "margin": [
+                0,
+                0,
+                0,
+                4,
+              ],
+              "text": "Pay using UPI:",
+            },
+            {
+              "fit": [
+                76,
+                76,
+              ],
+              "svg": "<svg><rect width='10' height='10'/></svg>",
+            },
+          ],
+          "width": 90,
+        },
+        {
+          "stack": [
+            {
+              "bold": true,
+              "fontSize": 8.5,
+              "margin": [
+                0,
+                0,
+                0,
+                3,
+              ],
+              "text": "Bank Details:",
+            },
+            {
+              "fontSize": 7.5,
+              "text": "Bank: HDFC Bank",
+            },
+            {
+              "fontSize": 7.5,
+              "text": "Account #: 50200012345678",
+            },
+            {
+              "fontSize": 7.5,
+              "text": "IFSC: HDFC0001234",
+            },
+            {
+              "fontSize": 7.5,
+              "text": "Branch: Pimpri",
+            },
+            {
+              "fontSize": 7.5,
+              "text": "UPI: tectune@hdfcbank",
+            },
+            {
+              "bold": true,
+              "fontSize": 7.5,
+              "margin": [
+                0,
+                6,
+                0,
+                1,
+              ],
+              "text": "Terms & Conditions:",
+            },
+            {
+              "color": "#475569",
+              "fontSize": 7.5,
+              "text": "1. Goods once sold will not be taken back. 2. Subject to Pune jurisdiction.",
+            },
+            {
+              "color": "#475569",
+              "fontSize": 7.5,
+              "margin": [
+                0,
+                4,
+                0,
+                0,
+              ],
+              "text": "Notes: Deliver before 5 PM",
+            },
+          ],
+          "width": "*",
+        },
+        {
+          "stack": [
+            {
+              "alignment": "right",
+              "bold": true,
+              "fontSize": 7.5,
+              "margin": [
+                0,
+                0,
+                0,
+                32,
+              ],
+              "text": "For Tectune Enterprises",
+            },
+            {
+              "alignment": "right",
+              "color": "#475569",
+              "fontSize": 7.5,
+              "text": "Authorized Signatory",
+            },
+          ],
+          "width": 140,
+        },
+      ],
+    },
+    {
+      "bold": true,
+      "color": "#475569",
+      "fontSize": 7.5,
+      "margin": [
+        0,
+        6,
+        0,
+        3,
+      ],
+      "text": "Tax Summary by HSN / SAC",
+    },
+    {
+      "layout": "lightHorizontalLines",
+      "margin": [
+        0,
+        0,
+        0,
+        6,
+      ],
+      "table": {
+        "body": [
+          [
+            {
+              "alignment": "left",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#F8FAFC",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "HSN / SAC",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#F8FAFC",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "Qty",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#F8FAFC",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "Taxable Value",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#F8FAFC",
               "margin": [
                 3,
                 4,
@@ -515,7 +772,7 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
               "alignment": "right",
               "bold": true,
               "color": "#0F172A",
-              "fillColor": "#EEF2F5",
+              "fillColor": "#F8FAFC",
               "margin": [
                 3,
                 4,
@@ -528,7 +785,7 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
               "alignment": "right",
               "bold": true,
               "color": "#0F172A",
-              "fillColor": "#EEF2F5",
+              "fillColor": "#F8FAFC",
               "margin": [
                 3,
                 4,
@@ -541,7 +798,7 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
               "alignment": "right",
               "bold": true,
               "color": "#0F172A",
-              "fillColor": "#EEF2F5",
+              "fillColor": "#F8FAFC",
               "margin": [
                 3,
                 4,
@@ -554,7 +811,7 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
               "alignment": "right",
               "bold": true,
               "color": "#0F172A",
-              "fillColor": "#EEF2F5",
+              "fillColor": "#F8FAFC",
               "margin": [
                 3,
                 4,
@@ -567,7 +824,7 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
               "alignment": "right",
               "bold": true,
               "color": "#0F172A",
-              "fillColor": "#EEF2F5",
+              "fillColor": "#F8FAFC",
               "margin": [
                 3,
                 4,
@@ -583,9 +840,9 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
               "bold": false,
               "margin": [
                 3,
+                4,
                 3,
-                3,
-                3,
+                4,
               ],
               "text": "8471",
             },
@@ -594,9 +851,9 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
               "bold": false,
               "margin": [
                 3,
+                4,
                 3,
-                3,
-                3,
+                4,
               ],
               "text": "2",
             },
@@ -605,9 +862,9 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
               "bold": false,
               "margin": [
                 3,
+                4,
                 3,
-                3,
-                3,
+                4,
               ],
               "text": "₹1,000.00",
             },
@@ -616,9 +873,9 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
               "bold": false,
               "margin": [
                 3,
+                4,
                 3,
-                3,
-                3,
+                4,
               ],
               "text": "18%",
             },
@@ -627,9 +884,9 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
               "bold": false,
               "margin": [
                 3,
+                4,
                 3,
-                3,
-                3,
+                4,
               ],
               "text": "₹0.00",
             },
@@ -638,9 +895,9 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
               "bold": false,
               "margin": [
                 3,
+                4,
                 3,
-                3,
-                3,
+                4,
               ],
               "text": "₹0.00",
             },
@@ -649,9 +906,9 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
               "bold": false,
               "margin": [
                 3,
+                4,
                 3,
-                3,
-                3,
+                4,
               ],
               "text": "₹179.60",
             },
@@ -660,9 +917,9 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
               "bold": false,
               "margin": [
                 3,
+                4,
                 3,
-                3,
-                3,
+                4,
               ],
               "text": "₹0.00",
             },
@@ -671,9 +928,9 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
               "bold": true,
               "margin": [
                 3,
+                4,
                 3,
-                3,
-                3,
+                4,
               ],
               "text": "₹179.60",
             },
@@ -694,246 +951,12 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
       },
     },
     {
-      "columnGap": 12,
-      "columns": [
-        {
-          "stack": [
-            {
-              "bold": true,
-              "color": "#475569",
-              "fontSize": 7.5,
-              "text": "Amount Chargeable (in words)",
-            },
-            {
-              "bold": true,
-              "fontSize": 8.5,
-              "margin": [
-                0,
-                1,
-                0,
-                6,
-              ],
-              "text": "Rupees One Thousand One Hundred Eighty Only",
-            },
-            {
-              "bold": true,
-              "fontSize": 8.5,
-              "margin": [
-                0,
-                4,
-                0,
-                2,
-              ],
-              "text": "Bank & Payment Details",
-            },
-            {
-              "fontSize": 7.5,
-              "text": "Bank: HDFC Bank (Pimpri)",
-            },
-            {
-              "fontSize": 7.5,
-              "text": "A/c No.: 50200012345678  |  IFSC: HDFC0001234",
-            },
-            {
-              "bold": true,
-              "fontSize": 7.5,
-              "text": "UPI ID: tectune@hdfcbank",
-            },
-            {
-              "fontSize": 7.5,
-              "margin": [
-                0,
-                4,
-                0,
-                0,
-              ],
-              "text": "Notes: Deliver before 5 PM",
-            },
-            {
-              "bold": true,
-              "fontSize": 7.5,
-              "margin": [
-                0,
-                6,
-                0,
-                1,
-              ],
-              "text": "Terms & Conditions",
-            },
-            {
-              "color": "#334155",
-              "fontSize": 7.5,
-              "text": "1. Goods once sold will not be taken back. 2. Subject to Pune jurisdiction.",
-            },
-          ],
-          "width": "*",
-        },
-        {
-          "stack": [
-            {
-              "layout": "lightHorizontalLines",
-              "table": {
-                "body": [
-                  [
-                    {
-                      "text": "Gross Total",
-                    },
-                    {
-                      "alignment": "right",
-                      "text": "₹1,010.00",
-                    },
-                  ],
-                  [
-                    {
-                      "text": "Discount",
-                    },
-                    {
-                      "alignment": "right",
-                      "text": "₹10.00",
-                    },
-                  ],
-                  [
-                    {
-                      "text": "Taxable Value",
-                    },
-                    {
-                      "alignment": "right",
-                      "text": "₹1,000.00",
-                    },
-                  ],
-                  [
-                    {
-                      "text": "CGST",
-                    },
-                    {
-                      "alignment": "right",
-                      "text": "₹0.00",
-                    },
-                  ],
-                  [
-                    {
-                      "text": "SGST / UTGST",
-                    },
-                    {
-                      "alignment": "right",
-                      "text": "₹0.00",
-                    },
-                  ],
-                  [
-                    {
-                      "text": "IGST",
-                    },
-                    {
-                      "alignment": "right",
-                      "text": "₹179.60",
-                    },
-                  ],
-                  [
-                    {
-                      "text": "Cess",
-                    },
-                    {
-                      "alignment": "right",
-                      "text": "₹0.00",
-                    },
-                  ],
-                  [
-                    {
-                      "text": "Round-off",
-                    },
-                    {
-                      "alignment": "right",
-                      "text": "₹0.40",
-                    },
-                  ],
-                  [
-                    {
-                      "bold": true,
-                      "fillColor": "#EEF2F5",
-                      "text": "Grand Total",
-                    },
-                    {
-                      "alignment": "right",
-                      "bold": true,
-                      "fillColor": "#EEF2F5",
-                      "text": "₹1,180.00",
-                    },
-                  ],
-                ],
-                "widths": [
-                  "*",
-                  "auto",
-                ],
-              },
-            },
-            {
-              "columns": [
-                {
-                  "stack": [
-                    {
-                      "fit": [
-                        76,
-                        76,
-                      ],
-                      "svg": "<svg><rect width='10' height='10'/></svg>",
-                    },
-                    {
-                      "alignment": "center",
-                      "fontSize": 7,
-                      "margin": [
-                        0,
-                        2,
-                        0,
-                        0,
-                      ],
-                      "text": "Scan to Pay (UPI)",
-                    },
-                  ],
-                  "width": 84,
-                },
-                {
-                  "stack": [
-                    {
-                      "alignment": "right",
-                      "bold": true,
-                      "fontSize": 7.5,
-                      "margin": [
-                        0,
-                        8,
-                        0,
-                        24,
-                      ],
-                      "text": "For Tectune Enterprises",
-                    },
-                    {
-                      "alignment": "right",
-                      "color": "#475569",
-                      "fontSize": 7.5,
-                      "text": "Authorized Signatory",
-                    },
-                  ],
-                  "width": "*",
-                },
-              ],
-              "margin": [
-                0,
-                8,
-                0,
-                0,
-              ],
-            },
-          ],
-          "width": 215,
-        },
-      ],
-    },
-    {
       "alignment": "center",
       "color": "#64748B",
       "fontSize": 7.5,
       "margin": [
         0,
-        10,
+        8,
         0,
         0,
       ],
@@ -966,18 +989,21 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
           "stack": [
             {
               "bold": true,
-              "color": "#0F5E7A",
-              "fontSize": 11,
+              "color": "#1D4ED8",
+              "fontSize": 10.5,
+              "margin": [
+                0,
+                0,
+                0,
+                2,
+              ],
+              "text": "TAX INVOICE",
+            },
+            {
+              "bold": true,
+              "color": "#0F172A",
+              "fontSize": 13,
               "text": "Tectune Enterprises",
-            },
-            {
-              "color": "#475569",
-              "fontSize": 6.5,
-              "text": "Legal Name: Tectune Enterprises Pvt Ltd",
-            },
-            {
-              "fontSize": 6.5,
-              "text": "Plot 42, MIDC Bhosari, Sector 7, Pune - 411026",
             },
             {
               "bold": true,
@@ -988,11 +1014,121 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
                 0,
                 0,
               ],
-              "text": "GSTIN: 27AAPFU0939F1ZV  |  State: Maharashtra (27)",
+              "text": "GSTIN 27AAPFU0939F1ZV   PAN AAPFU0939F   Maharashtra (27)",
+            },
+            {
+              "color": "#334155",
+              "fontSize": 6.5,
+              "margin": [
+                0,
+                2,
+                0,
+                0,
+              ],
+              "text": "Plot 42, MIDC Bhosari, Sector 7, Pune - 411026",
+            },
+            {
+              "color": "#1E293B",
+              "fontSize": 6.5,
+              "margin": [
+                0,
+                2,
+                0,
+                0,
+              ],
+              "text": "Mobile 020-55501234   Email billing@tectune.in",
+            },
+          ],
+          "width": "*",
+        },
+        {
+          "alignment": "right",
+          "bold": true,
+          "color": "#334155",
+          "fontSize": 6.5,
+          "text": "DUPLICATE FOR TRANSPORTER",
+          "width": 115,
+        },
+      ],
+      "margin": [
+        0,
+        0,
+        0,
+        8,
+      ],
+    },
+    {
+      "columnGap": 12,
+      "columns": [
+        {
+          "bold": true,
+          "fontSize": 7.5,
+          "text": "Invoice #: INV/26-27/0001",
+          "width": "*",
+        },
+        {
+          "bold": true,
+          "fontSize": 7.5,
+          "text": "Invoice Date: 15/06/2026",
+          "width": "*",
+        },
+        {
+          "bold": true,
+          "fontSize": 7.5,
+          "text": "Due Date: 15/07/2026",
+          "width": "*",
+        },
+      ],
+      "margin": [
+        0,
+        0,
+        0,
+        6,
+      ],
+    },
+    {
+      "columnGap": 12,
+      "columns": [
+        {
+          "stack": [
+            {
+              "color": "#334155",
+              "fontSize": 6.5,
+              "margin": [
+                0,
+                0,
+                0,
+                2,
+              ],
+              "text": "Customer Details:",
+            },
+            {
+              "bold": true,
+              "fontSize": 7.5,
+              "text": [
+                {
+                  "font": "NotoSansDevanagari",
+                  "text": "अपेक्स ट्रेडर्स ",
+                },
+                {
+                  "text": "(Apex Traders)",
+                },
+              ],
+            },
+            {
+              "bold": true,
+              "fontSize": 6.5,
+              "margin": [
+                0,
+                1,
+                0,
+                0,
+              ],
+              "text": "GSTIN: 29BGLPS1234A1Z5",
             },
             {
               "fontSize": 6.5,
-              "text": "Ph: 020-55501234  |  Email: billing@tectune.in  |  PAN: AAPFU0939F",
+              "text": "State: Karnataka (29)",
             },
           ],
           "width": "*",
@@ -1000,167 +1136,82 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
         {
           "stack": [
             {
-              "alignment": "right",
-              "bold": true,
-              "color": "#0F5E7A",
-              "fontSize": 12,
-              "text": "TAX INVOICE",
-            },
-            {
-              "alignment": "right",
-              "bold": true,
               "color": "#334155",
               "fontSize": 6.5,
               "margin": [
                 0,
-                1,
                 0,
-                4,
+                0,
+                2,
               ],
-              "text": "DUPLICATE FOR TRANSPORTER",
+              "text": "Billing address:",
             },
             {
-              "alignment": "right",
-              "bold": true,
-              "text": "Invoice No.: INV/26-27/0001",
-            },
-            {
-              "alignment": "right",
-              "text": "Date: 15/06/2026  |  Due: 15/07/2026",
-            },
-            {
-              "alignment": "right",
-              "text": "Reverse Charge: No",
+              "fontSize": 6.5,
+              "text": "100 MG Road, Bengaluru - 560001",
             },
           ],
-          "width": 165,
+          "width": "*",
+        },
+        {
+          "stack": [
+            {
+              "color": "#334155",
+              "fontSize": 6.5,
+              "margin": [
+                0,
+                0,
+                0,
+                2,
+              ],
+              "text": "Shipping address:",
+            },
+            {
+              "fontSize": 6.5,
+              "text": "Warehouse 3, Whitefield, Bengaluru",
+            },
+          ],
+          "width": "*",
         },
       ],
       "margin": [
         0,
         0,
         0,
-        8,
+        6,
       ],
+    },
+    {
+      "bold": true,
+      "fontSize": 6.5,
+      "margin": [
+        0,
+        0,
+        0,
+        6,
+      ],
+      "text": "Place of Supply: Karnataka (29)",
     },
     {
       "layout": {
         "hLineColor": [Function],
-        "vLineColor": [Function],
+        "hLineWidth": [Function],
+        "vLineWidth": [Function],
       },
       "margin": [
         0,
         0,
         0,
-        8,
+        6,
       ],
       "table": {
         "body": [
           [
             {
-              "margin": [
-                4,
-                4,
-                4,
-                4,
-              ],
-              "stack": [
-                {
-                  "bold": true,
-                  "color": "#475569",
-                  "fontSize": 6.5,
-                  "text": "Bill To (Recipient)",
-                },
-                {
-                  "bold": true,
-                  "fontSize": 8,
-                  "text": [
-                    {
-                      "font": "NotoSansDevanagari",
-                      "text": "अपेक्स ट्रेडर्स ",
-                    },
-                    {
-                      "text": "(Apex Traders)",
-                    },
-                  ],
-                },
-                {
-                  "fontSize": 6.5,
-                  "text": "100 MG Road, Bengaluru - 560001",
-                },
-                {
-                  "bold": true,
-                  "fontSize": 6.5,
-                  "text": "GSTIN/UIN: 29BGLPS1234A1Z5",
-                },
-                {
-                  "fontSize": 6.5,
-                  "text": "State: Karnataka (29)",
-                },
-              ],
-            },
-            {
-              "margin": [
-                4,
-                4,
-                4,
-                4,
-              ],
-              "stack": [
-                {
-                  "bold": true,
-                  "color": "#475569",
-                  "fontSize": 6.5,
-                  "text": "Ship To / Place of Supply",
-                },
-                {
-                  "fontSize": 6.5,
-                  "text": "Warehouse 3, Whitefield, Bengaluru",
-                },
-                {
-                  "bold": true,
-                  "fontSize": 6.5,
-                  "margin": [
-                    0,
-                    2,
-                    0,
-                    0,
-                  ],
-                  "text": "Place of Supply: Karnataka (29)",
-                },
-                {
-                  "fontSize": 6.5,
-                  "text": "Tax Regime: INTER STATE IGST",
-                },
-              ],
-            },
-          ],
-        ],
-        "widths": [
-          "*",
-          "*",
-        ],
-      },
-    },
-    {
-      "layout": {
-        "hLineColor": [Function],
-        "vLineColor": [Function],
-      },
-      "margin": [
-        0,
-        0,
-        0,
-        8,
-      ],
-      "table": {
-        "body": [
-          [
-            {
-              "alignment": "center",
+              "alignment": "left",
               "bold": true,
               "color": "#0F172A",
-              "fillColor": "#EEF2F5",
+              "fillColor": "#FFFFFF",
               "margin": [
                 3,
                 4,
@@ -1173,33 +1224,33 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
               "alignment": "left",
               "bold": true,
               "color": "#0F172A",
-              "fillColor": "#EEF2F5",
+              "fillColor": "#FFFFFF",
               "margin": [
                 3,
                 4,
                 3,
                 4,
               ],
-              "text": "Item Description",
-            },
-            {
-              "alignment": "center",
-              "bold": true,
-              "color": "#0F172A",
-              "fillColor": "#EEF2F5",
-              "margin": [
-                3,
-                4,
-                3,
-                4,
-              ],
-              "text": "HSN/SAC",
+              "text": "Item",
             },
             {
               "alignment": "right",
               "bold": true,
               "color": "#0F172A",
-              "fillColor": "#EEF2F5",
+              "fillColor": "#FFFFFF",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "Rate / Item",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#FFFFFF",
               "margin": [
                 3,
                 4,
@@ -1212,240 +1263,7 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
               "alignment": "right",
               "bold": true,
               "color": "#0F172A",
-              "fillColor": "#EEF2F5",
-              "margin": [
-                3,
-                4,
-                3,
-                4,
-              ],
-              "text": "Rate",
-            },
-            {
-              "alignment": "right",
-              "bold": true,
-              "color": "#0F172A",
-              "fillColor": "#EEF2F5",
-              "margin": [
-                3,
-                4,
-                3,
-                4,
-              ],
-              "text": "Disc.",
-            },
-            {
-              "alignment": "right",
-              "bold": true,
-              "color": "#0F172A",
-              "fillColor": "#EEF2F5",
-              "margin": [
-                3,
-                4,
-                3,
-                4,
-              ],
-              "text": "Taxable",
-            },
-            {
-              "alignment": "right",
-              "bold": true,
-              "color": "#0F172A",
-              "fillColor": "#EEF2F5",
-              "margin": [
-                3,
-                4,
-                3,
-                4,
-              ],
-              "text": "GST",
-            },
-            {
-              "alignment": "right",
-              "bold": true,
-              "color": "#0F172A",
-              "fillColor": "#EEF2F5",
-              "margin": [
-                3,
-                4,
-                3,
-                4,
-              ],
-              "text": "Total",
-            },
-          ],
-          [
-            {
-              "alignment": "center",
-              "bold": false,
-              "margin": [
-                3,
-                3,
-                3,
-                3,
-              ],
-              "text": "1",
-            },
-            {
-              "alignment": "left",
-              "bold": false,
-              "margin": [
-                3,
-                3,
-                3,
-                3,
-              ],
-              "text": "Industrial Barcode Scanner (SCN-8471)",
-            },
-            {
-              "alignment": "center",
-              "bold": false,
-              "margin": [
-                3,
-                3,
-                3,
-                3,
-              ],
-              "text": "8471",
-            },
-            {
-              "alignment": "right",
-              "bold": false,
-              "margin": [
-                3,
-                3,
-                3,
-                3,
-              ],
-              "text": "2 NOS",
-            },
-            {
-              "alignment": "right",
-              "bold": false,
-              "margin": [
-                3,
-                3,
-                3,
-                3,
-              ],
-              "text": "₹505.00",
-            },
-            {
-              "alignment": "right",
-              "bold": false,
-              "margin": [
-                3,
-                3,
-                3,
-                3,
-              ],
-              "text": "₹10.00",
-            },
-            {
-              "alignment": "right",
-              "bold": false,
-              "margin": [
-                3,
-                3,
-                3,
-                3,
-              ],
-              "text": "₹1,000.00",
-            },
-            {
-              "alignment": "right",
-              "bold": false,
-              "margin": [
-                3,
-                3,
-                3,
-                3,
-              ],
-              "text": "₹179.60 (18%)",
-            },
-            {
-              "alignment": "right",
-              "bold": true,
-              "margin": [
-                3,
-                3,
-                3,
-                3,
-              ],
-              "text": "₹1,179.60",
-            },
-          ],
-        ],
-        "headerRows": 1,
-        "widths": [
-          16,
-          "*",
-          38,
-          36,
-          40,
-          34,
-          42,
-          48,
-          44,
-        ],
-      },
-    },
-    {
-      "bold": true,
-      "fontSize": 6.5,
-      "margin": [
-        0,
-        0,
-        0,
-        3,
-      ],
-      "text": "Tax Summary by HSN / SAC",
-    },
-    {
-      "layout": {
-        "hLineColor": [Function],
-        "vLineColor": [Function],
-      },
-      "margin": [
-        0,
-        0,
-        0,
-        8,
-      ],
-      "table": {
-        "body": [
-          [
-            {
-              "alignment": "left",
-              "bold": true,
-              "color": "#0F172A",
-              "fillColor": "#EEF2F5",
-              "margin": [
-                3,
-                4,
-                3,
-                4,
-              ],
-              "text": "HSN / SAC",
-            },
-            {
-              "alignment": "right",
-              "bold": true,
-              "color": "#0F172A",
-              "fillColor": "#EEF2F5",
-              "margin": [
-                3,
-                4,
-                3,
-                4,
-              ],
-              "text": "Qty",
-            },
-            {
-              "alignment": "right",
-              "bold": true,
-              "color": "#0F172A",
-              "fillColor": "#EEF2F5",
+              "fillColor": "#FFFFFF",
               "margin": [
                 3,
                 4,
@@ -1458,7 +1276,469 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
               "alignment": "right",
               "bold": true,
               "color": "#0F172A",
-              "fillColor": "#EEF2F5",
+              "fillColor": "#FFFFFF",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "Tax Amount",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#FFFFFF",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "Amount",
+            },
+          ],
+          [
+            {
+              "alignment": "left",
+              "bold": false,
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "1",
+            },
+            {
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "stack": [
+                {
+                  "bold": true,
+                  "fontSize": 6.5,
+                  "text": "Industrial Barcode Scanner (SCN-8471)",
+                },
+                {
+                  "color": "#475569",
+                  "fontSize": 6,
+                  "margin": [
+                    0,
+                    1,
+                    0,
+                    0,
+                  ],
+                  "text": "HSN: 8471 | Disc: ₹10.00",
+                },
+              ],
+            },
+            {
+              "alignment": "right",
+              "bold": false,
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "₹505.00",
+            },
+            {
+              "alignment": "right",
+              "bold": false,
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "2 NOS",
+            },
+            {
+              "alignment": "right",
+              "bold": false,
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "₹1,000.00",
+            },
+            {
+              "alignment": "right",
+              "bold": false,
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "₹179.60 (18%)",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "₹1,179.60",
+            },
+          ],
+        ],
+        "headerRows": 1,
+        "widths": [
+          16,
+          "*",
+          42,
+          34,
+          46,
+          52,
+          46,
+        ],
+      },
+    },
+    {
+      "columns": [
+        {
+          "text": "",
+          "width": "*",
+        },
+        {
+          "layout": "noBorders",
+          "table": {
+            "body": [
+              [
+                {
+                  "alignment": "right",
+                  "bold": true,
+                  "text": "Taxable Amount",
+                },
+                {
+                  "alignment": "right",
+                  "text": "₹1,000.00",
+                },
+              ],
+              [
+                {
+                  "alignment": "right",
+                  "text": "CGST",
+                },
+                {
+                  "alignment": "right",
+                  "text": "₹0.00",
+                },
+              ],
+              [
+                {
+                  "alignment": "right",
+                  "text": "SGST / UTGST",
+                },
+                {
+                  "alignment": "right",
+                  "text": "₹0.00",
+                },
+              ],
+              [
+                {
+                  "alignment": "right",
+                  "text": "IGST",
+                },
+                {
+                  "alignment": "right",
+                  "text": "₹179.60",
+                },
+              ],
+              [
+                {
+                  "alignment": "right",
+                  "text": "Round-off",
+                },
+                {
+                  "alignment": "right",
+                  "text": "₹0.40",
+                },
+              ],
+              [
+                {
+                  "alignment": "right",
+                  "bold": true,
+                  "fontSize": 10,
+                  "text": "Total",
+                },
+                {
+                  "alignment": "right",
+                  "bold": true,
+                  "fontSize": 10,
+                  "text": "₹1,180.00",
+                },
+              ],
+            ],
+            "widths": [
+              "*",
+              "auto",
+            ],
+          },
+          "width": 170,
+        },
+      ],
+      "margin": [
+        0,
+        0,
+        0,
+        4,
+      ],
+    },
+    {
+      "layout": {
+        "hLineColor": [Function],
+        "hLineWidth": [Function],
+        "vLineWidth": [Function],
+      },
+      "margin": [
+        0,
+        0,
+        0,
+        10,
+      ],
+      "table": {
+        "body": [
+          [
+            {
+              "color": "#334155",
+              "fontSize": 6.5,
+              "margin": [
+                0,
+                3,
+                0,
+                3,
+              ],
+              "text": "Total Items / Qty : 1 / 2.000",
+            },
+            {
+              "margin": [
+                0,
+                3,
+                0,
+                3,
+              ],
+              "stack": [
+                {
+                  "alignment": "right",
+                  "fontSize": 6.5,
+                  "text": "Total amount (in words): Rupees One Thousand One Hundred Eighty Only",
+                },
+                {
+                  "alignment": "right",
+                  "bold": true,
+                  "fontSize": 7.5,
+                  "margin": [
+                    0,
+                    2,
+                    0,
+                    0,
+                  ],
+                  "text": "Amount Payable: ₹1,180.00",
+                },
+              ],
+            },
+          ],
+        ],
+        "widths": [
+          "*",
+          "*",
+        ],
+      },
+    },
+    {
+      "columnGap": 12,
+      "columns": [
+        {
+          "stack": [
+            {
+              "bold": true,
+              "fontSize": 6.5,
+              "margin": [
+                0,
+                0,
+                0,
+                4,
+              ],
+              "text": "Pay using UPI:",
+            },
+            {
+              "fit": [
+                62,
+                62,
+              ],
+              "svg": "<svg><rect width='10' height='10'/></svg>",
+            },
+          ],
+          "width": 76,
+        },
+        {
+          "stack": [
+            {
+              "bold": true,
+              "fontSize": 7.5,
+              "margin": [
+                0,
+                0,
+                0,
+                3,
+              ],
+              "text": "Bank Details:",
+            },
+            {
+              "fontSize": 6.5,
+              "text": "Bank: HDFC Bank",
+            },
+            {
+              "fontSize": 6.5,
+              "text": "Account #: 50200012345678",
+            },
+            {
+              "fontSize": 6.5,
+              "text": "IFSC: HDFC0001234",
+            },
+            {
+              "fontSize": 6.5,
+              "text": "Branch: Pimpri",
+            },
+            {
+              "fontSize": 6.5,
+              "text": "UPI: tectune@hdfcbank",
+            },
+            {
+              "bold": true,
+              "fontSize": 6.5,
+              "margin": [
+                0,
+                6,
+                0,
+                1,
+              ],
+              "text": "Terms & Conditions:",
+            },
+            {
+              "color": "#475569",
+              "fontSize": 6.5,
+              "text": "1. Goods once sold will not be taken back. 2. Subject to Pune jurisdiction.",
+            },
+            {
+              "color": "#475569",
+              "fontSize": 6.5,
+              "margin": [
+                0,
+                4,
+                0,
+                0,
+              ],
+              "text": "Notes: Deliver before 5 PM",
+            },
+          ],
+          "width": "*",
+        },
+        {
+          "stack": [
+            {
+              "alignment": "right",
+              "bold": true,
+              "fontSize": 6.5,
+              "margin": [
+                0,
+                0,
+                0,
+                32,
+              ],
+              "text": "For Tectune Enterprises",
+            },
+            {
+              "alignment": "right",
+              "color": "#475569",
+              "fontSize": 6.5,
+              "text": "Authorized Signatory",
+            },
+          ],
+          "width": 110,
+        },
+      ],
+    },
+    {
+      "bold": true,
+      "color": "#475569",
+      "fontSize": 6.5,
+      "margin": [
+        0,
+        6,
+        0,
+        3,
+      ],
+      "text": "Tax Summary by HSN / SAC",
+    },
+    {
+      "layout": "lightHorizontalLines",
+      "margin": [
+        0,
+        0,
+        0,
+        6,
+      ],
+      "table": {
+        "body": [
+          [
+            {
+              "alignment": "left",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#F8FAFC",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "HSN / SAC",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#F8FAFC",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "Qty",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#F8FAFC",
+              "margin": [
+                3,
+                4,
+                3,
+                4,
+              ],
+              "text": "Taxable Value",
+            },
+            {
+              "alignment": "right",
+              "bold": true,
+              "color": "#0F172A",
+              "fillColor": "#F8FAFC",
               "margin": [
                 3,
                 4,
@@ -1471,7 +1751,7 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
               "alignment": "right",
               "bold": true,
               "color": "#0F172A",
-              "fillColor": "#EEF2F5",
+              "fillColor": "#F8FAFC",
               "margin": [
                 3,
                 4,
@@ -1484,7 +1764,7 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
               "alignment": "right",
               "bold": true,
               "color": "#0F172A",
-              "fillColor": "#EEF2F5",
+              "fillColor": "#F8FAFC",
               "margin": [
                 3,
                 4,
@@ -1497,7 +1777,7 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
               "alignment": "right",
               "bold": true,
               "color": "#0F172A",
-              "fillColor": "#EEF2F5",
+              "fillColor": "#F8FAFC",
               "margin": [
                 3,
                 4,
@@ -1510,7 +1790,7 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
               "alignment": "right",
               "bold": true,
               "color": "#0F172A",
-              "fillColor": "#EEF2F5",
+              "fillColor": "#F8FAFC",
               "margin": [
                 3,
                 4,
@@ -1523,7 +1803,7 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
               "alignment": "right",
               "bold": true,
               "color": "#0F172A",
-              "fillColor": "#EEF2F5",
+              "fillColor": "#F8FAFC",
               "margin": [
                 3,
                 4,
@@ -1539,9 +1819,9 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
               "bold": false,
               "margin": [
                 3,
+                4,
                 3,
-                3,
-                3,
+                4,
               ],
               "text": "8471",
             },
@@ -1550,9 +1830,9 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
               "bold": false,
               "margin": [
                 3,
+                4,
                 3,
-                3,
-                3,
+                4,
               ],
               "text": "2",
             },
@@ -1561,9 +1841,9 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
               "bold": false,
               "margin": [
                 3,
+                4,
                 3,
-                3,
-                3,
+                4,
               ],
               "text": "₹1,000.00",
             },
@@ -1572,9 +1852,9 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
               "bold": false,
               "margin": [
                 3,
+                4,
                 3,
-                3,
-                3,
+                4,
               ],
               "text": "18%",
             },
@@ -1583,9 +1863,9 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
               "bold": false,
               "margin": [
                 3,
+                4,
                 3,
-                3,
-                3,
+                4,
               ],
               "text": "₹0.00",
             },
@@ -1594,9 +1874,9 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
               "bold": false,
               "margin": [
                 3,
+                4,
                 3,
-                3,
-                3,
+                4,
               ],
               "text": "₹0.00",
             },
@@ -1605,9 +1885,9 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
               "bold": false,
               "margin": [
                 3,
+                4,
                 3,
-                3,
-                3,
+                4,
               ],
               "text": "₹179.60",
             },
@@ -1616,9 +1896,9 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
               "bold": false,
               "margin": [
                 3,
+                4,
                 3,
-                3,
-                3,
+                4,
               ],
               "text": "₹0.00",
             },
@@ -1627,9 +1907,9 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
               "bold": true,
               "margin": [
                 3,
+                4,
                 3,
-                3,
-                3,
+                4,
               ],
               "text": "₹179.60",
             },
@@ -1650,246 +1930,12 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
       },
     },
     {
-      "columnGap": 12,
-      "columns": [
-        {
-          "stack": [
-            {
-              "bold": true,
-              "color": "#475569",
-              "fontSize": 6.5,
-              "text": "Amount Chargeable (in words)",
-            },
-            {
-              "bold": true,
-              "fontSize": 7.5,
-              "margin": [
-                0,
-                1,
-                0,
-                6,
-              ],
-              "text": "Rupees One Thousand One Hundred Eighty Only",
-            },
-            {
-              "bold": true,
-              "fontSize": 7.5,
-              "margin": [
-                0,
-                4,
-                0,
-                2,
-              ],
-              "text": "Bank & Payment Details",
-            },
-            {
-              "fontSize": 6.5,
-              "text": "Bank: HDFC Bank (Pimpri)",
-            },
-            {
-              "fontSize": 6.5,
-              "text": "A/c No.: 50200012345678  |  IFSC: HDFC0001234",
-            },
-            {
-              "bold": true,
-              "fontSize": 6.5,
-              "text": "UPI ID: tectune@hdfcbank",
-            },
-            {
-              "fontSize": 6.5,
-              "margin": [
-                0,
-                4,
-                0,
-                0,
-              ],
-              "text": "Notes: Deliver before 5 PM",
-            },
-            {
-              "bold": true,
-              "fontSize": 6.5,
-              "margin": [
-                0,
-                6,
-                0,
-                1,
-              ],
-              "text": "Terms & Conditions",
-            },
-            {
-              "color": "#334155",
-              "fontSize": 6.5,
-              "text": "1. Goods once sold will not be taken back. 2. Subject to Pune jurisdiction.",
-            },
-          ],
-          "width": "*",
-        },
-        {
-          "stack": [
-            {
-              "layout": "lightHorizontalLines",
-              "table": {
-                "body": [
-                  [
-                    {
-                      "text": "Gross Total",
-                    },
-                    {
-                      "alignment": "right",
-                      "text": "₹1,010.00",
-                    },
-                  ],
-                  [
-                    {
-                      "text": "Discount",
-                    },
-                    {
-                      "alignment": "right",
-                      "text": "₹10.00",
-                    },
-                  ],
-                  [
-                    {
-                      "text": "Taxable Value",
-                    },
-                    {
-                      "alignment": "right",
-                      "text": "₹1,000.00",
-                    },
-                  ],
-                  [
-                    {
-                      "text": "CGST",
-                    },
-                    {
-                      "alignment": "right",
-                      "text": "₹0.00",
-                    },
-                  ],
-                  [
-                    {
-                      "text": "SGST / UTGST",
-                    },
-                    {
-                      "alignment": "right",
-                      "text": "₹0.00",
-                    },
-                  ],
-                  [
-                    {
-                      "text": "IGST",
-                    },
-                    {
-                      "alignment": "right",
-                      "text": "₹179.60",
-                    },
-                  ],
-                  [
-                    {
-                      "text": "Cess",
-                    },
-                    {
-                      "alignment": "right",
-                      "text": "₹0.00",
-                    },
-                  ],
-                  [
-                    {
-                      "text": "Round-off",
-                    },
-                    {
-                      "alignment": "right",
-                      "text": "₹0.40",
-                    },
-                  ],
-                  [
-                    {
-                      "bold": true,
-                      "fillColor": "#EEF2F5",
-                      "text": "Grand Total",
-                    },
-                    {
-                      "alignment": "right",
-                      "bold": true,
-                      "fillColor": "#EEF2F5",
-                      "text": "₹1,180.00",
-                    },
-                  ],
-                ],
-                "widths": [
-                  "*",
-                  "auto",
-                ],
-              },
-            },
-            {
-              "columns": [
-                {
-                  "stack": [
-                    {
-                      "fit": [
-                        62,
-                        62,
-                      ],
-                      "svg": "<svg><rect width='10' height='10'/></svg>",
-                    },
-                    {
-                      "alignment": "center",
-                      "fontSize": 6,
-                      "margin": [
-                        0,
-                        2,
-                        0,
-                        0,
-                      ],
-                      "text": "Scan to Pay (UPI)",
-                    },
-                  ],
-                  "width": 70,
-                },
-                {
-                  "stack": [
-                    {
-                      "alignment": "right",
-                      "bold": true,
-                      "fontSize": 6.5,
-                      "margin": [
-                        0,
-                        8,
-                        0,
-                        24,
-                      ],
-                      "text": "For Tectune Enterprises",
-                    },
-                    {
-                      "alignment": "right",
-                      "color": "#475569",
-                      "fontSize": 6.5,
-                      "text": "Authorized Signatory",
-                    },
-                  ],
-                  "width": "*",
-                },
-              ],
-              "margin": [
-                0,
-                8,
-                0,
-                0,
-              ],
-            },
-          ],
-          "width": 165,
-        },
-      ],
-    },
-    {
       "alignment": "center",
       "color": "#64748B",
       "fontSize": 6.5,
       "margin": [
         0,
-        10,
+        8,
         0,
         0,
       ],
@@ -2066,9 +2112,9 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
               "bold": false,
               "margin": [
                 3,
+                4,
                 3,
-                3,
-                3,
+                4,
               ],
               "text": "2 NOS",
             },
@@ -2077,9 +2123,9 @@ exports[`Invoice PDF document definitions, UPI QR, and Indic fonts > matches sna
               "bold": true,
               "margin": [
                 3,
+                4,
                 3,
-                3,
-                3,
+                4,
               ],
               "text": "₹1,179.60",
             },

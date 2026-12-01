@@ -1722,7 +1722,8 @@ pub fn get_party_ledger(
         .prepare(
             "SELECT id, doc_type, COALESCE(doc_number, id), doc_date, grand_total_paise, note_reason
              FROM sales_invoices
-             WHERE party_id = ?1 AND status = 'issued'",
+             WHERE party_id = ?1 AND status = 'issued'
+               AND doc_type IN ('sales_invoice', 'credit_note', 'debit_note')",
         )
         .map_err(|_| AppError::internal("ledger_invoices"))?;
     let inv_rows = inv_stmt
@@ -1767,7 +1768,8 @@ pub fn get_party_ledger(
         .prepare(
             "SELECT id, doc_type, COALESCE(doc_number, vendor_invoice_no), bill_date, vendor_payable_paise, vendor_invoice_no, return_reason
              FROM purchase_bills
-             WHERE vendor_id = ?1 AND status = 'posted'",
+             WHERE vendor_id = ?1 AND status = 'posted'
+               AND doc_type IN ('purchase_bill', 'purchase_return')",
         )
         .map_err(|_| AppError::internal("ledger_purchase_bills"))?;
     let pb_rows = pb_stmt

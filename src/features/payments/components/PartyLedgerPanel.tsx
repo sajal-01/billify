@@ -106,33 +106,49 @@ export function PartyLedgerPanel({ partyId, scope }: PartyLedgerPanelProps) {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <div className="diagnostic m-0">
           <div className="text-xs text-muted-foreground">Opening balance</div>
-          <div className="mt-1 text-base font-semibold">
+          <div
+            className={`mt-1 text-base font-semibold ${
+              ledger.period_opening_balance_type.toLowerCase() === "cr"
+                ? "text-success"
+                : "text-destructive"
+            }`}
+          >
             {formatINR(ledger.period_opening_balance)}{" "}
             {ledger.period_opening_balance_type.toUpperCase()}
           </div>
         </div>
         <div className="diagnostic m-0">
           <div className="text-xs text-muted-foreground">Total debits</div>
-          <div className="mt-1 text-base font-semibold">
+          <div className="mt-1 text-base font-semibold text-destructive">
             {formatINR(ledger.total_debits)}
           </div>
         </div>
         <div className="diagnostic m-0">
           <div className="text-xs text-muted-foreground">Total credits</div>
-          <div className="mt-1 text-base font-semibold">
+          <div className="mt-1 text-base font-semibold text-success">
             {formatINR(ledger.total_credits)}
           </div>
         </div>
         <div className="diagnostic m-0">
           <div className="text-xs text-muted-foreground">Closing balance</div>
-          <div className="mt-1 text-base font-semibold">
+          <div
+            className={`mt-1 text-base font-semibold ${
+              ledger.closing_balance_type.toLowerCase() === "cr"
+                ? "text-success"
+                : "text-destructive"
+            }`}
+          >
             {formatINR(ledger.closing_balance)}{" "}
             {ledger.closing_balance_type.toUpperCase()}
           </div>
         </div>
         <div className="diagnostic m-0">
           <div className="text-xs text-muted-foreground">Unallocated advance</div>
-          <div className="mt-1 text-base font-semibold">
+          <div
+            className={`mt-1 text-base font-semibold ${
+              ledger.unallocated_advance !== "0.00" ? "text-success" : ""
+            }`}
+          >
             {formatINR(ledger.unallocated_advance)}
           </div>
         </div>
@@ -195,13 +211,27 @@ export function PartyLedgerPanel({ partyId, scope }: PartyLedgerPanelProps) {
                     )}
                   </td>
                   <td className="p-2">{line.description}</td>
-                  <td className="p-2 text-right">
+                  <td
+                    className={`p-2 text-right font-medium ${
+                      line.debit === "0.00" ? "text-muted-foreground" : "text-destructive"
+                    }`}
+                  >
                     {line.debit === "0.00" ? "—" : formatINR(line.debit)}
                   </td>
-                  <td className="p-2 text-right">
+                  <td
+                    className={`p-2 text-right font-medium ${
+                      line.credit === "0.00" ? "text-muted-foreground" : "text-success"
+                    }`}
+                  >
                     {line.credit === "0.00" ? "—" : formatINR(line.credit)}
                   </td>
-                  <td className="p-2 text-right font-semibold">
+                  <td
+                    className={`p-2 text-right font-semibold ${
+                      line.running_balance_type.toLowerCase() === "cr"
+                        ? "text-success"
+                        : "text-destructive"
+                    }`}
+                  >
                     {formatINR(line.running_balance)}{" "}
                     {line.running_balance_type.toUpperCase()}
                   </td>

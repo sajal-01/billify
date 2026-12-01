@@ -11,11 +11,21 @@ import type {
   BusinessProfileDto,
   SalesInvoiceDto,
 } from "@/types/generated/bindings";
+import {
+  emptyTemplateMeta,
+  mapSalesDtoToPrintable,
+  resolveDefaultTitleForDoc,
+  type InvoiceDesignTemplate,
+  type PrintableDocumentModel,
+  type PrintableTemplateMeta,
+} from "@/features/sales/pdf/template-model";
+import { buildCustomTemplatePdfDefinition } from "@/features/sales/pdf/templates-pdf";
 import { formatDate, formatINR, formatQuantity } from "@/lib/format";
 import { formatBpsRate, richPdfText } from "./indic-text";
 
 export type PdfTemplateKind = "a4" | "a5" | "thermal80";
 export type PdfCopyLabel = "original" | "duplicate" | "triplicate";
+export type { InvoiceDesignTemplate };
 
 export interface BuildInvoicePdfInput {
   invoice: SalesInvoiceDto;
@@ -23,6 +33,12 @@ export interface BuildInvoicePdfInput {
   stateNames: Record<string, string>;
   template: PdfTemplateKind;
   copyLabel: PdfCopyLabel;
+  design?: InvoiceDesignTemplate;
+  accentColor?: string;
+  documentTitle?: string;
+  logoDataUrl?: string | null;
+  signatureDataUrl?: string | null;
+  meta?: PrintableTemplateMeta;
   upiQrSvg?: string | null;
 }
 
@@ -84,6 +100,23 @@ export function formatBusinessAddress(business: BusinessProfileDto): string {
   return parts.join(", ");
 }
 
+/**
+ * Exact integer-milliunit sum of decimal quantity strings (up to 3 decimals).
+ */
+export function sumQuantitiesExact(quantities: readonly string[]): string {
+  let totalMilli = 0;
+  for (const raw of quantities) {
+    const t = raw.trim();
+    if (!/^\d+(\.\d{1,3})?$/.test(t)) continue;
+    const [w = "0", f = ""] = t.split(".");
+    totalMilli +=
+      Number.parseInt(w, 10) * 1000 + Number.parseInt(f.padEnd(3, "0"), 10);
+  }
+  const whole = Math.floor(totalMilli / 1000);
+  const rem = totalMilli % 1000;
+  return `${whole}.${String(rem).padStart(3, "0")}`;
+}
+
 function buildWatermark(
   invoice: SalesInvoiceDto,
 ): TDocumentDefinitions["watermark"] | undefined {
@@ -106,12 +139,17 @@ function buildWatermark(
   return undefined;
 }
 
-function headerCell(text: string, alignment: "left" | "right" | "center" = "left"): TableCell {
+function headerCell(
+  text: string,
+  alignment: "left" | "right" | "center" = "left",
+  fillColor = "#EEF2F5",
+  color = "#0F172A",
+): TableCell {
   return {
     text,
     bold: true,
-    fillColor: "#EEF2F5",
-    color: "#0F172A",
+    fillColor,
+    color,
     alignment,
     margin: [3, 4, 3, 4],
   };
@@ -126,11 +164,65 @@ function dataCell(
     text: content,
     alignment,
     bold,
-    margin: [3, 3, 3, 3],
+    margin: [3, 4, 3, 4],
   };
 }
 
-function buildStandardDocDefinition(
+function buildHsnSummarySection(
+  invoice: SalesInvoiceDto,
+  isA5: boolean,
+  headerFill: string,
+): Content[] {
+  if (invoice.hsn_summary.length === 0) return [];
+  const smallFontSize = isA5 ? 6.5 : 7.5;
+  const hsnRows: TableCell[][] = [
+    [
+      headerCell("HSN / SAC", "left", headerFill),
+      headerCell("Qty", "right", headerFill),
+      headerCell("Taxable Value", "right", headerFill),
+      headerCell("Rate", "right", headerFill),
+      headerCell("CGST", "right", headerFill),
+      headerCell("SGST/UTGST", "right", headerFill),
+      headerCell("IGST", "right", headerFill),
+      headerCell("Cess", "right", headerFill),
+      headerCell("Total Tax", "right", headerFill),
+    ],
+    ...invoice.hsn_summary.map((row) => [
+      dataCell(row.hsn_sac || "—"),
+      dataCell(formatQuantity(row.total_quantity), "right"),
+      dataCell(formatINR(row.taxable_value), "right"),
+      dataCell(formatBpsRate(row.gst_rate_bps), "right"),
+      dataCell(formatINR(row.cgst), "right"),
+      dataCell(formatINR(row.sgst), "right"),
+      dataCell(formatINR(row.igst), "right"),
+      dataCell(formatINR(row.cess), "right"),
+      dataCell(formatINR(row.total_tax), "right", true),
+    ]),
+  ];
+
+  return [
+    {
+      text: "Tax Summary by HSN / SAC",
+      bold: true,
+      fontSize: smallFontSize,
+      color: "#475569",
+      margin: [0, 6, 0, 3],
+    },
+    {
+      table: {
+        headerRows: 1,
+        widths: isA5
+          ? ["*", 30, 46, 28, 36, 36, 36, 28, 42]
+          : ["*", 38, 56, 34, 48, 48, 48, 36, 54],
+        body: hsnRows,
+      },
+      layout: "lightHorizontalLines",
+      margin: [0, 0, 0, 6],
+    },
+  ];
+}
+
+function buildClassicStandardDocDefinition(
   input: BuildInvoicePdfInput,
   isA5: boolean,
 ): TDocumentDefinitions {
@@ -148,341 +240,79 @@ function buildStandardDocDefinition(
     invoice.party_billing_state_code_snapshot,
     stateNames,
   );
+
   const baseFontSize = isA5 ? 7.5 : 8.5;
   const smallFontSize = isA5 ? 6.5 : 7.5;
-  const headingSize = isA5 ? 12 : 15;
+  const headingSize = isA5 ? 10.5 : 12;
+  const brandSize = isA5 ? 13 : 16;
   const qrSize = isA5 ? 62 : 76;
+  const totalQtyStr = sumQuantitiesExact(invoice.lines.map((l) => l.quantity));
 
   const headerLeftStack: Content[] = [
-    {
-      text: richPdfText(supplierName),
-      bold: true,
-      fontSize: isA5 ? 11 : 13,
-      color: "#0F5E7A",
-    },
-  ];
-  if (business.trade_name && business.trade_name !== business.legal_name) {
-    headerLeftStack.push({
-      text: richPdfText(`Legal Name: ${business.legal_name}`),
-      fontSize: smallFontSize,
-      color: "#475569",
-    });
-  }
-  if (supplierAddr) {
-    headerLeftStack.push({
-      text: richPdfText(supplierAddr),
-      fontSize: smallFontSize,
-    });
-  }
-  headerLeftStack.push({
-    text: `GSTIN: ${invoice.supplier_gstin ?? business.gstin ?? "Unregistered"}  |  State: ${formatStateWithCode(invoice.supplier_state_code, stateNames)}`,
-    fontSize: smallFontSize,
-    bold: true,
-    margin: [0, 2, 0, 0],
-  });
-  const contactLine = [
-    business.phone ? `Ph: ${business.phone}` : null,
-    business.email ? `Email: ${business.email}` : null,
-    business.pan ? `PAN: ${business.pan}` : null,
-  ]
-    .filter(Boolean)
-    .join("  |  ");
-  if (contactLine) {
-    headerLeftStack.push({ text: contactLine, fontSize: smallFontSize });
-  }
-
-  const metaRows: Content[] = [
     {
       text: title,
       bold: true,
       fontSize: headingSize,
-      color: "#0F5E7A",
-      alignment: "right",
+      color: "#1D4ED8",
+      margin: [0, 0, 0, 2],
     },
     {
-      text: copyBadge,
+      text: richPdfText(supplierName),
+      bold: true,
+      fontSize: brandSize,
+      color: "#0F172A",
+    },
+    {
+      text: `GSTIN ${invoice.supplier_gstin ?? business.gstin ?? "Unregistered"}${business.pan ? `   PAN ${business.pan}` : ""}   ${formatStateWithCode(invoice.supplier_state_code, stateNames)}`,
       bold: true,
       fontSize: smallFontSize,
-      color: "#334155",
-      alignment: "right",
-      margin: [0, 1, 0, 4],
-    },
-    {
-      text: `Invoice No.: ${invoice.doc_number ?? "DRAFT (Unissued)"}`,
-      bold: true,
-      alignment: "right",
-    },
-    {
-      text: `Date: ${formatDate(invoice.doc_date)}${invoice.due_date ? `  |  Due: ${formatDate(invoice.due_date)}` : ""}`,
-      alignment: "right",
-    },
-    {
-      text: `Reverse Charge: ${invoice.is_reverse_charge ? "Yes" : "No"}`,
-      alignment: "right",
+      margin: [0, 2, 0, 0],
     },
   ];
-
-  if (invoice.linked_invoice_id) {
-    const origRef = invoice.linked_invoice_number ?? invoice.linked_invoice_id;
-    const origDate = invoice.linked_invoice_date
-      ? ` (${formatDate(invoice.linked_invoice_date)})`
-      : "";
-    metaRows.push({
-      text: richPdfText(`Original Inv: ${origRef}${origDate}`),
-      alignment: "right",
+  if (supplierAddr) {
+    headerLeftStack.push({
+      text: richPdfText(supplierAddr),
+      fontSize: smallFontSize,
+      color: "#334155",
+      margin: [0, 2, 0, 0],
     });
   }
-  if (invoice.note_reason) {
-    metaRows.push({
-      text: richPdfText(`Reason: ${invoice.note_reason}`),
-      alignment: "right",
+  const contactLine = [
+    business.phone ? `Mobile ${business.phone}` : null,
+    business.email ? `Email ${business.email}` : null,
+  ]
+    .filter(Boolean)
+    .join("   ");
+  if (contactLine) {
+    headerLeftStack.push({
+      text: contactLine,
+      fontSize: smallFontSize,
+      color: "#1E293B",
+      margin: [0, 2, 0, 0],
     });
   }
 
-  const headerColumns: Column[] = [];
+  const topHeaderCols: Column[] = [];
   if (safeLogo) {
-    headerColumns.push({
+    topHeaderCols.push({
       image: safeLogo,
-      fit: isA5 ? [38, 38] : [52, 52],
-      width: isA5 ? 42 : 56,
+      fit: isA5 ? [36, 36] : [46, 46],
+      width: isA5 ? 40 : 52,
     });
   }
-  headerColumns.push({ stack: headerLeftStack, width: "*" });
-  headerColumns.push({
-    stack: metaRows,
-    width: isA5 ? 165 : 210,
+  topHeaderCols.push({ stack: headerLeftStack, width: "*" });
+  topHeaderCols.push({
+    text: copyBadge,
+    bold: true,
+    fontSize: smallFontSize,
+    color: "#334155",
+    alignment: "right",
+    width: isA5 ? 115 : 145,
   });
-
-  const itemRows: TableCell[][] = [
-    [
-      headerCell("#", "center"),
-      headerCell("Item Description"),
-      headerCell("HSN/SAC", "center"),
-      headerCell("Qty", "right"),
-      headerCell("Rate", "right"),
-      headerCell("Disc.", "right"),
-      headerCell("Taxable", "right"),
-      headerCell("GST", "right"),
-      headerCell("Total", "right"),
-    ],
-    ...invoice.lines.map((line) => {
-      const ratePct = formatBpsRate(line.gst_rate_bps);
-      const itemLabel = line.item_sku_snapshot
-        ? `${line.item_name_snapshot} (${line.item_sku_snapshot})`
-        : line.item_name_snapshot;
-      return [
-        dataCell(String(line.line_no), "center"),
-        dataCell(richPdfText(itemLabel)),
-        dataCell(line.hsn_sac_snapshot || "—", "center"),
-        dataCell(
-          `${formatQuantity(line.quantity)} ${line.unit_code_snapshot}`,
-          "right",
-        ),
-        dataCell(formatINR(line.unit_price), "right"),
-        dataCell(formatINR(line.discount_amount), "right"),
-        dataCell(formatINR(line.taxable_value), "right"),
-        dataCell(`${formatINR(line.total_tax)} (${ratePct})`, "right"),
-        dataCell(formatINR(line.line_total), "right", true),
-      ];
-    }),
-  ];
-
-  const hsnRows: TableCell[][] = [
-    [
-      headerCell("HSN / SAC"),
-      headerCell("Qty", "right"),
-      headerCell("Taxable Value", "right"),
-      headerCell("Rate", "right"),
-      headerCell("CGST", "right"),
-      headerCell("SGST/UTGST", "right"),
-      headerCell("IGST", "right"),
-      headerCell("Cess", "right"),
-      headerCell("Total Tax", "right"),
-    ],
-    ...invoice.hsn_summary.map((row) => [
-      dataCell(row.hsn_sac || "—"),
-      dataCell(formatQuantity(row.total_quantity), "right"),
-      dataCell(formatINR(row.taxable_value), "right"),
-      dataCell(formatBpsRate(row.gst_rate_bps), "right"),
-      dataCell(formatINR(row.cgst), "right"),
-      dataCell(formatINR(row.sgst), "right"),
-      dataCell(formatINR(row.igst), "right"),
-      dataCell(formatINR(row.cess), "right"),
-      dataCell(formatINR(row.total_tax), "right", true),
-    ]),
-  ];
-
-  const bankLines: Content[] = [];
-  if (
-    business.bank_name ||
-    business.bank_account_no ||
-    business.bank_ifsc ||
-    business.bank_upi_id
-  ) {
-    bankLines.push({
-      text: "Bank & Payment Details",
-      bold: true,
-      fontSize: baseFontSize,
-      margin: [0, 4, 0, 2],
-    });
-    if (business.bank_name) {
-      bankLines.push({
-        text: richPdfText(
-          `Bank: ${business.bank_name}${business.bank_branch ? ` (${business.bank_branch})` : ""}`,
-        ),
-        fontSize: smallFontSize,
-      });
-    }
-    if (business.bank_account_no || business.bank_ifsc) {
-      bankLines.push({
-        text: `A/c No.: ${business.bank_account_no ?? "—"}  |  IFSC: ${business.bank_ifsc ?? "—"}`,
-        fontSize: smallFontSize,
-      });
-    }
-    if (business.bank_upi_id) {
-      bankLines.push({
-        text: `UPI ID: ${business.bank_upi_id}`,
-        fontSize: smallFontSize,
-        bold: true,
-      });
-    }
-  }
-
-  const termsText = business.invoice_terms?.trim();
-  const notesText = invoice.notes?.trim();
-
-  const leftSummaryStack: Content[] = [
-    {
-      text: "Amount Chargeable (in words)",
-      bold: true,
-      fontSize: smallFontSize,
-      color: "#475569",
-    },
-    {
-      text: richPdfText(invoice.amount_in_words),
-      bold: true,
-      fontSize: baseFontSize,
-      margin: [0, 1, 0, 6],
-    },
-    ...bankLines,
-  ];
-  if (notesText) {
-    leftSummaryStack.push({
-      text: richPdfText(`Notes: ${notesText}`),
-      fontSize: smallFontSize,
-      margin: [0, 4, 0, 0],
-    });
-  }
-  if (termsText) {
-    leftSummaryStack.push({
-      text: "Terms & Conditions",
-      bold: true,
-      fontSize: smallFontSize,
-      margin: [0, 6, 0, 1],
-    });
-    leftSummaryStack.push({
-      text: richPdfText(termsText),
-      fontSize: smallFontSize,
-      color: "#334155",
-    });
-  }
-
-  const totalsRows: TableCell[][] = [
-    [
-      { text: "Gross Total" },
-      { text: formatINR(invoice.total_gross), alignment: "right" },
-    ],
-    [
-      { text: "Discount" },
-      { text: formatINR(invoice.total_discount), alignment: "right" },
-    ],
-    [
-      { text: "Taxable Value" },
-      { text: formatINR(invoice.total_taxable), alignment: "right" },
-    ],
-    [
-      { text: "CGST" },
-      { text: formatINR(invoice.total_cgst), alignment: "right" },
-    ],
-    [
-      { text: "SGST / UTGST" },
-      { text: formatINR(invoice.total_sgst), alignment: "right" },
-    ],
-    [
-      { text: "IGST" },
-      { text: formatINR(invoice.total_igst), alignment: "right" },
-    ],
-    [
-      { text: "Cess" },
-      { text: formatINR(invoice.total_cess), alignment: "right" },
-    ],
-    [
-      { text: "Round-off" },
-      { text: formatINR(invoice.round_off), alignment: "right" },
-    ],
-    [
-      { text: "Grand Total", bold: true, fillColor: "#EEF2F5" },
-      {
-        text: formatINR(invoice.grand_total),
-        bold: true,
-        alignment: "right",
-        fillColor: "#EEF2F5",
-      },
-    ],
-  ];
-
-  const rightSummaryStack: Content[] = [
-    {
-      table: {
-        widths: ["*", "auto"],
-        body: totalsRows,
-      },
-      layout: "lightHorizontalLines",
-    },
-    {
-      columns: [
-        ...(upiQrSvg
-          ? [
-              {
-                stack: [
-                  { svg: upiQrSvg, fit: [qrSize, qrSize] } as Content,
-                  {
-                    text: "Scan to Pay (UPI)",
-                    fontSize: smallFontSize - 0.5,
-                    alignment: "center" as const,
-                    margin: [0, 2, 0, 0] as [number, number, number, number],
-                  },
-                ],
-                width: qrSize + 8,
-              },
-            ]
-          : []),
-        {
-          stack: [
-            {
-              text: richPdfText(`For ${supplierName}`),
-              bold: true,
-              fontSize: smallFontSize,
-              alignment: "right",
-              margin: [0, 8, 0, 24],
-            },
-            {
-              text: "Authorized Signatory",
-              fontSize: smallFontSize,
-              alignment: "right",
-              color: "#475569",
-            },
-          ],
-          width: "*",
-        },
-      ],
-      margin: [0, 8, 0, 0],
-    },
-  ];
 
   const content: Content[] = [
     {
-      columns: headerColumns,
+      columns: topHeaderCols,
       columnGap: 10,
       margin: [0, 0, 0, 8],
     },
@@ -497,134 +327,405 @@ function buildStandardDocDefinition(
     });
   }
 
+  const metaCols: Column[] = [
+    {
+      text: `Invoice #: ${invoice.doc_number ?? "DRAFT (Unissued)"}`,
+      bold: true,
+      fontSize: baseFontSize,
+      width: "*",
+    },
+    {
+      text: `Invoice Date: ${formatDate(invoice.doc_date)}`,
+      bold: true,
+      fontSize: baseFontSize,
+      width: "*",
+    },
+    {
+      text: `Due Date: ${invoice.due_date ? formatDate(invoice.due_date) : "—"}`,
+      bold: true,
+      fontSize: baseFontSize,
+      width: "*",
+    },
+  ];
+  content.push({
+    columns: metaCols,
+    columnGap: 12,
+    margin: [0, 0, 0, 6],
+  });
+
+  if (invoice.linked_invoice_id || invoice.note_reason || invoice.is_reverse_charge) {
+    const extraBits: string[] = [];
+    extraBits.push(`Reverse Charge: ${invoice.is_reverse_charge ? "Yes" : "No"}`);
+    if (invoice.linked_invoice_id) {
+      const origRef = invoice.linked_invoice_number ?? invoice.linked_invoice_id;
+      const origDate = invoice.linked_invoice_date
+        ? ` (${formatDate(invoice.linked_invoice_date)})`
+        : "";
+      extraBits.push(`Original Invoice: ${origRef}${origDate}`);
+    }
+    if (invoice.note_reason) {
+      extraBits.push(`Reason: ${invoice.note_reason}`);
+    }
+    content.push({
+      text: richPdfText(extraBits.join("   |   ")),
+      fontSize: smallFontSize,
+      color: "#334155",
+      margin: [0, 0, 0, 6],
+    });
+  }
+
+  content.push({
+    columns: [
+      {
+        width: "*",
+        stack: [
+          {
+            text: "Customer Details:",
+            fontSize: smallFontSize,
+            color: "#334155",
+            margin: [0, 0, 0, 2],
+          },
+          {
+            text: richPdfText(invoice.party_name_snapshot),
+            bold: true,
+            fontSize: baseFontSize,
+          },
+          {
+            text: `GSTIN: ${invoice.party_gstin_snapshot ?? "Unregistered"}`,
+            bold: true,
+            fontSize: smallFontSize,
+            margin: [0, 1, 0, 0],
+          },
+          {
+            text: `State: ${billStateText}`,
+            fontSize: smallFontSize,
+          },
+        ],
+      },
+      {
+        width: "*",
+        stack: [
+          {
+            text: "Billing address:",
+            fontSize: smallFontSize,
+            color: "#334155",
+            margin: [0, 0, 0, 2],
+          },
+          {
+            text: richPdfText(
+              invoice.party_billing_address_snapshot?.trim() || "—",
+            ),
+            fontSize: smallFontSize,
+          },
+        ],
+      },
+      {
+        width: "*",
+        stack: [
+          {
+            text: "Shipping address:",
+            fontSize: smallFontSize,
+            color: "#334155",
+            margin: [0, 0, 0, 2],
+          },
+          {
+            text: richPdfText(
+              invoice.party_shipping_address_snapshot?.trim() ||
+                invoice.party_billing_address_snapshot?.trim() ||
+                "Same as Billing Address",
+            ),
+            fontSize: smallFontSize,
+          },
+        ],
+      },
+    ],
+    columnGap: 12,
+    margin: [0, 0, 0, 6],
+  });
+
+  content.push({
+    text: `Place of Supply: ${posText}`,
+    fontSize: smallFontSize,
+    bold: true,
+    margin: [0, 0, 0, 6],
+  });
+
+  const itemRows: TableCell[][] = [
+    [
+      headerCell("#", "left", "#FFFFFF"),
+      headerCell("Item", "left", "#FFFFFF"),
+      headerCell("Rate / Item", "right", "#FFFFFF"),
+      headerCell("Qty", "right", "#FFFFFF"),
+      headerCell("Taxable Value", "right", "#FFFFFF"),
+      headerCell("Tax Amount", "right", "#FFFFFF"),
+      headerCell("Amount", "right", "#FFFFFF"),
+    ],
+    ...invoice.lines.map((line) => {
+      const ratePct = formatBpsRate(line.gst_rate_bps);
+      const itemLabel = line.item_sku_snapshot
+        ? `${line.item_name_snapshot} (${line.item_sku_snapshot})`
+        : line.item_name_snapshot;
+      const itemStack: Content[] = [
+        {
+          text: richPdfText(itemLabel),
+          bold: true,
+          fontSize: smallFontSize,
+        },
+        {
+          text: `HSN: ${line.hsn_sac_snapshot || "—"}${
+            line.discount_amount !== "0.00"
+              ? ` | Disc: ${formatINR(line.discount_amount)}`
+              : ""
+          }`,
+          fontSize: smallFontSize - 0.5,
+          color: "#475569",
+          margin: [0, 1, 0, 0] as [number, number, number, number],
+        },
+      ];
+      return [
+        dataCell(String(line.line_no), "left"),
+        { stack: itemStack, margin: [3, 4, 3, 4] as [number, number, number, number] },
+        dataCell(formatINR(line.unit_price), "right"),
+        dataCell(
+          `${formatQuantity(line.quantity)} ${line.unit_code_snapshot}`,
+          "right",
+        ),
+        dataCell(formatINR(line.taxable_value), "right"),
+        dataCell(`${formatINR(line.total_tax)} (${ratePct})`, "right"),
+        dataCell(formatINR(line.line_total), "right", true),
+      ];
+    }),
+  ];
+
+  content.push({
+    table: {
+      headerRows: 1,
+      widths: isA5
+        ? [16, "*", 42, 34, 46, 52, 46]
+        : [20, "*", 54, 44, 58, 66, 58],
+      body: itemRows,
+    },
+    layout: {
+      hLineColor: () => "#CBD5E1",
+      vLineWidth: () => 0,
+      hLineWidth: (i, node) =>
+        i === 0 || i === 1 || i === node.table.body.length ? 0.8 : 0.4,
+    },
+    margin: [0, 0, 0, 6],
+  });
+
+  const totalsRows: TableCell[][] = [
+    [
+      { text: "Taxable Amount", bold: true, alignment: "right" },
+      { text: formatINR(invoice.total_taxable), alignment: "right" },
+    ],
+    [
+      { text: "CGST", alignment: "right" },
+      { text: formatINR(invoice.total_cgst), alignment: "right" },
+    ],
+    [
+      { text: "SGST / UTGST", alignment: "right" },
+      { text: formatINR(invoice.total_sgst), alignment: "right" },
+    ],
+    [
+      { text: "IGST", alignment: "right" },
+      { text: formatINR(invoice.total_igst), alignment: "right" },
+    ],
+    ...(invoice.total_cess !== "0.00"
+      ? [
+          [
+            { text: "Cess", alignment: "right" as const },
+            { text: formatINR(invoice.total_cess), alignment: "right" as const },
+          ],
+        ]
+      : []),
+    [
+      { text: "Round-off", alignment: "right" },
+      { text: formatINR(invoice.round_off), alignment: "right" },
+    ],
+    [
+      {
+        text: "Total",
+        bold: true,
+        fontSize: isA5 ? 10 : 12,
+        alignment: "right",
+      },
+      {
+        text: formatINR(invoice.grand_total),
+        bold: true,
+        fontSize: isA5 ? 10 : 12,
+        alignment: "right",
+      },
+    ],
+  ];
+
+  content.push({
+    columns: [
+      { text: "", width: "*" },
+      {
+        width: isA5 ? 170 : 220,
+        table: {
+          widths: ["*", "auto"],
+          body: totalsRows,
+        },
+        layout: "noBorders",
+      },
+    ],
+    margin: [0, 0, 0, 4],
+  });
+
   content.push({
     table: {
       widths: ["*", "*"],
       body: [
         [
           {
-            stack: [
-              {
-                text: "Bill To (Recipient)",
-                bold: true,
-                fontSize: smallFontSize,
-                color: "#475569",
-              },
-              {
-                text: richPdfText(invoice.party_name_snapshot),
-                bold: true,
-                fontSize: baseFontSize + 0.5,
-              },
-              ...(invoice.party_billing_address_snapshot
-                ? [
-                    {
-                      text: richPdfText(invoice.party_billing_address_snapshot),
-                      fontSize: smallFontSize,
-                    },
-                  ]
-                : []),
-              {
-                text: `GSTIN/UIN: ${invoice.party_gstin_snapshot ?? "Unregistered"}`,
-                fontSize: smallFontSize,
-                bold: true,
-              },
-              {
-                text: `State: ${billStateText}`,
-                fontSize: smallFontSize,
-              },
-            ],
-            margin: [4, 4, 4, 4],
+            text: `Total Items / Qty : ${invoice.lines.length} / ${totalQtyStr}`,
+            fontSize: smallFontSize,
+            color: "#334155",
+            margin: [0, 3, 0, 3],
           },
           {
             stack: [
               {
-                text: "Ship To / Place of Supply",
-                bold: true,
+                text: richPdfText(
+                  `Total amount (in words): ${invoice.amount_in_words}`,
+                ),
                 fontSize: smallFontSize,
-                color: "#475569",
+                alignment: "right",
               },
-              ...(invoice.party_shipping_address_snapshot
-                ? [
-                    {
-                      text: richPdfText(invoice.party_shipping_address_snapshot),
-                      fontSize: smallFontSize,
-                    },
-                  ]
-                : [
-                    {
-                      text: "Same as Billing Address",
-                      fontSize: smallFontSize,
-                      color: "#64748B",
-                    },
-                  ]),
               {
-                text: `Place of Supply: ${posText}`,
-                fontSize: smallFontSize,
+                text: `Amount Payable: ${formatINR(invoice.grand_total)}`,
                 bold: true,
+                fontSize: baseFontSize,
+                alignment: "right",
                 margin: [0, 2, 0, 0],
               },
-              {
-                text: `Tax Regime: ${invoice.tax_regime.replace(/_/g, " ").toUpperCase()}`,
-                fontSize: smallFontSize,
-              },
             ],
-            margin: [4, 4, 4, 4],
+            margin: [0, 3, 0, 3],
           },
         ],
       ],
     },
     layout: {
-      hLineColor: () => "#D9E1E7",
-      vLineColor: () => "#D9E1E7",
+      hLineColor: () => "#CBD5E1",
+      vLineWidth: () => 0,
+      hLineWidth: () => 0.7,
     },
-    margin: [0, 0, 0, 8],
+    margin: [0, 0, 0, 10],
   });
 
-  content.push({
-    table: {
-      headerRows: 1,
-      widths: isA5
-        ? [16, "*", 38, 36, 40, 34, 42, 48, 44]
-        : [20, "*", 48, 44, 48, 40, 52, 62, 54],
-      body: itemRows,
-    },
-    layout: {
-      hLineColor: () => "#D9E1E7",
-      vLineColor: () => "#E2E8F0",
-    },
-    margin: [0, 0, 0, 8],
-  });
-
-  if (invoice.hsn_summary.length > 0) {
-    content.push({
-      text: "Tax Summary by HSN / SAC",
+  const bankStack: Content[] = [];
+  if (
+    business.bank_name ||
+    business.bank_account_no ||
+    business.bank_ifsc ||
+    business.bank_branch ||
+    business.bank_upi_id
+  ) {
+    bankStack.push({
+      text: "Bank Details:",
       bold: true,
-      fontSize: smallFontSize,
+      fontSize: baseFontSize,
       margin: [0, 0, 0, 3],
     });
-    content.push({
-      table: {
-        headerRows: 1,
-        widths: isA5
-          ? ["*", 30, 46, 28, 36, 36, 36, 28, 42]
-          : ["*", 38, 56, 34, 48, 48, 48, 36, 54],
-        body: hsnRows,
-      },
-      layout: {
-        hLineColor: () => "#D9E1E7",
-        vLineColor: () => "#E2E8F0",
-      },
-      margin: [0, 0, 0, 8],
+    if (business.bank_name) {
+      bankStack.push({
+        text: richPdfText(`Bank: ${business.bank_name}`),
+        fontSize: smallFontSize,
+      });
+    }
+    if (business.bank_account_no) {
+      bankStack.push({
+        text: `Account #: ${business.bank_account_no}`,
+        fontSize: smallFontSize,
+      });
+    }
+    if (business.bank_ifsc) {
+      bankStack.push({
+        text: `IFSC: ${business.bank_ifsc}`,
+        fontSize: smallFontSize,
+      });
+    }
+    if (business.bank_branch) {
+      bankStack.push({
+        text: richPdfText(`Branch: ${business.bank_branch}`),
+        fontSize: smallFontSize,
+      });
+    }
+    if (business.bank_upi_id) {
+      bankStack.push({
+        text: `UPI: ${business.bank_upi_id}`,
+        fontSize: smallFontSize,
+      });
+    }
+  }
+  if (business.invoice_terms?.trim()) {
+    bankStack.push({
+      text: "Terms & Conditions:",
+      bold: true,
+      fontSize: smallFontSize,
+      margin: [0, 6, 0, 1],
+    });
+    bankStack.push({
+      text: richPdfText(business.invoice_terms.trim()),
+      fontSize: smallFontSize,
+      color: "#475569",
+    });
+  }
+  if (invoice.notes?.trim()) {
+    bankStack.push({
+      text: richPdfText(`Notes: ${invoice.notes.trim()}`),
+      fontSize: smallFontSize,
+      color: "#475569",
+      margin: [0, 4, 0, 0],
     });
   }
 
-  content.push({
-    columns: [
-      { stack: leftSummaryStack, width: "*" },
-      { stack: rightSummaryStack, width: isA5 ? 165 : 215 },
+  const footerColumns: Column[] = [];
+  if (upiQrSvg) {
+    footerColumns.push({
+      width: qrSize + 14,
+      stack: [
+        {
+          text: "Pay using UPI:",
+          bold: true,
+          fontSize: smallFontSize,
+          margin: [0, 0, 0, 4],
+        },
+        { svg: upiQrSvg, fit: [qrSize, qrSize] } as Content,
+      ],
+    });
+  }
+  footerColumns.push({
+    width: "*",
+    stack: bankStack,
+  });
+  footerColumns.push({
+    width: isA5 ? 110 : 140,
+    stack: [
+      {
+        text: richPdfText(`For ${supplierName}`),
+        bold: true,
+        fontSize: smallFontSize,
+        alignment: "right",
+        margin: [0, 0, 0, 32],
+      },
+      {
+        text: "Authorized Signatory",
+        fontSize: smallFontSize,
+        alignment: "right",
+        color: "#475569",
+      },
     ],
+  });
+
+  content.push({
+    columns: footerColumns,
     columnGap: 12,
   });
+
+  content.push(...buildHsnSummarySection(invoice, isA5, "#F8FAFC"));
 
   if (business.invoice_footer?.trim()) {
     content.push({
@@ -632,13 +733,556 @@ function buildStandardDocDefinition(
       fontSize: smallFontSize,
       color: "#64748B",
       alignment: "center",
-      margin: [0, 10, 0, 0],
+      margin: [0, 8, 0, 0],
     });
   }
 
   return {
     pageSize: isA5 ? "A5" : "A4",
     pageMargins: isA5 ? [18, 18, 18, 22] : [28, 26, 28, 30],
+    defaultStyle: {
+      font: "NotoSans",
+      fontSize: baseFontSize,
+      color: "#0F172A",
+    },
+    watermark: buildWatermark(invoice),
+    content,
+  };
+}
+
+function buildModernBlueStandardDocDefinition(
+  input: BuildInvoicePdfInput,
+  isA5: boolean,
+): TDocumentDefinitions {
+  const { invoice, business, stateNames, copyLabel, upiQrSvg } = input;
+  const safeLogo = resolveSafeLogoDataUrl(business.logo_data_url);
+  const title = resolveDocumentTitle(invoice);
+  const copyBadge = resolveCopyBadge(copyLabel, invoice);
+  const supplierName = business.trade_name?.trim() || business.legal_name;
+  const supplierAddr = formatBusinessAddress(business);
+  const posText = formatStateWithCode(
+    invoice.place_of_supply_state_code,
+    stateNames,
+  );
+
+  const baseFontSize = isA5 ? 7.5 : 8.5;
+  const smallFontSize = isA5 ? 6.5 : 7.5;
+  const qrSize = isA5 ? 60 : 74;
+
+  const bannerLeft: Column[] = [];
+  if (safeLogo) {
+    bannerLeft.push({
+      image: safeLogo,
+      fit: isA5 ? [34, 34] : [44, 44],
+      width: isA5 ? 38 : 48,
+    });
+  }
+  bannerLeft.push({
+    width: "*",
+    stack: [
+      {
+        text: `${title} · ${copyBadge}`,
+        fontSize: smallFontSize,
+        bold: true,
+        color: "#DBEAFE",
+        margin: [0, 0, 0, 2],
+      },
+      {
+        text: richPdfText(supplierName),
+        bold: true,
+        fontSize: isA5 ? 12 : 14,
+        color: "#FFFFFF",
+      },
+      ...(supplierAddr
+        ? [
+            {
+              text: richPdfText(supplierAddr),
+              fontSize: smallFontSize,
+              color: "#EFF6FF",
+              margin: [0, 2, 0, 0] as [number, number, number, number],
+            },
+          ]
+        : []),
+      {
+        text: `GSTIN  ${invoice.supplier_gstin ?? business.gstin ?? "Unregistered"}${business.pan ? `   PAN  ${business.pan}` : ""}`,
+        fontSize: smallFontSize,
+        color: "#FFFFFF",
+        bold: true,
+        margin: [0, 2, 0, 0],
+      },
+      ...(business.phone || business.email
+        ? [
+            {
+              text: [
+                business.phone ? `Ph: ${business.phone}` : null,
+                business.email ? `Email: ${business.email}` : null,
+              ]
+                .filter(Boolean)
+                .join("  |  "),
+              fontSize: smallFontSize,
+              color: "#DBEAFE",
+            },
+          ]
+        : []),
+    ],
+  });
+
+  const bannerRightStack: Content[] = [
+    {
+      text: "BILLED TO",
+      fontSize: smallFontSize,
+      bold: true,
+      color: "#DBEAFE",
+      margin: [0, 0, 0, 2],
+    },
+    {
+      text: richPdfText(invoice.party_name_snapshot),
+      bold: true,
+      fontSize: isA5 ? 9 : 10.5,
+      color: "#FFFFFF",
+    },
+    ...(invoice.party_billing_address_snapshot
+      ? [
+          {
+            text: richPdfText(invoice.party_billing_address_snapshot),
+            fontSize: smallFontSize,
+            color: "#EFF6FF",
+            margin: [0, 1, 0, 0] as [number, number, number, number],
+          },
+        ]
+      : []),
+    {
+      text: `GSTIN  ${invoice.party_gstin_snapshot ?? "Unregistered"}`,
+      fontSize: smallFontSize,
+      color: "#FFFFFF",
+      margin: [0, 2, 0, 0],
+    },
+    {
+      text: `Place of Supply: ${posText}`,
+      fontSize: smallFontSize,
+      color: "#DBEAFE",
+    },
+  ];
+
+  const bannerTable: Content = {
+    table: {
+      widths: ["*"],
+      body: [
+        [
+          {
+            fillColor: "#0B74E5",
+            margin: isA5 ? [10, 10, 10, 10] : [14, 14, 14, 12],
+            stack: [
+              {
+                columns: [
+                  {
+                    width: "*",
+                    columns: bannerLeft,
+                    columnGap: 8,
+                  },
+                  {
+                    width: isA5 ? 140 : 185,
+                    stack: bannerRightStack,
+                  },
+                ],
+                columnGap: 12,
+                margin: [0, 0, 0, 10],
+              },
+              {
+                columns: [
+                  {
+                    width: "*",
+                    stack: [
+                      {
+                        text: "Invoice #",
+                        fontSize: smallFontSize,
+                        color: "#DBEAFE",
+                      },
+                      {
+                        text: invoice.doc_number ?? "DRAFT",
+                        bold: true,
+                        color: "#FFFFFF",
+                      },
+                    ],
+                  },
+                  {
+                    width: "*",
+                    stack: [
+                      {
+                        text: "Invoice Date",
+                        fontSize: smallFontSize,
+                        color: "#DBEAFE",
+                      },
+                      {
+                        text: formatDate(invoice.doc_date),
+                        bold: true,
+                        color: "#FFFFFF",
+                      },
+                    ],
+                  },
+                  {
+                    width: "*",
+                    stack: [
+                      {
+                        text: "Due Date",
+                        fontSize: smallFontSize,
+                        color: "#DBEAFE",
+                      },
+                      {
+                        text: invoice.due_date
+                          ? formatDate(invoice.due_date)
+                          : "—",
+                        bold: true,
+                        color: "#FFFFFF",
+                      },
+                    ],
+                  },
+                  {
+                    width: "*",
+                    stack: [
+                      {
+                        text: "Due Amount",
+                        fontSize: smallFontSize,
+                        color: "#DBEAFE",
+                      },
+                      {
+                        text: formatINR(invoice.grand_total),
+                        bold: true,
+                        color: "#FFFFFF",
+                      },
+                    ],
+                  },
+                ],
+                columnGap: 8,
+              },
+            ],
+          },
+        ],
+      ],
+    },
+    layout: "noBorders",
+    margin: [0, 0, 0, 10],
+  };
+
+  const content: Content[] = [bannerTable];
+
+  if (invoice.status === "cancelled" && invoice.cancel_reason) {
+    content.push({
+      text: richPdfText(`CANCELLED DOCUMENT — Reason: ${invoice.cancel_reason}`),
+      bold: true,
+      color: "#DC2626",
+      margin: [0, 0, 0, 6],
+    });
+  }
+
+  if (invoice.linked_invoice_id || invoice.note_reason) {
+    const origRef = invoice.linked_invoice_number ?? invoice.linked_invoice_id;
+    content.push({
+      text: richPdfText(
+        [
+          invoice.linked_invoice_id ? `Orig. Invoice: ${origRef}` : null,
+          invoice.note_reason ? `Reason: ${invoice.note_reason}` : null,
+        ]
+          .filter(Boolean)
+          .join("  |  "),
+      ),
+      fontSize: smallFontSize,
+      color: "#334155",
+      margin: [0, 0, 0, 6],
+    });
+  }
+
+  const itemRows: TableCell[][] = [
+    [
+      headerCell("#", "center", "#DBEAFE", "#0F172A"),
+      headerCell("ITEM NAME / DESCRIPTION", "left", "#DBEAFE", "#0F172A"),
+      headerCell("HSN", "center", "#DBEAFE", "#0F172A"),
+      headerCell("QTY.", "right", "#DBEAFE", "#0F172A"),
+      headerCell("GST RATE", "right", "#DBEAFE", "#0F172A"),
+      headerCell("TAX", "right", "#DBEAFE", "#0F172A"),
+      headerCell("AMOUNT", "right", "#DBEAFE", "#0F172A"),
+    ],
+    ...invoice.lines.map((line) => {
+      const ratePct = formatBpsRate(line.gst_rate_bps);
+      const paddedNo = String(line.line_no).padStart(2, "0");
+      const descLine = [
+        `Rate ${formatINR(line.unit_price)}/${line.unit_code_snapshot}`,
+        line.discount_amount !== "0.00"
+          ? `Disc ${formatINR(line.discount_amount)}`
+          : null,
+        line.item_sku_snapshot ? `SKU: ${line.item_sku_snapshot}` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      return [
+        dataCell(paddedNo, "center"),
+        {
+          stack: [
+            {
+              text: richPdfText(line.item_name_snapshot),
+              bold: true,
+              fontSize: baseFontSize,
+            },
+            {
+              text: richPdfText(descLine),
+              fontSize: smallFontSize - 0.5,
+              color: "#64748B",
+              margin: [0, 1, 0, 0] as [number, number, number, number],
+            },
+          ],
+          margin: [3, 4, 3, 4] as [number, number, number, number],
+        },
+        dataCell(line.hsn_sac_snapshot || "—", "center"),
+        dataCell(
+          `${formatQuantity(line.quantity)} ${line.unit_code_snapshot}`,
+          "right",
+        ),
+        dataCell(ratePct, "right"),
+        dataCell(formatINR(line.total_tax), "right"),
+        dataCell(formatINR(line.line_total), "right", true),
+      ];
+    }),
+  ];
+
+  content.push({
+    table: {
+      headerRows: 1,
+      widths: isA5
+        ? [18, "*", 36, 36, 36, 40, 46]
+        : [24, "*", 44, 46, 46, 52, 58],
+      body: itemRows,
+    },
+    layout: {
+      hLineColor: () => "#E2E8F0",
+      vLineWidth: () => 0,
+      hLineWidth: (i) => (i === 0 ? 0 : 0.6),
+    },
+    margin: [0, 0, 0, 10],
+  });
+
+  const bankAndTermsLeft: Content[] = [];
+  const bankDetailsRows: Content[] = [
+    {
+      text: "BANK AND UPI DETAILS",
+      bold: true,
+      fontSize: smallFontSize,
+      color: "#0B74E5",
+      margin: [0, 0, 0, 3],
+    },
+  ];
+  if (business.bank_name) {
+    bankDetailsRows.push({
+      text: richPdfText(`Bank Name: ${business.bank_name}`),
+      fontSize: smallFontSize,
+    });
+  }
+  bankDetailsRows.push({
+    text: richPdfText(`Account Holder: ${supplierName}`),
+    fontSize: smallFontSize,
+  });
+  if (business.bank_account_no) {
+    bankDetailsRows.push({
+      text: `Account Number: ${business.bank_account_no}`,
+      fontSize: smallFontSize,
+    });
+  }
+  if (business.bank_ifsc) {
+    bankDetailsRows.push({
+      text: `IFSC: ${business.bank_ifsc}`,
+      fontSize: smallFontSize,
+    });
+  }
+  if (business.bank_branch) {
+    bankDetailsRows.push({
+      text: richPdfText(`Branch: ${business.bank_branch}`),
+      fontSize: smallFontSize,
+    });
+  }
+  if (business.bank_upi_id) {
+    bankDetailsRows.push({
+      text: `UPI: ${business.bank_upi_id}`,
+      bold: true,
+      fontSize: smallFontSize,
+    });
+  }
+
+  bankAndTermsLeft.push({
+    columns: [
+      { width: "*", stack: bankDetailsRows },
+      ...(upiQrSvg
+        ? [
+            {
+              width: qrSize + 10,
+              stack: [
+                {
+                  text: "Scan to pay via UPI",
+                  fontSize: smallFontSize - 0.5,
+                  alignment: "center" as const,
+                  margin: [0, 0, 0, 2] as [number, number, number, number],
+                },
+                { svg: upiQrSvg, fit: [qrSize, qrSize] } as Content,
+              ],
+            },
+          ]
+        : []),
+    ],
+    columnGap: 8,
+    margin: [0, 0, 0, 8],
+  });
+
+  if (business.invoice_terms?.trim()) {
+    bankAndTermsLeft.push({
+      text: "TERMS AND CONDITIONS",
+      bold: true,
+      fontSize: smallFontSize,
+      color: "#0B74E5",
+      margin: [0, 2, 0, 2],
+    });
+    bankAndTermsLeft.push({
+      text: richPdfText(business.invoice_terms.trim()),
+      fontSize: smallFontSize,
+      color: "#334155",
+      margin: [0, 0, 0, 6],
+    });
+  }
+  if (invoice.notes?.trim()) {
+    bankAndTermsLeft.push({
+      text: "ADDITIONAL NOTES",
+      bold: true,
+      fontSize: smallFontSize,
+      color: "#0B74E5",
+      margin: [0, 2, 0, 2],
+    });
+    bankAndTermsLeft.push({
+      text: richPdfText(invoice.notes.trim()),
+      fontSize: smallFontSize,
+      color: "#334155",
+    });
+  }
+
+  const rightSummaryRows: TableCell[][] = [
+    [
+      { text: "Sub Total", color: "#475569" },
+      { text: formatINR(invoice.total_gross), alignment: "right", bold: true },
+    ],
+    [
+      { text: "Discount", color: "#475569" },
+      { text: formatINR(invoice.total_discount), alignment: "right" },
+    ],
+    [
+      { text: "Taxable Amount", color: "#475569" },
+      { text: formatINR(invoice.total_taxable), alignment: "right", bold: true },
+    ],
+    [
+      { text: "CGST", color: "#475569" },
+      { text: formatINR(invoice.total_cgst), alignment: "right" },
+    ],
+    [
+      { text: "SGST", color: "#475569" },
+      { text: formatINR(invoice.total_sgst), alignment: "right" },
+    ],
+    ...(invoice.total_igst !== "0.00"
+      ? [
+          [
+            { text: "IGST", color: "#475569" },
+            { text: formatINR(invoice.total_igst), alignment: "right" as const },
+          ],
+        ]
+      : []),
+    ...(invoice.total_cess !== "0.00"
+      ? [
+          [
+            { text: "Cess", color: "#475569" },
+            { text: formatINR(invoice.total_cess), alignment: "right" as const },
+          ],
+        ]
+      : []),
+    [
+      { text: "Round-off", color: "#475569" },
+      { text: formatINR(invoice.round_off), alignment: "right" },
+    ],
+  ];
+
+  const rightSummaryStack: Content[] = [
+    {
+      table: {
+        widths: ["*", "auto"],
+        body: rightSummaryRows,
+      },
+      layout: "noBorders",
+      margin: [0, 0, 0, 4],
+    },
+    {
+      table: {
+        widths: ["*", "auto"],
+        body: [
+          [
+            {
+              text: "Total Due Amount",
+              bold: true,
+              color: "#FFFFFF",
+              fillColor: "#0B74E5",
+              margin: [6, 6, 4, 6],
+            },
+            {
+              text: formatINR(invoice.grand_total),
+              bold: true,
+              fontSize: isA5 ? 10 : 12,
+              color: "#FFFFFF",
+              fillColor: "#0B74E5",
+              alignment: "right",
+              margin: [4, 6, 6, 6],
+            },
+          ],
+        ],
+      },
+      layout: "noBorders",
+      margin: [0, 0, 0, 6],
+    },
+    {
+      text: "INVOICE TOTAL IN WORDS",
+      bold: true,
+      fontSize: smallFontSize - 0.5,
+      color: "#475569",
+    },
+    {
+      text: richPdfText(invoice.amount_in_words),
+      fontSize: smallFontSize,
+      bold: true,
+      margin: [0, 1, 0, 8],
+    },
+    {
+      text: richPdfText(`For ${supplierName} — Authorized Signatory`),
+      fontSize: smallFontSize,
+      alignment: "right",
+      color: "#475569",
+      margin: [0, 10, 0, 0],
+    },
+  ];
+
+  content.push({
+    columns: [
+      { width: "*", stack: bankAndTermsLeft },
+      { width: isA5 ? 165 : 210, stack: rightSummaryStack },
+    ],
+    columnGap: 14,
+  });
+
+  content.push(...buildHsnSummarySection(invoice, isA5, "#DBEAFE"));
+
+  if (business.invoice_footer?.trim()) {
+    content.push({
+      text: richPdfText(business.invoice_footer.trim()),
+      fontSize: smallFontSize,
+      color: "#64748B",
+      alignment: "center",
+      margin: [0, 8, 0, 0],
+    });
+  }
+
+  return {
+    pageSize: isA5 ? "A5" : "A4",
+    pageMargins: isA5 ? [16, 16, 16, 20] : [24, 22, 24, 26],
     defaultStyle: {
       font: "NotoSans",
       fontSize: baseFontSize,
@@ -872,5 +1516,56 @@ export function buildInvoicePdfDefinition(
   if (input.template === "thermal80") {
     return buildThermal80DocDefinition(input);
   }
-  return buildStandardDocDefinition(input, input.template === "a5");
+  const isA5 = input.template === "a5";
+  if (!input.design || input.design === "classic") {
+    return buildClassicStandardDocDefinition(input, isA5);
+  }
+  if (input.design === "modern_blue") {
+    return buildModernBlueStandardDocDefinition(input, isA5);
+  }
+  const meta = input.meta ?? emptyTemplateMeta();
+  const printable = mapSalesDtoToPrintable(input.invoice, input.business, meta);
+  return buildCustomTemplatePdfDefinition({
+    doc: printable,
+    business: input.business,
+    stateNames: input.stateNames,
+    design: input.design,
+    isA5,
+    copyLabel: input.copyLabel,
+    accentColor: input.accentColor ?? "#1D4ED8",
+    docTitle:
+      input.documentTitle?.trim() ||
+      resolveDefaultTitleForDoc(
+        printable.docType,
+        printable.documentKind,
+        input.design,
+      ),
+    logoDataUrl:
+      input.logoDataUrl !== undefined
+        ? (input.logoDataUrl ?? null)
+        : (input.business.logo_data_url ?? null),
+    signatureDataUrl: input.signatureDataUrl ?? null,
+    upiQrSvg: input.upiQrSvg ?? null,
+    meta,
+  });
+}
+
+export function buildPrintablePdfDefinition(params: {
+  doc: PrintableDocumentModel;
+  business: BusinessProfileDto;
+  stateNames: Record<string, string>;
+  design: InvoiceDesignTemplate;
+  template: "a4" | "a5";
+  copyLabel: PdfCopyLabel;
+  accentColor: string;
+  docTitle: string;
+  logoDataUrl: string | null;
+  signatureDataUrl: string | null;
+  upiQrSvg: string | null;
+  meta: PrintableTemplateMeta;
+}): TDocumentDefinitions {
+  return buildCustomTemplatePdfDefinition({
+    ...params,
+    isA5: params.template === "a5",
+  });
 }

@@ -209,7 +209,9 @@ fn profit_row(conn: &Connection, period: &Period<'_>) -> Result<Vec<String>, App
     let (_, cost) = sales_and_cost(conn, period)?;
     let sales = conn.query_row(
         "SELECT COALESCE(SUM(CASE WHEN doc_type = 'credit_note' THEN -total_taxable_paise ELSE total_taxable_paise END), 0)
-         FROM sales_invoices WHERE status = 'issued' AND (?1 IS NULL OR financial_year_id = ?1)
+         FROM sales_invoices WHERE status = 'issued'
+         AND doc_type IN ('sales_invoice', 'credit_note', 'debit_note')
+         AND (?1 IS NULL OR financial_year_id = ?1)
          AND doc_date BETWEEN ?2 AND ?3",
         params![period.fy, period.from, period.to], |row| row.get::<_, i64>(0),
     ).map_err(|_| AppError::internal("report_profit_sales"))?;

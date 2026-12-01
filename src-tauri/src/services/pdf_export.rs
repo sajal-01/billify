@@ -29,6 +29,16 @@ pub struct ExportSalesInvoicePdfInput {
 }
 
 #[derive(Debug, Clone, Deserialize, Type)]
+pub struct ExportPurchasePdfInput {
+    pub bill_id: String,
+    /// `"a4"` | `"a5"` | `"thermal80"`
+    pub template: String,
+    /// `"original"` | `"duplicate"` | `"triplicate"`
+    pub copy_label: String,
+    pub pdf_bytes: Vec<u8>,
+}
+
+#[derive(Debug, Clone, Deserialize, Type)]
 pub struct ExportPartyLedgerPdfInput {
     pub party_id: String,
     pub pdf_bytes: Vec<u8>,
@@ -187,6 +197,74 @@ pub fn export_sales_invoice_pdf(
         data_dir,
         "sales_invoices",
         &input.invoice_id,
+        file_name,
+        audit_meta,
+        &input.pdf_bytes,
+    )
+}
+
+pub fn export_purchase_pdf(
+    db: &Database,
+    data_dir: &Path,
+    input: ExportPurchasePdfInput,
+) -> Result<ExportedPdfResult, AppError> {
+    if !matches!(input.template.as_str(), "a4" | "a5" | "thermal80") {
+        return Err(AppError {
+            code: "VALIDATION_ERROR".into(),
+            message: "Unsupported PDF template.".into(),
+            fields: None,
+        });
+    }
+    if !matches!(
+        input.copy_label.as_str(),
+        "original" | "duplicate" | "triplicate"
+    ) {
+        return Err(AppError {
+            code: "VALIDATION_ERROR".into(),
+            message: "Unsupported document copy label.".into(),
+            fields: None,
+        });
+    }
+    validate_pdf_payload(&input.pdf_bytes)?;
+
+    let mut conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+
+    let row: Option<(String, Option<String>)> = conn
+        .query_row(
+            "SELECT business_id, doc_number FROM purchase_bills WHERE id = ?1",
+            params![input.bill_id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .map_err(|_| AppError::internal("pdf_export_purchase_lookup"))?;
+
+    let (_business_id, doc_number) = row.ok_or_else(|| AppError {
+        code: "NOT_FOUND".into(),
+        message: "Purchase document not found.".into(),
+        fields: None,
+    })?;
+
+    let base_name = match doc_number {
+        Some(num) if !num.trim().is_empty() => sanitize_slug(&num),
+        _ => format!(
+            "DRAFT-PO-{}",
+            sanitize_slug(&input.bill_id.chars().take(8).collect::<String>())
+        ),
+    };
+    let file_name = format!("{base_name}-{}-{}.pdf", input.template, input.copy_label);
+    let audit_meta = serde_json::json!({
+        "event": "export_purchase_pdf",
+        "template": input.template,
+        "copy_label": input.copy_label,
+        "file_name": file_name,
+    });
+    write_and_audit_pdf(
+        &mut conn,
+        data_dir,
+        "purchase_bills",
+        &input.bill_id,
         file_name,
         audit_meta,
         &input.pdf_bytes,

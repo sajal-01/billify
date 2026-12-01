@@ -1833,6 +1833,7 @@ pub fn backfill_journals_in_tx(
             "SELECT id, doc_type, status, COALESCE(cancel_reason, 'Cancelled')
              FROM sales_invoices
              WHERE status IN ('issued', 'cancelled')
+               AND doc_type IN ('sales_invoice', 'credit_note', 'debit_note')
              ORDER BY COALESCE(issued_at, created_at) ASC, id ASC",
         )
         .map_err(|_| AppError::internal("bf_sales_prep"))?;
@@ -1864,6 +1865,7 @@ pub fn backfill_journals_in_tx(
             "SELECT id, doc_type, status, COALESCE(cancel_reason, 'Cancelled')
              FROM purchase_bills
              WHERE status IN ('posted', 'cancelled')
+               AND doc_type IN ('purchase_bill', 'purchase_return')
              ORDER BY COALESCE(posted_at, created_at) ASC, id ASC",
         )
         .map_err(|_| AppError::internal("bf_pb_prep"))?;

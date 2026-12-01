@@ -502,6 +502,10 @@ struct ComputedInvoice {
     calc: billing_core::tax::InvoiceResult,
 }
 
+pub(crate) fn is_posting_sales_doc_type(doc_type: &str) -> bool {
+    matches!(doc_type, "sales_invoice" | "credit_note" | "debit_note")
+}
+
 fn compute_authoritative_invoice(
     conn: &Connection,
     input: &SalesInvoiceInput,
@@ -510,7 +514,12 @@ fn compute_authoritative_invoice(
     let doc_type = input.doc_type.trim().to_owned();
     if !matches!(
         doc_type.as_str(),
-        "sales_invoice" | "credit_note" | "debit_note"
+        "sales_invoice"
+            | "credit_note"
+            | "debit_note"
+            | "proforma_invoice"
+            | "quotation"
+            | "delivery_challan"
     ) {
         return Err(field_err("doc_type", "Invalid sales document type."));
     }
@@ -535,10 +544,10 @@ fn compute_authoritative_invoice(
     load_and_check_fy(conn, &input.financial_year_id, &input.doc_date)?;
 
     let linked_id = opt_trimmed(input.linked_invoice_id.clone());
-    if doc_type == "sales_invoice" && linked_id.is_some() {
+    if !matches!(doc_type.as_str(), "credit_note" | "debit_note") && linked_id.is_some() {
         return Err(field_err(
             "linked_invoice_id",
-            "Sales invoices cannot link to another invoice.",
+            "Only credit and debit notes can link to an invoice.",
         ));
     }
     if matches!(doc_type.as_str(), "credit_note" | "debit_note") {
@@ -1321,19 +1330,23 @@ pub fn issue_sales_invoice(db: &Database, id: String) -> Result<SalesInvoiceDto,
     .map_err(|_| AppError::internal("refresh_issue_lines"))?;
     insert_lines_tx(&tx, &id, &computed, &dev_id, &now)?;
 
-    apply_sales_stock_hook(
-        &tx,
-        &SalesStockEvent::Issued {
-            invoice_id: id.clone(),
-            doc_type: computed.doc_type.clone(),
-            doc_date: recompute_input.doc_date.clone(),
-            device_id: dev_id.clone(),
-            now: now.clone(),
-        },
-    )?;
+    let posting = is_posting_sales_doc_type(&computed.doc_type);
+    if posting {
+        apply_sales_stock_hook(
+            &tx,
+            &SalesStockEvent::Issued {
+                invoice_id: id.clone(),
+                doc_type: computed.doc_type.clone(),
+                doc_date: recompute_input.doc_date.clone(),
+                device_id: dev_id.clone(),
+                now: now.clone(),
+            },
+        )?;
+    }
 
     // Do not mix the active profile with a draft belonging to another business.
-    if existing.business_id == computed.business.id
+    if posting
+        && existing.business_id == computed.business.id
         && computed.doc_type == "sales_invoice"
         && computed.business.registration_type == "regular"
         && computed.buyer_type_str == "registered"
@@ -1403,7 +1416,9 @@ pub fn issue_sales_invoice(db: &Database, id: String) -> Result<SalesInvoiceDto,
     )
     .map_err(|_| AppError::internal("audit_issue_invoice"))?;
 
-    crate::services::accounting::post_sales_journal_tx(&tx, &id, &dev_id, &now, false)?;
+    if posting {
+        crate::services::accounting::post_sales_journal_tx(&tx, &id, &dev_id, &now, false)?;
+    }
 
     tx.commit()
         .map_err(|_| AppError::internal("issue_invoice_commit"))?;
@@ -1446,17 +1461,20 @@ pub fn cancel_sales_invoice(
     )
     .map_err(|_| AppError::internal("cancel_invoice_exec"))?;
 
-    apply_sales_stock_hook(
-        &tx,
-        &SalesStockEvent::Cancelled {
-            invoice_id: id.clone(),
-            doc_type: existing.doc_type.clone(),
-            doc_date: existing.doc_date.clone(),
-            reason: clean_reason.clone(),
-            device_id: dev_id.clone(),
-            now: now.clone(),
-        },
-    )?;
+    let posting = is_posting_sales_doc_type(&existing.doc_type);
+    if posting {
+        apply_sales_stock_hook(
+            &tx,
+            &SalesStockEvent::Cancelled {
+                invoice_id: id.clone(),
+                doc_type: existing.doc_type.clone(),
+                doc_date: existing.doc_date.clone(),
+                reason: clean_reason.clone(),
+                device_id: dev_id.clone(),
+                now: now.clone(),
+            },
+        )?;
+    }
 
     record_audit(
         &tx,
@@ -1473,14 +1491,16 @@ pub fn cancel_sales_invoice(
     )
     .map_err(|_| AppError::internal("audit_cancel_invoice"))?;
 
-    crate::services::accounting::post_sales_cancel_journal_tx(
-        &tx,
-        &id,
-        &clean_reason,
-        &dev_id,
-        &now,
-        false,
-    )?;
+    if posting {
+        crate::services::accounting::post_sales_cancel_journal_tx(
+            &tx,
+            &id,
+            &clean_reason,
+            &dev_id,
+            &now,
+            false,
+        )?;
+    }
 
     tx.commit()
         .map_err(|_| AppError::internal("cancel_invoice_commit"))?;
@@ -1493,10 +1513,37 @@ pub fn duplicate_sales_invoice_as_draft(
     target_doc_date: String,
     target_financial_year_id: String,
 ) -> Result<SalesInvoiceDto, AppError> {
+    duplicate_sales_document_as_type(
+        db,
+        source_id,
+        None,
+        target_doc_date,
+        target_financial_year_id,
+    )
+}
+
+pub fn duplicate_sales_document_as_type(
+    db: &Database,
+    source_id: String,
+    target_doc_type: Option<String>,
+    target_doc_date: String,
+    target_financial_year_id: String,
+) -> Result<SalesInvoiceDto, AppError> {
     let source = get_sales_invoice(db, source_id)?;
+    let doc_type = target_doc_type
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToOwned::to_owned)
+        .unwrap_or(source.doc_type);
+    let linked_invoice_id = if matches!(doc_type.as_str(), "credit_note" | "debit_note") {
+        source.linked_invoice_id
+    } else {
+        None
+    };
     let input = SalesInvoiceInput {
-        doc_type: source.doc_type,
-        linked_invoice_id: source.linked_invoice_id,
+        doc_type,
+        linked_invoice_id,
         note_reason: source.note_reason,
         series_id: None, // Use default series in target FY
         doc_date: target_doc_date,
@@ -1553,7 +1600,8 @@ pub fn list_sales_invoices(
     }
     match input.doc_type.as_deref().unwrap_or("all") {
         "all" => {}
-        t @ ("sales_invoice" | "credit_note" | "debit_note") => {
+        t @ ("sales_invoice" | "credit_note" | "debit_note" | "proforma_invoice" | "quotation"
+        | "delivery_challan") => {
             where_clauses.push("doc_type = ?");
             sql_params.push(Value::Text(t.to_owned()));
         }

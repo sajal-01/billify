@@ -9,8 +9,8 @@ use billify_lib::{
         parties::{PartyInput, create_party, update_party},
         sales::{
             ListSalesInvoicesInput, SalesInvoiceInput, SalesInvoiceLineInput, cancel_sales_invoice,
-            create_sales_draft, duplicate_sales_invoice_as_draft, issue_sales_invoice,
-            list_sales_invoices, update_sales_draft,
+            create_sales_draft, duplicate_sales_document_as_type, duplicate_sales_invoice_as_draft,
+            issue_sales_invoice, list_sales_invoices, update_sales_draft,
         },
         setup::{CompleteSetupInput, complete_setup},
     },
@@ -223,7 +223,7 @@ fn upgrade_from_v9_preserves_issued_sales_and_freezes_new_addresses() {
 
     {
         let conn = upgraded.0.lock().unwrap();
-        assert_eq!(schema(&conn), 10);
+        assert_eq!(schema(&conn), 11);
         assert_eq!(legacy_state(&conn), legacy_state(&backup));
         assert_eq!(
             conn.query_row("SELECT count(*) FROM einvoice_address_snapshots", [], |r| r
@@ -668,7 +668,7 @@ fn upgrade_from_schema_v3_with_data_preserves_master_data_and_takes_backup() {
         let ver: u32 = conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(ver, 10);
+        assert_eq!(ver, 11);
         let dev: String = conn
             .query_row(
                 "SELECT device_id FROM device_info WHERE singleton=1",
@@ -684,4 +684,69 @@ fn upgrade_from_schema_v3_with_data_preserves_master_data_and_takes_backup() {
     let draft = create_sales_draft(&upgraded, draft_input(&fy_id, &party_id, &item_id)).unwrap();
     let issued = issue_sales_invoice(&upgraded, draft.id).unwrap();
     assert_eq!(issued.doc_number.as_deref(), Some("INV-0001"));
+}
+
+#[test]
+fn non_posting_commercial_sales_docs_issue_without_gl_or_stock_and_convert_to_invoice() {
+    let temp = tempfile::tempdir().unwrap();
+    let database = db::open(&temp.path().join("commercial.sqlite")).unwrap();
+    let (fy_id, party_id, item_id, _) = seed_master_data(&database);
+
+    for (doc_type, prefix) in [
+        ("proforma_invoice", "PI-0001"),
+        ("quotation", "QT-0001"),
+        ("delivery_challan", "DC-0001"),
+    ] {
+        let mut inp = draft_input(&fy_id, &party_id, &item_id);
+        inp.doc_type = doc_type.into();
+        let draft = create_sales_draft(&database, inp).unwrap();
+        let issued = issue_sales_invoice(&database, draft.id.clone()).unwrap();
+        assert_eq!(issued.status, "issued");
+        assert_eq!(issued.doc_type, doc_type);
+        assert_eq!(issued.doc_number.as_deref(), Some(prefix));
+
+        let conn = database.0.lock().unwrap();
+        let mov_count: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM stock_movements WHERE source_doc_id = ?1",
+                [&issued.id],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(mov_count, 0, "{doc_type} must not create stock movements");
+
+        let je_count: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM journal_entries WHERE source_doc_id = ?1",
+                [&issued.id],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(je_count, 0, "{doc_type} must not create journal entries");
+        drop(conn);
+
+        if doc_type == "quotation" {
+            let converted = duplicate_sales_document_as_type(
+                &database,
+                issued.id,
+                Some("sales_invoice".into()),
+                "2026-06-15".into(),
+                fy_id.clone(),
+            )
+            .unwrap();
+            assert_eq!(converted.doc_type, "sales_invoice");
+            assert_eq!(converted.status, "draft");
+            let posted = issue_sales_invoice(&database, converted.id).unwrap();
+            assert_eq!(posted.doc_number.as_deref(), Some("INV-0001"));
+            let conn = database.0.lock().unwrap();
+            let je_after: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM journal_entries WHERE source_doc_id = ?1",
+                    [&posted.id],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            assert_eq!(je_after, 1, "converted sales invoice must post to ledger");
+        }
+    }
 }

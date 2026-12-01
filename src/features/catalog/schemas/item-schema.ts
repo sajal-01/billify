@@ -18,19 +18,23 @@ export const itemFormSchema = z
       .string()
       .trim()
       .refine(
-        (v) => MONEY_REGEX.test(v),
+        (v) => v === "" || MONEY_REGEX.test(v),
         "Enter a valid decimal amount (e.g. 250.00).",
       ),
     purchase_price: z
       .string()
       .trim()
       .refine(
-        (v) => MONEY_REGEX.test(v),
+        (v) => v === "" || MONEY_REGEX.test(v),
         "Enter a valid decimal amount (e.g. 180.00).",
       ),
     is_service: z.boolean(),
     track_stock: z.boolean(),
-    reorder_level: z.number().int().min(0, "Reorder level cannot be negative."),
+    reorder_level: z
+      .number()
+      .int()
+      .min(0, "Reorder level cannot be negative.")
+      .optional(),
     tax_inclusive: z.boolean(),
   })
   .superRefine((data, ctx) => {

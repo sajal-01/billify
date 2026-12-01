@@ -76,7 +76,7 @@ fn migrations_are_idempotent_and_pragmas_are_per_connection() {
             ("foreign_keys", 1),
             ("busy_timeout", 5000),
             ("synchronous", 2),
-            ("user_version", 10),
+            ("user_version", 11),
         ] {
             let actual: u32 = conn
                 .query_row(&format!("PRAGMA {pragma}"), [], |r| r.get(0))
@@ -253,7 +253,7 @@ fn upgrade_from_v7_preserves_stock_movements_triggers_and_series() {
     assert_eq!(
         conn.query_row("PRAGMA user_version", [], |r| r.get::<_, u32>(0))
             .unwrap(),
-        10
+        11
     );
 
     // Existing stock_movements row survives & triggers stay active
@@ -351,7 +351,7 @@ fn assert_schema_version(conn: &Connection, version: u32) {
 }
 
 fn assert_backfilled_opening(conn: &Connection) -> (String, String) {
-    assert_schema_version(conn, 10);
+    assert_schema_version(conn, 11);
     let entry_id: String = conn
         .query_one(
             "SELECT id FROM journal_entries WHERE source_doc_type = 'party_opening' AND source_doc_id = 'p-1'

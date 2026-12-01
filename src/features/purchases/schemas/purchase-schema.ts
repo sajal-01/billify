@@ -14,7 +14,11 @@ const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
 export { bpsToPercentString, discountKinds, percentStringToBps, taxTreatments };
 
-export const purchaseDocTypes = ["purchase_bill", "purchase_return"] as const;
+export const purchaseDocTypes = [
+  "purchase_bill",
+  "purchase_order",
+  "purchase_return",
+] as const;
 
 export const supplierRegistrationTypes = [
   "regular",
@@ -58,7 +62,6 @@ export const purchaseBillFormSchema = z
     vendor_invoice_no: z
       .string()
       .trim()
-      .min(1, "Enter the supplier's invoice / debit note number.")
       .max(64, "Vendor invoice number must be 64 characters or fewer."),
     vendor_invoice_date: z
       .string()
@@ -87,6 +90,13 @@ export const purchaseBillFormSchema = z
       .min(1, "Add at least one line item."),
   })
   .superRefine((doc, ctx) => {
+    if (doc.doc_type !== "purchase_order" && !doc.vendor_invoice_no.trim()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["vendor_invoice_no"],
+        message: "Enter the supplier's invoice / debit note number.",
+      });
+    }
     if (doc.doc_type === "purchase_return" && !doc.linked_bill_id.trim()) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

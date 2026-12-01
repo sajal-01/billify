@@ -115,13 +115,13 @@ export function ProductionPage() {
         onValueChange={(v) => setTab(v as "orders" | "boms" | "calculator")}
       >
         <TabsList>
-          <TabsTrigger value="orders" className="min-h-11">
+          <TabsTrigger value="orders">
             Production Orders
           </TabsTrigger>
-          <TabsTrigger value="boms" className="min-h-11">
+          <TabsTrigger value="boms">
             Bills of Materials (BOMs)
           </TabsTrigger>
-          <TabsTrigger value="calculator" className="min-h-11">
+          <TabsTrigger value="calculator">
             Shortage Calculator
           </TabsTrigger>
         </TabsList>

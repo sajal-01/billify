@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
 import { z } from "zod";
+import { validatePhoneValue } from "@/lib/phone";
 
 const GSTIN_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
@@ -151,6 +152,14 @@ function applyBusinessRefinements(
       code: z.ZodIssueCode.custom,
       path: ["bank_ifsc"],
       message: "Enter a valid 11-character IFSC.",
+    });
+  }
+  const phoneErr = validatePhoneValue(data.phone);
+  if (phoneErr) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["phone"],
+      message: phoneErr,
     });
   }
 }

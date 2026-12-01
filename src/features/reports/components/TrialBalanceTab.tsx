@@ -88,16 +88,32 @@ export function TrialBalanceTab({
                 <td className="p-2 capitalize text-muted-foreground">
                   {row.account_type}
                 </td>
-                <td className="p-2 text-right font-mono">
+                <td
+                  className={`p-2 text-right font-mono ${
+                    row.total_debit === "0.00" ? "text-muted-foreground" : "text-destructive"
+                  }`}
+                >
                   {formatINR(row.total_debit)}
                 </td>
-                <td className="p-2 text-right font-mono">
+                <td
+                  className={`p-2 text-right font-mono ${
+                    row.total_credit === "0.00" ? "text-muted-foreground" : "text-success"
+                  }`}
+                >
                   {formatINR(row.total_credit)}
                 </td>
-                <td className="p-2 text-right font-mono">
+                <td
+                  className={`p-2 text-right font-mono ${
+                    row.net_debit === "0.00" ? "text-muted-foreground" : "font-medium text-destructive"
+                  }`}
+                >
                   {row.net_debit === "0.00" ? "—" : formatINR(row.net_debit)}
                 </td>
-                <td className="p-2 text-right font-mono">
+                <td
+                  className={`p-2 text-right font-mono ${
+                    row.net_credit === "0.00" ? "text-muted-foreground" : "font-medium text-success"
+                  }`}
+                >
                   {row.net_credit === "0.00" ? "—" : formatINR(row.net_credit)}
                 </td>
               </tr>
@@ -108,16 +124,16 @@ export function TrialBalanceTab({
               <td colSpan={3} className="p-2">
                 Totals
               </td>
-              <td className="p-2 text-right font-mono">
+              <td className="p-2 text-right font-mono text-destructive">
                 {formatINR(data.total_debits)}
               </td>
-              <td className="p-2 text-right font-mono">
+              <td className="p-2 text-right font-mono text-success">
                 {formatINR(data.total_credits)}
               </td>
-              <td className="p-2 text-right font-mono">
+              <td className="p-2 text-right font-mono text-destructive">
                 {formatINR(data.total_net_debits)}
               </td>
-              <td className="p-2 text-right font-mono">
+              <td className="p-2 text-right font-mono text-success">
                 {formatINR(data.total_net_credits)}
               </td>
             </tr>

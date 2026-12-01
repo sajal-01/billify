@@ -914,7 +914,9 @@ pub fn get_accounting_reconciliation(
             "SELECT COALESCE(SUM(
                 CASE WHEN doc_type = 'credit_note' THEN -grand_total_paise ELSE grand_total_paise END
              ), 0)
-             FROM sales_invoices WHERE status = 'issued'",
+             FROM sales_invoices
+             WHERE status = 'issued'
+               AND doc_type IN ('sales_invoice', 'credit_note', 'debit_note')",
             [],
             |r| r.get(0),
         )
@@ -997,7 +999,9 @@ pub fn get_accounting_reconciliation(
                 COALESCE(SUM(CASE WHEN doc_type = 'credit_note' THEN -total_sgst_paise ELSE total_sgst_paise END), 0),
                 COALESCE(SUM(CASE WHEN doc_type = 'credit_note' THEN -total_igst_paise ELSE total_igst_paise END), 0),
                 COALESCE(SUM(CASE WHEN doc_type = 'credit_note' THEN -total_cess_paise ELSE total_cess_paise END), 0)
-             FROM sales_invoices WHERE status = 'issued'",
+             FROM sales_invoices
+             WHERE status = 'issued'
+               AND doc_type IN ('sales_invoice', 'credit_note', 'debit_note')",
             [],
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
         )
@@ -1011,7 +1015,9 @@ pub fn get_accounting_reconciliation(
     let sum_rcm: i64 = conn
         .query_row(
             "SELECT COALESCE(SUM(CASE WHEN doc_type = 'purchase_return' THEN -total_tax_paise ELSE total_tax_paise END), 0)
-             FROM purchase_bills WHERE status = 'posted' AND is_reverse_charge = 1",
+             FROM purchase_bills
+             WHERE status = 'posted' AND is_reverse_charge = 1
+               AND doc_type IN ('purchase_bill', 'purchase_return')",
             [],
             |r| r.get(0),
         )
@@ -1031,7 +1037,8 @@ pub fn get_accounting_reconciliation(
                 COALESCE(SUM(CASE WHEN pb.doc_type = 'purchase_return' THEN -l.cess_paise ELSE l.cess_paise END), 0)
              FROM purchase_bill_lines l
              JOIN purchase_bills pb ON pb.id = l.bill_id
-             WHERE pb.status = 'posted' AND l.itc_eligibility = 'eligible'",
+             WHERE pb.status = 'posted' AND pb.doc_type IN ('purchase_bill', 'purchase_return')
+               AND l.itc_eligibility = 'eligible'",
             [],
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
         )

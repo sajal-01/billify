@@ -9,7 +9,16 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { AppProviders } from "@/app/providers/AppProviders";
 import { routes } from "@/app/router/routes";
 import { useUIStore } from "@/stores/ui-store";
-import { buildInvoicePdfDefinition } from "@/features/sales/pdf/invoice-doc-def";
+import {
+  buildInvoicePdfDefinition,
+  buildPrintablePdfDefinition,
+} from "@/features/sales/pdf/invoice-doc-def";
+import {
+  computeEarlyPayExact,
+  emptyTemplateMeta,
+  mapSalesDtoToPrintable,
+  type InvoiceDesignTemplate,
+} from "@/features/sales/pdf/template-model";
 import {
   formatBpsRate,
   richPdfText,
@@ -18,7 +27,10 @@ import {
   buildUpiPaymentUri,
   generateUpiQrSvg,
 } from "@/features/sales/pdf/upi-qr";
-import { generateSalesInvoicePdfBytes } from "@/features/sales/pdf/pdf-generator";
+import {
+  generatePrintableDocumentPdfBytes,
+  generateSalesInvoicePdfBytes,
+} from "@/features/sales/pdf/pdf-generator";
 import type {
   BusinessProfileDto,
   SalesInvoiceDto,
@@ -356,6 +368,9 @@ describe("InvoicePrintPreviewDialog UI flow", () => {
       if (command === "get_sales_invoice") {
         return sampleInvoice;
       }
+      if (command === "get_invoice_template_preference") {
+        return { template_id: "classic" };
+      }
       if (command === "export_sales_invoice_pdf") {
         exportedCalls.push(args);
         return {
@@ -400,5 +415,281 @@ describe("InvoicePrintPreviewDialog UI flow", () => {
     expect(
       await screen.findByText(/Saved INV-26-27-0001-a5-duplicate\.pdf/),
     ).toBeInTheDocument();
+
+    // Switch to Thermal 80mm receipt -> uses compact overflow-hidden receipt table without wide 8-col headers
+    await user.selectOptions(screen.getByLabelText("Paper template"), "thermal80");
+    const sheet = screen.getByTestId("invoice-print-sheet");
+    expect(sheet.className).toContain("overflow-hidden");
+    expect(sheet.className).toContain("max-w-[320px]");
+    expect(screen.queryByText("Rate / Item")).not.toBeInTheDocument();
+  });
+
+  it("renders Modern Blue Banner template when configured as default in settings", async () => {
+    const def = buildInvoicePdfDefinition({
+      invoice: sampleInvoice,
+      business: sampleBusiness,
+      stateNames,
+      template: "a4",
+      copyLabel: "original",
+      design: "modern_blue",
+      upiQrSvg: "<svg><rect width='10' height='10'/></svg>",
+    });
+    const serialized = JSON.stringify(def);
+    expect(serialized).toContain("#0B74E5");
+    expect(serialized).toContain("Total Due Amount");
+    expect(serialized).toContain("BANK AND UPI DETAILS");
+
+    const user = userEvent.setup();
+    vi.mocked(invoke).mockImplementation(async (command) => {
+      if (command === "get_setup_status") {
+        return {
+          is_complete: true,
+          business_id: "biz-1",
+          financial_year_id: "fy-1",
+        };
+      }
+      if (command === "list_states") {
+        return [
+          { code: "27", name: "Maharashtra", is_ut: false },
+          { code: "29", name: "Karnataka", is_ut: false },
+        ];
+      }
+      if (command === "get_business_settings") {
+        return {
+          profile: sampleBusiness,
+          active_financial_year: {
+            id: "fy-1",
+            label: "2026-27",
+            start_date: "2026-04-01",
+            end_date: "2027-03-31",
+            is_active: true,
+            is_locked: false,
+          },
+          document_series: [],
+        };
+      }
+      if (command === "get_sales_invoice") {
+        return sampleInvoice;
+      }
+      if (command === "get_invoice_template_preference") {
+        return { template_id: "modern_blue" };
+      }
+      throw new Error(`Unexpected invoke: ${command}`);
+    });
+
+    const router = createMemoryRouter(routes, {
+      initialEntries: ["/sales/inv-pdf-1"],
+    });
+    render(
+      <AppProviders>
+        <RouterProvider router={router} />
+      </AppProviders>,
+    );
+
+    await screen.findByRole("heading", { name: "INV/26-27/0001" });
+    await user.click(screen.getByRole("button", { name: "Print / PDF" }));
+
+    expect(await screen.findByText("Total Due Amount")).toBeInTheDocument();
+    expect(screen.getByText("Billed To")).toBeInTheDocument();
+    expect(screen.getByTestId("invoice-print-sheet")).toHaveAttribute(
+      "data-design",
+      "modern_blue",
+    );
+  });
+
+  it("supports all 7 attached templates, EarlyPay integer math, dynamic accent color, and inline template editing", async () => {
+    const early = computeEarlyPayExact("1180.00", "2.5");
+    expect(early).toEqual({
+      discountAmount: "29.50",
+      payableAmount: "1150.50",
+    });
+
+    const templates: Array<{
+      id: InvoiceDesignTemplate;
+      expectedText: string;
+    }> = [
+      { id: "tax_gst_bill", expectedText: "Amount Chargeable (in words)" },
+      { id: "tax_invoice_format", expectedText: "E-way Bill No" },
+      { id: "construction_work", expectedText: "Bank Account Details" },
+      { id: "proforma_invoice", expectedText: "EarlyPay Amount" },
+      { id: "quotation", expectedText: "Quotation#" },
+      { id: "delivery_challan", expectedText: "Payment due Date" },
+      { id: "purchase_order", expectedText: "Purchase Order No#" },
+    ];
+
+    const customMeta = emptyTemplateMeta({
+      destination: "Pune Hub",
+      eway_bill_no: "331001234567",
+      early_pay_discount_pct: "5",
+      early_pay_cutoff: "2026-06-25",
+      country_of_supply: "India",
+      ecommerce_operator: "Amazon India",
+    });
+
+    for (const tpl of templates) {
+      const def = buildPrintablePdfDefinition({
+        doc: {
+          ...mapSalesDtoToPrintable(sampleInvoice, sampleBusiness, customMeta),
+          docType:
+            tpl.id === "purchase_order"
+              ? "purchase_order"
+              : tpl.id === "delivery_challan"
+                ? "delivery_challan"
+                : tpl.id === "proforma_invoice"
+                  ? "proforma_invoice"
+                  : tpl.id === "quotation"
+                    ? "quotation"
+                    : "sales_invoice",
+        },
+        business: sampleBusiness,
+        stateNames,
+        design: tpl.id,
+        template: "a4",
+        copyLabel: "original",
+        accentColor: "#C026D3",
+        docTitle:
+          tpl.id === "purchase_order"
+            ? "Purchase Order"
+            : tpl.id === "delivery_challan"
+              ? "Delivery Challan"
+              : tpl.id === "proforma_invoice"
+                ? "Proforma Invoice"
+                : tpl.id === "quotation"
+                  ? "Quotation"
+                  : "TAX INVOICE",
+        logoDataUrl: null,
+        signatureDataUrl: null,
+        upiQrSvg: null,
+        meta: customMeta,
+      });
+      const serialized = JSON.stringify(def);
+      expect(serialized).toContain("#C026D3");
+      expect(serialized).toContain(tpl.expectedText);
+    }
+
+    const poBytes = await generatePrintableDocumentPdfBytes({
+      doc: mapSalesDtoToPrintable(sampleInvoice, sampleBusiness, customMeta),
+      business: sampleBusiness,
+      stateNames,
+      design: "purchase_order",
+      template: "a4",
+      copyLabel: "original",
+      accentColor: "#C026D3",
+      docTitle: "Purchase Order",
+      logoDataUrl: null,
+      signatureDataUrl: null,
+      meta: customMeta,
+    });
+    expect(new TextDecoder().decode(poBytes.slice(0, 5))).toBe("%PDF-");
+
+    const user = userEvent.setup();
+    const savedConfigs: unknown[] = [];
+
+    vi.mocked(invoke).mockImplementation(async (command, args) => {
+      if (command === "get_setup_status") {
+        return {
+          is_complete: true,
+          business_id: "biz-1",
+          financial_year_id: "fy-1",
+        };
+      }
+      if (command === "list_states") {
+        return [
+          { code: "27", name: "Maharashtra", is_ut: false },
+          { code: "29", name: "Karnataka", is_ut: false },
+        ];
+      }
+      if (command === "get_business_settings") {
+        return {
+          profile: sampleBusiness,
+          active_financial_year: {
+            id: "fy-1",
+            label: "2026-27",
+            start_date: "2026-04-01",
+            end_date: "2027-03-31",
+            is_active: true,
+            is_locked: false,
+          },
+          document_series: [],
+        };
+      }
+      if (command === "get_sales_invoice") {
+        return sampleInvoice;
+      }
+      if (command === "get_invoice_template_preference") {
+        return { template_id: "tax_invoice_format" };
+      }
+      if (command === "get_template_design_settings") {
+        return {
+          default_sales_template: "tax_invoice_format",
+          accent_color: "#475569",
+          signature_data_url: null,
+          website: null,
+          bank_account_holder: null,
+          bank_account_type: "Current",
+          country_of_supply: "India",
+          default_declaration: "Declaration",
+          default_cheque_note: "",
+          saved_presets_json: "{}",
+        };
+      }
+      if (command === "get_document_template_config") {
+        return null;
+      }
+      if (command === "save_document_template_config") {
+        savedConfigs.push(args);
+        const inp = (args as { input: Record<string, unknown> }).input;
+        return {
+          id: "cfg-1",
+          doc_scope: inp.doc_scope,
+          doc_id: inp.doc_id,
+          template_id: inp.template_id,
+          accent_color: inp.accent_color,
+          document_title: inp.document_title,
+          meta_json: inp.meta_json,
+          logo_mode: inp.logo_mode,
+          logo_data_url: inp.logo_data_url,
+          signature_mode: inp.signature_mode,
+          signature_data_url: inp.signature_data_url,
+          created_at: "2026-06-15T10:00:00Z",
+          updated_at: "2026-06-15T10:05:00Z",
+        };
+      }
+      throw new Error(`Unexpected invoke: ${command}`);
+    });
+
+    const router = createMemoryRouter(routes, {
+      initialEntries: ["/sales/inv-pdf-1"],
+    });
+    render(
+      <AppProviders>
+        <RouterProvider router={router} />
+      </AppProviders>,
+    );
+
+    await screen.findByRole("heading", { name: "INV/26-27/0001" });
+    await user.click(screen.getByRole("button", { name: "Print / PDF" }));
+
+    expect(
+      await screen.findByTestId("invoice-print-sheet"),
+    ).toHaveAttribute("data-design", "tax_invoice_format");
+
+    await user.click(screen.getByRole("button", { name: "Edit template data" }));
+    const titleInput = screen.getByLabelText("Tax invoice title");
+    await user.clear(titleInput);
+    await user.type(titleInput, "ORIGINAL TAX BILL");
+
+    const destInput = screen.getByLabelText("Destination:");
+    await user.type(destInput, "Mumbai Port");
+
+    await user.click(
+      screen.getByRole("button", { name: "Save template changes" }),
+    );
+
+    await waitFor(() => expect(savedConfigs).toHaveLength(1));
+    expect(
+      JSON.stringify(savedConfigs[0]),
+    ).toContain("ORIGINAL TAX BILL");
+    expect(JSON.stringify(savedConfigs[0])).toContain("Mumbai Port");
   });
 });

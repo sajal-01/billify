@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useNavigate } from "react-router";
+import { PhoneInput } from "@/components";
 import { IpcError } from "@/lib/ipc";
 import { useCompleteSetup, useStates } from "@/features/setup/api/setup-api";
 import {
@@ -68,6 +69,7 @@ export function SetupWizardPage() {
     handleSubmit,
     trigger,
     control,
+    setValue,
     setError,
     formState: { errors, isSubmitting },
   } = useForm<SetupWizardValues>({
@@ -248,17 +250,17 @@ export function SetupWizardPage() {
               />
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="phone" className="block text-sm font-medium">
-                  Phone
-                </label>
-                <input
-                  id="phone"
-                  type="tel"
-                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
-                  {...register("phone")}
-                />
-              </div>
+              <PhoneInput
+                id="phone"
+                value={values.phone ?? ""}
+                onChange={(next) =>
+                  setValue("phone", next, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  })
+                }
+                error={errors.phone?.message}
+              />
               <div>
                 <label htmlFor="email" className="block text-sm font-medium">
                   Email

@@ -78,8 +78,8 @@ export function ProductionOrderDetailPage() {
     defaultValues: {
       produced_qty: "",
       completion_date: todayISO(),
-      labour_cost: "0.00",
-      overhead_cost: "0.00",
+      labour_cost: "",
+      overhead_cost: "",
       wastage_qty: "",
       wastage_notes: "",
     },
@@ -92,8 +92,8 @@ export function ProductionOrderDetailPage() {
     completeForm.reset({
       produced_qty: order.planned_qty,
       completion_date: todayISO(),
-      labour_cost: order.labour_cost,
-      overhead_cost: order.overhead_cost,
+      labour_cost: order.labour_cost === "0.00" ? "" : order.labour_cost,
+      overhead_cost: order.overhead_cost === "0.00" ? "" : order.overhead_cost,
       wastage_qty: "",
       wastage_notes: "",
     });
@@ -137,8 +137,8 @@ export function ProductionOrderDetailPage() {
         id: order.id,
         produced_qty: values.produced_qty.trim(),
         completion_date: values.completion_date.trim(),
-        labour_cost: values.labour_cost.trim(),
-        overhead_cost: values.overhead_cost.trim(),
+        labour_cost: values.labour_cost.trim() || "0.00",
+        overhead_cost: values.overhead_cost.trim() || "0.00",
         wastage_qty: values.wastage_qty?.trim()
           ? values.wastage_qty.trim()
           : null,
@@ -475,6 +475,7 @@ export function ProductionOrderDetailPage() {
                   id="comp_produced_qty"
                   type="text"
                   inputMode="decimal"
+                  placeholder="1"
                   className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...completeForm.register("produced_qty")}
                 />
@@ -517,6 +518,7 @@ export function ProductionOrderDetailPage() {
                   id="comp_labour"
                   type="text"
                   inputMode="decimal"
+                  placeholder="0.00"
                   className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...completeForm.register("labour_cost")}
                 />
@@ -532,6 +534,7 @@ export function ProductionOrderDetailPage() {
                   id="comp_overhead"
                   type="text"
                   inputMode="decimal"
+                  placeholder="0.00"
                   className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...completeForm.register("overhead_cost")}
                 />
@@ -550,6 +553,7 @@ export function ProductionOrderDetailPage() {
                   id="comp_wastage_qty"
                   type="text"
                   inputMode="decimal"
+                  placeholder="0"
                   className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...completeForm.register("wastage_qty")}
                 />

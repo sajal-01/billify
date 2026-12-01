@@ -8,10 +8,16 @@ import type {
 } from "pdfmake/interfaces";
 import {
   buildInvoicePdfDefinition,
+  buildPrintablePdfDefinition,
+  type InvoiceDesignTemplate,
   type PdfCopyLabel,
   type PdfTemplateKind,
 } from "./invoice-doc-def";
 import { buildLedgerPdfDefinition } from "./ledger-doc-def";
+import type {
+  PrintableDocumentModel,
+  PrintableTemplateMeta,
+} from "./template-model";
 import { buildUpiPaymentUri, generateUpiQrSvg } from "./upi-qr";
 import type {
   BusinessProfileDto,
@@ -57,6 +63,12 @@ export interface GenerateInvoicePdfInput {
   stateNames: Record<string, string>;
   template: PdfTemplateKind;
   copyLabel: PdfCopyLabel;
+  design?: InvoiceDesignTemplate;
+  accentColor?: string;
+  documentTitle?: string;
+  logoDataUrl?: string | null;
+  signatureDataUrl?: string | null;
+  meta?: PrintableTemplateMeta;
 }
 
 async function renderDocDefinitionToBytes(
@@ -81,6 +93,34 @@ export async function generateSalesInvoicePdfBytes(
   const upiQrSvg = upiUri ? await generateUpiQrSvg(upiUri) : null;
 
   const docDef = buildInvoicePdfDefinition({
+    ...input,
+    upiQrSvg,
+  });
+  return renderDocDefinitionToBytes(docDef);
+}
+
+export async function generatePrintableDocumentPdfBytes(input: {
+  doc: PrintableDocumentModel;
+  business: BusinessProfileDto;
+  stateNames: Record<string, string>;
+  design: InvoiceDesignTemplate;
+  template: "a4" | "a5";
+  copyLabel: PdfCopyLabel;
+  accentColor: string;
+  docTitle: string;
+  logoDataUrl: string | null;
+  signatureDataUrl: string | null;
+  meta: PrintableTemplateMeta;
+}): Promise<Uint8Array> {
+  const upiUri = buildUpiPaymentUri({
+    upiId: input.business.bank_upi_id,
+    payeeName: input.doc.issuerName,
+    amount: input.doc.grandTotal,
+    docNumber: input.doc.docNumber,
+  });
+  const upiQrSvg = upiUri ? await generateUpiQrSvg(upiUri) : null;
+
+  const docDef = buildPrintablePdfDefinition({
     ...input,
     upiQrSvg,
   });

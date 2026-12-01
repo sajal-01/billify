@@ -125,13 +125,27 @@ export function AccountLedgerTab({
                   <td className="p-2 text-muted-foreground">
                     {line.party_name ?? "—"}
                   </td>
-                  <td className="p-2 text-right font-mono">
+                  <td
+                    className={`p-2 text-right font-mono font-medium ${
+                      line.debit === "0.00" ? "text-muted-foreground" : "text-destructive"
+                    }`}
+                  >
                     {line.debit === "0.00" ? "—" : formatINR(line.debit)}
                   </td>
-                  <td className="p-2 text-right font-mono">
+                  <td
+                    className={`p-2 text-right font-mono font-medium ${
+                      line.credit === "0.00" ? "text-muted-foreground" : "text-success"
+                    }`}
+                  >
                     {line.credit === "0.00" ? "—" : formatINR(line.credit)}
                   </td>
-                  <td className="p-2 text-right font-mono font-semibold">
+                  <td
+                    className={`p-2 text-right font-mono font-semibold ${
+                      line.running_side.toLowerCase() === "cr"
+                        ? "text-success"
+                        : "text-destructive"
+                    }`}
+                  >
                     {formatINR(line.running_balance)} {line.running_side}
                   </td>
                 </tr>

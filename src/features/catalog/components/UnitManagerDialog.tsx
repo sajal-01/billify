@@ -16,15 +16,18 @@ import {
   useUnitsList,
 } from "@/features/catalog/api/catalog-api";
 import { unitCreateSchema } from "@/features/catalog/schemas/item-schema";
+import type { UnitDto } from "@/types/generated/bindings";
 
 export type UnitManagerDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onUnitCreated?: (unit: UnitDto) => void;
 };
 
 export function UnitManagerDialog({
   open,
   onOpenChange,
+  onUnitCreated,
 }: UnitManagerDialogProps) {
   const unitsQuery = useUnitsList(false);
   const createUnit = useCreateUnit();
@@ -42,9 +45,10 @@ export function UnitManagerDialog({
       return;
     }
     try {
-      await createUnit.mutateAsync(parsed.data);
+      const created = await createUnit.mutateAsync(parsed.data);
       setCode("");
       setDescription("");
+      onUnitCreated?.(created);
     } catch (err: unknown) {
       setErrorMsg(
         err instanceof IpcError ? err.message : "Unable to add unit.",

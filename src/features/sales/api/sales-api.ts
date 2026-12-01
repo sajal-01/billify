@@ -20,7 +20,14 @@ import { salesKeys } from "@/features/sales/api/query-keys";
 import { inventoryKeys } from "@/features/inventory/api/query-keys";
 
 export type SalesListFilters = {
-  docType: "all" | "sales_invoice" | "credit_note" | "debit_note";
+  docType:
+    | "all"
+    | "sales_invoice"
+    | "proforma_invoice"
+    | "quotation"
+    | "delivery_challan"
+    | "credit_note"
+    | "debit_note";
   status: "all" | "draft" | "issued" | "cancelled";
   partyId: string;
   dateFrom: string;
@@ -168,6 +175,36 @@ export function useDuplicateSalesInvoice(scope: QueryScope | null) {
       unwrapCommand(
         commands.duplicateSalesInvoiceAsDraft(
           sourceId,
+          targetDocDate,
+          targetFinancialYearId,
+        ),
+      ),
+    onSuccess: () => {
+      if (scope) {
+        void queryClient.invalidateQueries({ queryKey: salesKeys.scope(scope) });
+      }
+    },
+  });
+}
+
+export function useDuplicateSalesAsDocType(scope: QueryScope | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      sourceId,
+      targetDocType,
+      targetDocDate,
+      targetFinancialYearId,
+    }: {
+      sourceId: string;
+      targetDocType: string | null;
+      targetDocDate: string;
+      targetFinancialYearId: string;
+    }) =>
+      unwrapCommand(
+        commands.duplicateSalesDocumentAsType(
+          sourceId,
+          targetDocType,
           targetDocDate,
           targetFinancialYearId,
         ),

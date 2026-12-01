@@ -420,6 +420,10 @@ fn check_fy_open_and_dates(
     Ok(())
 }
 
+pub(crate) fn is_posting_purchase_doc_type(doc_type: &str) -> bool {
+    matches!(doc_type, "purchase_bill" | "purchase_return")
+}
+
 fn resolve_purchase_series_id(
     conn: &Connection,
     series_id: Option<&str>,
@@ -428,6 +432,8 @@ fn resolve_purchase_series_id(
 ) -> Result<String, AppError> {
     let series_doc_type = if doc_type == "purchase_return" {
         "debit_note"
+    } else if doc_type == "purchase_order" {
+        "purchase_order"
     } else {
         "purchase_invoice"
     };
@@ -470,6 +476,9 @@ fn check_vendor_invoice_unique(
     vendor_invoice_no: &str,
     exclude_id: Option<&str>,
 ) -> Result<(), AppError> {
+    if doc_type == "purchase_order" {
+        return Ok(());
+    }
     let exists: bool = if let Some(eid) = exclude_id {
         conn.query_row(
             "SELECT EXISTS(
@@ -528,6 +537,7 @@ struct ComputedPurchaseBill {
     linked_bill_id: Option<String>,
     return_reason: Option<String>,
     vendor_invoice_no: String,
+    vendor_invoice_date: String,
     vendor_reg_str: String,
     pos_state_code: String,
     tax_regime_str: String,
@@ -543,26 +553,46 @@ fn compute_authoritative_purchase(
     exclude_bill_id: Option<&str>,
 ) -> Result<ComputedPurchaseBill, AppError> {
     let doc_type = input.doc_type.trim().to_owned();
-    if !matches!(doc_type.as_str(), "purchase_bill" | "purchase_return") {
+    if !matches!(
+        doc_type.as_str(),
+        "purchase_bill" | "purchase_return" | "purchase_order"
+    ) {
         return Err(field_err(
             "doc_type",
-            "Select Purchase Bill or Purchase Return.",
+            "Select Purchase Bill, Purchase Order, or Purchase Return.",
         ));
     }
-    let vendor_invoice_no = input.vendor_invoice_no.trim().to_owned();
-    if vendor_invoice_no.is_empty() {
-        return Err(field_err(
-            "vendor_invoice_no",
-            "Vendor invoice number is required.",
-        ));
-    }
+    let vendor_invoice_no = {
+        let raw = input.vendor_invoice_no.trim();
+        if raw.is_empty() {
+            if doc_type == "purchase_order" {
+                "PO-REF".to_owned()
+            } else {
+                return Err(field_err(
+                    "vendor_invoice_no",
+                    "Vendor invoice number is required.",
+                ));
+            }
+        } else {
+            raw.to_owned()
+        }
+    };
+
+    let vendor_invoice_date = {
+        let raw = input.vendor_invoice_date.trim();
+        if raw.is_empty() && doc_type == "purchase_order" {
+            input.bill_date.trim().to_owned()
+        } else {
+            raw.to_owned()
+        }
+    };
 
     let due_opt = opt_trimmed(input.due_date.clone());
     check_fy_open_and_dates(
         conn,
         &input.financial_year_id,
         input.bill_date.trim(),
-        input.vendor_invoice_date.trim(),
+        &vendor_invoice_date,
         due_opt.as_deref(),
     )?;
 
@@ -862,6 +892,7 @@ fn compute_authoritative_purchase(
         linked_bill_id: linked_id,
         return_reason: opt_trimmed(input.return_reason.clone()),
         vendor_invoice_no,
+        vendor_invoice_date,
         vendor_reg_str,
         pos_state_code,
         tax_regime_str,
@@ -1164,7 +1195,7 @@ pub fn create_purchase_draft(
             computed.return_reason,
             computed.series_id,
             computed.vendor_invoice_no,
-            input.vendor_invoice_date.trim(),
+            computed.vendor_invoice_date,
             input.bill_date.trim(),
             opt_trimmed(input.due_date),
             input.financial_year_id,
@@ -1279,7 +1310,7 @@ pub fn update_purchase_draft(
             computed.return_reason,
             computed.series_id,
             computed.vendor_invoice_no,
-            input.vendor_invoice_date.trim(),
+            computed.vendor_invoice_date,
             input.bill_date.trim(),
             opt_trimmed(input.due_date),
             input.financial_year_id,
@@ -1433,16 +1464,19 @@ pub fn post_purchase_bill(db: &Database, id: String) -> Result<PurchaseBillDto, 
     )
     .map_err(|_| AppError::internal("mark_purchase_posted"))?;
 
-    apply_purchase_stock_hook(
-        &tx,
-        &PurchaseStockEvent::BillPosted {
-            bill_id: id.clone(),
-            doc_type: existing.doc_type.clone(),
-            bill_date: existing.bill_date.clone(),
-            device_id: dev_id.clone(),
-            now: now.clone(),
-        },
-    )?;
+    let posting = is_posting_purchase_doc_type(&existing.doc_type);
+    if posting {
+        apply_purchase_stock_hook(
+            &tx,
+            &PurchaseStockEvent::BillPosted {
+                bill_id: id.clone(),
+                doc_type: existing.doc_type.clone(),
+                bill_date: existing.bill_date.clone(),
+                device_id: dev_id.clone(),
+                now: now.clone(),
+            },
+        )?;
+    }
 
     record_audit(
         &tx,
@@ -1456,7 +1490,9 @@ pub fn post_purchase_bill(db: &Database, id: String) -> Result<PurchaseBillDto, 
     )
     .map_err(|_| AppError::internal("audit_purchase_post"))?;
 
-    crate::services::accounting::post_purchase_journal_tx(&tx, &id, &dev_id, &now, false)?;
+    if posting {
+        crate::services::accounting::post_purchase_journal_tx(&tx, &id, &dev_id, &now, false)?;
+    }
 
     tx.commit()
         .map_err(|_| AppError::internal("commit_purchase_post"))?;
@@ -1522,17 +1558,20 @@ pub fn cancel_purchase_bill(
     )
     .map_err(|_| AppError::internal("mark_purchase_cancelled"))?;
 
-    apply_purchase_stock_hook(
-        &tx,
-        &PurchaseStockEvent::BillCancelled {
-            bill_id: id.clone(),
-            doc_type: existing.doc_type.clone(),
-            bill_date: existing.bill_date.clone(),
-            reason: clean_reason.clone(),
-            device_id: dev_id.clone(),
-            now: now.clone(),
-        },
-    )?;
+    let posting = is_posting_purchase_doc_type(&existing.doc_type);
+    if posting {
+        apply_purchase_stock_hook(
+            &tx,
+            &PurchaseStockEvent::BillCancelled {
+                bill_id: id.clone(),
+                doc_type: existing.doc_type.clone(),
+                bill_date: existing.bill_date.clone(),
+                reason: clean_reason.clone(),
+                device_id: dev_id.clone(),
+                now: now.clone(),
+            },
+        )?;
+    }
 
     record_audit(
         &tx,
@@ -1549,18 +1588,86 @@ pub fn cancel_purchase_bill(
     )
     .map_err(|_| AppError::internal("audit_purchase_cancel"))?;
 
-    crate::services::accounting::post_purchase_cancel_journal_tx(
-        &tx,
-        &id,
-        &clean_reason,
-        &dev_id,
-        &now,
-        false,
-    )?;
+    if posting {
+        crate::services::accounting::post_purchase_cancel_journal_tx(
+            &tx,
+            &id,
+            &clean_reason,
+            &dev_id,
+            &now,
+            false,
+        )?;
+    }
 
     tx.commit()
         .map_err(|_| AppError::internal("commit_purchase_cancel"))?;
     query_purchase_bill_by_id(&conn, &id)
+}
+
+pub fn duplicate_purchase_as_doc_type(
+    db: &Database,
+    source_id: String,
+    target_doc_type: Option<String>,
+    target_bill_date: String,
+    target_financial_year_id: String,
+) -> Result<PurchaseBillDto, AppError> {
+    let source = get_purchase_bill(db, source_id)?;
+    let doc_type = target_doc_type
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToOwned::to_owned)
+        .unwrap_or(source.doc_type);
+    let linked_bill_id = if doc_type == "purchase_return" {
+        source.linked_bill_id
+    } else {
+        None
+    };
+    let vendor_invoice_no = if doc_type == "purchase_bill" && source.vendor_invoice_no == "PO-REF" {
+        format!("FROM-{}", source.doc_number.unwrap_or_else(|| "PO".into()))
+    } else {
+        source.vendor_invoice_no
+    };
+    create_purchase_draft(
+        db,
+        PurchaseBillInput {
+            doc_type,
+            linked_bill_id,
+            return_reason: source.return_reason,
+            series_id: None,
+            vendor_invoice_no,
+            vendor_invoice_date: target_bill_date.clone(),
+            bill_date: target_bill_date,
+            due_date: None,
+            financial_year_id: target_financial_year_id,
+            vendor_id: source.vendor_id,
+            supplier_registration_type: Some(source.supplier_registration_type),
+            place_of_supply_state_code: Some(source.place_of_supply_state_code),
+            is_reverse_charge: source.is_reverse_charge,
+            round_off_enabled: source.round_off_enabled,
+            notes: source.notes,
+            idempotency_key: None,
+            client_expected_grand_total: None,
+            lines: source
+                .lines
+                .into_iter()
+                .map(|l| PurchaseBillLineInput {
+                    item_id: l.item_id,
+                    quantity: l.quantity,
+                    unit_price: Some(l.unit_price),
+                    discount: match l.discount_kind.as_str() {
+                        "percent_bps" => PreviewDiscount::PercentBps(l.discount_value),
+                        "amount_paise" => PreviewDiscount::Amount(l.discount_amount),
+                        _ => PreviewDiscount::None,
+                    },
+                    tax_inclusive: Some(l.tax_inclusive),
+                    treatment: Some(l.treatment),
+                    itc_eligibility: l.itc_eligibility,
+                    itc_reason: l.itc_reason,
+                })
+                .collect(),
+        },
+    )
 }
 
 pub fn get_purchase_bill(db: &Database, id: String) -> Result<PurchaseBillDto, AppError> {

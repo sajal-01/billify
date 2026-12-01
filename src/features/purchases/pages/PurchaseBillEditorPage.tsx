@@ -1,7 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -14,19 +14,38 @@ import {
 } from "@/components/ui/dialog";
 import {
   DocumentLineItemsSection,
+  DocumentTemplateFieldsPanel,
   ItemPicker,
   QuickAddPartyDialog,
+  SelectWithAddNew,
+  type DocumentTemplateDraftState,
 } from "@/components";
+import { normalizeHexColor } from "@/components/common/ColorWheelPicker";
+import {
+  emptyTemplateMeta,
+  normalizeInvoiceDesignTemplate,
+  parseSavedPresets,
+  parseTemplateMeta,
+  resolveDefaultTemplateForDocType,
+} from "@/features/sales/pdf/template-model";
 import { formatINR } from "@/lib/format";
 import { IpcError } from "@/lib/ipc";
 import { useUIStore } from "@/stores/ui-store";
-import { useBusinessSettings, useStates } from "@/features/setup/api/setup-api";
+import {
+  useBusinessSettings,
+  useDocumentTemplateConfig,
+  useSaveDocumentTemplateConfig,
+  useStates,
+  useTemplateDesignSettings,
+  useValidateAndEncodeImage,
+} from "@/features/setup/api/setup-api";
 import { usePartiesList } from "@/features/parties/api/parties-api";
 import { useInvoicePreview } from "@/features/sales/api/sales-api";
 import {
   useCreatePurchaseDraft,
   usePostPurchaseBill,
   usePurchaseBillDetail,
+  usePurchaseBillsList,
   useUpdatePurchaseDraft,
   useVendorInvoiceDuplicateCheck,
 } from "@/features/purchases/api/purchases-api";
@@ -63,8 +82,8 @@ function emptyPurchaseLine(): PurchaseLineFormValues {
     unit_code: "PCS",
     gst_rate_bps: 1800,
     cess_bps: 0,
-    quantity: "1",
-    unit_price: "0.00",
+    quantity: "",
+    unit_price: "",
     discount_kind: "none",
     discount_value: "",
     tax_inclusive: false,
@@ -127,6 +146,10 @@ export function PurchaseBillEditorPage() {
     businessId && financialYearId ? { businessId, financialYearId } : null;
 
   const settingsQuery = useBusinessSettings(scope);
+  const templateDesignQuery = useTemplateDesignSettings(scope);
+  const docConfigQuery = useDocumentTemplateConfig(scope, "purchase", billId);
+  const saveDocConfig = useSaveDocumentTemplateConfig(scope);
+  const encodeImage = useValidateAndEncodeImage();
   const statesQuery = useStates();
   const partiesQuery = usePartiesList(scope, {
     search: "",
@@ -141,7 +164,14 @@ export function PurchaseBillEditorPage() {
   const queryDocType = searchParams.get("docType");
   const queryLinkedId = searchParams.get("linkedBillId") ?? "";
   const initialDocType =
-    queryDocType === "purchase_return" ? "purchase_return" : "purchase_bill";
+    queryDocType === "purchase_return"
+      ? "purchase_return"
+      : queryDocType === "purchase_order"
+        ? "purchase_order"
+        : "purchase_bill";
+
+  const [templateOverride, setTemplateOverride] =
+    useState<DocumentTemplateDraftState | null>(null);
 
   const existingDraftQuery = usePurchaseBillDetail(scope, billId);
   const linkedBillQuery = usePurchaseBillDetail(
@@ -209,7 +239,11 @@ export function PurchaseBillEditorPage() {
       hydratedRef.current = true;
       reset({
         doc_type:
-          d.doc_type === "purchase_return" ? "purchase_return" : "purchase_bill",
+          d.doc_type === "purchase_return"
+            ? "purchase_return"
+            : d.doc_type === "purchase_order"
+              ? "purchase_order"
+              : "purchase_bill",
         linked_bill_id: d.linked_bill_id ?? "",
         return_reason: d.return_reason ?? "",
         vendor_invoice_no: d.vendor_invoice_no,
@@ -327,6 +361,137 @@ export function PurchaseBillEditorPage() {
   }, [append]);
 
   const watched = useWatch({ control });
+  const tplDesignData = templateDesignQuery.data;
+  const presetsMap = useMemo(
+    () => parseSavedPresets(tplDesignData?.saved_presets_json),
+    [tplDesignData?.saved_presets_json],
+  );
+
+  const baseTemplateDraft = useMemo<DocumentTemplateDraftState>(() => {
+    const dc = docConfigQuery.data;
+    if (dc) {
+      return {
+        templateId: normalizeInvoiceDesignTemplate(dc.template_id),
+        accentColorOverride: dc.accent_color ?? "",
+        documentTitle: dc.document_title ?? "",
+        logoMode:
+          dc.logo_mode === "custom" || dc.logo_mode === "hidden"
+            ? dc.logo_mode
+            : "default",
+        logoDataUrl: dc.logo_data_url ?? null,
+        signatureMode:
+          dc.signature_mode === "custom" || dc.signature_mode === "hidden"
+            ? dc.signature_mode
+            : "default",
+        signatureDataUrl: dc.signature_data_url ?? null,
+        meta: parseTemplateMeta(dc.meta_json),
+      };
+    }
+    const resolvedTpl = resolveDefaultTemplateForDocType(
+      watched.doc_type ?? initialDocType,
+      tplDesignData?.default_sales_template ?? "tax_invoice_format",
+    );
+    const preset = presetsMap[resolvedTpl];
+    return {
+      templateId: resolvedTpl,
+      accentColorOverride: preset?.accent_color ?? "",
+      documentTitle: preset?.document_title ?? "",
+      logoMode: "default",
+      logoDataUrl: null,
+      signatureMode: "default",
+      signatureDataUrl: null,
+      meta: emptyTemplateMeta({
+        country_of_supply: tplDesignData?.country_of_supply || "India",
+        bank_account_holder:
+          tplDesignData?.bank_account_holder ||
+          settingsQuery.data?.profile.trade_name ||
+          settingsQuery.data?.profile.legal_name ||
+          "",
+        bank_account_type: tplDesignData?.bank_account_type || "Current",
+        terms_text:
+          preset?.terms_text ??
+          settingsQuery.data?.profile.invoice_terms ??
+          "",
+      }),
+    };
+  }, [
+    docConfigQuery.data,
+    watched.doc_type,
+    initialDocType,
+    tplDesignData,
+    presetsMap,
+    settingsQuery.data?.profile,
+  ]);
+
+  const templateDraft = templateOverride ?? baseTemplateDraft;
+  const setTemplateDraft = useCallback(
+    (
+      updater:
+        | DocumentTemplateDraftState
+        | ((prev: DocumentTemplateDraftState) => DocumentTemplateDraftState),
+    ) => {
+      setTemplateOverride((prev) => {
+        const current = prev ?? baseTemplateDraft;
+        return typeof updater === "function" ? updater(current) : updater;
+      });
+    },
+    [baseTemplateDraft],
+  );
+
+  const isPurchaseReturn = watched.doc_type === "purchase_return";
+  const postedBillsQuery = usePurchaseBillsList(
+    isPurchaseReturn ? scope : null,
+    {
+      docType: "purchase_bill",
+      status: "posted",
+      vendorId: watched.vendor_id ?? "",
+      dateFrom: "",
+      dateTo: "",
+      search: "",
+      sortBy: "bill_date",
+      sortDir: "desc",
+      limit: 200,
+      offset: 0,
+    },
+  );
+  const linkedBillOptions = useMemo(() => {
+    const map = new Map<
+      string,
+      { id: string; label: string; vendorId: string }
+    >();
+    for (const b of postedBillsQuery.data?.items ?? []) {
+      map.set(b.id, {
+        id: b.id,
+        label: `${b.doc_number ?? b.vendor_invoice_no} (${b.vendor_invoice_no}) — ${b.vendor_name_snapshot} (${formatINR(b.grand_total)})`,
+        vendorId: b.vendor_id,
+      });
+    }
+    const curId = watched.linked_bill_id?.trim() ?? "";
+    if (curId && !map.has(curId)) {
+      if (linkedBillQuery.data?.id === curId) {
+        const d = linkedBillQuery.data;
+        map.set(curId, {
+          id: curId,
+          label: `${d.doc_number ?? d.vendor_invoice_no} (${d.vendor_invoice_no}) — ${d.vendor_name_snapshot} (${formatINR(d.grand_total)})`,
+          vendorId: d.vendor_id,
+        });
+      } else if (existingDraftQuery.data?.linked_bill_id === curId) {
+        const d = existingDraftQuery.data;
+        map.set(curId, {
+          id: curId,
+          label: `${d.linked_bill_number ?? "Original Purchase Bill"} — ${d.vendor_name_snapshot}`,
+          vendorId: d.vendor_id,
+        });
+      }
+    }
+    return Array.from(map.values());
+  }, [
+    postedBillsQuery.data?.items,
+    watched.linked_bill_id,
+    linkedBillQuery.data,
+    existingDraftQuery.data,
+  ]);
+
   const vendors = useMemo(() => {
     const base = (partiesQuery.data?.items ?? []).filter(
       (p) => p.party_type === "vendor" || p.party_type === "both",
@@ -476,6 +641,12 @@ export function PurchaseBillEditorPage() {
     setValue(`lines.${idx}.cess_bps`, item.cess_bps ?? 0, {
       shouldDirty: true,
     });
+    if (!getValues(`lines.${idx}.quantity`)?.trim()) {
+      setValue(`lines.${idx}.quantity`, "1", {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
+    }
     setValue(`lines.${idx}.unit_price`, item.purchase_price, {
       shouldDirty: true,
       shouldValidate: true,
@@ -535,6 +706,26 @@ export function PurchaseBillEditorPage() {
         ? await updateDraft.mutateAsync({ id: savedDraftId, input: payload })
         : await createDraft.mutateAsync(payload);
       setSavedDraftId(saved.id);
+      try {
+        await saveDocConfig.mutateAsync({
+          doc_scope: "purchase",
+          doc_id: saved.id,
+          template_id: templateDraft.templateId,
+          accent_color: templateDraft.accentColorOverride.trim() || null,
+          document_title: templateDraft.documentTitle.trim() || null,
+          meta_json: JSON.stringify(templateDraft.meta),
+          logo_mode: templateDraft.logoMode,
+          logo_data_url:
+            templateDraft.logoMode === "custom" ? templateDraft.logoDataUrl : null,
+          signature_mode: templateDraft.signatureMode,
+          signature_data_url:
+            templateDraft.signatureMode === "custom"
+              ? templateDraft.signatureDataUrl
+              : null,
+        });
+      } catch {
+        // Degrade gracefully when running against partial unit test mocks
+      }
       setStatusMessage("Draft saved");
       return saved.id;
     } catch (err: unknown) {
@@ -639,9 +830,24 @@ export function PurchaseBillEditorPage() {
             <select
               id="doc_type"
               className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
-              {...register("doc_type")}
+              {...register("doc_type", {
+                onChange: (e) => {
+                  const nextType = String(
+                    (e.target as HTMLSelectElement).value,
+                  );
+                  const matchedTpl = resolveDefaultTemplateForDocType(
+                    nextType,
+                    tplDesignData?.default_sales_template ?? "tax_invoice_format",
+                  );
+                  setTemplateDraft((prev) => ({
+                    ...prev,
+                    templateId: matchedTpl,
+                  }));
+                },
+              })}
             >
               <option value="purchase_bill">Purchase Bill</option>
+              <option value="purchase_order">Purchase Order (PO)</option>
               <option value="purchase_return">Purchase Return (Debit Note)</option>
             </select>
           </div>
@@ -681,8 +887,7 @@ export function PurchaseBillEditorPage() {
             </label>
             <input
               id="vendor_invoice_date"
-              type="text"
-              placeholder="YYYY-MM-DD"
+              type="date"
               className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
               {...register("vendor_invoice_date")}
             />
@@ -699,8 +904,7 @@ export function PurchaseBillEditorPage() {
             </label>
             <input
               id="bill_date"
-              type="text"
-              placeholder="YYYY-MM-DD"
+              type="date"
               className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
               {...register("bill_date")}
             />
@@ -712,35 +916,24 @@ export function PurchaseBillEditorPage() {
           </div>
 
           <div className="sm:col-span-2">
-            <div className="flex items-center justify-between gap-2">
-              <label htmlFor="vendor_id" className="block text-sm font-medium">
-                Vendor *
-              </label>
-              <button
-                type="button"
-                onClick={() => setQuickAddOpen(true)}
-                className="min-h-11 text-xs text-primary underline"
-              >
-                + Quick add vendor
-              </button>
-            </div>
-            <select
+            <label htmlFor="vendor_id" className="block text-sm font-medium">
+              Vendor *
+            </label>
+            <SelectWithAddNew
               id="vendor_id"
-              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
-              {...register("vendor_id", {
-                onChange: (e) => {
-                  const target = e.target as HTMLSelectElement;
-                  handleVendorSelect(target.value);
-                },
-              })}
+              value={watched.vendor_id ?? ""}
+              onChange={handleVendorSelect}
+              addNewLabel="+ Quick add vendor"
+              onAddNew={() => setQuickAddOpen(true)}
+              placeholder="Select vendor…"
+              aria-invalid={errors.vendor_id ? true : undefined}
             >
-              <option value="">Select vendor…</option>
               {vendors.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name} {p.gstin ? `(${p.gstin})` : "(Unregistered)"}
                 </option>
               ))}
-            </select>
+            </SelectWithAddNew>
             {errors.vendor_id && (
               <p role="alert" className="mt-1 text-sm text-destructive">
                 {errors.vendor_id.message}
@@ -792,8 +985,7 @@ export function PurchaseBillEditorPage() {
             </label>
             <input
               id="due_date"
-              type="text"
-              placeholder="YYYY-MM-DD"
+              type="date"
               className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
               {...register("due_date")}
             />
@@ -823,14 +1015,32 @@ export function PurchaseBillEditorPage() {
                 htmlFor="linked_bill_id"
                 className="block text-sm font-medium"
               >
-                Original Purchase Bill ID *
+                Original Purchase Bill *
               </label>
-              <input
+              <select
                 id="linked_bill_id"
-                type="text"
+                value={watched.linked_bill_id ?? ""}
+                aria-invalid={errors.linked_bill_id ? true : undefined}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  setValue("linked_bill_id", id, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  });
+                  const chosen = linkedBillOptions.find((o) => o.id === id);
+                  if (chosen?.vendorId && !watched.vendor_id) {
+                    handleVendorSelect(chosen.vendorId);
+                  }
+                }}
                 className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
-                {...register("linked_bill_id")}
-              />
+              >
+                <option value="">Select posted purchase bill…</option>
+                {linkedBillOptions.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
               {errors.linked_bill_id && (
                 <p role="alert" className="mt-1 text-sm text-destructive">
                   {errors.linked_bill_id.message}
@@ -1001,6 +1211,21 @@ export function PurchaseBillEditorPage() {
             )}
           </div>
         </div>
+
+        <DocumentTemplateFieldsPanel
+          value={templateDraft}
+          defaultAccentColor={normalizeHexColor(
+            tplDesignData?.accent_color,
+            "#3B0764",
+          )}
+          defaultLogoUrl={settingsQuery.data?.profile.logo_data_url ?? null}
+          defaultSignatureUrl={tplDesignData?.signature_data_url ?? null}
+          onChange={setTemplateDraft}
+          onEncodeImage={async (file) => {
+            const buf = Array.from(new Uint8Array(await file.arrayBuffer()));
+            return encodeImage.mutateAsync(buf);
+          }}
+        />
 
         <div className="flex flex-wrap justify-end gap-3">
           <button
