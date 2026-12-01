@@ -249,7 +249,7 @@ export function PartiesPage() {
       )}
 
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex-1 min-w-[220px]">
+        <div className="flex-1 min-w-55">
           <label htmlFor="parties_search" className="sr-only">
             Search parties
           </label>

@@ -326,7 +326,7 @@ export function SalesPage() {
       )}
 
       <div className="flex flex-wrap items-center gap-3">
-        <div className="min-w-[220px] flex-1">
+        <div className="min-w-55 flex-1">
           <label htmlFor="sales_search" className="sr-only">
             Search sales documents
           </label>
@@ -425,7 +425,7 @@ export function SalesPage() {
         <>
           <div
             ref={scrollRef}
-            className="max-h-[540px] overflow-auto rounded-lg border border-border"
+            className="max-h-135 overflow-auto rounded-lg border border-border"
           >
             <table className="w-full text-left text-sm">
               <thead className="sticky top-0 z-10 border-b bg-muted">

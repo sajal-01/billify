@@ -418,7 +418,7 @@ export function SettingsPage() {
       ) : (
         <>
           {/* Default Logo & Signature Images */}
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <section
               className="diagnostic space-y-4"
               aria-label="Business logo"
@@ -433,7 +433,7 @@ export function SettingsPage() {
                   <img
                     src={settingsQuery.data.profile.logo_data_url}
                     alt="Business logo"
-                    className="h-16 w-auto max-w-[180px] rounded border border-border bg-white object-contain p-1"
+                    className="h-16 w-auto max-w-45 rounded border border-border bg-white object-contain p-1"
                   />
                   <button
                     type="button"
@@ -484,7 +484,7 @@ export function SettingsPage() {
                   <img
                     src={templateDesignQuery.data.signature_data_url}
                     alt="Authorized signature"
-                    className="h-16 w-auto max-w-[180px] rounded border border-border bg-white object-contain p-1"
+                    className="h-16 w-auto max-w-45 rounded border border-border bg-white object-contain p-1"
                   />
                   <button
                     type="button"
@@ -543,7 +543,7 @@ export function SettingsPage() {
               onChange={(hex) => setAccentColor(hex)}
             />
 
-            <div className="grid gap-4 border-t border-border pt-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 border-t border-border pt-4 sm:grid-cols-2 lg:grid-cols-3">
               <div>
                 <label
                   htmlFor="tpl_bank_account_holder"
@@ -742,7 +742,7 @@ export function SettingsPage() {
                       normalizeInvoiceDesignTemplate(e.target.value),
                     )
                   }
-                  className="min-h-10 rounded-md border border-input bg-background px-3 py-1.5 text-sm"
+                  className="min-h-10 max-w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
                 >
                   {TEMPLATE_CATALOG.map((tpl) => (
                     <option key={tpl.id} value={tpl.id}>
@@ -874,7 +874,7 @@ export function SettingsPage() {
             className="diagnostic space-y-4"
           >
             <h2>Business profile &amp; invoice defaults</h2>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <div>
                 <label
                   htmlFor="settings_legal_name"

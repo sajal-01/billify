@@ -5,6 +5,10 @@ import type { InvokeOptions } from "@tauri-apps/api/core";
 
 /** Commands */
 export const commands = {
+	getAuthSession: (options?: InvokeOptions) => typedError<AuthSession_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_auth_session", undefined, options)),
+	authLogin: (input: AuthCredentials, rememberMe: boolean | null, options?: InvokeOptions) => typedError<AuthSession_Serialize, AppError_Serialize>(__TAURI_INVOKE("auth_login", { input, rememberMe }, options)),
+	authSignup: (input: AuthCredentials, options?: InvokeOptions) => typedError<AuthSession_Serialize, AppError_Serialize>(__TAURI_INVOKE("auth_signup", { input }, options)),
+	authLogout: (options?: InvokeOptions) => typedError<AuthSession_Serialize, AppError_Serialize>(__TAURI_INVOKE("auth_logout", undefined, options)),
 	appInfo: (options?: InvokeOptions) => typedError<AppInfo, AppError_Serialize>(__TAURI_INVOKE("app_info", undefined, options)),
 	dbHealth: (options?: InvokeOptions) => typedError<DbHealth, AppError_Serialize>(__TAURI_INVOKE("db_health", undefined, options)),
 	calcInvoicePreview: (input: InvoicePreviewInput, options?: InvokeOptions) => typedError<InvoicePreviewResult, AppError_Serialize>(__TAURI_INVOKE("calc_invoice_preview", { input }, options)),
@@ -317,6 +321,28 @@ export type AppInfo = {
 	version: string,
 	schema_version: number,
 	device_id: string,
+};
+
+export type AuthCredentials = {
+	username: string,
+	password: string,
+};
+
+export type AuthSession = AuthSession_Serialize | AuthSession_Deserialize;
+
+export type AuthSession_Deserialize = {
+	user?: AuthUser | null,
+	can_signup: boolean,
+};
+
+export type AuthSession_Serialize = {
+	user: AuthUser | null,
+	can_signup: boolean,
+};
+
+export type AuthUser = {
+	id: string,
+	username: string,
 };
 
 export type BackfillJournalsResult = {

@@ -29,7 +29,7 @@ export const useUIStore = create<UIState>()(
   persist(
     (set) => ({
       sidebarOpen: true,
-      theme: "system",
+      theme: "light",
       language: "en",
       paletteOpen: false,
       activeBusinessId: null,

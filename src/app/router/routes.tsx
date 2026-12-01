@@ -11,6 +11,8 @@ import {
 } from "react-router";
 import { useTranslation } from "react-i18next";
 import { AppShell } from "@/app/layout/AppShell/AppShell";
+import { AuthGate } from "@/features/auth/AuthGate";
+import { AuthPage } from "@/features/auth/AuthPage";
 import { RouteError } from "@/components/common/ErrorBoundary";
 import { useAppInfo, useDbHealth } from "@/lib/ipc";
 import { useSetupStatus } from "@/features/setup/api/setup-api";
@@ -35,7 +37,10 @@ import { ProductionOrderDetailPage } from "@/features/production/pages/Productio
 import { ReportsPage } from "@/features/reports/pages/ReportsPage";
 import { SettingsPage } from "@/features/settings/pages/SettingsPage";
 import { DataBackupPage } from "@/features/settings/pages/DataBackupPage";
-import { DashboardPage } from "@/features/dashboard/DashboardPage";
+import {
+  DashboardBackupStatus,
+  DashboardPage,
+} from "@/features/dashboard/DashboardPage";
 
 function ApplicationDiagnostics() {
   const { t } = useTranslation();
@@ -48,7 +53,12 @@ function ApplicationDiagnostics() {
       <summary className="cursor-pointer font-medium">
         {t("dashboard.diagnostics")}
       </summary>
-      {open && <DiagnosticChecks />}
+      {open && (
+        <>
+          <DashboardBackupStatus />
+          <DiagnosticChecks />
+        </>
+      )}
     </details>
   );
 }
@@ -171,7 +181,27 @@ function SetupGuard() {
 
 export const routes: RouteObject[] = [
   {
-    element: <AppShell />,
+    path: "login",
+    element: (
+      <AuthGate guest>
+        <AuthPage key="login" mode="login" />
+      </AuthGate>
+    ),
+  },
+  {
+    path: "signup",
+    element: (
+      <AuthGate guest>
+        <AuthPage key="signup" mode="signup" />
+      </AuthGate>
+    ),
+  },
+  {
+    element: (
+      <AuthGate>
+        <AppShell />
+      </AuthGate>
+    ),
     errorElement: <RouteError />,
     children: [
       {

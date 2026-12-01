@@ -324,6 +324,11 @@ describe("Invoice PDF document definitions, UPI QR, and Indic fonts", () => {
 });
 
 describe("InvoicePrintPreviewDialog UI flow", () => {
+  const signedInSession = {
+    user: { id: "user-test", username: "owner" },
+    can_signup: false,
+  };
+
   beforeEach(() => {
     useUIStore.setState({
       activeBusinessId: "biz-1",
@@ -338,6 +343,7 @@ describe("InvoicePrintPreviewDialog UI flow", () => {
     const exportedCalls: unknown[] = [];
 
     vi.mocked(invoke).mockImplementation(async (command, args) => {
+      if (command === "get_auth_session") return signedInSession;
       if (command === "get_setup_status") {
         return {
           is_complete: true,
@@ -441,6 +447,7 @@ describe("InvoicePrintPreviewDialog UI flow", () => {
 
     const user = userEvent.setup();
     vi.mocked(invoke).mockImplementation(async (command) => {
+      if (command === "get_auth_session") return signedInSession;
       if (command === "get_setup_status") {
         return {
           is_complete: true,
@@ -586,6 +593,7 @@ describe("InvoicePrintPreviewDialog UI flow", () => {
     const savedConfigs: unknown[] = [];
 
     vi.mocked(invoke).mockImplementation(async (command, args) => {
+      if (command === "get_auth_session") return signedInSession;
       if (command === "get_setup_status") {
         return {
           is_complete: true,

@@ -45,11 +45,11 @@ export function PhoneInput({
   const localNumber = parsed.localNumber;
 
   return (
-    <div>
+    <div className="min-w-0">
       <label htmlFor={id} className="block text-sm font-medium">
         {label}
       </label>
-      <div className="mt-1 flex gap-2">
+      <div className="mt-1 flex flex-wrap gap-2">
         <select
           id={`${id}_country`}
           aria-label={`${label} country code`}
@@ -62,7 +62,7 @@ export function PhoneInput({
               onChange(formatPhoneValue(nextCountry.dialCode, localNumber));
             }
           }}
-          className="min-h-11 shrink-0 rounded-md border border-input bg-background px-2 py-2 text-sm"
+          className="min-h-11 w-32 max-w-full shrink-0 rounded-md border border-input bg-background px-2 py-2 text-sm"
         >
           {PHONE_COUNTRIES.map((c) => (
             <option key={c.iso} value={c.iso}>
@@ -85,7 +85,7 @@ export function PhoneInput({
             onChange(formatPhoneValue(activeCountry.dialCode, cleaned));
           }}
           onBlur={onBlur}
-          className="min-h-11 min-w-0 flex-1 rounded-md border border-input bg-background px-3 py-2"
+          className="min-h-11 min-w-0 grow basis-24 rounded-md border border-input bg-background px-3 py-2"
         />
       </div>
       {error && (

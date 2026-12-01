@@ -30,12 +30,11 @@ export function DashboardPage() {
       ) : (
         <p role="status">{t("dashboard.noScope")}</p>
       )}
-      <DashboardBackupStatus />
     </section>
   );
 }
 
-function DashboardBackupStatus() {
+export function DashboardBackupStatus() {
   const { t } = useTranslation();
   const query = useBackupStatus();
   const headingId = useId();

@@ -32,7 +32,7 @@ export function AccountLedgerTab({
   return (
     <div className="space-y-3">
       <div className="diagnostic flex flex-wrap items-end gap-3">
-        <div className="min-w-[260px] flex-1">
+        <div className="min-w-[min(100%,16.25rem)] flex-1">
           <label
             htmlFor="acct_ledger_select"
             className="block text-xs font-medium"

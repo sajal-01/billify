@@ -126,6 +126,9 @@ describe("CatalogPage, ItemForm, CSV Import, and ItemPicker", () => {
         const res = custom(command, args);
         if (res !== undefined) return res;
       }
+      if (command === "get_auth_session") {
+        return { user: { id: "user-test", username: "owner" }, can_signup: false };
+      }
       if (command === "get_setup_status") {
         return {
           is_complete: true,
@@ -370,6 +373,9 @@ describe("CatalogPage, ItemForm, CSV Import, and ItemPicker", () => {
     expect(saleInput.placeholder).toBe("0.00");
     expect(purchaseInput.value).toBe("");
     expect(purchaseInput.placeholder).toBe("0.00");
+    expect(screen.getByRole("spinbutton", { name: "Reorder level" })).toHaveAccessibleDescription(
+      "Flags low stock at or below this quantity. Set to 0 to turn off the reminder.",
+    );
 
     const unitSelect = screen.getByLabelText("Unit (UQC) *") as HTMLSelectElement;
     expect(unitSelect.options[0]?.textContent).toBe("+ Add custom unit");

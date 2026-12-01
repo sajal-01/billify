@@ -4,6 +4,7 @@
 pub mod accounting;
 pub mod accounting_reports;
 pub mod audit;
+pub(crate) mod auth;
 mod backup_bundle;
 pub mod catalog;
 mod data_export;

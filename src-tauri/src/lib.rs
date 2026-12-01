@@ -14,6 +14,10 @@ use tauri::Manager;
 fn bindings() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::new()
         .commands(tauri_specta::collect_commands![
+            commands::auth::get_auth_session,
+            commands::auth::auth_login,
+            commands::auth::auth_signup,
+            commands::auth::auth_logout,
             commands::app_info,
             commands::db_health,
             commands::calc_invoice_preview,
@@ -149,11 +153,11 @@ pub fn run() {
         }
     }));
     let app = builder
-        .invoke_handler(bindings.invoke_handler())
+        .invoke_handler(commands::auth::require_auth(bindings.invoke_handler()))
         .setup(|app| {
             let path = app.path().app_data_dir()?;
             let worker_path = path.clone();
-            let (database, log_guard) = tauri::async_runtime::block_on(
+            let (database, auth, log_guard) = tauri::async_runtime::block_on(
                 tauri::async_runtime::spawn_blocking(move || -> db::DbResult<_> {
                     std::fs::create_dir_all(&path)?;
                     let appender = tracing_appender::rolling::Builder::new()
@@ -173,6 +177,14 @@ pub fn run() {
                             "Database initialization failed"
                         );
                     })?;
+                    let auth = services::auth::Auth::open(&path.join("auth.sqlite")).inspect_err(
+                        |_| {
+                            tracing::error!(
+                                operation = "auth_startup",
+                                "Auth initialization failed"
+                            );
+                        },
+                    )?;
                     if services::data_safety::apply_pending_restore(&database, &path).is_err() {
                         tracing::error!(
                             operation = "staged_restore",
@@ -180,12 +192,13 @@ pub fn run() {
                         );
                         services::data_safety::discard_failed_restore(&path);
                     }
-                    Ok((database, guard))
+                    Ok((database, auth, guard))
                 }),
             )?
             .map_err(|_| std::io::Error::other("Database initialization failed"))?;
             let database = Arc::new(database);
             app.manage(Arc::clone(&database));
+            app.manage(Arc::new(auth));
             app.manage(log_guard);
             std::thread::Builder::new()
                 .name("billify-backup".into())

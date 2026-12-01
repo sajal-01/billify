@@ -6,7 +6,8 @@ Offline-first GST billing, invoicing and inventory management desktop app for In
 
 ### Platform Foundations
 
-- ✅ App shell with responsive sidebar / bottom nav layout
+- ✅ Responsive app shell with a desktop sidebar and compact navigation drawer
+- ✅ Local owner signup, sign-in, and logout with protected business routes
 - ✅ Command palette (Ctrl+K) with navigation, theme, language
 - ✅ Light / Dark / System theme with persistence
 - ✅ English / Hindi language support (navigation)
@@ -23,7 +24,7 @@ Offline-first GST billing, invoicing and inventory management desktop app for In
 ### Data Safety
 
 - ✅ Native manual backup with optional age passphrase encryption and verified snapshot metadata
-- ✅ Daily and normal-exit rolling backups with configurable retention and dashboard freshness warnings
+- ✅ Daily and normal-exit rolling backups with configurable retention and freshness warnings in Application diagnostics
 - ✅ Validated restore with pre-restore safety backup, accounting checks, and atomic SQLite replacement
 - ✅ Full CSV/JSON export, including inventory, manufacturing, accounting, and audit tables
 
@@ -53,6 +54,19 @@ See [Data & Backup](docs/DATA_SAFETY.md) for recovery steps, key handling, reten
 - ✅ Chart of accounts and double-entry journal
 
 ### Business Setup
+
+On first launch, choose **Create a local account** to register the owner of
+this installation. New workspaces open the setup wizard next; existing
+workspaces retain their business data and skip completed setup. Only one
+owner can register. On the sign-in page, **Remember me** keeps you signed in
+when reopening Billify on this device for up to 30 days. Without it, closing
+the app ends the session. Logging out clears the remembered sign-in.
+
+The account database (`auth.sqlite`) stays on this installation and is not
+included in business backups or exports. Restoring business data does not
+restore or replace account credentials. There is no password reset or cloud
+account recovery in this release. The app sign-in does not encrypt the local
+business database or replace operating-system access controls.
 
 - ✅ Setup wizard UI (registration, GSTIN, addresses, FY, bank/UPI, numbering, router guard)
 - ✅ Business profile & logo upload settings

@@ -267,6 +267,8 @@ beforeEach(() => {
   let accountsState = [...sampleAccounts];
   vi.mocked(invoke).mockImplementation(async (command, args) => {
     switch (command) {
+      case "get_auth_session":
+        return { user: { id: "user-test", username: "owner" }, can_signup: false };
       case "get_setup_status":
         return {
           is_complete: true,
@@ -343,6 +345,22 @@ describe("Operational reports", () => {
       .mockResolvedValue({ status: "ok", data: "exports/sales.xlsx" });
   });
 
+  it("opens the native calendar when clicking either date input", async () => {
+    const user = userEvent.setup();
+    mountReports();
+    const from = await screen.findByLabelText("From");
+    const to = screen.getByLabelText("To / As of");
+    const showFrom = vi.fn();
+    const showTo = vi.fn();
+    Object.defineProperty(from, "showPicker", { value: showFrom });
+    Object.defineProperty(to, "showPicker", { value: showTo });
+
+    await user.click(from);
+    await user.click(to);
+    expect(showFrom).toHaveBeenCalledOnce();
+    expect(showTo).toHaveBeenCalledOnce();
+  });
+
   it("shares period filters, resets pagination, and exports the filtered report", async () => {
     const user = userEvent.setup();
     mountReports();
@@ -353,6 +371,10 @@ describe("Operational reports", () => {
     expect(
       await screen.findByText("₹9,00,71,99,25,47,40,993.01"),
     ).toBeInTheDocument();
+    const register = screen.getByRole("table", { name: "Sales register" });
+    expect(register).toHaveClass("min-w-max", "whitespace-nowrap");
+    expect(register.parentElement).toHaveClass("overflow-x-auto");
+    expect(register.parentElement).toHaveAttribute("tabindex", "0");
     expect(operational.get).toHaveBeenLastCalledWith({
       kind: "sales",
       financial_year_id: "fy-1",

@@ -1,6 +1,8 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+pub(crate) mod auth;
+
 use crate::services::reports::{Dashboard, ReportInput, ReportPage};
 use crate::{
     db::Database,

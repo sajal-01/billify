@@ -1,6 +1,6 @@
 # Data & Backup
 
-Open **Settings → Data & Backup**. The dashboard shows the last successfully verified backup and warns when none is recorded or the configured age is exceeded. That timestamp records creation, not a guarantee that a file still exists or is stored off-device.
+Open **Settings → Data & Backup**. On the dashboard, expand **Application diagnostics** to see the last successfully verified backup and any warning when none is recorded or the configured age is exceeded. That timestamp records creation, not a guarantee that a file still exists or is stored off-device.
 
 ## Back up and recover
 
@@ -8,6 +8,8 @@ Open **Settings → Data & Backup**. The dashboard shows the last successfully v
 2. Optionally choose a long passphrase for a manual backup. Keep it separately in a password manager; it cannot be recovered or reset. A plain backup is not password-protected.
 3. To restore, explicitly confirm replacement and choose the `.billify` file in the native open picker. Enter the passphrase if encrypted. Billify rejects unsupported newer schemas, invalid hashes, mismatched schema/identity, SQLite or FK errors, and unbalanced accounting. Older supported bundles are migrated in a private working copy before validation and replacement.
 4. Billify restarts on desktop. On Android, close it using the prompt and reopen it. Until restart, the existing database is unchanged. Before applying, Billify verifies the staged copy again and saves the current database in `backups/safety/`. The actual replacement uses a single SQLite online-backup destination transaction. An interruption before commit leaves the old database; an applied-operation marker committed in the replacement prevents stale staging from replaying afterward. A rejected startup restore keeps the original data and is shown in backup status.
+
+Local sign-in credentials are stored separately from business data and are not included in `.billify` bundles, rolling backups, or exports. Restoring business data keeps the destination installation's owner account. For recovery into a fresh installation, register a local owner and finish setup before opening **Settings → Data & Backup** to restore the original business.
 
 For a recovery drill, keep the live installation untouched: make a manual bundle and restore it into a separate test installation/profile, then check invoices, stock, and reports. Raw `billing.pre-migration-*.sqlite` files are internal recovery points, not `.billify` bundle inputs.
 

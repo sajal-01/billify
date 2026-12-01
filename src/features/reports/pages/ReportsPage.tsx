@@ -1,7 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-import { useRef, useState } from "react";
+import { useRef, useState, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useReveal } from "@/lib/animation";
@@ -22,6 +22,17 @@ type ReportsTabValue =
   | "reconciliation"
   | "coa"
   | "operational";
+
+function openDatePicker(event: MouseEvent<HTMLInputElement>) {
+  const input = event.currentTarget;
+  if (typeof input.showPicker !== "function") return;
+  try {
+    input.showPicker();
+    event.preventDefault();
+  } catch {
+    // Preserve the browser's native interaction if it disallows showPicker().
+  }
+}
 
 export function ReportsPage() {
   const { t } = useTranslation();
@@ -79,6 +90,7 @@ export function ReportsPage() {
               id="rep_date_from"
               type="date"
               value={dateFrom}
+              onClick={openDatePicker}
               onChange={(e) => setDateFrom(e.target.value)}
               className="mt-0.5 min-h-11 rounded-md border border-input bg-background px-2 py-1 text-xs"
             />
@@ -91,6 +103,7 @@ export function ReportsPage() {
               id="rep_date_to"
               type="date"
               value={dateTo}
+              onClick={openDatePicker}
               onChange={(e) => setDateTo(e.target.value)}
               className="mt-0.5 min-h-11 rounded-md border border-input bg-background px-2 py-1 text-xs"
             />

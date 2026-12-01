@@ -290,6 +290,9 @@ describe("SalesPage, SalesInvoiceEditorPage, and SalesInvoiceDetailPage", () => 
         const res = custom(command, args);
         if (res !== undefined) return res;
       }
+      if (command === "get_auth_session") {
+        return { user: { id: "user-test", username: "owner" }, can_signup: false };
+      }
       if (command === "get_setup_status") {
         return {
           is_complete: true,

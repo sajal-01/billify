@@ -3,6 +3,7 @@
 
 import { useId, useState } from "react";
 import { Command } from "cmdk";
+import { ChevronDown } from "lucide-react";
 import {
   ADD_NEW_DROPDOWN_VALUE,
   DROPDOWN_ADD_OPTION_CLASS,
@@ -100,7 +101,7 @@ export function HsnPicker({
             setOpen(true);
           }
         }}
-        className="flex min-h-11 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-left text-sm"
+        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-md border border-input bg-background py-2 ps-3 pe-4 text-left text-sm"
       >
         <span>
           {selected
@@ -109,7 +110,10 @@ export function HsnPicker({
               ? `Selected HSN (${value.slice(0, 8)}…)`
               : "Search or select HSN/SAC code…"}
         </span>
-        <span aria-hidden="true">▾</span>
+        <ChevronDown
+          aria-hidden="true"
+          className="size-4 shrink-0 text-muted-foreground"
+        />
       </button>
 
       {error && (
@@ -158,7 +162,7 @@ export function HsnPicker({
                     setOpen(false);
                   }}
                 >
-                  <span className="font-mono font-semibold mr-2">
+                  <span className="mr-2 font-mono font-semibold">
                     {hsn.code}
                   </span>
                   <span className="flex-1 truncate text-xs">
@@ -201,7 +205,10 @@ export function HsnPicker({
           )}
           <div className="grid gap-2 sm:grid-cols-3">
             <div>
-              <label htmlFor="new_hsn_code" className="block text-xs font-medium">
+              <label
+                htmlFor="new_hsn_code"
+                className="block text-xs font-medium"
+              >
                 Code (4–8 digits) *
               </label>
               <input
@@ -213,7 +220,10 @@ export function HsnPicker({
               />
             </div>
             <div>
-              <label htmlFor="new_hsn_desc" className="block text-xs font-medium">
+              <label
+                htmlFor="new_hsn_desc"
+                className="block text-xs font-medium"
+              >
                 Description *
               </label>
               <input
@@ -225,7 +235,10 @@ export function HsnPicker({
               />
             </div>
             <div>
-              <label htmlFor="new_hsn_rate" className="block text-xs font-medium">
+              <label
+                htmlFor="new_hsn_rate"
+                className="block text-xs font-medium"
+              >
                 Default rate
               </label>
               <select
@@ -249,7 +262,7 @@ export function HsnPicker({
             onClick={() => {
               void handleCreateHsn();
             }}
-            className="min-h-11 bg-primary text-primary-foreground text-xs"
+            className="min-h-11 bg-primary text-xs text-primary-foreground"
           >
             {createHsn.isPending ? "Saving HSN…" : "Save HSN/SAC"}
           </button>

@@ -186,13 +186,13 @@ function OperationalReportView({
         <p role="status">{t("reports.operational.empty")}</p>
       ) : (
         <div
-          className="overflow-x-auto rounded-md border"
+          className="max-w-full overflow-x-auto rounded-md border focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
           tabIndex={0}
           role="region"
           aria-labelledby={headingId}
         >
           <table
-            className="w-full text-left text-sm"
+            className="w-full min-w-max text-left text-sm whitespace-nowrap"
             aria-labelledby={headingId}
           >
             <thead className="bg-muted">
@@ -216,7 +216,7 @@ function OperationalReportView({
                     return (
                       <td
                         key={columnIndex}
-                        className={`p-2 ${column.money ? "text-right whitespace-nowrap tabular-nums" : ""}`}
+                        className={`p-2 ${column.money ? "text-right tabular-nums" : ""}`}
                       >
                         {value
                           ? column.money

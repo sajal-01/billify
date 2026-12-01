@@ -174,6 +174,8 @@ function setupMocks() {
   let orderState = sampleDraftOrder;
   vi.mocked(invoke).mockImplementation(async (command, args) => {
     switch (command) {
+      case "get_auth_session":
+        return { user: { id: "user-test", username: "owner" }, can_signup: false };
       case "get_setup_status":
         return {
           is_complete: true,

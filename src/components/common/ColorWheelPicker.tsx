@@ -249,7 +249,7 @@ export function ColorWheelPicker({
         />
       </div>
 
-      <div className="min-w-[220px] flex-1 space-y-3">
+      <div className="min-w-55 flex-1 space-y-3">
         <div className="flex flex-wrap items-center gap-3">
           <div>
             <label
@@ -284,7 +284,7 @@ export function ColorWheelPicker({
             </div>
           </div>
 
-          <div className="min-w-[120px] flex-1">
+          <div className="min-w-30 flex-1">
             <label
               htmlFor={hexInputId}
               className="block text-xs font-medium text-muted-foreground"

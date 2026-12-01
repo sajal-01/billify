@@ -304,7 +304,10 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
         </div>
 
         <div>
-          <label htmlFor="item_sale_price" className="block text-sm font-medium">
+          <label
+            htmlFor="item_sale_price"
+            className="block text-sm font-medium"
+          >
             Sale price (₹) *
           </label>
           <input
@@ -354,6 +357,7 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
             </label>
             <input
               id="item_reorder_level"
+              aria-describedby="item_reorder_level_hint"
               type="number"
               min={0}
               placeholder="0"
@@ -366,6 +370,13 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
                 },
               })}
             />
+            <p
+              id="item_reorder_level_hint"
+              className="mt-1.5 mb-0 text-xs text-muted-foreground"
+            >
+              Flags low stock at or below this quantity. Set to 0 to turn off
+              the reminder.
+            </p>
             {errors.reorder_level && (
               <p role="alert" className="mt-1 text-sm text-destructive">
                 {errors.reorder_level.message}

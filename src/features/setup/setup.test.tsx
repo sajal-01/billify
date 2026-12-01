@@ -96,6 +96,11 @@ describe("setupWizardSchema", () => {
 });
 
 describe("SetupWizardPage and SetupGuard", () => {
+  const signedInSession = {
+    user: { id: "user-test", username: "owner" },
+    can_signup: false,
+  };
+
   beforeEach(() => {
     useUIStore.setState({
       activeBusinessId: null,
@@ -115,11 +120,19 @@ describe("SetupWizardPage and SetupGuard", () => {
     return router;
   }
 
-  it("redirects incomplete setup to /setup and completes the 5-step wizard", async () => {
+  it("creates the owner account, completes the 5-step wizard, and opens the dashboard", async () => {
     const user = userEvent.setup();
+    let signedUp = false;
     let setupComplete = false;
 
     vi.mocked(invoke).mockImplementation(async (command) => {
+      if (command === "get_auth_session") {
+        return signedUp ? signedInSession : { user: null, can_signup: true };
+      }
+      if (command === "auth_signup") {
+        signedUp = true;
+        return signedInSession;
+      }
       if (command === "get_setup_status") {
         return setupComplete
           ? {
@@ -180,10 +193,31 @@ describe("SetupWizardPage and SetupGuard", () => {
     });
 
     const router = mount("/");
+    const signupLink = await screen.findByRole("link", {
+      name: "Create a local account",
+    });
+    expect(router.state.location.pathname).toBe("/login");
+    expect(invoke).not.toHaveBeenCalledWith(
+      "get_setup_status",
+      undefined,
+      undefined,
+    );
+    await user.click(signupLink);
+    const confirmPassword = await screen.findByLabelText("Confirm password");
+    await user.type(screen.getByLabelText("Username"), "owner");
+    await user.type(screen.getByLabelText("Password"), "example-password");
+    await user.type(confirmPassword, "example-password");
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+
     expect(
       await screen.findByRole("heading", { name: "Business setup" }),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/setup");
+    expect(invoke).toHaveBeenCalledWith(
+      "auth_signup",
+      { input: { username: "owner", password: "example-password" } },
+      undefined,
+    );
 
     // Step 1 validation error when legal_name is empty
     await user.click(screen.getByRole("button", { name: "Next" }));
@@ -211,7 +245,10 @@ describe("SetupWizardPage and SetupGuard", () => {
     expect(await screen.findByText("Review details")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Complete setup" }));
 
-    await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+    expect(
+      await screen.findByRole("heading", { name: "Recent invoices" }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/");
     expect(useUIStore.getState().activeBusinessId).toBe("biz-1");
     expect(useUIStore.getState().activeFinancialYearId).toBe("fy-1");
   });
@@ -220,6 +257,7 @@ describe("SetupWizardPage and SetupGuard", () => {
     const user = userEvent.setup();
 
     vi.mocked(invoke).mockImplementation(async (command) => {
+      if (command === "get_auth_session") return signedInSession;
       if (command === "get_setup_status") {
         return { is_complete: false, business_id: null, financial_year_id: null };
       }
@@ -265,6 +303,7 @@ describe("SetupWizardPage and SetupGuard", () => {
     });
 
     vi.mocked(invoke).mockImplementation(async (command, args) => {
+      if (command === "get_auth_session") return signedInSession;
       if (command === "get_setup_status") {
         return {
           is_complete: true,
@@ -367,6 +406,7 @@ describe("SetupWizardPage and SetupGuard", () => {
     });
 
     vi.mocked(invoke).mockImplementation(async (command, args) => {
+      if (command === "get_auth_session") return signedInSession;
       if (command === "get_setup_status") {
         return {
           is_complete: true,

@@ -1,7 +1,14 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -18,6 +25,10 @@ vi.mock("@/types/generated/bindings", async (importOriginal) => {
     await importOriginal<typeof import("@/types/generated/bindings")>();
   return { ...bindings, commands: { ...bindings.commands, getDashboard } };
 });
+const signedIn = {
+  user: { id: "user-test", username: "owner" },
+  can_signup: false,
+};
 let backupStatus: BackupStatus_Serialize;
 beforeEach(() => {
   useUIStore.setState({
@@ -63,6 +74,16 @@ beforeEach(() => {
   };
   vi.mocked(invoke).mockImplementation(async (command, args) => {
     switch (command) {
+      case "get_auth_session":
+        return signedIn;
+      case "get_business_settings":
+        return {
+          profile: {
+            trade_name: "Test Business",
+            logo_data_url: "data:image/png;base64,AA==",
+          },
+          active_financial_year: { label: "2026–27" },
+        };
       case "get_backup_status":
         return backupStatus;
       case "set_backup_settings":
@@ -147,6 +168,11 @@ it("shows scoped KPIs, a readable trend, and recent invoice links", async () => 
 it("updates dashboard backup status after a confirmed manual backup", async () => {
   const user = userEvent.setup();
   const router = mount();
+  const diagnostics = await screen.findByText("Application diagnostics");
+  expect(
+    screen.queryByRole("region", { name: "Backup status" }),
+  ).not.toBeInTheDocument();
+  await user.click(diagnostics);
   expect(await screen.findByText(/No backup yet/)).toBeInTheDocument();
   expect(screen.getByText(/Your backups are overdue/)).toBeInTheDocument();
   await user.click(screen.getByRole("link", { name: "Data & Backup" }));
@@ -207,6 +233,7 @@ it("updates dashboard backup status after a confirmed manual backup", async () =
   );
 
   await act(() => router.navigate("/"));
+  await user.click(await screen.findByText("Application diagnostics"));
   await waitFor(() =>
     expect(
       screen
@@ -218,6 +245,7 @@ it("updates dashboard backup status after a confirmed manual backup", async () =
     screen.queryByText(/Your backups are overdue/),
   ).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Change language" }));
+  await user.click(await screen.findByRole("menuitemradio", { name: "हिन्दी" }));
   await user.click(await screen.findByRole("link", { name: "डेटा और बैकअप" }));
   expect(
     screen.getByRole("heading", { name: "डेटा और बैकअप", level: 1 }),
@@ -319,6 +347,15 @@ it("polls for backup status and reports a failed restore without blocking backup
     await act(async () => {
       await vi.advanceTimersByTimeAsync(100);
     });
+    expect(invoke).not.toHaveBeenCalledWith(
+      "get_backup_status",
+      undefined,
+      undefined,
+    );
+    fireEvent.click(screen.getByText("Application diagnostics"));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
     expect(invoke).toHaveBeenCalledWith(
       "get_backup_status",
       undefined,
@@ -360,6 +397,7 @@ it("shows actual IPC metadata and Rust health", async () => {
 });
 it("recovers from IPC errors with explicit retry", async () => {
   vi.mocked(invoke).mockImplementation(async (command) => {
+    if (command === "get_auth_session") return signedIn;
     if (command === "get_setup_status") {
       return {
         is_complete: true,
@@ -402,8 +440,12 @@ it("recovers from IPC errors with explicit retry", async () => {
 it("navigates and changes theme and language through the keyboard palette", async () => {
   const user = userEvent.setup();
   const router = mount();
+  const search = await screen.findByRole("combobox", {
+    name: "Command palette",
+  });
   await user.keyboard("{Control>}k{/Control}");
-  await user.type(screen.getByRole("combobox"), "sales");
+  expect(search).toHaveFocus();
+  await user.type(search, "sales");
   await user.keyboard("{Enter}");
   await waitFor(() => expect(router.state.location.pathname).toBe("/sales"));
   expect(screen.getByRole("heading", { name: "Sales" })).toBeInTheDocument();
@@ -416,11 +458,200 @@ it("navigates and changes theme and language through the keyboard palette", asyn
   await waitFor(() => expect(document.documentElement).toHaveClass("dark"));
   await user.click(screen.getByRole("button", { name: "Change language" }));
   expect(
+    await screen.findByRole("menuitemradio", { name: "தமிழ்" }),
+  ).toHaveAttribute("aria-disabled", "true");
+  expect(screen.getByRole("menuitemradio", { name: "ಕನ್ನಡ" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  await user.click(screen.getByRole("menuitemradio", { name: "हिन्दी" }));
+  expect(
     await screen.findByRole("heading", { name: "बिक्री" }),
   ).toBeInTheDocument();
   act(() => useUIStore.getState().setPreferences({ theme: "system" }));
   await waitFor(() => expect(document.documentElement).not.toHaveClass("dark"));
 });
+it("returns the page scroll area to the top when navigating", async () => {
+  const user = userEvent.setup();
+  const router = mount();
+  const page = await screen.findByRole("main");
+  page.scrollTop = 350;
+
+  await user.click(screen.getByRole("link", { name: "Skip to content" }));
+  expect(page).toHaveFocus();
+  expect(router.state.location.hash).toBe("");
+
+  await act(() => router.navigate("/reports"));
+  expect(page.scrollTop).toBe(0);
+});
+
+it("opens mobile navigation, supports Escape, and closes after following a link", async () => {
+  const original = window.matchMedia;
+  const media = vi.spyOn(window, "matchMedia").mockImplementation((query) => ({
+    ...original(query),
+    matches: query === "(width < 64rem)",
+  }));
+  try {
+    const user = userEvent.setup();
+    const router = mount();
+    const toggle = await screen.findByRole("button", {
+      name: "Open navigation",
+    });
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+
+    await user.click(toggle);
+    expect(screen.getByRole("dialog", { name: "Billify" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(toggle).toHaveFocus();
+
+    await user.click(toggle);
+    await user.click(screen.getByRole("link", { name: "Reports" }));
+    expect(router.state.location.pathname).toBe("/reports");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(useUIStore.getState().sidebarOpen).toBe(true);
+  } finally {
+    media.mockRestore();
+  }
+});
+
+it("collapses and expands the desktop sidebar without moving the control into the header", async () => {
+  const user = userEvent.setup();
+  mount();
+  const sidebar = within(await screen.findByRole("complementary"));
+  const toggle = sidebar.getByRole("button", { name: "Collapse sidebar" });
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  expect(
+    within(screen.getByRole("banner")).queryByRole("button", {
+      name: /sidebar/,
+    }),
+  ).not.toBeInTheDocument();
+
+  await user.click(toggle);
+  expect(sidebar.getByRole("button", { name: "Expand sidebar" })).toBe(toggle);
+  expect(toggle).toHaveFocus();
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect(sidebar.queryByRole("navigation")).not.toBeInTheDocument();
+
+  await user.keyboard("{Enter}");
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  expect(sidebar.getByRole("navigation")).toBeInTheDocument();
+});
+
+it("shows the business branding and changes the theme from the header menu", async () => {
+  const user = userEvent.setup();
+  mount();
+  const header = within(await screen.findByRole("banner"));
+  expect(await header.findByText("Test Business")).toBeInTheDocument();
+  expect(header.getByText("FY: 2026–27")).toBeInTheDocument();
+  expect(header.getByRole("img", { name: "Business logo" })).toHaveAttribute(
+    "src",
+    "data:image/png;base64,AA==",
+  );
+  expect(
+    screen.getByRole("complementary").querySelector(".brand img"),
+  ).toBeInTheDocument();
+  await user.click(header.getByRole("button", { name: /Theme: system/ }));
+  await user.click(await screen.findByRole("menuitemradio", { name: "Dark" }));
+  expect(document.documentElement).toHaveClass("dark");
+});
+
+it("requires sign-in, preserves an existing workspace, and signs out from the account menu", async () => {
+  const user = userEvent.setup();
+  const businessMock = vi.mocked(invoke).getMockImplementation()!;
+  const signedOut = { user: null, can_signup: false };
+  let session: typeof signedOut | typeof signedIn = signedOut;
+  vi.mocked(invoke).mockImplementation(async (command, args, options) => {
+    if (command === "get_auth_session") return session;
+    if (command === "auth_login") {
+      const input = (args as { input: { username: string; password: string } })
+        .input;
+      if (
+        input.username !== "owner" ||
+        input.password !== "correct local password"
+      ) {
+        throw {
+          code: "AUTH_INVALID_CREDENTIALS",
+          message: "Incorrect username or password.",
+        };
+      }
+      session = signedIn;
+      return session;
+    }
+    if (command === "auth_logout") {
+      session = signedOut;
+      return session;
+    }
+    return businessMock(command, args, options);
+  });
+  const router = mount("/sales/new");
+  expect(
+    await screen.findByRole("heading", { name: "Sign in to Billify" }),
+  ).toBeInTheDocument();
+  expect(router.state.location.pathname).toBe("/login");
+  expect(
+    screen.queryByRole("link", { name: "Create a local account" }),
+  ).not.toBeInTheDocument();
+  expect(invoke).not.toHaveBeenCalledWith(
+    "get_setup_status",
+    undefined,
+    undefined,
+  );
+
+  await user.type(screen.getByLabelText("Username"), "owner");
+  const password = screen.getByLabelText("Password");
+  await user.type(password, "incorrect");
+  const rememberMe = screen.getByRole("checkbox", { name: "Remember me" });
+  expect(rememberMe).not.toBeChecked();
+  await user.click(screen.getByRole("button", { name: "Sign in" }));
+  expect(invoke).toHaveBeenCalledWith(
+    "auth_login",
+    { input: { username: "owner", password: "incorrect" }, rememberMe: false },
+    undefined,
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Incorrect username or password.",
+  );
+  await user.clear(password);
+  await user.type(password, "correct local password");
+  await user.click(rememberMe);
+  await user.click(screen.getByRole("button", { name: "Sign in" }));
+  expect(invoke).toHaveBeenCalledWith(
+    "auth_login",
+    {
+      input: { username: "owner", password: "correct local password" },
+      rememberMe: true,
+    },
+    undefined,
+  );
+  expect(
+    await screen.findByRole("heading", { name: "Dashboard" }),
+  ).toBeInTheDocument();
+  expect(router.state.location.pathname).toBe("/");
+
+  await user.click(screen.getByRole("button", { name: "Account menu" }));
+  for (const name of ["Profile", "Help & Support", "Request Feature"]) {
+    expect(await screen.findByRole("menuitem", { name })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+  }
+  await user.click(screen.getByRole("menuitem", { name: "Logout" }));
+  expect(
+    await screen.findByRole("heading", { name: "Sign in to Billify" }),
+  ).toBeInTheDocument();
+  expect(router.state.location.pathname).toBe("/login");
+  expect(useUIStore.getState().activeBusinessId).toBeNull();
+  expect(useUIStore.getState().activeFinancialYearId).toBeNull();
+  expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+  await act(() => router.navigate("/settings"));
+  expect(router.state.location.pathname).toBe("/login");
+});
+
 it("keeps reports route and 404 inside the shell", async () => {
   const router = mount("/reports");
   expect(
