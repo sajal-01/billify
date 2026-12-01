@@ -48,6 +48,7 @@ export const commands = {
 	getSalesInvoice: (id: string, options?: InvokeOptions) => typedError<SalesInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_sales_invoice", { id }, options)),
 	listSalesInvoices: (input: ListSalesInvoicesInput_Deserialize, options?: InvokeOptions) => typedError<ListSalesInvoicesResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("list_sales_invoices", { input }, options)),
 	exportSalesInvoicePdf: (input: ExportSalesInvoicePdfInput, options?: InvokeOptions) => typedError<ExportedPdfResult, AppError_Serialize>(__TAURI_INVOKE("export_sales_invoice_pdf", { input }, options)),
+	exportGstPortalJson: (input: GstPortalExportInput_Deserialize, options?: InvokeOptions) => typedError<boolean, AppError_Serialize>(__TAURI_INVOKE("export_gst_portal_json", { input }, options)),
 	recordPayment: (input: RecordPaymentInput_Deserialize, options?: InvokeOptions) => typedError<PaymentDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("record_payment", { input }, options)),
 	editPaymentAllocations: (paymentId: string, allocations: PaymentAllocationInput_Deserialize[], options?: InvokeOptions) => typedError<PaymentDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("edit_payment_allocations", { paymentId, allocations }, options)),
 	updateChequeStatus: (paymentId: string, chequeStatus: string, options?: InvokeOptions) => typedError<PaymentDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_cheque_status", { paymentId, chequeStatus }, options)),
@@ -823,6 +824,22 @@ export type FinancialYearDto = {
 	end_date: string,
 	is_active: boolean,
 	is_locked: boolean,
+};
+
+export type GstPortalExportInput = GstPortalExportInput_Serialize | GstPortalExportInput_Deserialize;
+
+export type GstPortalExportInput_Deserialize = {
+	invoice_id: string,
+	business_id: string,
+	financial_year_id: string,
+	transport?: RoadTransportInput | null,
+};
+
+export type GstPortalExportInput_Serialize = {
+	invoice_id: string,
+	business_id: string,
+	financial_year_id: string,
+	transport: RoadTransportInput | null,
 };
 
 export type GstReconciliationDto = {
@@ -2520,6 +2537,12 @@ export type ReportPage = {
 	columns: ReportColumn[],
 	rows: string[][],
 	has_more: boolean,
+};
+
+export type RoadTransportInput = {
+	vehicle_number: string,
+	distance_km: number,
+	confirm_standalone: boolean,
 };
 
 export type SalesInvoiceDto = SalesInvoiceDto_Serialize | SalesInvoiceDto_Deserialize;

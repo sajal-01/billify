@@ -8,6 +8,8 @@ mod backup_bundle;
 pub mod catalog;
 mod data_export;
 pub mod data_safety;
+pub(crate) mod einvoice_snapshot;
+pub(crate) mod gst_export;
 pub mod gst_preview;
 pub mod inventory;
 pub mod manufacturing;
@@ -112,7 +114,7 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let db = crate::db::open(&temp.path().join("billing.sqlite")).unwrap();
         let info = app_info(&db).unwrap();
-        assert_eq!(info.schema_version, 9);
+        assert_eq!(info.schema_version, 10);
         assert_eq!(
             uuid::Uuid::parse_str(&info.device_id)
                 .unwrap()

@@ -180,6 +180,13 @@ export function useDuplicateSalesInvoice(scope: QueryScope | null) {
   });
 }
 
+export function useExportGstPortalJson() {
+  return useMutation({
+    mutationFn: (input: Parameters<typeof commands.exportGstPortalJson>[0]) =>
+      unwrapCommand<boolean>(commands.exportGstPortalJson(input)),
+  });
+}
+
 export function useExportSalesInvoicePdf() {
   return useMutation({
     mutationFn: (input: ExportSalesInvoicePdfInput) =>

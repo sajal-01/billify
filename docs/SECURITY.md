@@ -66,3 +66,7 @@ DECISIONS), installed Windows second-instance/resize and exhaustive CSP checks,
 code signing, release installer validation (including backup/restore on installed
 Windows and Android), and any live database encryption/authentication requirements.
 No updater or network provider is introduced here.
+
+## GST portal files (step 15)
+
+Rust validates the issued invoice and writes only to a native picker destination. The webview receives only saved/cancelled status, not the file contents or destination. Audit metadata identifies the export kind, not an address, vehicle, path, registration response, or payload. Desktop publishes a temporary file in the chosen directory; Android uses a user-selected document provider, whose write behavior may differ. The filesystem/provider and SQLite audit cannot commit atomically together. Direct adapters are inert; see [EINVOICE](EINVOICE.md) for future OS credential-store requirements.

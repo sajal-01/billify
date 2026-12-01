@@ -53,7 +53,7 @@ No database, accounting engine, inventory system, navigation, report generator, 
 - **Complete requested v1:**
   - `[IMPLEMENTED — v1]` credit/debit notes.
   - `[NOT BUILT — v1 (planned in prompts 13-18)]` linked sales/purchase documents (quotations, proforma, sales orders, delivery challans, purchase orders, GRNs) and partial fulfilment, complete CA/GST reports (day book, trial balance, P&L, GSTR-1/3B summaries, standalone HSN summary, exports), and validated sharing workflows.
-  - `[IN SCOPE — step 15]` Offline e-invoice and e-way bill JSON export for manual portal upload, limited to officially verified formats. Standalone Android parity verification remains deferred.
+  - `[IMPLEMENTED — step 15]` Offline e-invoice and e-way bill JSON export for manual NIC portal upload, limited to the formats and issued invoices described in [EINVOICE](docs/EINVOICE.md). Standalone Android parity verification remains deferred.
 - **Later (`[DEFERRED — later]` unless explicitly required):** multi-device synchronization, concurrent multi-user access, full batch management (batch master, batch-specific prices, stock reservations, multi-batch invoice allocation, expiry alerts, batch availability reports), multi-location warehouse transfers, item-specific unit conversion tables, sub-assembly/by-product/multi-level manufacturing, job work, consignment, payroll, bank feeds, full statutory return filing, and automated WhatsApp/email delivery.
 - An offline export is not registration or movement authorization. If legally required for a business, completing the official portal workflow remains a release prerequisite.
 
@@ -353,7 +353,7 @@ This slice validates the highest-risk assumptions—financial correctness, durab
 
 ## 10. Definition of complete requested v1 *(Checklist synced `2026-12-01`)*
 
-- `[PARTIAL — v1 (planned in prompts 13-18)]` All requested v1 feature groups (plus light single-level manufacturing) work through documented, tested workflows *(setup, parties, catalog, sales + notes, vendor bills + returns, inventory, light manufacturing, payments/ledgers done; CoA/journals, expenses, connected docs, `/reports` suite `[NOT BUILT — v1 (planned in prompts 13-18)]`; e-way/IRP `[NOT BUILT — v1.1]`)*.
+- `[PARTIAL — v1 (planned in prompts 13-18)]` All requested v1 feature groups (plus light single-level manufacturing) work through documented, tested workflows *(setup, parties, catalog, sales + notes, vendor bills + returns, inventory, light manufacturing, payments/ledgers done; CoA/journals, expenses, connected docs, `/reports` suite `[NOT BUILT — v1 (planned in prompts 13-18)]`; offline NIC e-way/IRP JSON `[IMPLEMENTED — step 15]`, direct submission design only)*.
 - `[PARTIAL — v1 (planned in prompts 13-18)]` Financial/GST calculations and reports are reviewed against current rules and representative CA-approved fixtures.
 - `[PARTIAL — v1 (planned in prompts 13-18)]` Linked documents preserve traceability without duplicate stock, tax, or accounting postings *(sales->credit/debit note & bill/invoice->stock/payment links done; quote/SO/challan/PO/GRN links `[NOT BUILT — v1 (planned in prompts 13-18)]`)*.
 - `[PARTIAL — v1 (planned in prompts 13-18)]` Users can operate locally, recover from crashes, upgrade safely, and restore a verified backup *(automated restore verified; installed-app restore drill remains a release check)*.

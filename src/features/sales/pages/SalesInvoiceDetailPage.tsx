@@ -20,6 +20,7 @@ import {
   useIssueSalesInvoice,
   useSalesInvoiceDetail,
 } from "@/features/sales/api/sales-api";
+import { GstPortalExport } from "@/features/sales/components/GstPortalExport";
 import { InvoicePrintPreviewDialog } from "@/features/sales/components/InvoicePrintPreviewDialog";
 import { RecordReceiptDialog } from "@/features/payments/components/RecordReceiptDialog";
 
@@ -244,6 +245,30 @@ export function SalesInvoiceDetailPage() {
           {actionError}
         </p>
       )}
+
+      {scope &&
+        doc.business_id === scope.businessId &&
+        doc.financial_year_id === scope.financialYearId &&
+        doc.id === invoiceId &&
+        doc.status === "issued" &&
+        doc.doc_type === "sales_invoice" &&
+        doc.document_kind === "tax_invoice" &&
+        doc.supplier_registration_type === "regular" &&
+        doc.buyer_type === "registered" && (
+          <GstPortalExport
+            key={JSON.stringify([
+              scope.businessId,
+              scope.financialYearId,
+              doc.id,
+            ])}
+            scope={scope}
+            invoiceId={doc.id}
+            supportsRoadExport={
+              doc.lines.length > 0 &&
+              doc.lines.every((line) => !line.is_service_snapshot)
+            }
+          />
+        )}
 
       {doc.status === "cancelled" && (
         <div role="status" className="rounded-md border border-destructive p-3 text-sm">

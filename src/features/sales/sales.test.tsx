@@ -1,7 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -487,6 +487,225 @@ describe("SalesPage, SalesInvoiceEditorPage, and SalesInvoiceDetailPage", () => 
     expect(
       await screen.findByRole("heading", { name: "INV-0001" }),
     ).toBeInTheDocument();
+  });
+
+  it.each([
+    { status: "draft" },
+    { status: "cancelled" },
+    { doc_type: "credit_note" },
+    { document_kind: "bill_of_supply" },
+    { supplier_registration_type: "composition" },
+    { buyer_type: "unregistered" },
+    { financial_year_id: "fy-other" },
+    { business_id: "biz-other" },
+  ])(
+    "does not offer GST JSON for an ineligible invoice (%j)",
+    async (overrides) => {
+      mockSalesCommands((cmd) =>
+        cmd === "get_sales_invoice"
+          ? { ...sampleDetail, ...overrides }
+          : undefined,
+      );
+      mount("/sales/inv-1");
+
+      await screen.findByRole("heading", { name: "INV-0001" });
+      expect(
+        screen.queryByRole("region", { name: "GST portal JSON" }),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it("offers IRP only for an eligible service invoice", async () => {
+    mockSalesCommands((cmd) =>
+      cmd === "get_sales_invoice"
+        ? {
+            ...sampleDetail,
+            lines: sampleDetail.lines.map((line) => ({
+              ...line,
+              is_service_snapshot: true,
+            })),
+          }
+        : undefined,
+    );
+    mount("/sales/inv-1");
+
+    expect(
+      await screen.findByRole("button", { name: "Export IRP JSON" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Standalone e-way bill export" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("exports scoped IRP JSON and distinguishes a cancelled save", async () => {
+    const user = userEvent.setup();
+    let saved = false;
+    mockSalesCommands((cmd) =>
+      cmd === "export_gst_portal_json" ? saved : undefined,
+    );
+    mount("/sales/inv-1");
+
+    const exportButton = await screen.findByRole("button", {
+      name: "Export IRP JSON",
+    });
+    await user.click(exportButton);
+    expect(
+      await screen.findByText("Save cancelled. No file was saved."),
+    ).toBeInTheDocument();
+    expect(invoke).toHaveBeenCalledWith(
+      "export_gst_portal_json",
+      {
+        input: {
+          invoice_id: "inv-1",
+          business_id: "biz-1",
+          financial_year_id: "fy-1",
+          transport: null,
+        },
+      },
+      undefined,
+    );
+
+    saved = true;
+    await user.click(exportButton);
+    expect(await screen.findByText("IRP JSON saved.")).toBeInTheDocument();
+    expect(
+      screen.queryByText("Save cancelled. No file was saved."),
+    ).not.toBeInTheDocument();
+  });
+
+  it("blocks invalid road transport and missing standalone confirmation", async () => {
+    const user = userEvent.setup();
+    mockSalesCommands();
+    mount("/sales/inv-1");
+
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Standalone e-way bill export",
+      }),
+    );
+    await user.type(screen.getByLabelText("Vehicle number"), "ka-01 ab 1234");
+    const distance = screen.getByLabelText("Distance (km)");
+    await user.type(distance, "12.5");
+    const submit = screen.getByRole("button", {
+      name: "Export standalone e-way bill JSON",
+    });
+    await user.click(submit);
+    expect(
+      await screen.findByText("Enter a whole number of kilometres."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Confirm the supplier is not IRN-enabled for this transaction.",
+      ),
+    ).toBeInTheDocument();
+    expect(invoke).not.toHaveBeenCalledWith(
+      "export_gst_portal_json",
+      expect.anything(),
+      undefined,
+    );
+  });
+
+  it("exports confirmed road transport with a normalized vehicle number", async () => {
+    const user = userEvent.setup();
+    mockSalesCommands((cmd) =>
+      cmd === "export_gst_portal_json" ? true : undefined,
+    );
+    mount("/sales/inv-1");
+
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Standalone e-way bill export",
+      }),
+    );
+    await user.type(screen.getByLabelText("Vehicle number"), "ka-01 ab 1234");
+    await user.type(screen.getByLabelText("Distance (km)"), "125");
+    const confirmation = screen.getByRole("checkbox", {
+      name: /I confirm the supplier/,
+    });
+    await user.click(confirmation);
+    await user.click(
+      screen.getByRole("button", { name: "Export standalone e-way bill JSON" }),
+    );
+    expect(
+      await screen.findByText("Standalone e-way bill JSON saved."),
+    ).toBeInTheDocument();
+    expect(confirmation).not.toBeChecked();
+    expect(invoke).toHaveBeenCalledWith(
+      "export_gst_portal_json",
+      {
+        input: {
+          invoice_id: "inv-1",
+          business_id: "biz-1",
+          financial_year_id: "fy-1",
+          transport: {
+            vehicle_number: "KA01AB1234",
+            distance_km: 125,
+            confirm_standalone: true,
+          },
+        },
+      },
+      undefined,
+    );
+  });
+
+  it("does not expose raw GST export error details", async () => {
+    const user = userEvent.setup();
+    mockSalesCommands((cmd) => {
+      if (cmd === "export_gst_portal_json") {
+        return Promise.reject({
+          code: "VALIDATION_ERROR",
+          message: "Private file path",
+          fields: { vehicle_number: "Private vehicle value" },
+        });
+      }
+      return undefined;
+    });
+    mount("/sales/inv-1");
+
+    await user.click(
+      await screen.findByRole("button", { name: "Export IRP JSON" }),
+    );
+    expect(
+      await screen.findByText(
+        /This invoice or its transport details could not be exported/,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Private/)).not.toBeInTheDocument();
+  });
+
+  it("does not carry road transport inputs or confirmation to another invoice", async () => {
+    const user = userEvent.setup();
+    mockSalesCommands((cmd, args) => {
+      if (
+        cmd === "get_sales_invoice" &&
+        (args as { id: string }).id === "inv-2"
+      ) {
+        return { ...sampleDetail, id: "inv-2", doc_number: "INV-0002" };
+      }
+      return undefined;
+    });
+    const router = mount("/sales/inv-1");
+
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Standalone e-way bill export",
+      }),
+    );
+    await user.type(screen.getByLabelText("Vehicle number"), "KA01AB1234");
+    await user.click(
+      screen.getByRole("checkbox", { name: /I confirm the supplier/ }),
+    );
+    await act(async () => {
+      await router.navigate("/sales/inv-2");
+    });
+    await screen.findByRole("heading", { name: "INV-0002" });
+    await user.click(
+      screen.getByRole("button", { name: "Standalone e-way bill export" }),
+    );
+    expect(screen.getByLabelText("Vehicle number")).toHaveValue("");
+    expect(
+      screen.getByRole("checkbox", { name: /I confirm the supplier/ }),
+    ).not.toBeChecked();
   });
 
   it("supports cancel with required reason and credit note creation from detail view", async () => {

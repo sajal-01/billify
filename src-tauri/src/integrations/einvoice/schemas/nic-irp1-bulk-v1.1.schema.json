@@ -1,0 +1,125 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "NIC IRP1 bulk e-invoice export — supported GST INV-01 v1.1 subset",
+  "description": "Local shape for one outbound domestic B2B tax invoice, not the complete IRP schema.",
+  "type": "array",
+  "minItems": 1,
+  "maxItems": 1,
+  "items": { "$ref": "#/definitions/invoice" },
+  "definitions": {
+    "invoice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["Version", "TranDtls", "DocDtls", "SellerDtls", "BuyerDtls", "ItemList", "ValDtls"],
+      "properties": {
+        "Version": { "const": "1.1" },
+        "TranDtls": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["TaxSch", "SupTyp", "RegRev"],
+          "properties": {
+            "TaxSch": { "const": "GST" },
+            "SupTyp": { "const": "B2B" },
+            "RegRev": { "enum": ["Y", "N"] }
+          }
+        },
+        "DocDtls": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["Typ", "No", "Dt"],
+          "properties": {
+            "Typ": { "const": "INV" },
+            "No": { "type": "string", "minLength": 1, "maxLength": 16, "pattern": "^[A-Z1-9][A-Z0-9/-]{0,15}$" },
+            "Dt": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-3][0-9]/[0-1][0-9]/20[12][0-9]$" }
+          }
+        },
+        "SellerDtls": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["Gstin", "LglNm", "Addr1", "Loc", "Pin", "Stcd"],
+          "properties": {
+            "Gstin": { "$ref": "#/definitions/gstin" },
+            "LglNm": { "$ref": "#/definitions/partyText" },
+            "Addr1": { "$ref": "#/definitions/partyText" },
+            "Addr2": { "$ref": "#/definitions/partyText" },
+            "Loc": { "type": "string", "minLength": 3, "maxLength": 50 },
+            "Pin": { "$ref": "#/definitions/pin" },
+            "Stcd": { "$ref": "#/definitions/stateCode" }
+          }
+        },
+        "BuyerDtls": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["Gstin", "LglNm", "Addr1", "Loc", "Pin", "Stcd", "Pos"],
+          "properties": {
+            "Gstin": { "$ref": "#/definitions/gstin" },
+            "LglNm": { "$ref": "#/definitions/partyText" },
+            "Addr1": { "$ref": "#/definitions/partyText" },
+            "Addr2": { "$ref": "#/definitions/partyText" },
+            "Loc": { "$ref": "#/definitions/partyText" },
+            "Pin": { "$ref": "#/definitions/pin" },
+            "Stcd": { "$ref": "#/definitions/stateCode" },
+            "Pos": { "$ref": "#/definitions/stateCode" }
+          }
+        },
+        "ItemList": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1000,
+          "items": { "$ref": "#/definitions/item" }
+        },
+        "ValDtls": { "$ref": "#/definitions/invoiceValues" }
+      }
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "SlNo", "PrdDesc", "IsServc", "HsnCd", "UnitPrice", "TotAmt", "Discount", "AssAmt",
+        "GstRt", "CgstAmt", "SgstAmt", "IgstAmt", "CesRt", "CesAmt", "TotItemVal"
+      ],
+      "properties": {
+        "SlNo": { "type": "string", "minLength": 1, "maxLength": 6, "pattern": "^[0-9]{1,6}$" },
+        "PrdDesc": { "type": "string", "minLength": 3, "maxLength": 300 },
+        "IsServc": { "enum": ["Y", "N"] },
+        "HsnCd": { "type": "string", "minLength": 4, "maxLength": 8, "pattern": "^(?!0+$)([0-9]{4}|[0-9]{6}|[0-9]{8})$" },
+        "Qty": { "type": "number", "minimum": 0, "maximum": 9999999999.999 },
+        "Unit": { "type": "string", "minLength": 3, "maxLength": 8, "pattern": "^[A-Za-z]{3,8}$" },
+        "UnitPrice": { "type": "number", "minimum": 0, "maximum": 999999999999.999 },
+        "TotAmt": { "$ref": "#/definitions/itemAmount" },
+        "Discount": { "$ref": "#/definitions/itemAmount" },
+        "AssAmt": { "$ref": "#/definitions/itemAmount" },
+        "GstRt": { "$ref": "#/definitions/rate" },
+        "CgstAmt": { "$ref": "#/definitions/itemAmount" },
+        "SgstAmt": { "$ref": "#/definitions/itemAmount" },
+        "IgstAmt": { "$ref": "#/definitions/itemAmount" },
+        "CesRt": { "$ref": "#/definitions/rate" },
+        "CesAmt": { "$ref": "#/definitions/itemAmount" },
+        "TotItemVal": { "$ref": "#/definitions/itemAmount" }
+      },
+      "if": { "required": ["IsServc"], "properties": { "IsServc": { "const": "N" } } },
+      "then": { "required": ["Qty", "Unit"] }
+    },
+    "invoiceValues": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["AssVal", "CgstVal", "SgstVal", "IgstVal", "CesVal", "RndOffAmt", "TotInvVal"],
+      "properties": {
+        "AssVal": { "$ref": "#/definitions/invoiceAmount" },
+        "CgstVal": { "$ref": "#/definitions/invoiceAmount" },
+        "SgstVal": { "$ref": "#/definitions/invoiceAmount" },
+        "IgstVal": { "$ref": "#/definitions/invoiceAmount" },
+        "CesVal": { "$ref": "#/definitions/invoiceAmount" },
+        "RndOffAmt": { "type": "number", "minimum": 0, "maximum": 99.99 },
+        "TotInvVal": { "$ref": "#/definitions/invoiceAmount" }
+      }
+    },
+    "gstin": { "type": "string", "minLength": 15, "maxLength": 15, "pattern": "^[0-9]{2}[0-9A-Z]{13}$" },
+    "partyText": { "type": "string", "minLength": 3, "maxLength": 100 },
+    "pin": { "type": "integer", "minimum": 100000, "maximum": 999999 },
+    "stateCode": { "type": "string", "minLength": 1, "maxLength": 2, "pattern": "^(?!0+$)[0-9]{1,2}$" },
+    "rate": { "type": "number", "minimum": 0, "maximum": 999.999 },
+    "itemAmount": { "type": "number", "minimum": 0, "maximum": 999999999999.99 },
+    "invoiceAmount": { "type": "number", "minimum": 0, "maximum": 99999999999999.99 }
+  }
+}

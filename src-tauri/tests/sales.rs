@@ -144,6 +144,228 @@ fn draft_input(fy_id: &str, party_id: &str, item_id: &str) -> SalesInvoiceInput 
 }
 
 #[test]
+fn upgrade_from_v9_preserves_issued_sales_and_freezes_new_addresses() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("billing.sqlite");
+    let mut old = Connection::open(&path).unwrap();
+    db::migrations_prefix_for_test(9)
+        .to_latest(&mut old)
+        .unwrap();
+    old.execute_batch(
+        "PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL;
+         INSERT INTO device_info (singleton, device_id, created_at)
+         VALUES (1, 'device-v9', '2026-06-15T00:00:00Z');",
+    )
+    .unwrap();
+    let old = Database(std::sync::Mutex::new(old));
+    let (fy_id, party_id, item_id, _) = seed_master_data(&old);
+    let legacy = create_sales_draft(&old, draft_input(&fy_id, &party_id, &item_id)).unwrap();
+    let pending = create_sales_draft(&old, draft_input(&fy_id, &party_id, &item_id)).unwrap();
+    // Model a v9 issuance without calling the v10 writer against a v9 schema.
+    {
+        let conn = old.0.lock().unwrap();
+        conn.execute(
+            "UPDATE sales_invoices SET status = 'issued', doc_number = 'INV-0001',
+                 issued_at = '2026-06-15T00:00:00Z' WHERE id = ?1",
+            [&legacy.id],
+        )
+        .unwrap();
+        conn.execute(
+            "UPDATE document_series SET next_number = 2 WHERE id = ?1",
+            [&legacy.series_id],
+        )
+        .unwrap();
+    }
+
+    let upgraded = db::open(&path).unwrap();
+    let backups: Vec<_> = std::fs::read_dir(temp.path())
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|p| {
+            p.extension().is_some_and(|ext| ext == "sqlite")
+                && p.file_name()
+                    .unwrap()
+                    .to_string_lossy()
+                    .starts_with("billing.pre-migration-")
+        })
+        .collect();
+    assert_eq!(backups.len(), 1);
+    let backup =
+        Connection::open_with_flags(&backups[0], rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .unwrap();
+    let schema = |conn: &Connection| {
+        conn.pragma_query_value(None, "user_version", |r| r.get::<_, u32>(0))
+            .unwrap()
+    };
+    let legacy_state = |conn: &Connection| {
+        conn.query_row(
+            "SELECT status, doc_number, grand_total_paise FROM sales_invoices WHERE id = ?1",
+            [&legacy.id],
+            |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, i64>(2)?,
+                ))
+            },
+        )
+        .unwrap()
+    };
+    assert_eq!(schema(&backup), 9);
+    assert_eq!(
+        legacy_state(&backup),
+        ("issued".into(), "INV-0001".into(), 26600)
+    );
+    assert_eq!(backup.query_row(
+        "SELECT count(*) FROM sqlite_schema WHERE name IN ('einvoice_address_snapshots', 'einvoice_registrations')",
+        [], |r| r.get::<_, u32>(0),
+    ).unwrap(), 0);
+
+    {
+        let conn = upgraded.0.lock().unwrap();
+        assert_eq!(schema(&conn), 10);
+        assert_eq!(legacy_state(&conn), legacy_state(&backup));
+        assert_eq!(
+            conn.query_row("SELECT count(*) FROM einvoice_address_snapshots", [], |r| r
+                .get::<_, u32>(0))
+                .unwrap(),
+            0
+        );
+        assert!(conn.execute(
+            "INSERT INTO einvoice_address_snapshots (id, invoice_id, business_id, seller_name, device_id, created_at, updated_at)
+             SELECT 'backfill', id, business_id, 'Master Today', device_id, issued_at, issued_at
+             FROM sales_invoices WHERE id = ?1",
+            [&legacy.id],
+        ).is_err());
+        conn.execute(
+            "UPDATE business_profile SET address_line1 = 'Issue-time seller address' WHERE id = ?1",
+            [&pending.business_id],
+        )
+        .unwrap();
+        conn.execute(
+            "UPDATE parties SET billing_address_line2 = 'Billing suite', shipping_pincode = '411005' WHERE id = ?1",
+            [&party_id],
+        ).unwrap();
+        conn.execute_batch(
+            "CREATE TEMP TRIGGER reject_snapshot_audit BEFORE INSERT ON audit_log
+             WHEN NEW.entity = 'einvoice_address_snapshots'
+             BEGIN SELECT RAISE(ABORT, 'injected audit failure'); END;",
+        )
+        .unwrap();
+    }
+    assert!(issue_sales_invoice(&upgraded, pending.id.clone()).is_err());
+    {
+        let conn = upgraded.0.lock().unwrap();
+        conn.execute_batch("DROP TRIGGER reject_snapshot_audit")
+            .unwrap();
+        assert_eq!(
+            conn.query_row("SELECT count(*) FROM einvoice_address_snapshots", [], |r| r
+                .get::<_, u32>(0))
+                .unwrap(),
+            0
+        );
+    }
+    let issued = issue_sales_invoice(&upgraded, pending.id).unwrap();
+    assert_eq!(issued.doc_number.as_deref(), Some("INV-0002"));
+
+    let conn = upgraded.0.lock().unwrap();
+    conn.execute(
+        "UPDATE business_profile SET legal_name = 'New seller', address_line1 = 'New seller address', city = 'Mumbai', pincode = '400001' WHERE id = ?1",
+        [&issued.business_id],
+    ).unwrap();
+    conn.execute(
+        "UPDATE parties SET name = 'New buyer', billing_address_line1 = 'New buyer address',
+            billing_address_line2 = NULL, billing_city = 'Mumbai', billing_pincode = '400002',
+            shipping_pincode = NULL WHERE id = ?1",
+        [&party_id],
+    )
+    .unwrap();
+    let (id, values) = conn.query_row(
+        "SELECT s.id, s.seller_name, s.seller_address_line1, s.seller_city, s.seller_pincode,
+                i.party_name_snapshot, s.billing_address_line1, s.billing_address_line2, s.billing_city,
+                s.billing_pincode, s.shipping_pincode, s.created_at, s.updated_at, s.device_id
+         FROM einvoice_address_snapshots s JOIN sales_invoices i ON i.id = s.invoice_id
+         WHERE s.invoice_id = ?1 AND s.business_id = ?2 AND s.created_at = i.issued_at",
+        [&issued.id, &issued.business_id],
+        |r| Ok((r.get::<_, String>(0)?, (1..14).map(|i| r.get::<_, String>(i)).collect::<rusqlite::Result<Vec<_>>>()?)),
+    ).unwrap();
+    assert_eq!(uuid::Uuid::parse_str(&id).unwrap().get_version_num(), 7);
+    assert_eq!(
+        &values[..10],
+        [
+            "Tectune Enterprises",
+            "Issue-time seller address",
+            "Pune",
+            "411001",
+            "Buyer Corp",
+            "10 FC Road",
+            "Billing suite",
+            "Pune",
+            "411004",
+            "411005"
+        ]
+    );
+    assert_eq!(values[10], values[11]);
+    assert_eq!(values[12], "device-v9");
+    assert_eq!(conn.query_row(
+        "SELECT count(*) FROM audit_log WHERE entity = 'einvoice_address_snapshots' AND entity_id = ?1
+         AND action = 'create' AND json_extract(after_json, '$.invoice_id') = ?2",
+        [&id, &issued.id], |r| r.get::<_, u32>(0),
+    ).unwrap(), 1);
+    for sql in [
+        "UPDATE einvoice_address_snapshots SET seller_name = 'tamper' WHERE invoice_id = ?1",
+        "DELETE FROM einvoice_address_snapshots WHERE invoice_id = ?1",
+        "INSERT OR REPLACE INTO einvoice_address_snapshots SELECT * FROM einvoice_address_snapshots WHERE invoice_id = ?1",
+        "UPDATE sales_invoices SET party_name_snapshot = 'tamper' WHERE id = ?1",
+    ] {
+        assert!(conn.execute(sql, [&issued.id]).is_err(), "{sql}");
+    }
+    assert_eq!(
+        conn.query_row("SELECT count(*) FROM einvoice_registrations", [], |r| r
+            .get::<_, u32>(0))
+            .unwrap(),
+        0
+    );
+    // Exercise only the storage constraints: there is no registration writer.
+    let register = "INSERT INTO einvoice_registrations (
+        id, invoice_id, business_id, irn, ack_no, ack_date, signed_qr, device_id, created_at, updated_at
+    ) SELECT ?1, id, ?2, 'test-irn', '000123', issued_at, 'test-qr', device_id, issued_at, issued_at
+      FROM sales_invoices WHERE id = ?3";
+    let registration_id = uuid::Uuid::now_v7().to_string();
+    assert!(
+        conn.execute(
+            register,
+            [
+                registration_id.as_str(),
+                "wrong-business",
+                issued.id.as_str()
+            ]
+        )
+        .is_err()
+    );
+    conn.execute(
+        register,
+        [&registration_id, &issued.business_id, &issued.id],
+    )
+    .unwrap();
+    for sql in [
+        "UPDATE einvoice_registrations SET irn = 'tamper' WHERE id = ?1",
+        "DELETE FROM einvoice_registrations WHERE id = ?1",
+        "INSERT OR REPLACE INTO einvoice_registrations SELECT * FROM einvoice_registrations WHERE id = ?1",
+    ] {
+        assert!(conn.execute(sql, [&registration_id]).is_err(), "{sql}");
+    }
+    assert_eq!(
+        conn.query_row("SELECT count(*) FROM pragma_foreign_key_check", [], |r| r
+            .get::<_, u32>(
+            0
+        ))
+        .unwrap(),
+        0,
+    );
+}
+
+#[test]
 fn server_recomputes_totals_snapshots_and_enforces_immutability_triggers() {
     let temp = tempfile::tempdir().unwrap();
     let database = db::open(&temp.path().join("billing.sqlite")).unwrap();
@@ -433,7 +655,7 @@ fn upgrade_from_schema_v3_with_data_preserves_master_data_and_takes_backup() {
         );
     }
 
-    // Open with latest (v4) -> must take pre-migration backup and retain device_info
+    // Upgrading must take a pre-migration backup and retain device_info.
     let upgraded = db::open(&db_path).unwrap();
     assert!(
         std::fs::read_dir(temp.path())
@@ -446,7 +668,7 @@ fn upgrade_from_schema_v3_with_data_preserves_master_data_and_takes_backup() {
         let ver: u32 = conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(ver, 9);
+        assert_eq!(ver, 10);
         let dev: String = conn
             .query_row(
                 "SELECT device_id FROM device_info WHERE singleton=1",

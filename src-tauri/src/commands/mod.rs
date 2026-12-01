@@ -1419,17 +1419,60 @@ fn backup_picker(app: &tauri::AppHandle) -> tauri_plugin_dialog::FileDialogBuild
 }
 
 #[cfg(target_os = "android")]
-fn open_backup_document(
+fn open_picked_document(
     app: &tauri::AppHandle,
     document: FilePath,
     options: OpenOptions,
 ) -> Result<std::fs::File, AppError> {
     if !matches!(&document, FilePath::Url(url) if url.scheme() == "content") {
-        return Err(AppError::internal("backup_document_uri"));
+        return Err(AppError::internal("picked_document_uri"));
     }
     app.fs()
         .open(document, options)
-        .map_err(|_| AppError::internal("backup_document_open"))
+        .map_err(|_| AppError::internal("picked_document_open"))
+}
+
+#[cfg(any(desktop, target_os = "android"))]
+#[tauri::command]
+#[specta::specta]
+pub async fn export_gst_portal_json(
+    app: tauri::AppHandle,
+    db: tauri::State<'_, Arc<Database>>,
+    input: services::gst_export::GstPortalExportInput,
+) -> Result<bool, AppError> {
+    use services::gst_export;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        let export = gst_export::prepare(&db, input)?;
+        let picker = app
+            .dialog()
+            .file()
+            .add_filter("JSON", &["json"])
+            .set_title("Save GST portal JSON")
+            .set_file_name(export.file_name());
+        let Some(target) = picker.blocking_save_file() else {
+            return Ok(false);
+        };
+        gst_export::save(&db, export, |bytes| {
+            #[cfg(desktop)]
+            {
+                let path = target
+                    .into_path()
+                    .map_err(|_| AppError::internal("gst_export_target"))?;
+                gst_export::write_json_to_path(&path, bytes)
+            }
+            #[cfg(target_os = "android")]
+            {
+                let mut options = OpenOptions::new();
+                options.read(false).write(true).truncate(true);
+                let writer = open_picked_document(&app, target, options)?;
+                gst_export::write_json(writer, bytes)
+            }
+        })?;
+        Ok(true)
+    })
+    .await
+    .map_err(|_| AppError::internal("gst_export_worker"))?
 }
 
 #[cfg(any(desktop, target_os = "android"))]
@@ -1472,7 +1515,7 @@ pub async fn create_manual_backup(
         {
             let mut options = OpenOptions::new();
             options.read(false).write(true).truncate(true);
-            let writer = open_backup_document(&app, target, options)?;
+            let writer = open_picked_document(&app, target, options)?;
             data_safety::backup_to_writer(&db, &data_dir, writer, service_password())?;
         }
 
@@ -1515,7 +1558,7 @@ pub async fn restore_backup(
         let reader = {
             let mut options = OpenOptions::new();
             options.read(true);
-            open_backup_document(&picker_app, source, options)?
+            open_picked_document(&picker_app, source, options)?
         };
         let password = password
             .as_ref()

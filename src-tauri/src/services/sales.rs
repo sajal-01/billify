@@ -16,6 +16,7 @@ use crate::{
     services::{
         AppError,
         audit::record_audit,
+        einvoice_snapshot,
         gst_preview::{PreviewDiscount, PreviewHsnSummaryRow, map_hsn_summary_rows},
         inventory::{SalesStockEvent, apply_sales_stock_hook},
     },
@@ -798,7 +799,10 @@ fn insert_lines_tx(
     Ok(())
 }
 
-fn query_invoice_by_id(conn: &Connection, id: &str) -> Result<SalesInvoiceDto, AppError> {
+pub(super) fn query_invoice_by_id(
+    conn: &Connection,
+    id: &str,
+) -> Result<SalesInvoiceDto, AppError> {
     let header = conn
         .query_row(
             "SELECT si.id, si.doc_type, si.linked_invoice_id, linked.doc_number, linked.doc_date,
@@ -1327,6 +1331,16 @@ pub fn issue_sales_invoice(db: &Database, id: String) -> Result<SalesInvoiceDto,
             now: now.clone(),
         },
     )?;
+
+    // Do not mix the active profile with a draft belonging to another business.
+    if existing.business_id == computed.business.id
+        && computed.doc_type == "sales_invoice"
+        && computed.business.registration_type == "regular"
+        && computed.buyer_type_str == "registered"
+        && computed.document_kind_str == "tax_invoice"
+    {
+        einvoice_snapshot::capture(&tx, &id, &computed.business.id, &dev_id, &now)?;
+    }
 
     tx.execute(
         "UPDATE sales_invoices SET

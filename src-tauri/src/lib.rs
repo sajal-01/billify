@@ -3,7 +3,7 @@
 
 pub mod commands;
 pub mod db;
-mod integrations;
+pub mod integrations;
 pub mod services;
 
 pub use billing_core;
@@ -57,6 +57,7 @@ fn bindings() -> tauri_specta::Builder<tauri::Wry> {
             commands::get_sales_invoice,
             commands::list_sales_invoices,
             commands::export_sales_invoice_pdf,
+            commands::export_gst_portal_json,
             commands::record_payment,
             commands::edit_payment_allocations,
             commands::update_cheque_status,

@@ -109,8 +109,8 @@ See [Reports](docs/REPORTS.md) for source dates, report definitions, and reconci
 
 ### Integrations
 
-- ⏹️ E-way bill generation
-- ⏹️ E-invoicing (IRP submission)
+- ✅ Offline NIC IRP1 e-invoice and standalone NIC e-way bill JSON for supported issued sales invoices ([formats, workflow, and limits](docs/EINVOICE.md))
+- ⏹️ Live e-invoice and e-way bill submission, cancellation, and registration intake (design only)
 - ⏹️ WhatsApp / email sharing
 
 ## Tech Stack
