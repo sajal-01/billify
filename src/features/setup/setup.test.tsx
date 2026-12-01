@@ -143,6 +143,21 @@ describe("SetupWizardPage and SetupGuard", () => {
           financial_year_id: "fy-1",
         };
       }
+      if (command === "get_dashboard") {
+        return {
+          as_of: "2026-04-01",
+          sales_month: "0.00",
+          sales_fy: "0.00",
+          receivables: "0.00",
+          payables: "0.00",
+          low_stock: "0",
+          eligible_itc: "0.00",
+          production_in_progress: "0",
+          ledger_profit: "0.00",
+          trend: [],
+          recent_invoices: [],
+        };
+      }
       if (command === "app_info") {
         return {
           name: "Billify",

@@ -1,8 +1,14 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-import { useEffect } from "react";
-import { Link, Navigate, Outlet, useLocation, type RouteObject } from "react-router";
+import { useEffect, useState } from "react";
+import {
+  Link,
+  Navigate,
+  Outlet,
+  useLocation,
+  type RouteObject,
+} from "react-router";
 import { useTranslation } from "react-i18next";
 import { AppShell } from "@/app/layout/AppShell/AppShell";
 import { RouteError } from "@/components/common/ErrorBoundary";
@@ -28,15 +34,29 @@ import { ProductionOrderEditorPage } from "@/features/production/pages/Productio
 import { ProductionOrderDetailPage } from "@/features/production/pages/ProductionOrderDetailPage";
 import { ReportsPage } from "@/features/reports/pages/ReportsPage";
 import { SettingsPage } from "@/features/settings/pages/SettingsPage";
+import { DashboardPage } from "@/features/dashboard/DashboardPage";
 
-function Dashboard() {
+function ApplicationDiagnostics() {
   const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  return (
+    <details
+      className="mt-6 space-y-3"
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      <summary className="cursor-pointer font-medium">
+        {t("dashboard.diagnostics")}
+      </summary>
+      {open && <DiagnosticChecks />}
+    </details>
+  );
+}
+
+function DiagnosticChecks() {
   const info = useAppInfo();
   const health = useDbHealth();
   return (
-    <section>
-      <h1>{t("navigation.dashboard")}</h1>
-      <p>Local application diagnostics. Business setup is not yet available.</p>
+    <>
       <section className="diagnostic" aria-label="Application information">
         <h2>Application information</h2>
         {info.isPending ? (
@@ -99,9 +119,10 @@ function Dashboard() {
           </>
         )}
       </section>
-    </section>
+    </>
   );
 }
+
 function SetupGuard() {
   const location = useLocation();
   const status = useSetupStatus();
@@ -116,12 +137,7 @@ function SetupGuard() {
     if (bId !== activeBusinessId || fyId !== activeFinancialYearId) {
       setActiveContext(bId, fyId);
     }
-  }, [
-    status.data,
-    activeBusinessId,
-    activeFinancialYearId,
-    setActiveContext,
-  ]);
+  }, [status.data, activeBusinessId, activeFinancialYearId, setActiveContext]);
 
   if (status.isPending) {
     return <p role="status">Checking business setup…</p>;
@@ -161,15 +177,29 @@ export const routes: RouteObject[] = [
         element: <SetupGuard />,
         children: [
           { path: "setup", element: <SetupWizardPage /> },
-          { index: true, element: <Dashboard /> },
+          {
+            index: true,
+            element: (
+              <>
+                <DashboardPage />
+                <ApplicationDiagnostics />
+              </>
+            ),
+          },
           { path: "sales", element: <SalesPage /> },
           { path: "sales/new", element: <SalesInvoiceEditorPage /> },
           { path: "sales/:invoiceId", element: <SalesInvoiceDetailPage /> },
-          { path: "sales/:invoiceId/edit", element: <SalesInvoiceEditorPage /> },
+          {
+            path: "sales/:invoiceId/edit",
+            element: <SalesInvoiceEditorPage />,
+          },
           { path: "purchases", element: <PurchasesPage /> },
           { path: "purchases/new", element: <PurchaseBillEditorPage /> },
           { path: "purchases/:billId", element: <PurchaseBillDetailPage /> },
-          { path: "purchases/:billId/edit", element: <PurchaseBillEditorPage /> },
+          {
+            path: "purchases/:billId/edit",
+            element: <PurchaseBillEditorPage />,
+          },
           { path: "parties", element: <PartiesPage /> },
           { path: "parties/:partyId", element: <PartyDetailPage /> },
           { path: "items", element: <CatalogPage /> },
@@ -178,9 +208,18 @@ export const routes: RouteObject[] = [
           { path: "production", element: <ProductionPage /> },
           { path: "production/boms/new", element: <BomEditorPage /> },
           { path: "production/boms/:bomId/edit", element: <BomEditorPage /> },
-          { path: "production/orders/new", element: <ProductionOrderEditorPage /> },
-          { path: "production/orders/:orderId", element: <ProductionOrderDetailPage /> },
-          { path: "production/orders/:orderId/edit", element: <ProductionOrderEditorPage /> },
+          {
+            path: "production/orders/new",
+            element: <ProductionOrderEditorPage />,
+          },
+          {
+            path: "production/orders/:orderId",
+            element: <ProductionOrderDetailPage />,
+          },
+          {
+            path: "production/orders/:orderId/edit",
+            element: <ProductionOrderEditorPage />,
+          },
           { path: "payments", element: <PaymentsPage /> },
           { path: "reports", element: <ReportsPage /> },
           { path: "settings", element: <SettingsPage /> },

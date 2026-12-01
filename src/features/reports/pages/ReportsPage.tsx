@@ -12,6 +12,7 @@ import { DayBookTab } from "@/features/reports/components/DayBookTab";
 import { StatementsTab } from "@/features/reports/components/StatementsTab";
 import { ReconciliationTab } from "@/features/reports/components/ReconciliationTab";
 import { ChartOfAccountsTab } from "@/features/reports/components/ChartOfAccountsTab";
+import { OperationalReportsTab } from "@/features/reports/components/OperationalReportsTab";
 
 type ReportsTabValue =
   | "trial-balance"
@@ -19,7 +20,8 @@ type ReportsTabValue =
   | "day-book"
   | "statements"
   | "reconciliation"
-  | "coa";
+  | "coa"
+  | "operational";
 
 export function ReportsPage() {
   const { t } = useTranslation();
@@ -64,14 +66,14 @@ export function ReportsPage() {
               checked={scopeToFy}
               onChange={(e) => setScopeToFy(e.target.checked)}
             />
-            Active FY only
+            {t("reports.filters.activeFyOnly")}
           </label>
           <div>
             <label
               htmlFor="rep_date_from"
               className="block text-xs font-medium"
             >
-              From
+              {t("reports.filters.from")}
             </label>
             <input
               id="rep_date_from"
@@ -83,7 +85,7 @@ export function ReportsPage() {
           </div>
           <div>
             <label htmlFor="rep_date_to" className="block text-xs font-medium">
-              To / As of
+              {t("reports.filters.to")}
             </label>
             <input
               id="rep_date_to"
@@ -96,11 +98,8 @@ export function ReportsPage() {
         </div>
       </div>
 
-      <Tabs
-        value={tab}
-        onValueChange={(v) => setTab(v as ReportsTabValue)}
-      >
-        <TabsList className="flex flex-wrap">
+      <Tabs value={tab} onValueChange={(v) => setTab(v as ReportsTabValue)}>
+        <TabsList className="flex flex-wrap group-data-horizontal/tabs:h-auto">
           <TabsTrigger value="trial-balance" className="min-h-[44px]">
             Trial Balance
           </TabsTrigger>
@@ -118,6 +117,9 @@ export function ReportsPage() {
           </TabsTrigger>
           <TabsTrigger value="coa" className="min-h-[44px]">
             Chart of Accounts
+          </TabsTrigger>
+          <TabsTrigger value="operational" className="min-h-[44px]">
+            {t("reports.operational.tab")}
           </TabsTrigger>
         </TabsList>
 
@@ -138,6 +140,9 @@ export function ReportsPage() {
         </TabsContent>
         <TabsContent value="coa" className="mt-3">
           <ChartOfAccountsTab scope={scope} />
+        </TabsContent>
+        <TabsContent value="operational" className="mt-3">
+          <OperationalReportsTab {...periodProps} />
         </TabsContent>
       </Tabs>
     </section>

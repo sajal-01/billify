@@ -1,8 +1,9 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-use billify_lib::db;
-use rusqlite::Connection;
+use billify_lib::{db, services::audit::record_audit};
+use rusqlite::{Connection, OpenFlags, OptionalExtension};
+use serde_json::json;
 
 #[test]
 fn migration_failure_rolls_back_and_retains_backup() {
@@ -309,14 +310,120 @@ fn upgrade_from_v7_preserves_stock_movements_triggers_and_series() {
     assert_eq!(inv_series, "INV");
 }
 
+const V8_PARTY_AUDIT: &str =
+    r#"{"name":"Customer V8","opening_balance_paise":12500,"opening_balance_type":"dr"}"#;
+
+fn assert_v8_party_and_audit(conn: &Connection) -> String {
+    assert_eq!(identity(conn), "dev-v8");
+    let party: (String, i64, String) = conn
+        .query_row(
+            "SELECT name, opening_balance_paise, opening_balance_type FROM parties WHERE id = 'p-1'",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .unwrap();
+    assert_eq!(party, ("Customer V8".into(), 12_500, "dr".into()));
+    conn.query_one(
+        "SELECT id FROM audit_log WHERE entity = 'parties' AND entity_id = 'p-1'
+         AND action = 'create' AND actor = 'dev-v8' AND device_id = 'dev-v8'
+         AND before_json IS NULL AND after_json = ?1",
+        [V8_PARTY_AUDIT],
+        |r| r.get(0),
+    )
+    .unwrap()
+}
+
+fn assert_schema_version(conn: &Connection, version: u32) {
+    assert_eq!(
+        conn.query_row("PRAGMA user_version", [], |r| r.get::<_, u32>(0))
+            .unwrap(),
+        version
+    );
+    assert_eq!(
+        conn.query_row(
+            "SELECT value FROM app_meta WHERE key = 'schema_version'",
+            [],
+            |r| r.get::<_, String>(0)
+        )
+        .unwrap(),
+        version.to_string()
+    );
+}
+
+fn assert_backfilled_opening(conn: &Connection) -> (String, String) {
+    assert_schema_version(conn, 9);
+    let entry_id: String = conn
+        .query_one(
+            "SELECT id FROM journal_entries WHERE source_doc_type = 'party_opening' AND source_doc_id = 'p-1'
+             AND financial_year_id = 'fy-1' AND entry_date = '2026-04-01' AND status = 'posted'
+             AND device_id = 'dev-v8'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    let mut stmt = conn
+        .prepare(
+            "SELECT a.code, l.debit_paise, l.credit_paise, l.party_id FROM journal_lines l
+             JOIN accounts a ON a.id = l.account_id WHERE l.journal_entry_id = ?1 ORDER BY l.line_no",
+        )
+        .unwrap();
+    let lines: Vec<(String, i64, i64, Option<String>)> = stmt
+        .query_map([&entry_id], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+        })
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(
+        lines,
+        [
+            ("1110".into(), 12_500, 0, Some("p-1".into())),
+            ("3100".into(), 0, 12_500, None),
+        ]
+    );
+    let (audit_id, payload): (String, String) = conn
+        .query_one(
+            "SELECT id, after_json FROM audit_log WHERE entity = 'journal_entries' AND entity_id = ?1
+             AND action = 'create' AND actor = 'dev-v8' AND device_id = 'dev-v8' AND before_json IS NULL",
+            [&entry_id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&payload).unwrap(),
+        json!({
+            "entry_date": "2026-04-01", "source_doc_type": "party_opening", "source_doc_id": "p-1",
+            "total_paise": 12_500, "line_count": 2,
+        })
+    );
+    for (table, expected) in [
+        ("accounts", 30),
+        ("journal_entries", 1),
+        ("journal_lines", 2),
+        ("audit_log", 2),
+    ] {
+        assert_eq!(
+            conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r
+                .get::<_, i64>(0))
+                .unwrap(),
+            expected,
+            "{table} row count"
+        );
+    }
+    (entry_id, audit_id)
+}
+
 #[test]
 fn upgrade_from_v8_adds_accounting_and_preserves_data() {
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("billing.sqlite");
 
-    {
+    let (old, party_audit_id) = {
         let mut conn = Connection::open(&path).unwrap();
-        conn.execute_batch("PRAGMA foreign_keys=ON;").unwrap();
+        conn.execute_batch(
+            "PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0;",
+        )
+        .unwrap();
         db::migrations_prefix_for_test(8)
             .to_latest(&mut conn)
             .unwrap();
@@ -332,53 +439,74 @@ fn upgrade_from_v8_adds_accounting_and_preserves_data() {
             [],
         )
         .unwrap();
-        conn.execute(
-            "INSERT INTO parties (id, name, party_type, device_id, created_at, updated_at)
-             VALUES ('p-1', 'Customer V8', 'customer', 'dev-v8', '2026-04-01T00:00:00Z', '2026-04-01T00:00:00Z')",
+        let tx = conn.transaction().unwrap();
+        tx.execute(
+            "INSERT INTO parties (id, name, party_type, opening_balance_paise, opening_balance_type, device_id, created_at, updated_at)
+             VALUES ('p-1', 'Customer V8', 'customer', 12500, 'dr', 'dev-v8', '2026-04-01T00:00:00Z', '2026-04-01T00:00:00Z')",
             [],
         )
         .unwrap();
-    }
+        record_audit(
+            &tx,
+            "parties",
+            "p-1",
+            "create",
+            Some("dev-v8"),
+            None,
+            Some(V8_PARTY_AUDIT),
+            "dev-v8",
+        )
+        .unwrap();
+        tx.commit().unwrap();
+        let audit_id = assert_v8_party_and_audit(&conn);
+        (conn, audit_id)
+    };
 
+    // Keep the v8 connection open so the backup must include committed WAL data.
     let upgraded = db::open(&path).unwrap();
-    assert!(
+    drop(old);
+    let backups = || {
         std::fs::read_dir(temp.path())
             .unwrap()
-            .filter_map(Result::ok)
-            .any(|e| e.file_name().to_string_lossy().contains("pre-migration"))
+            .map(|e| e.unwrap().path())
+            .filter(|p| {
+                let name = p.file_name().unwrap().to_string_lossy();
+                name.starts_with("billing.pre-migration-") && name.ends_with(".sqlite")
+            })
+            .collect::<Vec<_>>()
+    };
+    let backup_paths = backups();
+    assert_eq!(backup_paths.len(), 1);
+    let backup =
+        Connection::open_with_flags(&backup_paths[0], OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+    assert_schema_version(&backup, 8);
+    assert_eq!(assert_v8_party_and_audit(&backup), party_audit_id);
+    assert_eq!(
+        backup
+            .query_row("SELECT COUNT(*) FROM audit_log", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        1
+    );
+    assert_eq!(
+        backup.query_row("SELECT COUNT(*) FROM sqlite_schema WHERE name IN ('accounts', 'journal_entries', 'journal_lines')", [], |r| r.get::<_, i64>(0)).unwrap(),
+        0
+    );
+    assert_eq!(
+        backup
+            .query_row("PRAGMA integrity_check", [], |r| r.get::<_, String>(0))
+            .unwrap(),
+        "ok"
     );
 
     let conn = upgraded.0.lock().unwrap();
+    assert_eq!(assert_v8_party_and_audit(&conn), party_audit_id);
+    let (entry_id, audit_id) = assert_backfilled_opening(&conn);
     assert_eq!(
-        conn.query_row("PRAGMA user_version", [], |r| r.get::<_, u32>(0))
+        conn.query_row("PRAGMA foreign_key_check", [], |r| r.get::<_, String>(0))
+            .optional()
             .unwrap(),
-        9
+        None
     );
-    let schema_ver: String = conn
-        .query_row(
-            "SELECT value FROM app_meta WHERE key = 'schema_version'",
-            [],
-            |r| r.get(0),
-        )
-        .unwrap();
-    assert_eq!(schema_ver, "9");
-
-    let acct_count: i64 = conn
-        .query_row(
-            "SELECT COUNT(*) FROM accounts WHERE is_system = 1",
-            [],
-            |r| r.get(0),
-        )
-        .unwrap();
-    assert_eq!(acct_count, 30);
-
-    // Existing v8 data survived
-    let party_name: String = conn
-        .query_row("SELECT name FROM parties WHERE id = 'p-1'", [], |r| {
-            r.get(0)
-        })
-        .unwrap();
-    assert_eq!(party_name, "Customer V8");
 
     // System account protection & no-delete triggers work
     assert!(
@@ -393,54 +521,33 @@ fn upgrade_from_v8_adds_accounting_and_preserves_data() {
         .is_err()
     );
 
-    // Append-only triggers and CHECK constraints on journal_entries & journal_lines
-    conn.execute(
-        "INSERT INTO journal_entries (
-            id, entry_date, source_doc_type, source_doc_id, narration, financial_year_id,
-            status, device_id, created_at, updated_at
-         ) VALUES (
-            'je-1', '2026-04-05', 'party_opening', 'p-1', 'Test entry', 'fy-1',
-            'posted', 'dev-v8', '2026-04-05T00:00:00Z', '2026-04-05T00:00:00Z'
-         )",
-        [],
-    )
-    .unwrap();
-    assert!(
-        conn.execute(
-            "INSERT INTO journal_lines (
-                id, journal_entry_id, line_no, account_id, debit_paise, credit_paise, device_id, created_at
-             ) VALUES ('jl-bad', 'je-1', 1, 'acct-1000', 100, 100, 'dev-v8', '2026-04-05T00:00:00Z')",
-            [],
-        )
-        .is_err()
-    );
-    conn.execute(
+    // Try to tamper with the migrated rows rather than inserting an unbalanced fixture.
+    for sql in [
         "INSERT INTO journal_lines (
-            id, journal_entry_id, line_no, account_id, debit_paise, credit_paise, device_id, created_at
-         ) VALUES ('jl-1', 'je-1', 1, 'acct-1000', 100, 0, 'dev-v8', '2026-04-05T00:00:00Z')",
-        [],
-    )
-    .unwrap();
-    assert!(
-        conn.execute(
-            "UPDATE journal_entries SET narration = 'tamper' WHERE id = 'je-1'",
-            [],
-        )
-        .is_err()
-    );
-    assert!(
-        conn.execute("DELETE FROM journal_entries WHERE id = 'je-1'", [])
-            .is_err()
-    );
-    assert!(
-        conn.execute(
-            "UPDATE journal_lines SET debit_paise = 200 WHERE id = 'jl-1'",
-            [],
-        )
-        .is_err()
-    );
-    assert!(
-        conn.execute("DELETE FROM journal_lines WHERE id = 'jl-1'", [])
-            .is_err()
-    );
+             id, journal_entry_id, line_no, account_id, debit_paise, credit_paise, device_id, created_at
+         ) VALUES ('jl-bad', ?1, 3, 'acct-1000', 100, 100, 'dev-v8', '2026-04-01T00:00:00Z')",
+        "UPDATE journal_entries SET narration = 'tamper' WHERE id = ?1",
+        "DELETE FROM journal_entries WHERE id = ?1",
+        "UPDATE journal_lines SET debit_paise = 200 WHERE journal_entry_id = ?1 AND line_no = 1",
+        "DELETE FROM journal_lines WHERE journal_entry_id = ?1",
+    ] {
+        assert!(conn.execute(sql, [&entry_id]).is_err(), "{sql}");
+    }
+    for sql in [
+        "UPDATE audit_log SET after_json = '{}' WHERE id = ?1",
+        "DELETE FROM audit_log WHERE id = ?1",
+    ] {
+        for id in [&party_audit_id, &audit_id] {
+            assert!(conn.execute(sql, [id]).is_err(), "{sql}");
+        }
+    }
+    drop(conn);
+    drop(upgraded);
+
+    // Opening a populated v9 database must not migrate or duplicate ledger/audit rows.
+    let reopened = db::open(&path).unwrap();
+    let conn = reopened.0.lock().unwrap();
+    assert_eq!(assert_v8_party_and_audit(&conn), party_audit_id);
+    assert_eq!(assert_backfilled_opening(&conn), (entry_id, audit_id));
+    assert_eq!(backups(), backup_paths);
 }

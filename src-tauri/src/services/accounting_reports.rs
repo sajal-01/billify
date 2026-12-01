@@ -710,7 +710,16 @@ pub fn get_profit_and_loss(
     let conn =
         db.0.lock()
             .map_err(|_| AppError::internal("database_lock"))?;
-    let raw = query_account_totals(&conn, fy.as_deref(), df.as_deref(), dt.as_deref())?;
+    profit_and_loss_for_period(&conn, fy.as_deref(), df.as_deref(), dt.as_deref())
+}
+
+pub(super) fn profit_and_loss_for_period(
+    conn: &Connection,
+    fy: Option<&str>,
+    from: Option<&str>,
+    to: Option<&str>,
+) -> Result<ProfitAndLossDto, AppError> {
+    let raw = query_account_totals(conn, fy, from, to)?;
 
     let mut income_rows = Vec::new();
     let mut expense_rows = Vec::new();

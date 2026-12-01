@@ -106,7 +106,10 @@ fn bindings() -> tauri_specta::Builder<tauri::Wry> {
             commands::get_day_book,
             commands::get_profit_and_loss,
             commands::get_balance_sheet,
-            commands::get_accounting_reconciliation
+            commands::get_accounting_reconciliation,
+            commands::get_operational_report,
+            commands::export_operational_report,
+            commands::get_dashboard
         ])
         .error_handling(tauri_specta::ErrorHandlingMode::Result)
 }

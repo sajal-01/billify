@@ -13,7 +13,7 @@ Offline-first GST billing, invoicing and inventory management desktop app for In
 - ✅ SQLite database with versioned migrations and pre-migration backups
 - ✅ Device identity (UUIDv7, persisted singleton)
 - ✅ Typed IPC with auto-generated TypeScript bindings (specta)
-- ✅ Dashboard with live DB health check and device info
+- ✅ Live business dashboard: monthly/FY sales, receivables/payables, low stock, book ITC, production in progress, ledger profit, sales trend, and recent invoices; DB diagnostics remain available
 - ✅ GSAP animation system with reduced-motion support
 - ✅ CSP hardened (restrictive production + dev policies)
 - ✅ Single-instance enforcement (desktop)
@@ -41,7 +41,7 @@ Offline-first GST billing, invoicing and inventory management desktop app for In
 - ✅ Indian amount-in-words (lakh/crore grouping)
 - ✅ INR formatting with Indian digit grouping (no float coercion)
 - ✅ GST calculation engine (GSTIN/PAN checksum, CGST/SGST/UTGST/IGST, inclusive/exclusive, cess, HSN summary, rupee round-off, `calc_invoice_preview`)
-- ⏹️ Chart of accounts and double-entry journal
+- ✅ Chart of accounts and double-entry journal
 
 ### Business Setup
 
@@ -90,9 +90,13 @@ Offline-first GST billing, invoicing and inventory management desktop app for In
 
 - ✅ Double-entry Chart of Accounts (`accounts` with 30 seeded Indian SME accounts + custom accounts) and append-only `journal_entries` / `journal_lines` posted transactionally on every business document
 - ✅ Read-only Accounting Reports (`/reports`): Trial Balance, Account Ledger, Day Book, Profit & Loss, Balance Sheet, and live Receivables / Inventory / GST three-way reconciliations
-- ⏹️ Sales/purchase registers
-- ⏹️ GSTR-1 / GSTR-3B working summaries
-- ⏹️ HSN/SAC summary (standalone period report; per-invoice HSN summary is included on PDFs)
+- ✅ Sales/purchase registers, party/item sales, and standalone HSN/SAC summary
+- ✅ GST book summary and read-only GSTR-1 / GSTR-3B working views (not filing or portal upload)
+- ✅ Receivables/payables ageing and manufacturing-aware stock valuation, production reporting, and gross profit estimate vs ledger P&L
+- ✅ Local CSV and Excel-compatible CSV for operational reports (app-controlled exports folder)
+- ⏹️ GST Offline Tool JSON (compatible schema not verified)
+
+See [Reports](docs/REPORTS.md) for source dates, report definitions, and reconciliation and export limits.
 
 ### Integrations
 

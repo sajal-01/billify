@@ -11,12 +11,44 @@ import { AppProviders } from "@/app/providers/AppProviders";
 import { useUIStore } from "@/stores/ui-store";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
+const getDashboard = vi.hoisted(() => vi.fn());
+vi.mock("@/types/generated/bindings", async (importOriginal) => {
+  const bindings =
+    await importOriginal<typeof import("@/types/generated/bindings")>();
+  return { ...bindings, commands: { ...bindings.commands, getDashboard } };
+});
 beforeEach(() => {
   useUIStore.setState({
+    activeBusinessId: null,
+    activeFinancialYearId: null,
     theme: "system",
     language: "en",
     paletteOpen: false,
     sidebarOpen: true,
+  });
+  getDashboard.mockReset().mockResolvedValue({
+    status: "ok",
+    data: {
+      as_of: "2026-04-15",
+      sales_month: "9007199254740993.01",
+      sales_fy: "9007199254740993.01",
+      receivables: "10.00",
+      payables: "20.00",
+      low_stock: "2",
+      eligible_itc: "5.00",
+      production_in_progress: "4",
+      ledger_profit: "-18.00",
+      trend: [{ month: "2026-04", sales: "999.99", height: "75" }],
+      recent_invoices: [
+        {
+          id: "invoice-1",
+          number: "INV-001",
+          date: "2026-04-14",
+          party: "Test Party",
+          total: "100.01",
+        },
+      ],
+    },
   });
   vi.mocked(invoke).mockReset();
   vi.mocked(invoke).mockImplementation(async (command) => {
@@ -47,8 +79,25 @@ function mount(path = "/") {
   );
   return router;
 }
+it("shows scoped KPIs, a readable trend, and recent invoice links", async () => {
+  mount();
+  expect(await screen.findByText("Sales this month")).toBeInTheDocument();
+  expect(getDashboard).toHaveBeenCalledWith("fy-test");
+  expect(invoke).not.toHaveBeenCalledWith("db_health", undefined, undefined);
+  expect(screen.getAllByText("₹9,00,71,99,25,47,40,993.01")).toHaveLength(2);
+  expect(screen.getByText("-₹18.00")).toBeInTheDocument();
+  const trend = screen.getByRole("figure", { name: "Monthly sales trend" });
+  expect(trend).toHaveTextContent("2026-04");
+  expect(trend).toHaveTextContent("₹999.99");
+  expect(trend.querySelector("[style]")).toHaveStyle({ height: "75%" });
+  expect(screen.getByRole("link", { name: /INV-001/ })).toHaveAttribute(
+    "href",
+    "/sales/invoice-1",
+  );
+});
 it("shows actual IPC metadata and Rust health", async () => {
   mount();
+  await userEvent.click(await screen.findByText("Application diagnostics"));
   expect(await screen.findByText("device-test")).toBeInTheDocument();
   expect(screen.getByText("Billing test")).toBeInTheDocument();
   expect(
@@ -76,6 +125,7 @@ it("recovers from IPC errors with explicit retry", async () => {
     throw { code: "DB_ERROR", message: "Safe failure" };
   });
   mount();
+  await userEvent.click(await screen.findByText("Application diagnostics"));
   expect(
     await screen.findByText("Unable to check database health."),
   ).toBeInTheDocument();

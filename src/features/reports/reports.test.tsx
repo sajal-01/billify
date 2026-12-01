@@ -1,7 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -21,6 +21,20 @@ import type {
 } from "@/types/generated/bindings";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
+
+const operational = vi.hoisted(() => ({ get: vi.fn(), export: vi.fn() }));
+vi.mock("@/types/generated/bindings", async (importOriginal) => {
+  const bindings =
+    await importOriginal<typeof import("@/types/generated/bindings")>();
+  return {
+    ...bindings,
+    commands: {
+      ...bindings.commands,
+      getOperationalReport: operational.get,
+      exportOperationalReport: operational.export,
+    },
+  };
+});
 
 const sampleAccounts: AccountDto[] = [
   {
@@ -306,6 +320,118 @@ beforeEach(() => {
   });
 });
 
+describe("Operational reports", () => {
+  beforeEach(() => {
+    operational.get
+      .mockReset()
+      .mockImplementation(async (input: { kind: string; page: number }) => ({
+        status: "ok",
+        data: {
+          columns: [
+            { label: "Document", money: false },
+            { label: "Total", money: true },
+          ],
+          rows:
+            input.kind === "stock"
+              ? []
+              : [[`DOC-${input.page + 1}`, "9007199254740993.01"]],
+          has_more: input.page === 0 && input.kind === "sales",
+        },
+      }));
+    operational.export
+      .mockReset()
+      .mockResolvedValue({ status: "ok", data: "exports/sales.xlsx" });
+  });
+
+  it("shares period filters, resets pagination, and exports the filtered report", async () => {
+    const user = userEvent.setup();
+    mountReports();
+    expect(
+      await screen.findByRole("tab", { name: "Trial Balance", selected: true }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Operational reports" }));
+    expect(
+      await screen.findByText("₹9,00,71,99,25,47,40,993.01"),
+    ).toBeInTheDocument();
+    expect(operational.get).toHaveBeenLastCalledWith({
+      kind: "sales",
+      financial_year_id: "fy-1",
+      date_from: null,
+      date_to: null,
+      page: 0,
+    });
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("DOC-2")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Export Excel" }));
+    expect(await screen.findByText("exports/sales.xlsx")).toBeInTheDocument();
+    expect(operational.export).toHaveBeenLastCalledWith(
+      {
+        kind: "sales",
+        financial_year_id: "fy-1",
+        date_from: null,
+        date_to: null,
+        page: 0,
+      },
+      true,
+    );
+    fireEvent.change(screen.getByLabelText("From"), {
+      target: { value: "2026-04-10" },
+    });
+    await user.click(screen.getByRole("checkbox", { name: "Active FY only" }));
+    await waitFor(() =>
+      expect(operational.get).toHaveBeenLastCalledWith({
+        kind: "sales",
+        financial_year_id: null,
+        date_from: "2026-04-10",
+        date_to: null,
+        page: 0,
+      }),
+    );
+    expect(await screen.findByText("DOC-1")).toBeInTheDocument();
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Report view" }),
+      "gstr3b",
+    );
+    expect(screen.getByText(/not filed returns/)).toBeInTheDocument();
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Report view" }),
+      "profit",
+    );
+    expect(screen.getByText(/Ledger profit in P&L/)).toBeInTheDocument();
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Report view" }),
+      "stock",
+    );
+    expect(
+      await screen.findByText("No rows match the selected filters."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Export CSV" })).toBeDisabled();
+  });
+
+  it("shows Hindi report titles and retries an IPC failure", async () => {
+    const user = userEvent.setup();
+    useUIStore.setState({ language: "hi" });
+    operational.get.mockResolvedValueOnce({
+      status: "error",
+      error: { code: "DB_ERROR", message: "Report unavailable" },
+    });
+    mountReports();
+    await user.click(
+      await screen.findByRole("tab", { name: "परिचालन रिपोर्ट" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Report unavailable",
+    );
+    expect(screen.getAllByRole("option")).toHaveLength(17);
+    expect(
+      screen.getByRole("option", { name: "GSTR-3B (कार्यपत्रक)" }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "फिर कोशिश करें" }));
+    expect(await screen.findByText("DOC-1")).toBeInTheDocument();
+  });
+});
+
 function mountReports() {
   const router = createMemoryRouter(routes, { initialEntries: ["/reports"] });
   render(
@@ -339,14 +465,10 @@ describe("ReportsPage Accounting UI", () => {
     const user = userEvent.setup();
     mountReports();
 
-    expect(
-      await screen.findByText("Balanced (Dr = Cr)"),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Balanced (Dr = Cr)")).toBeInTheDocument();
     expect(screen.getAllByText("₹1,180.00").length).toBeGreaterThan(0);
 
-    await user.click(
-      screen.getByRole("tab", { name: /P&L & Balance Sheet/i }),
-    );
+    await user.click(screen.getByRole("tab", { name: /P&L & Balance Sheet/i }));
     expect(await screen.findByText(/Net Profit:/)).toBeInTheDocument();
     expect(screen.getByText("Assets = L + E")).toBeInTheDocument();
 

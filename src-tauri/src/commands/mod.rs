@@ -1,6 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+use crate::services::reports::{Dashboard, ReportInput, ReportPage};
 use crate::{
     db::Database,
     services::{
@@ -614,6 +615,54 @@ pub async fn export_sales_invoice_pdf(
         .map_err(|_| AppError::internal("app_data_dir"))?;
     tauri::async_runtime::spawn_blocking(move || {
         services::pdf_export::export_sales_invoice_pdf(&db, &data_dir, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_operational_report(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ReportInput,
+) -> Result<ReportPage, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::reports::get_operational_report(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn export_operational_report(
+    app: tauri::AppHandle,
+    db: tauri::State<'_, Arc<Database>>,
+    input: ReportInput,
+    excel: bool,
+) -> Result<String, AppError> {
+    let db = Arc::clone(&db);
+    let data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|_| AppError::internal("app_data_dir"))?;
+    tauri::async_runtime::spawn_blocking(move || {
+        services::reports::export_operational_report(&db, &data_dir, input, excel)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_dashboard(
+    db: tauri::State<'_, Arc<Database>>,
+    financial_year_id: String,
+) -> Result<Dashboard, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::reports::get_dashboard(&db, &financial_year_id)
     })
     .await
     .map_err(|_| AppError::internal("database_worker"))?

@@ -12,6 +12,10 @@ pub mod parties;
 pub mod payments;
 pub mod pdf_export;
 pub mod purchases;
+pub mod reports;
+mod reports_ageing;
+mod reports_inventory;
+mod reports_trade;
 pub mod sales;
 pub mod setup;
 

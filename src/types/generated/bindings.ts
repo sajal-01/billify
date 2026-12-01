@@ -98,6 +98,9 @@ export const commands = {
 	getProfitAndLoss: (input: AccountingPeriodInput_Deserialize, options?: InvokeOptions) => typedError<ProfitAndLossDto, AppError_Serialize>(__TAURI_INVOKE("get_profit_and_loss", { input }, options)),
 	getBalanceSheet: (input: BalanceSheetInput_Deserialize, options?: InvokeOptions) => typedError<BalanceSheetDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_balance_sheet", { input }, options)),
 	getAccountingReconciliation: (options?: InvokeOptions) => typedError<AccountingReconciliationDto, AppError_Serialize>(__TAURI_INVOKE("get_accounting_reconciliation", undefined, options)),
+	getOperationalReport: (input: ReportInput_Deserialize, options?: InvokeOptions) => typedError<ReportPage, AppError_Serialize>(__TAURI_INVOKE("get_operational_report", { input }, options)),
+	exportOperationalReport: (input: ReportInput_Deserialize, excel: boolean, options?: InvokeOptions) => typedError<string, AppError_Serialize>(__TAURI_INVOKE("export_operational_report", { input, excel }, options)),
+	getDashboard: (financialYearId: string, options?: InvokeOptions) => typedError<Dashboard, AppError_Serialize>(__TAURI_INVOKE("get_dashboard", { financialYearId }, options)),
 };
 
 /* Types */
@@ -631,6 +634,20 @@ export type CreateHsnSacInput_Serialize = {
 export type CreateUnitInput = {
 	code: string,
 	description: string,
+};
+
+export type Dashboard = {
+	as_of: string,
+	sales_month: string,
+	sales_fy: string,
+	receivables: string,
+	payables: string,
+	low_stock: string,
+	eligible_itc: string,
+	production_in_progress: string,
+	ledger_profit: string,
+	trend: TrendPoint[],
+	recent_invoices: RecentInvoice[],
 };
 
 export type DayBookDto = DayBookDto_Serialize | DayBookDto_Deserialize;
@@ -2389,6 +2406,14 @@ export type ReceivablesReconciliationDto = {
 	matched: boolean,
 };
 
+export type RecentInvoice = {
+	id: string,
+	number: string,
+	date: string,
+	party: string,
+	total: string,
+};
+
 export type RecordPaymentInput = RecordPaymentInput_Serialize | RecordPaymentInput_Deserialize;
 
 export type RecordPaymentInput_Deserialize = {
@@ -2429,6 +2454,37 @@ export type RecordPaymentInput_Serialize = {
 	notes: string | null,
 	idempotency_key: string | null,
 	allocations: PaymentAllocationInput_Serialize[],
+};
+
+export type ReportColumn = {
+	label: string,
+	money: boolean,
+};
+
+export type ReportInput = ReportInput_Serialize | ReportInput_Deserialize;
+
+export type ReportInput_Deserialize = {
+	kind: ReportKind,
+	financial_year_id?: string | null,
+	date_from?: string | null,
+	date_to?: string | null,
+	page: number,
+};
+
+export type ReportInput_Serialize = {
+	kind: ReportKind,
+	financial_year_id: string | null,
+	date_from: string | null,
+	date_to: string | null,
+	page: number,
+};
+
+export type ReportKind = "sales" | "purchases" | "gst" | "hsn" | "b2b" | "b2cl" | "b2cs" | "cdnr" | "cdnur" | "gstr3b" | "party_sales" | "item_sales" | "receivables" | "payables" | "stock" | "profit" | "production";
+
+export type ReportPage = {
+	columns: ReportColumn[],
+	rows: string[][],
+	has_more: boolean,
 };
 
 export type SalesInvoiceDto = SalesInvoiceDto_Serialize | SalesInvoiceDto_Deserialize;
@@ -2891,6 +2947,12 @@ export type TaxRateDto_Serialize = {
 	cess_bps: number,
 	description: string,
 	effective_from: string | null,
+};
+
+export type TrendPoint = {
+	month: string,
+	sales: string,
+	height: string,
 };
 
 export type TrialBalanceDto = {
