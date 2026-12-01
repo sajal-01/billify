@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
 pub mod accounting;
+pub mod accounting_reports;
 pub mod audit;
 pub mod catalog;
 pub mod gst_preview;

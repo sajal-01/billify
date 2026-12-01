@@ -1,0 +1,401 @@
+// Copyright (c) 2026-27 tectune.in. All rights reserved.
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
+
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { invoke } from "@tauri-apps/api/core";
+import { routes } from "@/app/router/routes";
+import { AppProviders } from "@/app/providers/AppProviders";
+import { createAccountSchema } from "@/features/reports/schemas/account-schema";
+import { useUIStore } from "@/stores/ui-store";
+import type {
+  AccountDto,
+  AccountLedgerDto,
+  AccountingReconciliationDto,
+  BalanceSheetDto,
+  DayBookDto,
+  ProfitAndLossDto,
+  TrialBalanceDto,
+} from "@/types/generated/bindings";
+
+vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
+
+const sampleAccounts: AccountDto[] = [
+  {
+    id: "acct-1000",
+    code: "1000",
+    name: "Cash in Hand",
+    account_type: "asset",
+    parent_id: null,
+    is_system: true,
+    is_active: true,
+    created_at: "2026-04-01T00:00:00Z",
+    updated_at: "2026-04-01T00:00:00Z",
+  },
+  {
+    id: "acct-1110",
+    code: "1110",
+    name: "Accounts Receivable",
+    account_type: "asset",
+    parent_id: null,
+    is_system: true,
+    is_active: true,
+    created_at: "2026-04-01T00:00:00Z",
+    updated_at: "2026-04-01T00:00:00Z",
+  },
+  {
+    id: "acct-custom-1",
+    code: "5210",
+    name: "Factory Power",
+    account_type: "expense",
+    parent_id: null,
+    is_system: false,
+    is_active: true,
+    created_at: "2026-04-05T00:00:00Z",
+    updated_at: "2026-04-05T00:00:00Z",
+  },
+];
+
+const sampleTrialBalance: TrialBalanceDto = {
+  rows: [
+    {
+      account_id: "acct-1110",
+      code: "1110",
+      name: "Accounts Receivable",
+      account_type: "asset",
+      is_system: true,
+      is_active: true,
+      total_debit: "1180.00",
+      total_credit: "0.00",
+      net_debit: "1180.00",
+      net_credit: "0.00",
+    },
+    {
+      account_id: "acct-4000",
+      code: "4000",
+      name: "Sales Revenue",
+      account_type: "income",
+      is_system: true,
+      is_active: true,
+      total_debit: "0.00",
+      total_credit: "1000.00",
+      net_debit: "0.00",
+      net_credit: "1000.00",
+    },
+    {
+      account_id: "acct-2210",
+      code: "2210",
+      name: "Output CGST",
+      account_type: "liability",
+      is_system: true,
+      is_active: true,
+      total_debit: "0.00",
+      total_credit: "90.00",
+      net_debit: "0.00",
+      net_credit: "90.00",
+    },
+    {
+      account_id: "acct-2220",
+      code: "2220",
+      name: "Output SGST / UTGST",
+      account_type: "liability",
+      is_system: true,
+      is_active: true,
+      total_debit: "0.00",
+      total_credit: "90.00",
+      net_debit: "0.00",
+      net_credit: "90.00",
+    },
+  ],
+  total_debits: "1180.00",
+  total_credits: "1180.00",
+  total_net_debits: "1180.00",
+  total_net_credits: "1180.00",
+  is_balanced: true,
+};
+
+const sampleRecon: AccountingReconciliationDto = {
+  trial_balance_balanced: true,
+  balance_sheet_balanced: true,
+  receivables: {
+    gl_receivables: "1180.00",
+    subledger_receivables: "1180.00",
+    customer_opening_balances: "0.00",
+    open_invoices_outstanding: "1180.00",
+    unallocated_customer_advances: "0.00",
+    difference: "0.00",
+    matched: true,
+  },
+  inventory: {
+    gl_inventory: "500.00",
+    stock_valuation: "500.00",
+    production_rounding_remainder: "1.00",
+    gl_production_variance: "1.00",
+    difference: "0.00",
+    matched: true,
+  },
+  gst: {
+    gl_output_cgst: "90.00",
+    gl_output_sgst: "90.00",
+    gl_output_igst: "0.00",
+    gl_output_cess: "0.00",
+    summary_output_cgst: "90.00",
+    summary_output_sgst: "90.00",
+    summary_output_igst: "0.00",
+    summary_output_cess: "0.00",
+    output_difference: "0.00",
+    gl_rcm_payable: "0.00",
+    summary_rcm_payable: "0.00",
+    rcm_difference: "0.00",
+    gl_input_cgst: "0.00",
+    gl_input_sgst: "0.00",
+    gl_input_igst: "0.00",
+    gl_input_cess: "0.00",
+    summary_eligible_input_cgst: "0.00",
+    summary_eligible_input_sgst: "0.00",
+    summary_eligible_input_igst: "0.00",
+    summary_eligible_input_cess: "0.00",
+    input_difference: "0.00",
+    matched: true,
+  },
+  all_reconciled: true,
+};
+
+const samplePnl: ProfitAndLossDto = {
+  income_rows: [
+    {
+      account_id: "acct-4000",
+      code: "4000",
+      name: "Sales Revenue",
+      amount: "1000.00",
+    },
+  ],
+  expense_rows: [
+    {
+      account_id: "acct-5000",
+      code: "5000",
+      name: "Cost of Goods Sold",
+      amount: "600.00",
+    },
+  ],
+  total_income: "1000.00",
+  total_expenses: "600.00",
+  net_profit: "400.00",
+  is_profit: true,
+};
+
+const sampleBs: BalanceSheetDto = {
+  as_of_date: null,
+  asset_rows: [
+    {
+      account_id: "acct-1110",
+      code: "1110",
+      name: "Accounts Receivable",
+      amount: "1180.00",
+    },
+  ],
+  liability_rows: [
+    {
+      account_id: "acct-2210",
+      code: "2210",
+      name: "Output CGST",
+      amount: "180.00",
+    },
+  ],
+  equity_rows: [
+    {
+      account_id: "acct-3000",
+      code: "3000",
+      name: "Owner Capital",
+      amount: "600.00",
+    },
+  ],
+  current_period_net_profit: "400.00",
+  total_assets: "1180.00",
+  total_liabilities: "180.00",
+  total_equity: "1000.00",
+  total_liabilities_and_equity: "1180.00",
+  is_balanced: true,
+};
+
+const sampleDayBook: DayBookDto = {
+  total: 0,
+  total_debits: "0.00",
+  total_credits: "0.00",
+  entries: [],
+};
+
+const sampleLedger: AccountLedgerDto = {
+  account: sampleAccounts[0]!,
+  opening_balance: "0.00",
+  opening_side: "Dr",
+  period_debit: "0.00",
+  period_credit: "0.00",
+  closing_balance: "0.00",
+  closing_side: "Dr",
+  total_rows: 0,
+  lines: [],
+};
+
+beforeEach(() => {
+  useUIStore.setState({
+    activeBusinessId: "biz-1",
+    activeFinancialYearId: "fy-1",
+    theme: "system",
+    language: "en",
+    paletteOpen: false,
+    sidebarOpen: true,
+  });
+  vi.mocked(invoke).mockReset();
+
+  let accountsState = [...sampleAccounts];
+  vi.mocked(invoke).mockImplementation(async (command, args) => {
+    switch (command) {
+      case "get_setup_status":
+        return {
+          is_complete: true,
+          business_id: "biz-1",
+          financial_year_id: "fy-1",
+        };
+      case "get_trial_balance":
+        return sampleTrialBalance;
+      case "get_accounting_reconciliation":
+        return sampleRecon;
+      case "get_profit_and_loss":
+        return samplePnl;
+      case "get_balance_sheet":
+        return sampleBs;
+      case "get_day_book":
+        return sampleDayBook;
+      case "get_account_ledger":
+        return sampleLedger;
+      case "list_accounts":
+        return accountsState;
+      case "create_account": {
+        const input = (
+          args as {
+            input: { code: string; name: string; account_type: string };
+          }
+        ).input;
+        const created: AccountDto = {
+          id: `acct-${input.code}`,
+          code: input.code,
+          name: input.name,
+          account_type: input.account_type,
+          parent_id: null,
+          is_system: false,
+          is_active: true,
+          created_at: "2026-04-06T00:00:00Z",
+          updated_at: "2026-04-06T00:00:00Z",
+        };
+        accountsState = [...accountsState, created];
+        return created;
+      }
+      case "set_account_active": {
+        const { id, isActive } = args as { id: string; isActive: boolean };
+        accountsState = accountsState.map((a) =>
+          a.id === id ? { ...a, is_active: isActive } : a,
+        );
+        return accountsState.find((a) => a.id === id);
+      }
+      default:
+        return null;
+    }
+  });
+});
+
+function mountReports() {
+  const router = createMemoryRouter(routes, { initialEntries: ["/reports"] });
+  render(
+    <AppProviders>
+      <RouterProvider router={router} />
+    </AppProviders>,
+  );
+}
+
+describe("createAccountSchema", () => {
+  it("validates custom account code, name, and type", () => {
+    expect(
+      createAccountSchema.safeParse({
+        code: "5250",
+        name: "Office Rent",
+        account_type: "expense",
+      }).success,
+    ).toBe(true);
+    expect(
+      createAccountSchema.safeParse({
+        code: "",
+        name: "Office Rent",
+        account_type: "expense",
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe("ReportsPage Accounting UI", () => {
+  it("renders Trial Balance, P&L, Balance Sheet, and Reconciliation tabs", async () => {
+    const user = userEvent.setup();
+    mountReports();
+
+    expect(
+      await screen.findByText("Balanced (Dr = Cr)"),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("₹1,180.00").length).toBeGreaterThan(0);
+
+    await user.click(
+      screen.getByRole("tab", { name: /P&L & Balance Sheet/i }),
+    );
+    expect(await screen.findByText(/Net Profit:/)).toBeInTheDocument();
+    expect(screen.getByText("Assets = L + E")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "Reconciliation" }));
+    expect(
+      await screen.findByText("All 3 Reconciliations Passed"),
+    ).toBeInTheDocument();
+  });
+
+  it("lists Chart of Accounts, adds a custom account, and deactivates custom accounts", async () => {
+    const user = userEvent.setup();
+    mountReports();
+
+    const coaTab = await screen.findByRole("tab", {
+      name: "Chart of Accounts",
+    });
+    await user.click(coaTab);
+
+    expect(await screen.findByText("Cash in Hand")).toBeInTheDocument();
+    expect(screen.getByText("Factory Power")).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: "+ Add custom account" }),
+    );
+    await user.type(screen.getByLabelText("Code *"), "5250");
+    await user.type(screen.getByLabelText("Account Name *"), "Factory Rent");
+    await user.click(screen.getByRole("button", { name: "Save account" }));
+
+    await waitFor(() => {
+      expect(invoke).toHaveBeenCalledWith(
+        "create_account",
+        expect.objectContaining({
+          input: expect.objectContaining({
+            code: "5250",
+            name: "Factory Rent",
+            account_type: "expense",
+          }),
+        }),
+        undefined,
+      );
+    });
+
+    await user.click(screen.getAllByRole("button", { name: "Deactivate" })[0]!);
+    await waitFor(() => {
+      expect(invoke).toHaveBeenCalledWith(
+        "set_account_active",
+        { id: "acct-custom-1", isActive: false },
+        undefined,
+      );
+    });
+  });
+});

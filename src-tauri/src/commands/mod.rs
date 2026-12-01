@@ -5,6 +5,12 @@ use crate::{
     db::Database,
     services::{
         self, AppError, AppInfo, DbHealth,
+        accounting::{AccountDto, BackfillJournalsResult, CreateAccountInput},
+        accounting_reports::{
+            AccountLedgerDto, AccountLedgerInput, AccountingPeriodInput,
+            AccountingReconciliationDto, BalanceSheetDto, BalanceSheetInput, DayBookDto,
+            DayBookInput, ProfitAndLossDto, TrialBalanceDto,
+        },
         catalog::{
             CreateHsnSacInput, CreateUnitInput, HsnSacDto, ItemCsvCommitResult,
             ItemCsvPreviewResult, ItemDto, ItemInput, ListItemsInput, ListItemsResult, TaxRateDto,
@@ -1174,6 +1180,141 @@ pub async fn list_production_orders(
     let db = Arc::clone(&db);
     tauri::async_runtime::spawn_blocking(move || {
         services::manufacturing::list_production_orders(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_accounts(
+    db: tauri::State<'_, Arc<Database>>,
+    active_only: bool,
+) -> Result<Vec<AccountDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::accounting::list_accounts(&db, active_only)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_account(
+    db: tauri::State<'_, Arc<Database>>,
+    input: CreateAccountInput,
+) -> Result<AccountDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::accounting::create_account(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_account_active(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+    is_active: bool,
+) -> Result<AccountDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::accounting::set_account_active(&db, id, is_active)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn backfill_journals(
+    db: tauri::State<'_, Arc<Database>>,
+) -> Result<BackfillJournalsResult, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::accounting::backfill_journals(&db))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_trial_balance(
+    db: tauri::State<'_, Arc<Database>>,
+    input: AccountingPeriodInput,
+) -> Result<TrialBalanceDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::accounting_reports::get_trial_balance(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_account_ledger(
+    db: tauri::State<'_, Arc<Database>>,
+    input: AccountLedgerInput,
+) -> Result<AccountLedgerDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::accounting_reports::get_account_ledger(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_day_book(
+    db: tauri::State<'_, Arc<Database>>,
+    input: DayBookInput,
+) -> Result<DayBookDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::accounting_reports::get_day_book(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_profit_and_loss(
+    db: tauri::State<'_, Arc<Database>>,
+    input: AccountingPeriodInput,
+) -> Result<ProfitAndLossDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::accounting_reports::get_profit_and_loss(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_balance_sheet(
+    db: tauri::State<'_, Arc<Database>>,
+    input: BalanceSheetInput,
+) -> Result<BalanceSheetDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::accounting_reports::get_balance_sheet(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_accounting_reconciliation(
+    db: tauri::State<'_, Arc<Database>>,
+) -> Result<AccountingReconciliationDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::accounting_reports::get_accounting_reconciliation(&db)
     })
     .await
     .map_err(|_| AppError::internal("database_worker"))?

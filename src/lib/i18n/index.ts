@@ -72,6 +72,11 @@ void i18n.use(initReactI18next).init({
           errorLoad: "Unable to load sales documents.",
           retry: "Retry",
         },
+        reports: {
+          title: "Accounting & Reports",
+          subtitle:
+            "Read-only trial balance, account ledger, day book, P&L, balance sheet, reconciliations, and Chart of Accounts.",
+        },
       },
     },
     hi: {
@@ -104,6 +109,11 @@ void i18n.use(initReactI18next).init({
         sales: {
           title: "बिक्री चालान",
           newInvoice: "नया चालान",
+        },
+        reports: {
+          title: "लेखांकन और रिपोर्ट",
+          subtitle:
+            "ट्रायल बैलेंस, खाता बही, डे बुक, लाभ-हानि, बैलेंस शीट, मिलान और खाता चार्ट।",
         },
       },
     },

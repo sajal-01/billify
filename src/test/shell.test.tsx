@@ -118,9 +118,11 @@ it("navigates and changes theme and language through the keyboard palette", asyn
   act(() => useUIStore.getState().setPreferences({ theme: "system" }));
   await waitFor(() => expect(document.documentElement).not.toHaveClass("dark"));
 });
-it("keeps unfinished routes and 404 inside the shell", async () => {
+it("keeps reports route and 404 inside the shell", async () => {
   const router = mount("/reports");
-  expect(await screen.findByText(/Coming soon/)).toBeInTheDocument();
+  expect(
+    await screen.findByRole("heading", { name: "Accounting & Reports" }),
+  ).toBeInTheDocument();
   await act(() => router.navigate("/missing"));
   expect(
     screen.getByRole("heading", { name: "Page not found" }),

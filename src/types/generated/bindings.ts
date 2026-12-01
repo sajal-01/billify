@@ -88,9 +88,150 @@ export const commands = {
 	cancelProductionOrder: (input: CancelProductionOrderInput_Deserialize, options?: InvokeOptions) => typedError<ProductionOrderDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("cancel_production_order", { input }, options)),
 	getProductionOrder: (id: string, options?: InvokeOptions) => typedError<ProductionOrderDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_production_order", { id }, options)),
 	listProductionOrders: (input: ListProductionOrdersInput_Deserialize, options?: InvokeOptions) => typedError<ListProductionOrdersResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("list_production_orders", { input }, options)),
+	listAccounts: (activeOnly: boolean, options?: InvokeOptions) => typedError<AccountDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_accounts", { activeOnly }, options)),
+	createAccount: (input: CreateAccountInput_Deserialize, options?: InvokeOptions) => typedError<AccountDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_account", { input }, options)),
+	setAccountActive: (id: string, isActive: boolean, options?: InvokeOptions) => typedError<AccountDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("set_account_active", { id, isActive }, options)),
+	backfillJournals: (options?: InvokeOptions) => typedError<BackfillJournalsResult, AppError_Serialize>(__TAURI_INVOKE("backfill_journals", undefined, options)),
+	getTrialBalance: (input: AccountingPeriodInput_Deserialize, options?: InvokeOptions) => typedError<TrialBalanceDto, AppError_Serialize>(__TAURI_INVOKE("get_trial_balance", { input }, options)),
+	getAccountLedger: (input: AccountLedgerInput_Deserialize, options?: InvokeOptions) => typedError<AccountLedgerDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_account_ledger", { input }, options)),
+	getDayBook: (input: DayBookInput_Deserialize, options?: InvokeOptions) => typedError<DayBookDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_day_book", { input }, options)),
+	getProfitAndLoss: (input: AccountingPeriodInput_Deserialize, options?: InvokeOptions) => typedError<ProfitAndLossDto, AppError_Serialize>(__TAURI_INVOKE("get_profit_and_loss", { input }, options)),
+	getBalanceSheet: (input: BalanceSheetInput_Deserialize, options?: InvokeOptions) => typedError<BalanceSheetDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_balance_sheet", { input }, options)),
+	getAccountingReconciliation: (options?: InvokeOptions) => typedError<AccountingReconciliationDto, AppError_Serialize>(__TAURI_INVOKE("get_accounting_reconciliation", undefined, options)),
 };
 
 /* Types */
+export type AccountDto = AccountDto_Serialize | AccountDto_Deserialize;
+
+export type AccountDto_Deserialize = {
+	id: string,
+	code: string,
+	name: string,
+	account_type: string,
+	parent_id?: string | null,
+	is_system: boolean,
+	is_active: boolean,
+	created_at: string,
+	updated_at: string,
+};
+
+export type AccountDto_Serialize = {
+	id: string,
+	code: string,
+	name: string,
+	account_type: string,
+	parent_id: string | null,
+	is_system: boolean,
+	is_active: boolean,
+	created_at: string,
+	updated_at: string,
+};
+
+export type AccountLedgerDto = AccountLedgerDto_Serialize | AccountLedgerDto_Deserialize;
+
+export type AccountLedgerDto_Deserialize = {
+	account: AccountDto_Deserialize,
+	opening_balance: string,
+	opening_side: string,
+	period_debit: string,
+	period_credit: string,
+	closing_balance: string,
+	closing_side: string,
+	total_rows: number,
+	lines: AccountLedgerLineDto_Deserialize[],
+};
+
+export type AccountLedgerDto_Serialize = {
+	account: AccountDto_Serialize,
+	opening_balance: string,
+	opening_side: string,
+	period_debit: string,
+	period_credit: string,
+	closing_balance: string,
+	closing_side: string,
+	total_rows: number,
+	lines: AccountLedgerLineDto_Serialize[],
+};
+
+export type AccountLedgerInput = AccountLedgerInput_Serialize | AccountLedgerInput_Deserialize;
+
+export type AccountLedgerInput_Deserialize = {
+	account_id: string,
+	financial_year_id?: string | null,
+	date_from?: string | null,
+	date_to?: string | null,
+	limit?: number | null,
+	offset?: number | null,
+};
+
+export type AccountLedgerInput_Serialize = {
+	account_id: string,
+	financial_year_id: string | null,
+	date_from: string | null,
+	date_to: string | null,
+	limit: number | null,
+	offset: number | null,
+};
+
+export type AccountLedgerLineDto = AccountLedgerLineDto_Serialize | AccountLedgerLineDto_Deserialize;
+
+export type AccountLedgerLineDto_Deserialize = {
+	line_id: string,
+	entry_id: string,
+	entry_date: string,
+	source_doc_type: string,
+	source_doc_id: string,
+	narration: string,
+	status: string,
+	party_id?: string | null,
+	party_name?: string | null,
+	description?: string | null,
+	debit: string,
+	credit: string,
+	running_balance: string,
+	running_side: string,
+};
+
+export type AccountLedgerLineDto_Serialize = {
+	line_id: string,
+	entry_id: string,
+	entry_date: string,
+	source_doc_type: string,
+	source_doc_id: string,
+	narration: string,
+	status: string,
+	party_id: string | null,
+	party_name: string | null,
+	description: string | null,
+	debit: string,
+	credit: string,
+	running_balance: string,
+	running_side: string,
+};
+
+export type AccountingPeriodInput = AccountingPeriodInput_Serialize | AccountingPeriodInput_Deserialize;
+
+export type AccountingPeriodInput_Deserialize = {
+	financial_year_id?: string | null,
+	date_from?: string | null,
+	date_to?: string | null,
+};
+
+export type AccountingPeriodInput_Serialize = {
+	financial_year_id: string | null,
+	date_from: string | null,
+	date_to: string | null,
+};
+
+export type AccountingReconciliationDto = {
+	trial_balance_balanced: boolean,
+	balance_sheet_balanced: boolean,
+	receivables: ReceivablesReconciliationDto,
+	inventory: InventoryReconciliationDto,
+	gst: GstReconciliationDto,
+	all_reconciled: boolean,
+};
+
 export type AgeingQueryInput = AgeingQueryInput_Serialize | AgeingQueryInput_Deserialize;
 
 export type AgeingQueryInput_Deserialize = {
@@ -154,6 +295,51 @@ export type AppInfo = {
 	version: string,
 	schema_version: number,
 	device_id: string,
+};
+
+export type BackfillJournalsResult = {
+	entries_created: number,
+	entries_skipped: number,
+};
+
+export type BalanceSheetDto = BalanceSheetDto_Serialize | BalanceSheetDto_Deserialize;
+
+export type BalanceSheetDto_Deserialize = {
+	as_of_date?: string | null,
+	asset_rows: StatementAccountRowDto[],
+	liability_rows: StatementAccountRowDto[],
+	equity_rows: StatementAccountRowDto[],
+	current_period_net_profit: string,
+	total_assets: string,
+	total_liabilities: string,
+	total_equity: string,
+	total_liabilities_and_equity: string,
+	is_balanced: boolean,
+};
+
+export type BalanceSheetDto_Serialize = {
+	as_of_date: string | null,
+	asset_rows: StatementAccountRowDto[],
+	liability_rows: StatementAccountRowDto[],
+	equity_rows: StatementAccountRowDto[],
+	current_period_net_profit: string,
+	total_assets: string,
+	total_liabilities: string,
+	total_equity: string,
+	total_liabilities_and_equity: string,
+	is_balanced: boolean,
+};
+
+export type BalanceSheetInput = BalanceSheetInput_Serialize | BalanceSheetInput_Deserialize;
+
+export type BalanceSheetInput_Deserialize = {
+	financial_year_id?: string | null,
+	as_of_date?: string | null,
+};
+
+export type BalanceSheetInput_Serialize = {
+	financial_year_id: string | null,
+	as_of_date: string | null,
 };
 
 export type BomComponentDto = BomComponentDto_Serialize | BomComponentDto_Deserialize;
@@ -408,6 +594,24 @@ export type CompleteSetupInput_Serialize = {
 	payment_prefix: string,
 };
 
+export type CreateAccountInput = CreateAccountInput_Serialize | CreateAccountInput_Deserialize;
+
+export type CreateAccountInput_Deserialize = {
+	code: string,
+	name: string,
+	/**  `"asset"` | `"liability"` | `"equity"` | `"income"` | `"expense"` */
+	account_type: string,
+	parent_id?: string | null,
+};
+
+export type CreateAccountInput_Serialize = {
+	code: string,
+	name: string,
+	/**  `"asset"` | `"liability"` | `"equity"` | `"income"` | `"expense"` */
+	account_type: string,
+	parent_id: string | null,
+};
+
 export type CreateHsnSacInput = CreateHsnSacInput_Serialize | CreateHsnSacInput_Deserialize;
 
 export type CreateHsnSacInput_Deserialize = {
@@ -427,6 +631,104 @@ export type CreateHsnSacInput_Serialize = {
 export type CreateUnitInput = {
 	code: string,
 	description: string,
+};
+
+export type DayBookDto = DayBookDto_Serialize | DayBookDto_Deserialize;
+
+export type DayBookDto_Deserialize = {
+	total: number,
+	total_debits: string,
+	total_credits: string,
+	entries: DayBookEntryDto_Deserialize[],
+};
+
+export type DayBookDto_Serialize = {
+	total: number,
+	total_debits: string,
+	total_credits: string,
+	entries: DayBookEntryDto_Serialize[],
+};
+
+export type DayBookEntryDto = DayBookEntryDto_Serialize | DayBookEntryDto_Deserialize;
+
+export type DayBookEntryDto_Deserialize = {
+	id: string,
+	entry_date: string,
+	source_doc_type: string,
+	source_doc_id: string,
+	narration: string,
+	financial_year_id?: string | null,
+	status: string,
+	reverses_entry_id?: string | null,
+	reversed_by_entry_id?: string | null,
+	reversal_reason?: string | null,
+	total_amount: string,
+	created_at: string,
+	lines: DayBookLineDto_Deserialize[],
+};
+
+export type DayBookEntryDto_Serialize = {
+	id: string,
+	entry_date: string,
+	source_doc_type: string,
+	source_doc_id: string,
+	narration: string,
+	financial_year_id: string | null,
+	status: string,
+	reverses_entry_id: string | null,
+	reversed_by_entry_id: string | null,
+	reversal_reason: string | null,
+	total_amount: string,
+	created_at: string,
+	lines: DayBookLineDto_Serialize[],
+};
+
+export type DayBookInput = DayBookInput_Serialize | DayBookInput_Deserialize;
+
+export type DayBookInput_Deserialize = {
+	financial_year_id?: string | null,
+	date_from?: string | null,
+	date_to?: string | null,
+	source_doc_type?: string | null,
+	limit?: number | null,
+	offset?: number | null,
+};
+
+export type DayBookInput_Serialize = {
+	financial_year_id: string | null,
+	date_from: string | null,
+	date_to: string | null,
+	source_doc_type: string | null,
+	limit: number | null,
+	offset: number | null,
+};
+
+export type DayBookLineDto = DayBookLineDto_Serialize | DayBookLineDto_Deserialize;
+
+export type DayBookLineDto_Deserialize = {
+	line_id: string,
+	line_no: number,
+	account_id: string,
+	account_code: string,
+	account_name: string,
+	party_id?: string | null,
+	party_name?: string | null,
+	description?: string | null,
+	debit: string,
+	credit: string,
+};
+
+export type DayBookLineDto_Serialize = {
+	line_id: string,
+	line_no: number,
+	account_id: string,
+	account_code: string,
+	account_name: string,
+	party_id: string | null,
+	party_name: string | null,
+	description: string | null,
+	debit: string,
+	credit: string,
 };
 
 export type DbHealth = {
@@ -471,6 +773,31 @@ export type FinancialYearDto = {
 	is_locked: boolean,
 };
 
+export type GstReconciliationDto = {
+	gl_output_cgst: string,
+	gl_output_sgst: string,
+	gl_output_igst: string,
+	gl_output_cess: string,
+	summary_output_cgst: string,
+	summary_output_sgst: string,
+	summary_output_igst: string,
+	summary_output_cess: string,
+	output_difference: string,
+	gl_rcm_payable: string,
+	summary_rcm_payable: string,
+	rcm_difference: string,
+	gl_input_cgst: string,
+	gl_input_sgst: string,
+	gl_input_igst: string,
+	gl_input_cess: string,
+	summary_eligible_input_cgst: string,
+	summary_eligible_input_sgst: string,
+	summary_eligible_input_igst: string,
+	summary_eligible_input_cess: string,
+	input_difference: string,
+	matched: boolean,
+};
+
 export type HsnSacDto = HsnSacDto_Serialize | HsnSacDto_Deserialize;
 
 export type HsnSacDto_Deserialize = {
@@ -493,6 +820,15 @@ export type HsnSacDto_Serialize = {
 	default_rate_bps: number | null,
 	default_cess_bps: number | null,
 	is_active: boolean,
+};
+
+export type InventoryReconciliationDto = {
+	gl_inventory: string,
+	stock_valuation: string,
+	production_rounding_remainder: string,
+	gl_production_variance: string,
+	difference: string,
+	matched: boolean,
 };
 
 export type InvoicePreviewInput = {
@@ -1734,6 +2070,15 @@ export type ProductionOrderSummaryDto_Serialize = {
 	created_at: string,
 };
 
+export type ProfitAndLossDto = {
+	income_rows: StatementAccountRowDto[],
+	expense_rows: StatementAccountRowDto[],
+	total_income: string,
+	total_expenses: string,
+	net_profit: string,
+	is_profit: boolean,
+};
+
 export type PurchaseBillDto = PurchaseBillDto_Serialize | PurchaseBillDto_Deserialize;
 
 export type PurchaseBillDto_Deserialize = {
@@ -2032,6 +2377,16 @@ export type PurchaseBillSummaryDto_Serialize = {
 	blocked_itc_17_5: string,
 	is_reverse_charge: boolean,
 	status: string,
+};
+
+export type ReceivablesReconciliationDto = {
+	gl_receivables: string,
+	subledger_receivables: string,
+	customer_opening_balances: string,
+	open_invoices_outstanding: string,
+	unallocated_customer_advances: string,
+	difference: string,
+	matched: boolean,
 };
 
 export type RecordPaymentInput = RecordPaymentInput_Serialize | RecordPaymentInput_Deserialize;
@@ -2375,6 +2730,13 @@ export type StateOption = {
 	is_ut: boolean,
 };
 
+export type StatementAccountRowDto = {
+	account_id: string,
+	code: string,
+	name: string,
+	amount: string,
+};
+
 export type StockAdjustmentInput = StockAdjustmentInput_Serialize | StockAdjustmentInput_Deserialize;
 
 export type StockAdjustmentInput_Deserialize = {
@@ -2529,6 +2891,28 @@ export type TaxRateDto_Serialize = {
 	cess_bps: number,
 	description: string,
 	effective_from: string | null,
+};
+
+export type TrialBalanceDto = {
+	rows: TrialBalanceRowDto[],
+	total_debits: string,
+	total_credits: string,
+	total_net_debits: string,
+	total_net_credits: string,
+	is_balanced: boolean,
+};
+
+export type TrialBalanceRowDto = {
+	account_id: string,
+	code: string,
+	name: string,
+	account_type: string,
+	is_system: boolean,
+	is_active: boolean,
+	total_debit: string,
+	total_credit: string,
+	net_debit: string,
+	net_credit: string,
 };
 
 export type UnitDto = {

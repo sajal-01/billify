@@ -26,6 +26,7 @@ import { ProductionPage } from "@/features/production/pages/ProductionPage";
 import { BomEditorPage } from "@/features/production/pages/BomEditorPage";
 import { ProductionOrderEditorPage } from "@/features/production/pages/ProductionOrderEditorPage";
 import { ProductionOrderDetailPage } from "@/features/production/pages/ProductionOrderDetailPage";
+import { ReportsPage } from "@/features/reports/pages/ReportsPage";
 import { SettingsPage } from "@/features/settings/pages/SettingsPage";
 
 function Dashboard() {
@@ -98,15 +99,6 @@ function Dashboard() {
           </>
         )}
       </section>
-    </section>
-  );
-}
-function ComingSoon({ section }: { section: string }) {
-  const { t } = useTranslation();
-  return (
-    <section>
-      <h1>{t(`navigation.${section}`)}</h1>
-      <p>Coming soon. This section is not available yet.</p>
     </section>
   );
 }
@@ -190,13 +182,8 @@ export const routes: RouteObject[] = [
           { path: "production/orders/:orderId", element: <ProductionOrderDetailPage /> },
           { path: "production/orders/:orderId/edit", element: <ProductionOrderEditorPage /> },
           { path: "payments", element: <PaymentsPage /> },
+          { path: "reports", element: <ReportsPage /> },
           { path: "settings", element: <SettingsPage /> },
-          ...["reports"].map(
-            (section) => ({
-              path: section,
-              element: <ComingSoon section={section} />,
-            }),
-          ),
           {
             path: "*",
             element: (

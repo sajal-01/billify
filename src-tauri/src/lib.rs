@@ -96,7 +96,17 @@ fn bindings() -> tauri_specta::Builder<tauri::Wry> {
             commands::complete_production_order,
             commands::cancel_production_order,
             commands::get_production_order,
-            commands::list_production_orders
+            commands::list_production_orders,
+            commands::list_accounts,
+            commands::create_account,
+            commands::set_account_active,
+            commands::backfill_journals,
+            commands::get_trial_balance,
+            commands::get_account_ledger,
+            commands::get_day_book,
+            commands::get_profit_and_loss,
+            commands::get_balance_sheet,
+            commands::get_accounting_reconciliation
         ])
         .error_handling(tauri_specta::ErrorHandlingMode::Result)
 }
