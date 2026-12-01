@@ -1,6 +1,6 @@
 # Billify Data Model (Master Data Foundation)
 
-This document captures the SQLite relational schema introduced in migrations `0001.sql` through `0008.sql`. All tables use `STRICT` typing, UUIDv7 `TEXT` primary keys for business records, UTC ISO-8601 `created_at`/`updated_at` timestamps, and `device_id` provenance (`docs/ARCHITECTURE.md`).
+This document captures the SQLite relational schema introduced in migrations `0001.sql` through `0009.sql`. All tables use `STRICT` typing, UUIDv7 `TEXT` primary keys for business records, UTC ISO-8601 `created_at`/`updated_at` timestamps, and `device_id` provenance (`docs/ARCHITECTURE.md`).
 
 ## Entity-Relationship Diagram
 
@@ -395,6 +395,56 @@ erDiagram
     financial_years ||--o{ production_orders : "financial_year_id"
     production_orders ||--o{ production_order_components : "production_order_id"
     items ||--o{ production_order_components : "component_item_id"
+
+    accounts {
+        TEXT id PK
+        TEXT code UK
+        TEXT name UK
+        TEXT type
+        TEXT parent_id FK
+        INTEGER is_system
+        INTEGER is_active
+        TEXT device_id
+        TEXT created_at
+        TEXT updated_at
+    }
+
+    journal_entries {
+        TEXT id PK
+        TEXT entry_date
+        TEXT source_doc_type
+        TEXT source_doc_id
+        TEXT narration
+        TEXT financial_year_id FK
+        TEXT status
+        TEXT reverses_entry_id FK
+        TEXT reversed_by_entry_id FK
+        TEXT reversal_reason
+        TEXT idempotency_key UK
+        TEXT device_id
+        TEXT created_at
+        TEXT updated_at
+    }
+
+    journal_lines {
+        TEXT id PK
+        TEXT journal_entry_id FK
+        INTEGER line_no
+        TEXT account_id FK
+        INTEGER debit_paise
+        INTEGER credit_paise
+        TEXT party_id FK
+        TEXT description
+        TEXT device_id
+        TEXT created_at
+    }
+
+    accounts ||--o{ accounts : "parent_id"
+    financial_years ||--o{ journal_entries : "financial_year_id"
+    journal_entries ||--o{ journal_entries : "reverses_entry_id"
+    journal_entries ||--o{ journal_lines : "journal_entry_id"
+    accounts ||--o{ journal_lines : "account_id"
+    parties ||--o{ journal_lines : "party_id"
 ```
 
 ## Key Invariants & Policies
@@ -431,26 +481,38 @@ erDiagram
    - `payments_no_delete` and `payment_allocations_no_delete` block SQL `DELETE`.
    - `reverse_payment` marks the original row `status = 'reversed'`, soft-deactivates active allocations (`is_active = 0`), and inserts an immutable reversing `payments` entry (`is_reversal = 1`, `reversed_payment_id`) with its own gapless number so point-in-time historical ledgers remain accurate.
 10. **Purchases, Vendor Invoice Uniqueness & Section 17(5) ITC (`0006.sql`)**:
-   - `purchase_bills` (`purchase_bill` | `purchase_return`) and `purchase_bill_lines` enforce immutability on `posted` and `cancelled` rows via SQLite triggers, and forbid `DELETE`.
-   - `idx_purchase_bills_vendor_inv_unique` prevents duplicate non-cancelled vendor invoice numbers (`COLLATE NOCASE`) within `(vendor_id, financial_year_id, doc_type)`.
-   - `payment_allocations` supports exactly one target (`invoice_id` XOR `purchase_bill_id`) via `CHECK` constraint and `idx_payment_alloc_bill_active` for vendor bill settlements.
-   - `eligible_itc_paise`, `ineligible_itc_paise`, and `blocked_itc_17_5_paise` store exact Rust ITC sums (`billing_core::itc::aggregate_purchase_itc`); `vendor_payable_paise` excludes self-assessed GST when `is_reverse_charge = 1`.
+
+- `purchase_bills` (`purchase_bill` | `purchase_return`) and `purchase_bill_lines` enforce immutability on `posted` and `cancelled` rows via SQLite triggers, and forbid `DELETE`.
+- `idx_purchase_bills_vendor_inv_unique` prevents duplicate non-cancelled vendor invoice numbers (`COLLATE NOCASE`) within `(vendor_id, financial_year_id, doc_type)`.
+- `payment_allocations` supports exactly one target (`invoice_id` XOR `purchase_bill_id`) via `CHECK` constraint and `idx_payment_alloc_bill_active` for vendor bill settlements.
+- `eligible_itc_paise`, `ineligible_itc_paise`, and `blocked_itc_17_5_paise` store exact Rust ITC sums (`billing_core::itc::aggregate_purchase_itc`); `vendor_payable_paise` excludes self-assessed GST when `is_reverse_charge = 1`.
+
 11. **Inventory, Warehouses & Append-Only Stock Ledger (`0007.sql`)**:
-   - `warehouses`: stores physical stock locations with a seeded default warehouse (`wh-main` / `MAIN`) and partial uniqueness `idx_warehouses_single_default` (`is_default = 1 AND is_active = 1`). Hard deletes are blocked by `warehouses_no_delete`.
-   - `stock_movements`: append-only ledger enforcing immutability via `stock_movements_no_update` and `stock_movements_no_delete`. Both `quantity_thousandths` and `running_stock_thousandths` store integer thousandths (3 decimal places); `unit_cost_paise` and `running_wac_paise` store integer paise.
-   - `stock_movements.source_doc_type` *(the schema column corresponding to `source_type`)* restricts origin types via SQLite `CHECK` constraint to:
-     - `'opening_stock'`
-     - `'sales_invoice'`, `'sales_invoice_cancel'`
-     - `'credit_note'`, `'credit_note_cancel'`
-     - `'debit_note'`, `'debit_note_cancel'`
-     - `'purchase_bill'`, `'purchase_bill_cancel'`
-     - `'purchase_return'`, `'purchase_return_cancel'`
-     - `'adjustment'`
-     - `'production_consume'`, `'production_output'`, `'production_reversal'`
-   - Financial-year lock (`financial_years.is_locked = 1`) and `audit_log` (`entity = 'stock_movements'`) are enforced on every stock mutation inside `inventory::record_stock_movement_tx`.
-   - `items` adds optional `track_batch`, `track_serial`, and `has_expiry` flags (`0` by default); `business_profile` adds `negative_stock_policy` (`'block' | 'warn' | 'allow'`, defaulting to `'warn'`).
+
+- `warehouses`: stores physical stock locations with a seeded default warehouse (`wh-main` / `MAIN`) and partial uniqueness `idx_warehouses_single_default` (`is_default = 1 AND is_active = 1`). Hard deletes are blocked by `warehouses_no_delete`.
+- `stock_movements`: append-only ledger enforcing immutability via `stock_movements_no_update` and `stock_movements_no_delete`. Both `quantity_thousandths` and `running_stock_thousandths` store integer thousandths (3 decimal places); `unit_cost_paise` and `running_wac_paise` store integer paise.
+- `stock_movements.source_doc_type` _(the schema column corresponding to `source_type`)_ restricts origin types via SQLite `CHECK` constraint to:
+  - `'opening_stock'`
+  - `'sales_invoice'`, `'sales_invoice_cancel'`
+  - `'credit_note'`, `'credit_note_cancel'`
+  - `'debit_note'`, `'debit_note_cancel'`
+  - `'purchase_bill'`, `'purchase_bill_cancel'`
+  - `'purchase_return'`, `'purchase_return_cancel'`
+  - `'adjustment'`
+  - `'production_consume'`, `'production_output'`, `'production_reversal'`
+- Financial-year lock (`financial_years.is_locked = 1`) and `audit_log` (`entity = 'stock_movements'`) are enforced on every stock mutation inside `inventory::record_stock_movement_tx`.
+- `items` adds optional `track_batch`, `track_serial`, and `has_expiry` flags (`0` by default); `business_profile` adds `negative_stock_policy` (`'block' | 'warn' | 'allow'`, defaulting to `'warn'`).
+
 12. **Light Manufacturing, BOMs & Production Orders (`0008.sql`)**:
-   - `document_series` is rebuilt to allow `'production'` and backfills `'PROD'` per existing `financial_year`; `stock_movements` is rebuilt preserving all triggers and indexes to add `'production_consume'`, `'production_output'`, and `'production_reversal'`.
-   - `boms` & `bom_components`: single-level BOM (`component_item_id != finished_item_id` enforced by `bom_components_no_self_reference_insert/update` triggers), one active BOM per finished item (`idx_boms_one_active_per_item`), `scrap_bp` (`0..10000` basis points), and immutability once referenced by any production order (`bom_components_no_update_when_used`, `bom_components_no_delete_when_used`; editing creates a new version). Hard deletes are blocked by `boms_no_delete`.
-   - `production_orders` & `production_order_components`: `draft -> in_progress -> completed`, or `cancelled` from `draft` / `in_progress` / `completed`. Starting verifies component shortages per `business_profile.negative_stock_policy` without moving stock. Completing atomically posts all `production_consume` and `production_output` ledger entries via `inventory::post_stock_movements`, snapshots line costs (`WAC -> purchase_price_paise` fallback setting `cost_estimated = 1`; blocks if both `0`), adds optional `labour_cost_paise` and `overhead_cost_paise`, and computes integer `unit_cost_paise` (rounded half-up) plus exact `rounding_remainder_paise = total_cost_paise - stock_valuation_paise(produced_qty_thousandths, unit_cost_paise)`.
-   - Completed orders only allow governed transition to `cancelled` (with non-empty `cancel_reason`, preserving `doc_number`, posting compensating `production_reversal` movements); cancelled orders and all `production_order_components` rows are frozen by SQLite triggers. All write commands refuse locked financial years.
+
+- `document_series` is rebuilt to allow `'production'` and backfills `'PROD'` per existing `financial_year`; `stock_movements` is rebuilt preserving all triggers and indexes to add `'production_consume'`, `'production_output'`, and `'production_reversal'`.
+- `boms` & `bom_components`: single-level BOM (`component_item_id != finished_item_id` enforced by `bom_components_no_self_reference_insert/update` triggers), one active BOM per finished item (`idx_boms_one_active_per_item`), `scrap_bp` (`0..10000` basis points), and immutability once referenced by any production order (`bom_components_no_update_when_used`, `bom_components_no_delete_when_used`; editing creates a new version). Hard deletes are blocked by `boms_no_delete`.
+- `production_orders` & `production_order_components`: `draft -> in_progress -> completed`, or `cancelled` from `draft` / `in_progress` / `completed`. Starting verifies component shortages per `business_profile.negative_stock_policy` without moving stock. Completing atomically posts all `production_consume` and `production_output` ledger entries via `inventory::post_stock_movements`, snapshots line costs (`WAC -> purchase_price_paise` fallback setting `cost_estimated = 1`; blocks if both `0`), adds optional `labour_cost_paise` and `overhead_cost_paise`, and computes integer `unit_cost_paise` (rounded half-up) plus exact `rounding_remainder_paise = total_cost_paise - stock_valuation_paise(produced_qty_thousandths, unit_cost_paise)`.
+- Completed orders only allow governed transition to `cancelled` (with non-empty `cancel_reason`, preserving `doc_number`, posting compensating `production_reversal` movements); cancelled orders and all `production_order_components` rows are frozen by SQLite triggers. All write commands refuse locked financial years.
+
+13. **Double-Entry Chart of Accounts & Append-Only Journals (`0009.sql`)**:
+
+- `accounts`: seeds 30 Indian SME system accounts (`is_system = 1`) covering cash, bank, AR, AP, inventory, input/output CGST/SGST/IGST/Cess, RCM output payable, TDS receivable/payable, owner capital, opening balance equity, sales/returns/discounts, COGS, service purchases, inventory adjustments, round-off, production labour/overhead absorption, and production rounding variance. Custom (`is_system = 0`) accounts can be added or deactivated; `accounts_no_delete` forbids hard delete and `accounts_protect_system` forbids mutating or deactivating system accounts.
+- `journal_entries` & `journal_lines`: every line stores integer `debit_paise` or `credit_paise` constrained by `CHECK ((debit_paise > 0 AND credit_paise = 0) OR (credit_paise > 0 AND debit_paise = 0))`. `accounting::post_journal_tx` enforces unlocked financial years, active accounts, strict `sum(debits) == sum(credits)` in Rust (`billing_core::accounting`) and via deferred SQLite verification in the same `Immediate` transaction.
+- Immutability triggers (`journal_entries_no_delete`, `journal_entries_immutable_when_posted`, `journal_entries_immutable_when_reversed`, `journal_lines_no_update`, `journal_lines_no_delete`) prevent deleting or altering posted rows except governed `posted -> reversed` links paired with compensating reversing entries.
+- Blocked 17(5) and ineligible purchase ITC taxes are added into the purchase line cost (`Inventory` or `Purchases & Service Expenses`), stock-linked entries sync to `stock_movements` valuation deltas (`Inventory GL == stock valuation`), and `backfill_on_open_connection` backfills prior documents idempotently on migration upgrade.

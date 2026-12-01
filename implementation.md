@@ -131,7 +131,7 @@ Use SQLite foreign keys, versioned migrations, indexes, an explicit busy timeout
 | Masters | Parties, party addresses, items/services, HSN/SAC, effective-dated tax rates, units, item-specific conversions, warehouses | `[PARTIAL — v1 / DEFERRED — later]` (Core masters + single `wh-main` `[IMPLEMENTED — v1]`; multi-warehouse & item-specific unit conversions `[DEFERRED — later]`) |
 | Documents | Headers, lines, tax components, line-level links, immutable posted snapshots, attachments | `[PARTIAL — v1 / v1 (planned in prompts 13-18)]` (Sales/Purchase headers, lines, tax/ITC, snapshots `[IMPLEMENTED — v1]`; quote/SO/challan/PO links & attachments `[NOT BUILT — v1 (planned in prompts 13-18)]`) |
 | Inventory | Batches, batch prices, reservations, stock movements, valuation layers, opening stock | `[PARTIAL — v1 / DEFERRED — later]` (`stock_movements`, WAC valuation, opening stock, tracking flags `[IMPLEMENTED — v1]`; batch master, batch prices, reservations, valuation layers `[DEFERRED — later]`) |
-| Accounting | Accounts, journal headers/lines, receipts/payments, allocations, opening balances | `[PARTIAL — v1 (planned in prompts 13-18)]` (Receipts/payments & allocations `[IMPLEMENTED — v1]`; `accounts`, `journal_headers`/`journal_lines`, balanced opening balances `[NOT BUILT — v1 (planned in prompts 13-18)]`) |
+| Accounting | Accounts, journal headers/lines, receipts/payments, allocations, opening balances | `[IMPLEMENTED — v1]` (`accounts`, `journal_entries`, `journal_lines`, CoA opening balances, receipts/payments, and allocations in `0005.sql` & `0009.sql`; general balanced CSV opening-balance import `[NOT BUILT — v1 (planned in prompts 13-18)]`) |
 | Compliance | GST classification, ITC assessments/adjustments, return-period snapshots, provider requests/statuses | `[PARTIAL — v1 / v1.1]` (GST classification & Section 17(5) ITC `[IMPLEMENTED — v1]`; return snapshots `[NOT BUILT — v1 (planned in prompts 13-18)]`, provider jobs/statuses `[NOT BUILT — v1.1]`) |
 | Operations | Audit events, schema version, backups, integration outbox | `[PARTIAL — v1 / v1.1]` (Audit log, schema version, pre-migration online backup `[IMPLEMENTED — v1]`; user backup/restore UI `[NOT BUILT — v1 (planned in prompts 13-18)]`, integration outbox `[NOT BUILT — v1.1]`) |
 
@@ -141,16 +141,16 @@ Use SQLite foreign keys, versioned migrations, indexes, an explicit busy timeout
 - Allocate unique document numbers atomically by business, financial year, document type, and series. Preserve cancelled numbers and enforce applicable numbering constraints.
 - Keep document lifecycle, fulfilment, settlement, and government submission statuses separate. For example, a posted invoice can be partially paid and awaiting provider submission.
 - Drafts are editable; posted documents are immutable. Corrections use governed cancellation/reversal or credit/debit notes, with reason and audit history. Do not delete posted records.
-- Posting must atomically write the document, journal *(double-entry journal entries `[NOT BUILT — v1 (planned in prompts 13-18)]`)*, stock movements, allocations where applicable, and audit event. Idempotency keys prevent repeated clicks from duplicating transactions.
+- Posting must atomically write the document, journal (`[IMPLEMENTED — v1]` via `accounting::post_journal_tx`), stock movements, allocations where applicable, and audit event. Idempotency keys prevent repeated clicks from duplicating transactions.
 - `[NOT BUILT — v1.1]` Government API calls cannot share a SQLite transaction. Persist a submission job first, then use a recoverable state machine with retry and status reconciliation.
 
-### Double-entry accounting (`[NOT BUILT — v1 (planned in prompts 13-18)]` — deferred from initial slices, in `v1` scope)
+### Double-entry accounting (`[IMPLEMENTED — v1]` via `0009.sql` and `accounting.rs`)
 
-Party totals alone are insufficient for credible P&L and GST reporting. Create a small chart of accounts: receivables, payables, cash/bank, sales, stock, cost of goods sold, expenses, input/output GST, advances, equity, and rounding. *(CoA, journal tables, and automated ledger posting remain `[NOT BUILT — v1 (planned in prompts 13-18)]` and will be added in a follow-up `v1` task, including GL integration for sales, purchases, payments, and manufacturing.)*
+Party totals alone are insufficient for credible P&L and GST reporting. Seeded 30-account Indian SME Chart of Accounts (`accounts`): receivables, payables, cash/bank, sales, stock, cost of goods sold, expenses, input/output GST (including RCM), TDS, round-off, production absorption/variance, equity, and opening balance equity, plus custom accounts.
 
-Typical regular taxable sale: debit receivables, credit revenue and output GST; separately debit cost of goods sold and credit inventory when goods leave stock. Receipt: debit cash/bank and credit receivables. Purchase: debit inventory/expense and eligible input GST, credit payables. Ineligible tax treatment depends on the asset/expense and accounting policy.
+Typical regular taxable sale: debit receivables, credit revenue and output GST; separately debit cost of goods sold and credit inventory when goods leave stock. Receipt: debit cash/bank and credit receivables. Purchase: debit inventory/expense and eligible input GST, credit payables (blocked 17(5) and ineligible ITC add directly to the purchase line cost).
 
-Every posted journal must balance. Reconcile party subledgers to control accounts and inventory valuation to the inventory account. Opening balances require a balanced import, not isolated editable party totals.
+Every posted journal balances (`sum(debit_paise) == sum(credit_paise)`), verified inside the SQLite transaction. Reconcile party subledgers to control accounts and inventory valuation to the inventory account (`[IMPLEMENTED — v1]`). Balanced multi-account equity/asset opening balance CSV import remains `[NOT BUILT — v1 (planned in prompts 13-18)]`.
 
 ### GST policy engine
 
@@ -240,10 +240,10 @@ Eligible movement document -> e-way bill workflow             [NOT BUILT — v1.
 - `[IMPLEMENTED — v1]` Ledgers show opening balance *(live transaction subledger `[IMPLEMENTED]`; imported FY opening balance `[NOT BUILT — v1 (planned in prompts 13-18)]`)*, debits, credits, running balance, and links to source records.
 - `[IMPLEMENTED — v1]` Ageing uses due dates and an explicit as-of date with configurable buckets. Historical outstanding must exclude payments/allocations made after the cutoff.
 
-### G. CA-ready reports (`[NOT BUILT — v1 (planned in prompts 13-18)]` except party ledger/ageing & invoice HSN summary)
+### G. CA-ready reports (`[PARTIAL — v1 / v1 (planned in prompts 13-18)]`: Accounting & Party reports `[IMPLEMENTED — v1]`; Sales/Purchase/GSTR registers `[NOT BUILT — v1 (planned in prompts 13-18)]`)
 
-- `[NOT BUILT — v1 (planned in prompts 13-18)]` Sales/purchase registers, receipts/payments, day book, cash/bank books, trial balance *(party ledgers and outstanding/ageing already `[IMPLEMENTED — v1]` under Parties/Payments)*.
-- `[NOT BUILT — v1 (planned in prompts 13-18)]` P&L based on posted accounting entries, proper inventory/COGS, returns, expenses, and period selection—not sales minus purchases or cash receipts minus payments.
+- `[PARTIAL — v1 / v1 (planned in prompts 13-18)]` Trial balance, account ledger, day book, balance sheet, party ledgers, outstanding/ageing, and GL reconciliations (`[IMPLEMENTED — v1]`); standalone sales/purchase registers and cash/bank summary books (`[NOT BUILT — v1 (planned in prompts 13-18)]`).
+- `[IMPLEMENTED — v1]` P&L based on posted accounting entries, proper inventory/COGS, returns, expenses, and period selection—not sales minus purchases or cash receipts minus payments.
 - `[NOT BUILT — v1 (planned in prompts 13-18)]` GSTR-1 working summaries with applicable outward-supply classifications, notes, and amendments; GSTR-3B working summaries including output tax, reverse charge, and ITC adjustments.
 - `[PARTIAL — v1 / v1 (planned in prompts 13-18)]` HSN/SAC summaries with quantities, units, taxable values, and component-wise tax where applicable *(per-invoice HSN summary `[IMPLEMENTED — v1]` on PDFs; period-wide HSN report `[NOT BUILT — v1 (planned in prompts 13-18)]`)*.
 - `[NOT BUILT — v1 (planned in prompts 13-18)]` Drill down from each report total to source records; reconcile sales tax to GST control accounts and ITC to purchase/adjustment records.

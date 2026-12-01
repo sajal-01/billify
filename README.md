@@ -1,10 +1,11 @@
 # Billify Billing Software
-Offline-first GST billing, invoicing and inventory management desktop app for Indian SMEs and manufacturers.
 
+Offline-first GST billing, invoicing and inventory management desktop app for Indian SMEs and manufacturers.
 
 ## Features
 
 ### Platform Foundations
+
 - ✅ App shell with responsive sidebar / bottom nav layout
 - ✅ Command palette (Ctrl+K) with navigation, theme, language
 - ✅ Light / Dark / System theme with persistence
@@ -20,6 +21,7 @@ Offline-first GST billing, invoicing and inventory management desktop app for In
 - ✅ CI workflow (GitHub Actions: typecheck, lint, test, build, cargo checks)
 
 ### Core Data (Master Data Foundation)
+
 - ✅ Business profile schema (legal/trade name, GSTIN, PAN, addresses, bank details)
 - ✅ Financial years with locking support
 - ✅ GST-aligned tax rates (post-rationalization: 0%, 0.25%, 3%, 5%, 18%, 40%)
@@ -33,6 +35,7 @@ Offline-first GST billing, invoicing and inventory management desktop app for In
 - ✅ Soft-delete via is_active / deleted_at across all business entities
 
 ### Financial Engine
+
 - ✅ Pure integer-paise money with strict decimal-string parsing (billing-core)
 - ✅ Half-up rounding, overflow protection, negative-zero normalization
 - ✅ Indian amount-in-words (lakh/crore grouping)
@@ -41,68 +44,75 @@ Offline-first GST billing, invoicing and inventory management desktop app for In
 - ⏹️ Chart of accounts and double-entry journal
 
 ### Business Setup
+
 - ✅ Setup wizard UI (registration, GSTIN, addresses, FY, bank/UPI, numbering, router guard)
 - ✅ Business profile & logo upload settings
 - ✅ Party CRUD screens with address management, duplicate checks, quick-add dialog, and CSV import/export
 - ✅ Item/service CRUD with HSN/SAC picker, UQC unit manager, GST rate selection, ItemPicker, and CSV import/export
 
 ### Sales & Invoicing
+
 - ✅ Sales invoice & credit/debit note backend (draft/issue/cancel/duplicate, atomic gapless numbering, snapshot & SQLite trigger immutability, FY locks)
 - ✅ Sales invoice creation UI with line editor, live Rust preview, autosave, cancel & credit/debit note flows
 - ✅ GST-compliant invoice PDF generation (A4, A5 compact, 80 mm thermal, Rule 46/48/53, HSN summary, offline Noto Sans & Devanagari fonts, app exports folder & print preview)
 - ✅ UPI QR code on invoices
 
 ### Connected Documents
+
 - ⏹️ Quotation → Sales Order → Delivery Challan → Invoice flow
 - ✅ Credit/debit notes (backend + UI linked to issued sales invoices)
 - ⏹️ Partial fulfilment and document linking
 
 ### Purchases & Expenses
+
 - ✅ Vendor bills & purchase returns (debit notes, Section 17(5) ITC classification, reverse-charge self-assessment, vendor invoice duplicate check, vendor ledger integration)
 - ⏹️ Expense recording with categories
 
 ### Inventory
+
 - ✅ Stock movement ledger (append-only, transactional sales/purchase/return/cancel hooks, opening stock, adjustments)
 - 🟡 Batch / serial / expiry tracking (optional per-item flags & movement metadata implemented; per-invoice batch picking deferred)
 - ✅ Stock reports (on-hand, low-stock alerts, weighted average cost valuation, configurable negative-stock policy)
 
 ### Manufacturing (Light)
+
 - ✅ Single-level BOMs with auto-versioning on referenced edits, basis-point scrap allowances, and self-reference prevention
 - ✅ Read-only production feasibility & material requirement calculator with estimated vs WAC costing
 - ✅ Production orders (`draft` → `in_progress` → `completed` / governed `cancelled`) with atomic batch stock consumption/output, labour & overhead roll-up, and wastage notes
 - ⏹️ Job-work challans (documented future work)
 
 ### Payments & Ledgers
+
 - ✅ Receipts and payments with allocation (multi-invoice, partial/advance, TDS & discount adjustments, cheque tracking, governed reversals)
 - ✅ Party ledgers and ageing reports (running balance oracle, historical as-of ageing buckets, printable A4 ledger statement)
 
-### Reports
+### Reports & Accounting
+
+- ✅ Double-entry Chart of Accounts (`accounts` with 30 seeded Indian SME accounts + custom accounts) and append-only `journal_entries` / `journal_lines` posted transactionally on every business document
+- ✅ Read-only Accounting Reports (`/reports`): Trial Balance, Account Ledger, Day Book, Profit & Loss, Balance Sheet, and live Receivables / Inventory / GST three-way reconciliations
 - ⏹️ Sales/purchase registers
-- ⏹️ Trial balance and P&L
 - ⏹️ GSTR-1 / GSTR-3B working summaries
-- ⏹️ HSN/SAC summary
+- ⏹️ HSN/SAC summary (standalone period report; per-invoice HSN summary is included on PDFs)
 
 ### Integrations
+
 - ⏹️ E-way bill generation
 - ⏹️ E-invoicing (IRP submission)
 - ⏹️ WhatsApp / email sharing
 
-
-
 ## Tech Stack
 
-| Layer | Technology |
-|-------|------------|
-| Frontend | React 19, TypeScript 6, Vite 8 |
-| Native Runtime | Tauri 2, Rust (Edition 2024) |
-| Database | SQLite (rusqlite, bundled) |
-| Styling | Tailwind CSS 4, shadcn/ui |
-| State | TanStack Query (server), Zustand (UI) |
-| Forms | React Hook Form + Zod |
-| Navigation | React Router (hash) |
-| IPC Codegen | tauri-specta / specta |
-| Money | billing-core (integer paise, decimal strings over IPC) |
-
+| Layer          | Technology                                             |
+| -------------- | ------------------------------------------------------ |
+| Frontend       | React 19, TypeScript 6, Vite 8                         |
+| Native Runtime | Tauri 2, Rust (Edition 2024)                           |
+| Database       | SQLite (rusqlite, bundled)                             |
+| Styling        | Tailwind CSS 4, shadcn/ui                              |
+| State          | TanStack Query (server), Zustand (UI)                  |
+| Forms          | React Hook Form + Zod                                  |
+| Navigation     | React Router (hash)                                    |
+| IPC Codegen    | tauri-specta / specta                                  |
+| Money          | billing-core (integer paise, decimal strings over IPC) |
 
 ## Development
 
@@ -127,4 +137,5 @@ cargo test --workspace --locked
 ```
 
 ## License
+
 Check the LICENSE file.
