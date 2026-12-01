@@ -246,7 +246,7 @@ export function StockAdjustmentDialog({
                 </label>
                 <select
                   id="adj_direction"
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...adjustForm.register("direction")}
                 >
                   <option value="in">Stock In (+ Add)</option>
@@ -260,7 +260,7 @@ export function StockAdjustmentDialog({
                 <input
                   id="adj_date"
                   type="date"
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...adjustForm.register("movement_date")}
                 />
                 {adjustForm.formState.errors.movement_date && (
@@ -281,7 +281,7 @@ export function StockAdjustmentDialog({
                   type="text"
                   inputMode="decimal"
                   placeholder="e.g. 5 or 2.5"
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...adjustForm.register("quantity")}
                 />
                 {adjustForm.formState.errors.quantity && (
@@ -304,7 +304,7 @@ export function StockAdjustmentDialog({
                     type="text"
                     inputMode="decimal"
                     placeholder={item?.wac_cost ?? "0.00"}
-                    className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                    className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                     {...adjustForm.register("unit_cost")}
                   />
                   {adjustForm.formState.errors.unit_cost && (
@@ -339,7 +339,7 @@ export function StockAdjustmentDialog({
               <input
                 id="adj_reason"
                 type="text"
-                className="mt-2 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                className="mt-2 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                 {...adjustForm.register("reason")}
               />
               {adjustForm.formState.errors.reason && (
@@ -362,7 +362,7 @@ export function StockAdjustmentDialog({
                     <input
                       id="adj_batch"
                       type="text"
-                      className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                      className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                       {...adjustForm.register("batch_no")}
                     />
                   </div>
@@ -378,7 +378,7 @@ export function StockAdjustmentDialog({
                     <input
                       id="adj_serial"
                       type="text"
-                      className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                      className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                       {...adjustForm.register("serial_no")}
                     />
                   </div>
@@ -394,7 +394,7 @@ export function StockAdjustmentDialog({
                     <input
                       id="adj_expiry"
                       type="date"
-                      className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                      className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                       {...adjustForm.register("expiry_date")}
                     />
                   </div>
@@ -406,7 +406,7 @@ export function StockAdjustmentDialog({
               <button
                 type="button"
                 onClick={() => handleOpenChange(false)}
-                className="min-h-[44px] min-w-[44px] rounded-md border border-border px-4"
+                className="min-h-11 min-w-11 rounded-md border border-border px-4"
               >
                 Cancel
               </button>
@@ -415,7 +415,7 @@ export function StockAdjustmentDialog({
                 disabled={
                   adjustForm.formState.isSubmitting || adjustMutation.isPending
                 }
-                className="min-h-[44px] min-w-[44px] rounded-md bg-primary px-4 text-primary-foreground"
+                className="min-h-11 min-w-11 rounded-md bg-primary px-4 text-primary-foreground"
               >
                 {adjustMutation.isPending ? "Saving…" : "Save adjustment"}
               </button>
@@ -437,7 +437,7 @@ export function StockAdjustmentDialog({
                 <input
                   id="op_date"
                   type="date"
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...openingForm.register("as_of_date")}
                 />
                 {openingForm.formState.errors.as_of_date && (
@@ -455,7 +455,7 @@ export function StockAdjustmentDialog({
                   type="text"
                   inputMode="decimal"
                   placeholder="e.g. 25"
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...openingForm.register("quantity")}
                 />
                 {openingForm.formState.errors.quantity && (
@@ -476,7 +476,7 @@ export function StockAdjustmentDialog({
                   type="text"
                   inputMode="decimal"
                   placeholder="0.00"
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...openingForm.register("unit_cost")}
                 />
                 {openingForm.formState.errors.unit_cost && (
@@ -492,7 +492,7 @@ export function StockAdjustmentDialog({
                 <input
                   id="op_notes"
                   type="text"
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...openingForm.register("notes")}
                 />
               </div>
@@ -511,7 +511,7 @@ export function StockAdjustmentDialog({
                     <input
                       id="op_batch"
                       type="text"
-                      className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                      className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                       {...openingForm.register("batch_no")}
                     />
                   </div>
@@ -527,7 +527,7 @@ export function StockAdjustmentDialog({
                     <input
                       id="op_serial"
                       type="text"
-                      className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                      className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                       {...openingForm.register("serial_no")}
                     />
                   </div>
@@ -543,7 +543,7 @@ export function StockAdjustmentDialog({
                     <input
                       id="op_expiry"
                       type="date"
-                      className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                      className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                       {...openingForm.register("expiry_date")}
                     />
                   </div>
@@ -555,7 +555,7 @@ export function StockAdjustmentDialog({
               <button
                 type="button"
                 onClick={() => handleOpenChange(false)}
-                className="min-h-[44px] min-w-[44px] rounded-md border border-border px-4"
+                className="min-h-11 min-w-11 rounded-md border border-border px-4"
               >
                 Cancel
               </button>
@@ -565,7 +565,7 @@ export function StockAdjustmentDialog({
                   openingForm.formState.isSubmitting ||
                   openingMutation.isPending
                 }
-                className="min-h-[44px] min-w-[44px] rounded-md bg-primary px-4 text-primary-foreground"
+                className="min-h-11 min-w-11 rounded-md bg-primary px-4 text-primary-foreground"
               >
                 {openingMutation.isPending ? "Saving…" : "Save opening stock"}
               </button>

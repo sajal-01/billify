@@ -258,14 +258,14 @@ export function CatalogPage() {
           <button
             type="button"
             onClick={() => setUnitsOpen(true)}
-            className="min-h-[44px] min-w-[44px]"
+            className="min-h-11 min-w-11"
           >
             {t("catalog.manageUnits")}
           </button>
           <button
             type="button"
             onClick={() => setImportOpen(true)}
-            className="min-h-[44px] min-w-[44px]"
+            className="min-h-11 min-w-11"
           >
             {t("catalog.importCsv")}
           </button>
@@ -274,14 +274,14 @@ export function CatalogPage() {
             onClick={() => {
               void handleExportCsv();
             }}
-            className="min-h-[44px] min-w-[44px]"
+            className="min-h-11 min-w-11"
           >
             {t("catalog.exportCsv")}
           </button>
           <button
             type="button"
             onClick={() => setCreateOpen(true)}
-            className="min-h-[44px] min-w-[44px] bg-primary text-primary-foreground"
+            className="min-h-11 min-w-11 bg-primary text-primary-foreground"
           >
             {t("catalog.addItem")}
           </button>
@@ -310,7 +310,7 @@ export function CatalogPage() {
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder={t("catalog.searchPlaceholder")}
-            className="min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+            className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
           />
         </div>
 
@@ -336,14 +336,14 @@ export function CatalogPage() {
             setActiveFilter(e.target.value as ItemListFilters["activeFilter"]);
             setOffset(0);
           }}
-          className="min-h-[44px] rounded-md border border-input bg-background px-3 py-2"
+          className="min-h-11 rounded-md border border-input bg-background px-3 py-2"
         >
           <option value="active">Active only</option>
           <option value="inactive">Inactive only</option>
           <option value="all">All statuses</option>
         </select>
 
-        <label className="flex min-h-[44px] items-center gap-2 text-sm">
+        <label className="flex min-h-11 items-center gap-2 text-sm">
           <input
             type="checkbox"
             checked={lowStockOnly}
@@ -410,7 +410,7 @@ export function CatalogPage() {
                             <button
                               type="button"
                               onClick={() => toggleSort(sortKey)}
-                              className="min-h-[44px] border-0 bg-transparent px-1 font-semibold"
+                              className="min-h-11 border-0 bg-transparent px-1 font-semibold"
                             >
                               <table.FlexRender header={header} />
                               {isSorted ? (sortDir === "asc" ? " ↑" : " ↓") : ""}
@@ -536,7 +536,7 @@ export function CatalogPage() {
                   onClick={() => {
                     void handleToggleItemActive(editingItem);
                   }}
-                  className="min-h-[44px]"
+                  className="min-h-11"
                 >
                   {editingItem.is_active ? "Deactivate item" : "Restore item"}
                 </button>

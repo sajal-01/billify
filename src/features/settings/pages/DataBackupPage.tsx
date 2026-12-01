@@ -216,7 +216,7 @@ function BackupControls({ status }: { status: BackupStatus_Serialize }) {
       </div>
       {pending && <p role="status">{t("backup.working")}</p>}
       {message && (
-        <p role="status" className="break-words">
+        <p role="status" className="wrap-break-words">
           {message}
         </p>
       )}

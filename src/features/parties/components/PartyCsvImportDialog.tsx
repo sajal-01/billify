@@ -97,7 +97,7 @@ export function PartyCsvImportDialog({
               onChange={(e) => {
                 void onFileSelected(e);
               }}
-              className="mt-1 min-h-[44px]"
+              className="mt-1 min-h-11"
             />
           </div>
 
@@ -161,7 +161,7 @@ export function PartyCsvImportDialog({
             <button
               type="button"
               onClick={() => onOpenChange(false)}
-              className="min-h-[44px] min-w-[44px]"
+              className="min-h-11 min-w-11"
             >
               Cancel
             </button>
@@ -176,7 +176,7 @@ export function PartyCsvImportDialog({
               onClick={() => {
                 void onCommit();
               }}
-              className="min-h-[44px] min-w-[44px] bg-primary text-primary-foreground"
+              className="min-h-11 min-w-11 bg-primary text-primary-foreground"
             >
               {commitMutation.isPending ? "Importing…" : "Commit import"}
             </button>

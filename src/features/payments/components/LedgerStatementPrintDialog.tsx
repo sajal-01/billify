@@ -87,7 +87,7 @@ export function LedgerStatementPrintDialog({
           <button
             type="button"
             onClick={() => window.print()}
-            className="min-h-[44px] min-w-[44px]"
+            className="min-h-11 min-w-11"
           >
             Print statement
           </button>
@@ -97,7 +97,7 @@ export function LedgerStatementPrintDialog({
             onClick={() => {
               void handleSavePdf();
             }}
-            className="min-h-[44px] min-w-[44px] bg-primary text-primary-foreground"
+            className="min-h-11 min-w-11 bg-primary text-primary-foreground"
           >
             {exportMutation.isPending ? "Generating PDF…" : "Save Ledger PDF"}
           </button>

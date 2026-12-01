@@ -43,7 +43,7 @@ export function AccountLedgerTab({
             id="acct_ledger_select"
             value={effectiveAccountId}
             onChange={(e) => setSelectedAccountId(e.target.value)}
-            className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+            className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
           >
             {accounts.map((acct) => (
               <option key={acct.id} value={acct.id}>

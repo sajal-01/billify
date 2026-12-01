@@ -233,7 +233,7 @@ export function PartyForm({
           <input
             id="party_name"
             type="text"
-            className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+            className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
             {...register("name")}
           />
           {errors.name && (
@@ -249,7 +249,7 @@ export function PartyForm({
           </label>
           <select
             id="party_type"
-            className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+            className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
             {...register("party_type")}
           >
             <option value="customer">Customer</option>
@@ -267,7 +267,7 @@ export function PartyForm({
             type="text"
             maxLength={15}
             placeholder="27AAPFU0939F1ZV"
-            className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 uppercase"
+            className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 uppercase"
             {...register("gstin")}
           />
           {errors.gstin && (
@@ -285,7 +285,7 @@ export function PartyForm({
             id="party_pan"
             type="text"
             maxLength={10}
-            className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 uppercase"
+            className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 uppercase"
             {...register("pan")}
           />
           {errors.pan && (
@@ -302,7 +302,7 @@ export function PartyForm({
           <input
             id="party_phone"
             type="tel"
-            className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+            className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
             {...register("phone")}
           />
         </div>
@@ -314,7 +314,7 @@ export function PartyForm({
           <input
             id="party_email"
             type="email"
-            className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+            className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
             {...register("email")}
           />
           {errors.email && (
@@ -338,7 +338,7 @@ export function PartyForm({
             <input
               id="billing_address_line1"
               type="text"
-              className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
               {...register("billing_address_line1")}
             />
           </div>
@@ -349,7 +349,7 @@ export function PartyForm({
             <input
               id="billing_city"
               type="text"
-              className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
               {...register("billing_city")}
             />
           </div>
@@ -362,7 +362,7 @@ export function PartyForm({
             </label>
             <select
               id="billing_state_code"
-              className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
               {...register("billing_state_code")}
             >
               <option value="">Select state</option>
@@ -389,7 +389,7 @@ export function PartyForm({
               id="billing_pincode"
               type="text"
               maxLength={6}
-              className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
               {...register("billing_pincode")}
             />
             {errors.billing_pincode && (
@@ -411,7 +411,7 @@ export function PartyForm({
               <button
                 type="button"
                 onClick={copyBillingToShipping}
-                className="min-h-[44px] text-xs"
+                className="min-h-11 text-xs"
               >
                 Copy billing address
               </button>
@@ -427,7 +427,7 @@ export function PartyForm({
                 <input
                   id="shipping_address_line1"
                   type="text"
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...register("shipping_address_line1")}
                 />
               </div>
@@ -441,7 +441,7 @@ export function PartyForm({
                 <input
                   id="shipping_city"
                   type="text"
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...register("shipping_city")}
                 />
               </div>
@@ -454,7 +454,7 @@ export function PartyForm({
                 </label>
                 <select
                   id="shipping_state_code"
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...register("shipping_state_code")}
                 >
                   <option value="">Select state</option>
@@ -481,7 +481,7 @@ export function PartyForm({
                   id="shipping_pincode"
                   type="text"
                   maxLength={6}
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...register("shipping_pincode")}
                 />
                 {errors.shipping_pincode && (
@@ -502,7 +502,7 @@ export function PartyForm({
                 id="credit_days"
                 type="number"
                 min={0}
-                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                 {...register("credit_days", { valueAsNumber: true })}
               />
               {errors.credit_days && (
@@ -521,7 +521,7 @@ export function PartyForm({
               <input
                 id="credit_limit"
                 type="text"
-                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                 {...register("credit_limit")}
               />
               {errors.credit_limit && (
@@ -540,7 +540,7 @@ export function PartyForm({
               <input
                 id="opening_balance"
                 type="text"
-                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                 {...register("opening_balance")}
               />
               {errors.opening_balance && (
@@ -558,7 +558,7 @@ export function PartyForm({
               </label>
               <select
                 id="opening_balance_type"
-                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                 {...register("opening_balance_type")}
               >
                 <option value="dr">Dr (Receivable)</option>
@@ -574,7 +574,7 @@ export function PartyForm({
           <button
             type="button"
             onClick={onCancel}
-            className="min-h-[44px] min-w-[44px]"
+            className="min-h-11 min-w-11"
           >
             Cancel
           </button>
@@ -584,7 +584,7 @@ export function PartyForm({
           disabled={
             isSubmitting || createParty.isPending || updateParty.isPending
           }
-          className="min-h-[44px] min-w-[44px] bg-primary text-primary-foreground"
+          className="min-h-11 min-w-11 bg-primary text-primary-foreground"
         >
           {isSubmitting || createParty.isPending || updateParty.isPending
             ? "Saving…"

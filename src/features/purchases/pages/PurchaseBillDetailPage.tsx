@@ -148,7 +148,7 @@ export function PurchaseBillDetailPage() {
             <>
               <Link
                 to={`/purchases/${doc.id}/edit`}
-                className="inline-flex min-h-[44px] min-w-[44px] items-center rounded-lg border border-border px-3 py-2 text-sm"
+                className="inline-flex min-h-11 min-w-11 items-center rounded-lg border border-border px-3 py-2 text-sm"
               >
                 Edit draft
               </Link>
@@ -158,7 +158,7 @@ export function PurchaseBillDetailPage() {
                 onClick={() => {
                   void handlePostDraft();
                 }}
-                className="min-h-[44px] min-w-[44px] bg-primary text-primary-foreground"
+                className="min-h-11 min-w-11 bg-primary text-primary-foreground"
               >
                 Post bill
               </button>
@@ -171,7 +171,7 @@ export function PurchaseBillDetailPage() {
                   <button
                     type="button"
                     onClick={() => setPaymentOpen(true)}
-                    className="min-h-[44px] min-w-[44px] bg-primary text-primary-foreground"
+                    className="min-h-11 min-w-11 bg-primary text-primary-foreground"
                   >
                     Record vendor payment
                   </button>
@@ -182,7 +182,7 @@ export function PurchaseBillDetailPage() {
                         `/purchases/new?docType=purchase_return&linkedBillId=${doc.id}`,
                       )
                     }
-                    className="min-h-[44px] min-w-[44px]"
+                    className="min-h-11 min-w-11"
                   >
                     Create purchase return
                   </button>
@@ -191,7 +191,7 @@ export function PurchaseBillDetailPage() {
               <button
                 type="button"
                 onClick={() => setCancelOpen(true)}
-                className="min-h-[44px] min-w-[44px] text-destructive"
+                className="min-h-11 min-w-11 text-destructive"
               >
                 Cancel
               </button>
@@ -399,7 +399,7 @@ export function PurchaseBillDetailPage() {
               <button
                 type="button"
                 onClick={() => setCancelOpen(false)}
-                className="min-h-[44px]"
+                className="min-h-11"
               >
                 Keep bill
               </button>
@@ -409,7 +409,7 @@ export function PurchaseBillDetailPage() {
                 onClick={() => {
                   void handleCancel();
                 }}
-                className="min-h-[44px] bg-destructive text-destructive-foreground"
+                className="min-h-11 bg-destructive text-destructive-foreground"
               >
                 Confirm cancellation
               </button>

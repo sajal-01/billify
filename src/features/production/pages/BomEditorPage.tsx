@@ -223,7 +223,7 @@ export function BomEditorPage() {
                       setPickingCompIdx(null);
                       setPickingFinished((p) => !p);
                     }}
-                    className="min-h-[44px] flex-1 rounded-md border border-input bg-background px-3 py-2 text-left text-sm"
+                    className="min-h-11 flex-1 rounded-md border border-input bg-background px-3 py-2 text-left text-sm"
                   >
                     {resolveItemName(finishedItemId)}
                   </button>
@@ -242,7 +242,7 @@ export function BomEditorPage() {
                 <input
                   id="bom_notes"
                   type="text"
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...register("notes")}
                 />
               </div>
@@ -284,7 +284,7 @@ export function BomEditorPage() {
                 onClick={() =>
                   append({ component_item_id: "", qty: "1", scrap_pct: "0" })
                 }
-                className="min-h-[44px] min-w-[44px] rounded-md border border-border px-3 text-sm font-medium"
+                className="min-h-11 min-w-11 rounded-md border border-border px-3 text-sm font-medium"
               >
                 + Add component
               </button>
@@ -318,7 +318,7 @@ export function BomEditorPage() {
                               prev === idx ? null : idx,
                             );
                           }}
-                          className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 text-left text-sm"
+                          className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-left text-sm"
                         >
                           {resolveItemName(compId)}
                         </button>
@@ -340,7 +340,7 @@ export function BomEditorPage() {
                           id={`comp_qty_${idx}`}
                           type="text"
                           inputMode="decimal"
-                          className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                          className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                           {...register(`components.${idx}.qty`)}
                         />
                         {lineErr?.qty && (
@@ -362,7 +362,7 @@ export function BomEditorPage() {
                           type="text"
                           inputMode="decimal"
                           placeholder="0"
-                          className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                          className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                           {...register(`components.${idx}.scrap_pct`)}
                         />
                         {lineErr?.scrap_pct && (
@@ -378,7 +378,7 @@ export function BomEditorPage() {
                           disabled={fields.length <= 1}
                           onClick={() => remove(idx)}
                           aria-label={`Remove component ${idx + 1}`}
-                          className="min-h-[44px] w-full rounded-md border border-border px-2 text-xs text-destructive disabled:opacity-40"
+                          className="min-h-11 w-full rounded-md border border-border px-2 text-xs text-destructive disabled:opacity-40"
                         >
                           Remove
                         </button>
@@ -418,7 +418,7 @@ export function BomEditorPage() {
           <div className="flex flex-wrap justify-end gap-2">
             <Link
               to="/production"
-              className="inline-flex min-h-[44px] min-w-[44px] items-center rounded-md border border-border px-4 text-sm"
+              className="inline-flex min-h-11 min-w-11 items-center rounded-md border border-border px-4 text-sm"
             >
               Cancel
             </Link>
@@ -427,7 +427,7 @@ export function BomEditorPage() {
               disabled={
                 isSubmitting || createBom.isPending || updateBom.isPending
               }
-              className="min-h-[44px] min-w-[44px] rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
+              className="min-h-11 min-w-11 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
             >
               {createBom.isPending || updateBom.isPending
                 ? "Saving…"

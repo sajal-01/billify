@@ -97,13 +97,13 @@ export function ProductionPage() {
         <div className="flex flex-wrap gap-2">
           <Link
             to="/production/boms/new"
-            className="inline-flex min-h-[44px] min-w-[44px] items-center rounded-lg border border-border px-4 text-sm font-medium"
+            className="inline-flex min-h-11 min-w-11 items-center rounded-lg border border-border px-4 text-sm font-medium"
           >
             + New BOM
           </Link>
           <Link
             to="/production/orders/new"
-            className="inline-flex min-h-[44px] min-w-[44px] items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground"
+            className="inline-flex min-h-11 min-w-11 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground"
           >
             + New production order
           </Link>
@@ -115,13 +115,13 @@ export function ProductionPage() {
         onValueChange={(v) => setTab(v as "orders" | "boms" | "calculator")}
       >
         <TabsList>
-          <TabsTrigger value="orders" className="min-h-[44px]">
+          <TabsTrigger value="orders" className="min-h-11">
             Production Orders
           </TabsTrigger>
-          <TabsTrigger value="boms" className="min-h-[44px]">
+          <TabsTrigger value="boms" className="min-h-11">
             Bills of Materials (BOMs)
           </TabsTrigger>
-          <TabsTrigger value="calculator" className="min-h-[44px]">
+          <TabsTrigger value="calculator" className="min-h-11">
             Shortage Calculator
           </TabsTrigger>
         </TabsList>
@@ -138,7 +138,7 @@ export function ProductionPage() {
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Search order # or finished item…"
-                className="min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
               />
             </div>
             <div>
@@ -153,7 +153,7 @@ export function ProductionPage() {
                     e.target.value as ProductionOrderListFilters["status"],
                   )
                 }
-                className="min-h-[44px] rounded-md border border-input bg-background px-3 py-2 text-sm"
+                className="min-h-11 rounded-md border border-input bg-background px-3 py-2 text-sm"
               >
                 <option value="all">All statuses</option>
                 <option value="draft">Draft</option>
@@ -243,7 +243,7 @@ export function ProductionPage() {
                       <td className="p-2 text-right">
                         <Link
                           to={`/production/orders/${po.id}`}
-                          className="inline-flex min-h-[44px] items-center rounded-md border border-border px-3 text-xs font-medium"
+                          className="inline-flex min-h-11 items-center rounded-md border border-border px-3 text-xs font-medium"
                         >
                           View
                         </Link>
@@ -268,10 +268,10 @@ export function ProductionPage() {
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Search finished item or SKU…"
-                className="min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
               />
             </div>
-            <label className="flex min-h-[44px] items-center gap-2 text-sm">
+            <label className="flex min-h-11 items-center gap-2 text-sm">
               <input
                 type="checkbox"
                 checked={activeBomsOnly}
@@ -329,7 +329,7 @@ export function ProductionPage() {
                         <div className="flex justify-end gap-2">
                           <Link
                             to={`/production/boms/${bom.id}/edit`}
-                            className="inline-flex min-h-[44px] items-center rounded-md border border-border px-3 text-xs font-medium"
+                            className="inline-flex min-h-11 items-center rounded-md border border-border px-3 text-xs font-medium"
                           >
                             {bom.is_used ? "New version" : "Edit"}
                           </Link>
@@ -342,7 +342,7 @@ export function ProductionPage() {
                                 isActive: !bom.is_active,
                               });
                             }}
-                            className="min-h-[44px] rounded-md border border-border px-3 text-xs font-medium"
+                            className="min-h-11 rounded-md border border-border px-3 text-xs font-medium"
                           >
                             {bom.is_active ? "Deactivate" : "Activate"}
                           </button>

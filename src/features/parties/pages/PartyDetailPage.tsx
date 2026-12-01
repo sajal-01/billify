@@ -99,7 +99,7 @@ export function PartyDetailPage() {
           <button
             type="button"
             onClick={() => setEditOpen(true)}
-            className="min-h-[44px] min-w-[44px] bg-primary text-primary-foreground"
+            className="min-h-11 min-w-11 bg-primary text-primary-foreground"
           >
             {t("parties.editParty")}
           </button>
@@ -111,7 +111,7 @@ export function PartyDetailPage() {
             onClick={() => {
               void handleToggleActive();
             }}
-            className="min-h-[44px] min-w-[44px]"
+            className="min-h-11 min-w-11"
           >
             {party.is_active ? "Deactivate" : "Restore"}
           </button>

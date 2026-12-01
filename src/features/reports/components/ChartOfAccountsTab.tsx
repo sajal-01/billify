@@ -94,7 +94,7 @@ export function ChartOfAccountsTab({ scope }: { scope: QueryScope | null }) {
             setSubmitError(null);
             setDialogOpen(true);
           }}
-          className="min-h-[44px] rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
+          className="min-h-11 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
         >
           + Add custom account
         </button>
@@ -139,7 +139,7 @@ export function ChartOfAccountsTab({ scope }: { scope: QueryScope | null }) {
                 id="acct_code"
                 type="text"
                 placeholder="e.g. 5210"
-                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                 {...register("code")}
               />
               {errors.code && (
@@ -157,7 +157,7 @@ export function ChartOfAccountsTab({ scope }: { scope: QueryScope | null }) {
                 id="acct_name"
                 type="text"
                 placeholder="e.g. Electricity Expense"
-                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                 {...register("name")}
               />
               {errors.name && (
@@ -173,7 +173,7 @@ export function ChartOfAccountsTab({ scope }: { scope: QueryScope | null }) {
               </label>
               <select
                 id="acct_type"
-                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                 {...register("account_type")}
               >
                 <option value="asset">Asset</option>
@@ -193,7 +193,7 @@ export function ChartOfAccountsTab({ scope }: { scope: QueryScope | null }) {
               </label>
               <select
                 id="acct_parent"
-                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                 {...register("parent_id")}
               >
                 <option value="">None (Top-level)</option>
@@ -209,14 +209,14 @@ export function ChartOfAccountsTab({ scope }: { scope: QueryScope | null }) {
               <button
                 type="button"
                 onClick={() => setDialogOpen(false)}
-                className="min-h-[44px] rounded-md border border-border px-4 text-sm"
+                className="min-h-11 rounded-md border border-border px-4 text-sm"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={createMut.isPending}
-                className="min-h-[44px] rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
+                className="min-h-11 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
               >
                 {createMut.isPending ? "Saving…" : "Save account"}
               </button>

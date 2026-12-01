@@ -615,7 +615,7 @@ export function SalesInvoiceEditorPage() {
             </label>
             <select
               id="doc_type"
-              className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
               {...register("doc_type")}
             >
               <option value="sales_invoice">Sales Invoice</option>
@@ -632,7 +632,7 @@ export function SalesInvoiceEditorPage() {
               id="doc_date"
               type="text"
               placeholder="YYYY-MM-DD"
-              className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
               {...register("doc_date")}
             />
             {errors.doc_date && (
@@ -650,7 +650,7 @@ export function SalesInvoiceEditorPage() {
               id="due_date"
               type="text"
               placeholder="YYYY-MM-DD"
-              className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
               {...register("due_date")}
             />
             {errors.due_date && (
@@ -666,7 +666,7 @@ export function SalesInvoiceEditorPage() {
             </label>
             <select
               id="buyer_type"
-              className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
               {...register("buyer_type")}
             >
               <option value="registered">Registered (B2B)</option>
@@ -686,7 +686,7 @@ export function SalesInvoiceEditorPage() {
               <button
                 type="button"
                 onClick={() => setQuickAddPartyOpen(true)}
-                className="min-h-[44px] text-xs"
+                className="min-h-11 text-xs"
               >
                 + Quick add party
               </button>
@@ -695,7 +695,7 @@ export function SalesInvoiceEditorPage() {
               id="party_id"
               value={watched.party_id ?? ""}
               onChange={(e) => handlePartySelected(e.target.value)}
-              className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
             >
               <option value="">Select party…</option>
               {parties.map((p) => (
@@ -721,7 +721,7 @@ export function SalesInvoiceEditorPage() {
             </label>
             <select
               id="place_of_supply_state_code"
-              className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
               {...register("place_of_supply_state_code")}
             >
               {(statesQuery.data ?? []).length > 0 ? (
@@ -742,11 +742,11 @@ export function SalesInvoiceEditorPage() {
           </div>
 
           <div className="flex flex-col justify-end gap-1">
-            <label className="flex min-h-[44px] items-center gap-2 text-sm">
+            <label className="flex min-h-11 items-center gap-2 text-sm">
               <input type="checkbox" {...register("is_reverse_charge")} />
               Reverse charge (RCM)
             </label>
-            <label className="flex min-h-[44px] items-center gap-2 text-sm">
+            <label className="flex min-h-11 items-center gap-2 text-sm">
               <input type="checkbox" {...register("round_off_enabled")} />
               Round-off to ₹1
             </label>
@@ -766,7 +766,7 @@ export function SalesInvoiceEditorPage() {
               <input
                 id="linked_invoice_id"
                 type="text"
-                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                 {...register("linked_invoice_id")}
               />
               {errors.linked_invoice_id && (
@@ -785,7 +785,7 @@ export function SalesInvoiceEditorPage() {
               <input
                 id="note_reason"
                 type="text"
-                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                 {...register("note_reason")}
               />
             </div>
@@ -877,7 +877,7 @@ export function SalesInvoiceEditorPage() {
           <button
             type="submit"
             disabled={isSubmitting || createDraft.isPending || updateDraft.isPending}
-            className="min-h-[44px] min-w-[44px]"
+            className="min-h-11 min-w-11"
           >
             Save draft
           </button>
@@ -887,7 +887,7 @@ export function SalesInvoiceEditorPage() {
             onClick={() => {
               void handleSubmit(() => setIssueConfirmOpen(true))();
             }}
-            className="min-h-[44px] min-w-[44px] bg-primary text-primary-foreground"
+            className="min-h-11 min-w-11 bg-primary text-primary-foreground"
           >
             Issue invoice
           </button>
@@ -945,7 +945,7 @@ export function SalesInvoiceEditorPage() {
               <button
                 type="button"
                 onClick={() => setIssueConfirmOpen(false)}
-                className="min-h-[44px]"
+                className="min-h-11"
               >
                 Keep as draft
               </button>
@@ -955,7 +955,7 @@ export function SalesInvoiceEditorPage() {
                 onClick={() => {
                   void onConfirmIssue();
                 }}
-                className="min-h-[44px] bg-primary text-primary-foreground"
+                className="min-h-11 bg-primary text-primary-foreground"
               >
                 {issueInvoice.isPending ? "Issuing…" : "Confirm issue"}
               </button>

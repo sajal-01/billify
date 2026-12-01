@@ -55,7 +55,7 @@ export function PartyLedgerPanel({ partyId, scope }: PartyLedgerPanelProps) {
               type="date"
               value={fromDate}
               onChange={(e) => setFromDate(e.target.value)}
-              className="mt-1 min-h-[44px] rounded-md border border-input bg-background px-3 py-2 text-sm"
+              className="mt-1 min-h-11 rounded-md border border-input bg-background px-3 py-2 text-sm"
             />
           </div>
           <div>
@@ -67,7 +67,7 @@ export function PartyLedgerPanel({ partyId, scope }: PartyLedgerPanelProps) {
               type="date"
               value={toDate}
               onChange={(e) => setToDate(e.target.value)}
-              className="mt-1 min-h-[44px] rounded-md border border-input bg-background px-3 py-2 text-sm"
+              className="mt-1 min-h-11 rounded-md border border-input bg-background px-3 py-2 text-sm"
             />
           </div>
         </div>
@@ -79,7 +79,7 @@ export function PartyLedgerPanel({ partyId, scope }: PartyLedgerPanelProps) {
               setDialogPaymentType("receipt");
               setReceiptOpen(true);
             }}
-            className="min-h-[44px] min-w-[44px] bg-primary text-primary-foreground"
+            className="min-h-11 min-w-11 bg-primary text-primary-foreground"
           >
             Record receipt
           </button>
@@ -89,14 +89,14 @@ export function PartyLedgerPanel({ partyId, scope }: PartyLedgerPanelProps) {
               setDialogPaymentType("payment");
               setReceiptOpen(true);
             }}
-            className="min-h-[44px] min-w-[44px]"
+            className="min-h-11 min-w-11"
           >
             Record vendor payment
           </button>
           <button
             type="button"
             onClick={() => setPrintOpen(true)}
-            className="min-h-[44px] min-w-[44px]"
+            className="min-h-11 min-w-11"
           >
             Print / PDF statement
           </button>

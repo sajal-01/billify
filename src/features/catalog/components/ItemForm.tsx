@@ -158,7 +158,7 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
           <input
             id="item_name"
             type="text"
-            className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+            className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
             {...register("name")}
           />
           {errors.name && (
@@ -175,7 +175,7 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
           <input
             id="item_sku"
             type="text"
-            className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+            className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
             {...register("sku")}
           />
           {errors.sku && (
@@ -187,7 +187,7 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
       </div>
 
       <div className="flex flex-wrap gap-6">
-        <label className="flex min-h-[44px] items-center gap-2 text-sm font-medium">
+        <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
           <input
             type="checkbox"
             {...register("is_service", {
@@ -201,7 +201,7 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
           Service (non-inventory)
         </label>
 
-        <label className="flex min-h-[44px] items-center gap-2 text-sm font-medium">
+        <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
           <input
             type="checkbox"
             disabled={isService}
@@ -210,7 +210,7 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
           Track stock
         </label>
 
-        <label className="flex min-h-[44px] items-center gap-2 text-sm font-medium">
+        <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
           <input type="checkbox" {...register("tax_inclusive")} />
           Tax inclusive pricing
         </label>
@@ -243,7 +243,7 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
           </label>
           <select
             id="item_unit"
-            className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+            className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
             {...register("unit_code")}
           >
             {units.length > 0 ? (
@@ -269,7 +269,7 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
           </label>
           <select
             id="item_tax_rate"
-            className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+            className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
             {...register("tax_rate_id")}
           >
             <option value="">None / Non-GST</option>
@@ -293,7 +293,7 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
           <input
             id="item_sale_price"
             type="text"
-            className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+            className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
             {...register("sale_price")}
           />
           {errors.sale_price && (
@@ -313,7 +313,7 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
           <input
             id="item_purchase_price"
             type="text"
-            className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+            className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
             {...register("purchase_price")}
           />
           {errors.purchase_price && (
@@ -335,7 +335,7 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
               id="item_reorder_level"
               type="number"
               min={0}
-              className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
               {...register("reorder_level", { valueAsNumber: true })}
             />
             {errors.reorder_level && (
@@ -352,7 +352,7 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
           <button
             type="button"
             onClick={onCancel}
-            className="min-h-[44px] min-w-[44px]"
+            className="min-h-11 min-w-11"
           >
             Cancel
           </button>
@@ -362,7 +362,7 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
           disabled={
             isSubmitting || createItem.isPending || updateItem.isPending
           }
-          className="min-h-[44px] min-w-[44px] bg-primary text-primary-foreground"
+          className="min-h-11 min-w-11 bg-primary text-primary-foreground"
         >
           {isSubmitting || createItem.isPending || updateItem.isPending
             ? "Saving…"

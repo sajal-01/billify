@@ -84,7 +84,7 @@ export function HsnPicker({
             setOpen(true);
             setCreating((c) => !c);
           }}
-          className="min-h-[44px] text-xs"
+          className="min-h-11 text-xs"
         >
           {creating ? "Search existing HSN" : "+ Add custom HSN/SAC"}
         </button>
@@ -95,7 +95,7 @@ export function HsnPicker({
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex min-h-[44px] w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-left text-sm"
+        className="flex min-h-11 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-left text-sm"
       >
         <span>
           {selected
@@ -174,7 +174,7 @@ export function HsnPicker({
                 type="text"
                 value={newCode}
                 onChange={(e) => setNewCode(e.target.value)}
-                className="mt-1 min-h-[44px] w-full rounded border border-input bg-background px-2 py-1 text-sm"
+                className="mt-1 min-h-11 w-full rounded border border-input bg-background px-2 py-1 text-sm"
               />
             </div>
             <div>
@@ -186,7 +186,7 @@ export function HsnPicker({
                 type="text"
                 value={newDesc}
                 onChange={(e) => setNewDesc(e.target.value)}
-                className="mt-1 min-h-[44px] w-full rounded border border-input bg-background px-2 py-1 text-sm"
+                className="mt-1 min-h-11 w-full rounded border border-input bg-background px-2 py-1 text-sm"
               />
             </div>
             <div>
@@ -197,7 +197,7 @@ export function HsnPicker({
                 id="new_hsn_rate"
                 value={newRateId}
                 onChange={(e) => setNewRateId(e.target.value)}
-                className="mt-1 min-h-[44px] w-full rounded border border-input bg-background px-2 py-1 text-sm"
+                className="mt-1 min-h-11 w-full rounded border border-input bg-background px-2 py-1 text-sm"
               >
                 <option value="">None</option>
                 {taxRates.map((tr) => (
@@ -214,7 +214,7 @@ export function HsnPicker({
             onClick={() => {
               void handleCreateHsn();
             }}
-            className="min-h-[44px] bg-primary text-primary-foreground text-xs"
+            className="min-h-11 bg-primary text-primary-foreground text-xs"
           >
             {createHsn.isPending ? "Saving HSN…" : "Save HSN/SAC"}
           </button>

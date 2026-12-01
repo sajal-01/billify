@@ -227,7 +227,7 @@ export function SetupWizardPage() {
               <input
                 id="legal_name"
                 type="text"
-                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                 {...register("legal_name")}
               />
               {errors.legal_name && (
@@ -243,7 +243,7 @@ export function SetupWizardPage() {
               <input
                 id="trade_name"
                 type="text"
-                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                 {...register("trade_name")}
               />
             </div>
@@ -255,7 +255,7 @@ export function SetupWizardPage() {
                 <input
                   id="phone"
                   type="tel"
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...register("phone")}
                 />
               </div>
@@ -266,7 +266,7 @@ export function SetupWizardPage() {
                 <input
                   id="email"
                   type="email"
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...register("email")}
                 />
                 {errors.email && (
@@ -287,7 +287,7 @@ export function SetupWizardPage() {
               </label>
               <select
                 id="registration_type"
-                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                 {...register("registration_type")}
               >
                 <option value="regular">Regular</option>
@@ -306,7 +306,7 @@ export function SetupWizardPage() {
               </label>
               <select
                 id="state_code"
-                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                 {...register("state_code")}
               >
                 {statesQuery.data ? (
@@ -335,7 +335,7 @@ export function SetupWizardPage() {
                   type="text"
                   maxLength={15}
                   placeholder="27AAPFU0939F1Z5"
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 uppercase"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 uppercase"
                   {...register("gstin")}
                 />
                 {errors.gstin && (
@@ -354,7 +354,7 @@ export function SetupWizardPage() {
                 type="text"
                 maxLength={10}
                 placeholder="AAPFU0939F"
-                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 uppercase"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 uppercase"
                 {...register("pan")}
               />
               {errors.pan && (
@@ -375,7 +375,7 @@ export function SetupWizardPage() {
               <input
                 id="address_line1"
                 type="text"
-                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                 {...register("address_line1")}
               />
             </div>
@@ -387,7 +387,7 @@ export function SetupWizardPage() {
                 <input
                   id="city"
                   type="text"
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...register("city")}
                 />
               </div>
@@ -399,7 +399,7 @@ export function SetupWizardPage() {
                   id="pincode"
                   type="text"
                   maxLength={6}
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...register("pincode")}
                 />
                 {errors.pincode && (
@@ -417,7 +417,7 @@ export function SetupWizardPage() {
                 <input
                   id="bank_name"
                   type="text"
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...register("bank_name")}
                 />
               </div>
@@ -428,7 +428,7 @@ export function SetupWizardPage() {
                 <input
                   id="bank_account_no"
                   type="text"
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...register("bank_account_no")}
                 />
               </div>
@@ -440,7 +440,7 @@ export function SetupWizardPage() {
                   id="bank_ifsc"
                   type="text"
                   maxLength={11}
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 uppercase"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 uppercase"
                   {...register("bank_ifsc")}
                 />
                 {errors.bank_ifsc && (
@@ -456,7 +456,7 @@ export function SetupWizardPage() {
                 <input
                   id="bank_upi_id"
                   type="text"
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...register("bank_upi_id")}
                 />
               </div>
@@ -485,7 +485,7 @@ export function SetupWizardPage() {
                 <input
                   id="fy_label"
                   type="text"
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...register("fy_label")}
                 />
                 {errors.fy_label && (
@@ -502,7 +502,7 @@ export function SetupWizardPage() {
                   id="fy_start_date"
                   type="text"
                   placeholder="2026-04-01"
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...register("fy_start_date")}
                 />
                 {errors.fy_start_date && (
@@ -519,7 +519,7 @@ export function SetupWizardPage() {
                   id="fy_end_date"
                   type="text"
                   placeholder="2027-03-31"
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...register("fy_end_date")}
                 />
                 {errors.fy_end_date && (
@@ -548,7 +548,7 @@ export function SetupWizardPage() {
                   <input
                     id={fieldName}
                     type="text"
-                    className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                    className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                     {...register(fieldName)}
                   />
                   {errors[fieldName] && (
@@ -603,7 +603,7 @@ export function SetupWizardPage() {
             type="button"
             onClick={handleBack}
             disabled={step === 0 || isSubmitting}
-            className="min-h-[44px] min-w-[44px]"
+            className="min-h-11 min-w-11"
           >
             Back
           </button>
@@ -613,7 +613,7 @@ export function SetupWizardPage() {
               onClick={() => {
                 void handleNext();
               }}
-              className="min-h-[44px] min-w-[44px] bg-primary text-primary-foreground"
+              className="min-h-11 min-w-11 bg-primary text-primary-foreground"
             >
               Next
             </button>
@@ -621,7 +621,7 @@ export function SetupWizardPage() {
             <button
               type="submit"
               disabled={isSubmitting || completeSetup.isPending}
-              className="min-h-[44px] min-w-[44px] bg-primary text-primary-foreground"
+              className="min-h-11 min-w-11 bg-primary text-primary-foreground"
             >
               {isSubmitting || completeSetup.isPending
                 ? "Completing setup…"

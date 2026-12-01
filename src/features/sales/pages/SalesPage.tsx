@@ -181,7 +181,7 @@ export function SalesPage() {
                         : `/sales/${row.id}`,
                     )
                   }
-                  className="min-h-[44px] min-w-[44px] text-xs"
+                  className="min-h-11 min-w-11 text-xs"
                 >
                   {row.status === "draft" ? "Edit" : "View"}
                 </button>
@@ -190,7 +190,7 @@ export function SalesPage() {
                   onClick={() => {
                     void handleQuickDuplicate(row.id);
                   }}
-                  className="min-h-[44px] min-w-[44px] text-xs"
+                  className="min-h-11 min-w-11 text-xs"
                 >
                   Duplicate
                 </button>
@@ -288,7 +288,7 @@ export function SalesPage() {
         <div className="flex flex-wrap gap-2">
           <Link
             to="/sales/new"
-            className="inline-flex min-h-[44px] min-w-[44px] items-center rounded-lg border border-border bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+            className="inline-flex min-h-11 min-w-11 items-center rounded-lg border border-border bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
           >
             {t("sales.newInvoice")}
           </Link>
@@ -312,7 +312,7 @@ export function SalesPage() {
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder={t("sales.searchPlaceholder")}
-            className="min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+            className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
           />
         </div>
 
@@ -339,7 +339,7 @@ export function SalesPage() {
             setStatus(e.target.value as SalesListFilters["status"]);
             setOffset(0);
           }}
-          className="min-h-[44px] rounded-md border border-input bg-background px-3 py-2"
+          className="min-h-11 rounded-md border border-input bg-background px-3 py-2"
         >
           <option value="all">All statuses</option>
           <option value="draft">Draft</option>
@@ -356,7 +356,7 @@ export function SalesPage() {
             setDateFrom(e.target.value);
             setOffset(0);
           }}
-          className="min-h-[44px] w-36 rounded-md border border-input bg-background px-3 py-2 text-sm"
+          className="min-h-11 w-36 rounded-md border border-input bg-background px-3 py-2 text-sm"
         />
         <input
           type="text"
@@ -367,7 +367,7 @@ export function SalesPage() {
             setDateTo(e.target.value);
             setOffset(0);
           }}
-          className="min-h-[44px] w-36 rounded-md border border-input bg-background px-3 py-2 text-sm"
+          className="min-h-11 w-36 rounded-md border border-input bg-background px-3 py-2 text-sm"
         />
       </div>
 
@@ -390,7 +390,7 @@ export function SalesPage() {
           <p>{t("sales.empty")}</p>
           <Link
             to="/sales/new"
-            className="inline-flex min-h-[44px] items-center rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+            className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
           >
             {t("sales.newInvoice")}
           </Link>
@@ -424,7 +424,7 @@ export function SalesPage() {
                             <button
                               type="button"
                               onClick={() => toggleSort(sortKey)}
-                              className="min-h-[44px] border-0 bg-transparent px-1 font-semibold"
+                              className="min-h-11 border-0 bg-transparent px-1 font-semibold"
                             >
                               <table.FlexRender header={header} />
                               {isSorted ? (sortDir === "asc" ? " ↑" : " ↓") : ""}

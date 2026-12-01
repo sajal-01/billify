@@ -70,7 +70,7 @@ export function OperationalReportsTab({
           id={selectId}
           value={kind}
           onChange={(event) => setKind(event.target.value as ViewKind)}
-          className="min-h-[44px] max-w-full rounded-md border border-input bg-background px-2"
+          className="min-h-11 max-w-full rounded-md border border-input bg-background px-2"
         >
           {kinds.map((view) => (
             <option key={view} value={view}>

@@ -60,7 +60,7 @@ export function ReportsPage() {
         </div>
 
         <div className="flex flex-wrap items-end gap-2">
-          <label className="flex min-h-[44px] items-center gap-2 text-xs font-medium">
+          <label className="flex min-h-11 items-center gap-2 text-xs font-medium">
             <input
               type="checkbox"
               checked={scopeToFy}
@@ -80,7 +80,7 @@ export function ReportsPage() {
               type="date"
               value={dateFrom}
               onChange={(e) => setDateFrom(e.target.value)}
-              className="mt-0.5 min-h-[44px] rounded-md border border-input bg-background px-2 py-1 text-xs"
+              className="mt-0.5 min-h-11 rounded-md border border-input bg-background px-2 py-1 text-xs"
             />
           </div>
           <div>
@@ -92,7 +92,7 @@ export function ReportsPage() {
               type="date"
               value={dateTo}
               onChange={(e) => setDateTo(e.target.value)}
-              className="mt-0.5 min-h-[44px] rounded-md border border-input bg-background px-2 py-1 text-xs"
+              className="mt-0.5 min-h-11 rounded-md border border-input bg-background px-2 py-1 text-xs"
             />
           </div>
         </div>
@@ -100,25 +100,25 @@ export function ReportsPage() {
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as ReportsTabValue)}>
         <TabsList className="flex flex-wrap group-data-horizontal/tabs:h-auto">
-          <TabsTrigger value="trial-balance" className="min-h-[44px]">
+          <TabsTrigger value="trial-balance" className="min-h-11">
             Trial Balance
           </TabsTrigger>
-          <TabsTrigger value="ledger" className="min-h-[44px]">
+          <TabsTrigger value="ledger" className="min-h-11">
             Account Ledger
           </TabsTrigger>
-          <TabsTrigger value="day-book" className="min-h-[44px]">
+          <TabsTrigger value="day-book" className="min-h-11">
             Day Book
           </TabsTrigger>
-          <TabsTrigger value="statements" className="min-h-[44px]">
+          <TabsTrigger value="statements" className="min-h-11">
             P&amp;L &amp; Balance Sheet
           </TabsTrigger>
-          <TabsTrigger value="reconciliation" className="min-h-[44px]">
+          <TabsTrigger value="reconciliation" className="min-h-11">
             Reconciliation
           </TabsTrigger>
-          <TabsTrigger value="coa" className="min-h-[44px]">
+          <TabsTrigger value="coa" className="min-h-11">
             Chart of Accounts
           </TabsTrigger>
-          <TabsTrigger value="operational" className="min-h-[44px]">
+          <TabsTrigger value="operational" className="min-h-11">
             {t("reports.operational.tab")}
           </TabsTrigger>
         </TabsList>

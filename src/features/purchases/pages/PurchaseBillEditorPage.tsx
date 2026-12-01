@@ -638,7 +638,7 @@ export function PurchaseBillEditorPage() {
             </label>
             <select
               id="doc_type"
-              className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
               {...register("doc_type")}
             >
               <option value="purchase_bill">Purchase Bill</option>
@@ -657,7 +657,7 @@ export function PurchaseBillEditorPage() {
               id="vendor_invoice_no"
               type="text"
               placeholder="e.g. SUPP/26-27/042"
-              className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
               {...register("vendor_invoice_no")}
             />
             {errors.vendor_invoice_no && (
@@ -683,7 +683,7 @@ export function PurchaseBillEditorPage() {
               id="vendor_invoice_date"
               type="text"
               placeholder="YYYY-MM-DD"
-              className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
               {...register("vendor_invoice_date")}
             />
             {errors.vendor_invoice_date && (
@@ -701,7 +701,7 @@ export function PurchaseBillEditorPage() {
               id="bill_date"
               type="text"
               placeholder="YYYY-MM-DD"
-              className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
               {...register("bill_date")}
             />
             {errors.bill_date && (
@@ -719,14 +719,14 @@ export function PurchaseBillEditorPage() {
               <button
                 type="button"
                 onClick={() => setQuickAddOpen(true)}
-                className="min-h-[44px] text-xs text-primary underline"
+                className="min-h-11 text-xs text-primary underline"
               >
                 + Quick add vendor
               </button>
             </div>
             <select
               id="vendor_id"
-              className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
               {...register("vendor_id", {
                 onChange: (e) => {
                   const target = e.target as HTMLSelectElement;
@@ -757,7 +757,7 @@ export function PurchaseBillEditorPage() {
             </label>
             <select
               id="supplier_registration_type"
-              className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
               {...register("supplier_registration_type")}
             >
               <option value="regular">Regular (Registered)</option>
@@ -775,7 +775,7 @@ export function PurchaseBillEditorPage() {
             </label>
             <select
               id="place_of_supply_state_code"
-              className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
               {...register("place_of_supply_state_code")}
             >
               {(statesQuery.data ?? []).map((st) => (
@@ -794,7 +794,7 @@ export function PurchaseBillEditorPage() {
               id="due_date"
               type="text"
               placeholder="YYYY-MM-DD"
-              className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
               {...register("due_date")}
             />
             {errors.due_date && (
@@ -805,11 +805,11 @@ export function PurchaseBillEditorPage() {
           </div>
 
           <div className="flex items-center gap-4 pt-6 sm:col-span-2">
-            <label className="flex min-h-[44px] items-center gap-2 text-sm">
+            <label className="flex min-h-11 items-center gap-2 text-sm">
               <input type="checkbox" {...register("is_reverse_charge")} />
               Reverse Charge (RCM)
             </label>
-            <label className="flex min-h-[44px] items-center gap-2 text-sm">
+            <label className="flex min-h-11 items-center gap-2 text-sm">
               <input type="checkbox" {...register("round_off_enabled")} />
               Round-off to ₹1
             </label>
@@ -828,7 +828,7 @@ export function PurchaseBillEditorPage() {
               <input
                 id="linked_bill_id"
                 type="text"
-                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                 {...register("linked_bill_id")}
               />
               {errors.linked_bill_id && (
@@ -847,7 +847,7 @@ export function PurchaseBillEditorPage() {
               <input
                 id="return_reason"
                 type="text"
-                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                 {...register("return_reason")}
               />
             </div>
@@ -894,7 +894,7 @@ export function PurchaseBillEditorPage() {
                   </label>
                   <select
                     id={`line_itc_${idx}`}
-                    className="mt-1 min-h-[44px] w-full rounded border border-input bg-background px-2 text-xs"
+                    className="mt-1 min-h-11 w-full rounded border border-input bg-background px-2 text-xs"
                     {...register(`lines.${idx}.itc_eligibility`)}
                   >
                     <option value="eligible">Eligible ITC (Table 4A)</option>
@@ -920,7 +920,7 @@ export function PurchaseBillEditorPage() {
                         ? "e.g. Motor vehicle <= 13 seats / Staff food & catering"
                         : "Optional ITC note"
                     }
-                    className="mt-1 min-h-[44px] w-full rounded border border-input bg-background px-2 py-1 text-sm"
+                    className="mt-1 min-h-11 w-full rounded border border-input bg-background px-2 py-1 text-sm"
                     {...register(`lines.${idx}.itc_reason`)}
                   />
                   {itcErr && (
@@ -1008,7 +1008,7 @@ export function PurchaseBillEditorPage() {
             disabled={
               isSubmitting || createDraft.isPending || updateDraft.isPending
             }
-            className="min-h-[44px] min-w-[44px]"
+            className="min-h-11 min-w-11"
           >
             Save draft
           </button>
@@ -1018,7 +1018,7 @@ export function PurchaseBillEditorPage() {
             onClick={() => {
               void handleSubmit(() => setPostConfirmOpen(true))();
             }}
-            className="min-h-[44px] min-w-[44px] bg-primary text-primary-foreground"
+            className="min-h-11 min-w-11 bg-primary text-primary-foreground"
           >
             Post purchase bill
           </button>
@@ -1072,7 +1072,7 @@ export function PurchaseBillEditorPage() {
             <button
               type="button"
               onClick={() => setPostConfirmOpen(false)}
-              className="min-h-[44px]"
+              className="min-h-11"
             >
               Keep editing
             </button>
@@ -1082,7 +1082,7 @@ export function PurchaseBillEditorPage() {
               onClick={() => {
                 void onConfirmPost();
               }}
-              className="min-h-[44px] bg-primary text-primary-foreground"
+              className="min-h-11 bg-primary text-primary-foreground"
             >
               Confirm &amp; Post
             </button>

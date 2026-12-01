@@ -164,7 +164,7 @@ export function PaymentsPage() {
             setRecordAmount("");
             setRecordOpen(true);
           }}
-          className="min-h-[44px] min-w-[44px] bg-primary text-primary-foreground"
+          className="min-h-11 min-w-11 bg-primary text-primary-foreground"
         >
           Record receipt / payment
         </button>
@@ -199,7 +199,7 @@ export function PaymentsPage() {
                 placeholder="Doc no., party, or UTR/ref…"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
               />
             </div>
 
@@ -216,7 +216,7 @@ export function PaymentsPage() {
                     paymentType: e.target.value as PaymentsListFilters["paymentType"],
                   }))
                 }
-                className="mt-1 min-h-[44px] rounded-md border border-input bg-background px-3 py-2 text-sm"
+                className="mt-1 min-h-11 rounded-md border border-input bg-background px-3 py-2 text-sm"
               >
                 <option value="all">All</option>
                 <option value="receipt">Receipts</option>
@@ -237,7 +237,7 @@ export function PaymentsPage() {
                     mode: e.target.value as PaymentsListFilters["mode"],
                   }))
                 }
-                className="mt-1 min-h-[44px] rounded-md border border-input bg-background px-3 py-2 text-sm"
+                className="mt-1 min-h-11 rounded-md border border-input bg-background px-3 py-2 text-sm"
               >
                 <option value="all">All modes</option>
                 {paymentModes.map((m) => (
@@ -261,7 +261,7 @@ export function PaymentsPage() {
                     status: e.target.value as PaymentsListFilters["status"],
                   }))
                 }
-                className="mt-1 min-h-[44px] rounded-md border border-input bg-background px-3 py-2 text-sm"
+                className="mt-1 min-h-11 rounded-md border border-input bg-background px-3 py-2 text-sm"
               >
                 <option value="all">All</option>
                 <option value="posted">Posted</option>
@@ -269,7 +269,7 @@ export function PaymentsPage() {
               </select>
             </div>
 
-            <label className="flex min-h-[44px] items-center gap-2 text-sm">
+            <label className="flex min-h-11 items-center gap-2 text-sm">
               <input
                 type="checkbox"
                 checked={filters.unallocatedOnly}
@@ -370,7 +370,7 @@ export function PaymentsPage() {
                               <button
                                 type="button"
                                 onClick={() => setEditAllocPaymentId(item.id)}
-                                className="min-h-[44px] px-2 text-xs"
+                                className="min-h-11 px-2 text-xs"
                               >
                                 Allocate
                               </button>
@@ -384,7 +384,7 @@ export function PaymentsPage() {
                                 onClick={() => {
                                   void handleClearCheque(item.id);
                                 }}
-                                className="min-h-[44px] px-2 text-xs"
+                                className="min-h-11 px-2 text-xs"
                               >
                                 Clear cheque
                               </button>
@@ -400,7 +400,7 @@ export function PaymentsPage() {
                                 });
                                 setMarkChequeBounced(item.mode === "cheque");
                               }}
-                              className="min-h-[44px] px-2 text-xs text-destructive"
+                              className="min-h-11 px-2 text-xs text-destructive"
                             >
                               Reverse
                             </button>
@@ -426,7 +426,7 @@ export function PaymentsPage() {
                 type="date"
                 value={asOfDate}
                 onChange={(e) => setAsOfDate(e.target.value)}
-                className="mt-1 min-h-[44px] rounded-md border border-input bg-background px-3 py-2 text-sm"
+                className="mt-1 min-h-11 rounded-md border border-input bg-background px-3 py-2 text-sm"
               />
             </div>
           </div>
@@ -525,7 +525,7 @@ export function PaymentsPage() {
                               setRecordAmount(p.total_invoiced_outstanding);
                               setRecordOpen(true);
                             }}
-                            className="min-h-[44px] px-2 text-xs"
+                            className="min-h-11 px-2 text-xs"
                           >
                             Collect
                           </button>
@@ -584,7 +584,7 @@ export function PaymentsPage() {
                 type="date"
                 value={reverseDate}
                 onChange={(e) => setReverseDate(e.target.value)}
-                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
               />
             </div>
 
@@ -602,7 +602,7 @@ export function PaymentsPage() {
             </div>
 
             {reverseTarget?.mode === "cheque" && (
-              <label className="flex min-h-[44px] items-center gap-2 text-sm">
+              <label className="flex min-h-11 items-center gap-2 text-sm">
                 <input
                   type="checkbox"
                   checked={markChequeBounced}
@@ -617,7 +617,7 @@ export function PaymentsPage() {
               <button
                 type="button"
                 onClick={() => setReverseTarget(null)}
-                className="min-h-[44px]"
+                className="min-h-11"
               >
                 Keep posted
               </button>
@@ -627,7 +627,7 @@ export function PaymentsPage() {
                 onClick={() => {
                   void handleReverse();
                 }}
-                className="min-h-[44px] bg-destructive text-destructive-foreground"
+                className="min-h-11 bg-destructive text-destructive-foreground"
               >
                 {reverseMutation.isPending ? "Reversing…" : "Confirm reverse"}
               </button>

@@ -36,7 +36,7 @@ export function DayBookTab({
             id="daybook_source_filter"
             value={sourceType}
             onChange={(e) => setSourceType(e.target.value)}
-            className="mt-1 min-h-[44px] rounded-md border border-input bg-background px-3 py-2 text-sm"
+            className="mt-1 min-h-11 rounded-md border border-input bg-background px-3 py-2 text-sm"
           >
             <option value="">All entries</option>
             <option value="sales_invoice">Sales invoice</option>

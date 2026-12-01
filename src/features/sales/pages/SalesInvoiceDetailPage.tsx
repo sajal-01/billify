@@ -159,7 +159,7 @@ export function SalesInvoiceDetailPage() {
             <>
               <Link
                 to={`/sales/${doc.id}/edit`}
-                className="inline-flex min-h-[44px] min-w-[44px] items-center rounded-lg border border-border px-3 py-2 text-sm"
+                className="inline-flex min-h-11 min-w-11 items-center rounded-lg border border-border px-3 py-2 text-sm"
               >
                 Edit draft
               </Link>
@@ -169,7 +169,7 @@ export function SalesInvoiceDetailPage() {
                 onClick={() => {
                   void handleIssueDraft();
                 }}
-                className="min-h-[44px] min-w-[44px] bg-primary text-primary-foreground"
+                className="min-h-11 min-w-11 bg-primary text-primary-foreground"
               >
                 Issue now
               </button>
@@ -182,7 +182,7 @@ export function SalesInvoiceDetailPage() {
                   <button
                     type="button"
                     onClick={() => setReceiptOpen(true)}
-                    className="min-h-[44px] min-w-[44px] bg-primary text-primary-foreground"
+                    className="min-h-11 min-w-11 bg-primary text-primary-foreground"
                   >
                     Record receipt
                   </button>
@@ -193,7 +193,7 @@ export function SalesInvoiceDetailPage() {
                         `/sales/new?docType=credit_note&linkedInvoiceId=${doc.id}`,
                       )
                     }
-                    className="min-h-[44px] min-w-[44px]"
+                    className="min-h-11 min-w-11"
                   >
                     Create credit note
                   </button>
@@ -204,7 +204,7 @@ export function SalesInvoiceDetailPage() {
                         `/sales/new?docType=debit_note&linkedInvoiceId=${doc.id}`,
                       )
                     }
-                    className="min-h-[44px] min-w-[44px]"
+                    className="min-h-11 min-w-11"
                   >
                     Create debit note
                   </button>
@@ -213,7 +213,7 @@ export function SalesInvoiceDetailPage() {
               <button
                 type="button"
                 onClick={() => setCancelOpen(true)}
-                className="min-h-[44px] min-w-[44px] text-destructive"
+                className="min-h-11 min-w-11 text-destructive"
               >
                 Cancel invoice
               </button>
@@ -222,7 +222,7 @@ export function SalesInvoiceDetailPage() {
           <button
             type="button"
             onClick={() => setPreviewOpen(true)}
-            className="min-h-[44px] min-w-[44px]"
+            className="min-h-11 min-w-11"
           >
             Print / PDF
           </button>
@@ -232,7 +232,7 @@ export function SalesInvoiceDetailPage() {
             onClick={() => {
               void handleDuplicate();
             }}
-            className="min-h-[44px] min-w-[44px]"
+            className="min-h-11 min-w-11"
           >
             Duplicate as draft
           </button>
@@ -423,7 +423,7 @@ export function SalesInvoiceDetailPage() {
               <button
                 type="button"
                 onClick={() => setCancelOpen(false)}
-                className="min-h-[44px]"
+                className="min-h-11"
               >
                 Keep invoice
               </button>
@@ -433,7 +433,7 @@ export function SalesInvoiceDetailPage() {
                 onClick={() => {
                   void handleCancel();
                 }}
-                className="min-h-[44px] bg-destructive text-destructive-foreground"
+                className="min-h-11 bg-destructive text-destructive-foreground"
               >
                 {cancelMutation.isPending ? "Cancelling…" : "Confirm cancel"}
               </button>

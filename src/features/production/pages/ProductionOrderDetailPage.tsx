@@ -261,7 +261,7 @@ export function ProductionOrderDetailPage() {
               <>
                 <Link
                   to={`/production/orders/${order.id}/edit`}
-                  className="inline-flex min-h-[44px] min-w-[44px] items-center rounded-md border border-border px-4 text-sm"
+                  className="inline-flex min-h-11 min-w-11 items-center rounded-md border border-border px-4 text-sm"
                 >
                   Edit draft
                 </Link>
@@ -271,7 +271,7 @@ export function ProductionOrderDetailPage() {
                   onClick={() => {
                     void runStart(false);
                   }}
-                  className="min-h-[44px] min-w-[44px] rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
+                  className="min-h-11 min-w-11 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
                 >
                   Start production
                 </button>
@@ -281,7 +281,7 @@ export function ProductionOrderDetailPage() {
               <button
                 type="button"
                 onClick={openCompleteDialog}
-                className="min-h-[44px] min-w-[44px] rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
+                className="min-h-11 min-w-11 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
               >
                 Complete production
               </button>
@@ -290,7 +290,7 @@ export function ProductionOrderDetailPage() {
               <button
                 type="button"
                 onClick={() => setCancelOpen(true)}
-                className="min-h-[44px] min-w-[44px] rounded-md border border-destructive px-4 text-sm font-medium text-destructive"
+                className="min-h-11 min-w-11 rounded-md border border-destructive px-4 text-sm font-medium text-destructive"
               >
                 {order.status === "completed"
                   ? "Cancel & reverse stock"
@@ -475,7 +475,7 @@ export function ProductionOrderDetailPage() {
                   id="comp_produced_qty"
                   type="text"
                   inputMode="decimal"
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...completeForm.register("produced_qty")}
                 />
                 {completeForm.formState.errors.produced_qty && (
@@ -494,7 +494,7 @@ export function ProductionOrderDetailPage() {
                 <input
                   id="comp_date"
                   type="date"
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...completeForm.register("completion_date")}
                 />
                 {completeForm.formState.errors.completion_date && (
@@ -517,7 +517,7 @@ export function ProductionOrderDetailPage() {
                   id="comp_labour"
                   type="text"
                   inputMode="decimal"
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...completeForm.register("labour_cost")}
                 />
               </div>
@@ -532,7 +532,7 @@ export function ProductionOrderDetailPage() {
                   id="comp_overhead"
                   type="text"
                   inputMode="decimal"
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...completeForm.register("overhead_cost")}
                 />
               </div>
@@ -550,7 +550,7 @@ export function ProductionOrderDetailPage() {
                   id="comp_wastage_qty"
                   type="text"
                   inputMode="decimal"
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...completeForm.register("wastage_qty")}
                 />
               </div>
@@ -564,7 +564,7 @@ export function ProductionOrderDetailPage() {
                 <input
                   id="comp_wastage_notes"
                   type="text"
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...completeForm.register("wastage_notes")}
                 />
               </div>
@@ -574,14 +574,14 @@ export function ProductionOrderDetailPage() {
               <button
                 type="button"
                 onClick={() => setCompleteOpen(false)}
-                className="min-h-[44px] min-w-[44px] rounded-md border border-border px-4"
+                className="min-h-11 min-w-11 rounded-md border border-border px-4"
               >
                 Close
               </button>
               <button
                 type="submit"
                 disabled={completeMutation.isPending}
-                className="min-h-[44px] min-w-[44px] rounded-md bg-primary px-4 text-primary-foreground"
+                className="min-h-11 min-w-11 rounded-md bg-primary px-4 text-primary-foreground"
               >
                 {completeMutation.isPending
                   ? "Completing…"
@@ -616,14 +616,14 @@ export function ProductionOrderDetailPage() {
                 type="text"
                 value={cancelReason}
                 onChange={(e) => setCancelReason(e.target.value)}
-                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
               />
             </div>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setCancelOpen(false)}
-                className="min-h-[44px] min-w-[44px] rounded-md border border-border px-4"
+                className="min-h-11 min-w-11 rounded-md border border-border px-4"
               >
                 Back
               </button>
@@ -633,7 +633,7 @@ export function ProductionOrderDetailPage() {
                 onClick={() => {
                   void runCancel(cancelReason, false);
                 }}
-                className="min-h-[44px] min-w-[44px] rounded-md bg-destructive px-4 text-destructive-foreground"
+                className="min-h-11 min-w-11 rounded-md bg-destructive px-4 text-destructive-foreground"
               >
                 Confirm cancel
               </button>
@@ -661,14 +661,14 @@ export function ProductionOrderDetailPage() {
             <button
               type="button"
               onClick={() => setPendingWarnAction(null)}
-              className="min-h-[44px] min-w-[44px] rounded-md border border-border px-4"
+              className="min-h-11 min-w-11 rounded-md border border-border px-4"
             >
               Abort
             </button>
             <button
               type="button"
               onClick={confirmWarningAndRetry}
-              className="min-h-[44px] min-w-[44px] rounded-md bg-amber-600 px-4 text-white"
+              className="min-h-11 min-w-11 rounded-md bg-amber-600 px-4 text-white"
             >
               Proceed with negative stock
             </button>

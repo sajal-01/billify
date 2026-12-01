@@ -136,14 +136,14 @@ export function ItemStockLedgerPage() {
             <button
               type="button"
               onClick={() => setDialogMode("opening")}
-              className="min-h-[44px] min-w-[44px] rounded-md border border-border px-4 text-sm font-medium"
+              className="min-h-11 min-w-11 rounded-md border border-border px-4 text-sm font-medium"
             >
               Set opening stock
             </button>
             <button
               type="button"
               onClick={() => setDialogMode("adjustment")}
-              className="min-h-[44px] min-w-[44px] rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
+              className="min-h-11 min-w-11 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
             >
               + Stock adjustment
             </button>
@@ -234,7 +234,7 @@ export function ItemStockLedgerPage() {
               <span className="text-sm font-medium">
                 Optional tracking flags:
               </span>
-              <label className="flex min-h-[44px] items-center gap-2 text-sm">
+              <label className="flex min-h-11 items-center gap-2 text-sm">
                 <input
                   type="checkbox"
                   checked={item.track_batch}
@@ -246,7 +246,7 @@ export function ItemStockLedgerPage() {
                 />
                 Track batch numbers
               </label>
-              <label className="flex min-h-[44px] items-center gap-2 text-sm">
+              <label className="flex min-h-11 items-center gap-2 text-sm">
                 <input
                   type="checkbox"
                   checked={item.track_serial}
@@ -258,7 +258,7 @@ export function ItemStockLedgerPage() {
                 />
                 Track serial numbers
               </label>
-              <label className="flex min-h-[44px] items-center gap-2 text-sm">
+              <label className="flex min-h-11 items-center gap-2 text-sm">
                 <input
                   type="checkbox"
                   checked={item.has_expiry}
@@ -281,7 +281,7 @@ export function ItemStockLedgerPage() {
                 type="date"
                 value={fromDate}
                 onChange={(e) => setFromDate(e.target.value)}
-                className="min-h-[44px] rounded-md border border-input bg-background px-2 text-sm"
+                className="min-h-11 rounded-md border border-input bg-background px-2 text-sm"
               />
               <label htmlFor="ledger_to" className="text-xs font-medium">
                 To:
@@ -291,7 +291,7 @@ export function ItemStockLedgerPage() {
                 type="date"
                 value={toDate}
                 onChange={(e) => setToDate(e.target.value)}
-                className="min-h-[44px] rounded-md border border-input bg-background px-2 text-sm"
+                className="min-h-11 rounded-md border border-input bg-background px-2 text-sm"
               />
             </div>
           </div>

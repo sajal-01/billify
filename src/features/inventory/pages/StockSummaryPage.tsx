@@ -133,7 +133,7 @@ export function StockSummaryPage() {
             onChange={(e) => {
               void handlePolicyChange(e.target.value);
             }}
-            className="min-h-[44px] rounded-md border border-input bg-background px-3 py-2 text-sm"
+            className="min-h-11 rounded-md border border-input bg-background px-3 py-2 text-sm"
           >
             <option value="block">Block (strict)</option>
             <option value="warn">Warn (allow with alert)</option>
@@ -202,13 +202,13 @@ export function StockSummaryPage() {
         }}
       >
         <TabsList>
-          <TabsTrigger value="all" className="min-h-[44px]">
+          <TabsTrigger value="all" className="min-h-11">
             Stock Summary
           </TabsTrigger>
-          <TabsTrigger value="low-stock" className="min-h-[44px]">
+          <TabsTrigger value="low-stock" className="min-h-11">
             Low Stock ({lowStockCount})
           </TabsTrigger>
-          <TabsTrigger value="warehouses" className="min-h-[44px]">
+          <TabsTrigger value="warehouses" className="min-h-11">
             Warehouses
           </TabsTrigger>
         </TabsList>
@@ -259,7 +259,7 @@ export function StockSummaryPage() {
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
                   placeholder="Search item name, SKU, or HSN…"
-                  className="min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                 />
               </div>
 
@@ -275,7 +275,7 @@ export function StockSummaryPage() {
                       setWarehouseId(e.target.value);
                       setOffset(0);
                     }}
-                    className="min-h-[44px] rounded-md border border-input bg-background px-3 py-2 text-sm"
+                    className="min-h-11 rounded-md border border-input bg-background px-3 py-2 text-sm"
                   >
                     <option value="">Default Warehouse</option>
                     {(warehousesQuery.data ?? []).map((wh) => (
@@ -288,7 +288,7 @@ export function StockSummaryPage() {
               )}
 
               {activeTab === "all" && (
-                <label className="flex min-h-[44px] items-center gap-2 text-sm">
+                <label className="flex min-h-11 items-center gap-2 text-sm">
                   <input
                     type="checkbox"
                     checked={includeUntracked}
@@ -395,7 +395,7 @@ export function StockSummaryPage() {
                           <div className="flex justify-end gap-2">
                             <Link
                               to={`/inventory/${item.item_id}`}
-                              className="inline-flex min-h-[44px] items-center rounded-md border border-border px-3 text-xs font-medium"
+                              className="inline-flex min-h-11 items-center rounded-md border border-border px-3 text-xs font-medium"
                             >
                               Ledger
                             </Link>
@@ -410,7 +410,7 @@ export function StockSummaryPage() {
                                       item,
                                     })
                                   }
-                                  className="min-h-[44px] rounded-md border border-border px-3 text-xs font-medium"
+                                  className="min-h-11 rounded-md border border-border px-3 text-xs font-medium"
                                 >
                                   Adjust
                                 </button>
@@ -424,7 +424,7 @@ export function StockSummaryPage() {
                                         item,
                                       })
                                     }
-                                    className="min-h-[44px] rounded-md border border-border px-3 text-xs font-medium"
+                                    className="min-h-11 rounded-md border border-border px-3 text-xs font-medium"
                                   >
                                     Opening
                                   </button>
@@ -451,7 +451,7 @@ export function StockSummaryPage() {
                     type="button"
                     disabled={offset === 0}
                     onClick={() => setOffset((o) => Math.max(0, o - PAGE_SIZE))}
-                    className="min-h-[44px] min-w-[44px]"
+                    className="min-h-11 min-w-11"
                   >
                     Previous
                   </button>
@@ -459,7 +459,7 @@ export function StockSummaryPage() {
                     type="button"
                     disabled={offset + PAGE_SIZE >= total}
                     onClick={() => setOffset((o) => o + PAGE_SIZE)}
-                    className="min-h-[44px] min-w-[44px]"
+                    className="min-h-11 min-w-11"
                   >
                     Next
                   </button>

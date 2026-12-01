@@ -113,7 +113,7 @@ function DashboardOverview({ scope }: { scope: QueryScope }) {
         {kpis.map(({ label, value }) => (
           <div key={label} className="rounded-md border bg-card p-3">
             <dt className="text-sm text-muted-foreground">{label}</dt>
-            <dd className="m-0 mt-1 text-lg font-semibold break-words tabular-nums">
+            <dd className="m-0 mt-1 text-lg font-semibold wrap-break-words tabular-nums">
               {value}
             </dd>
           </div>
@@ -195,7 +195,7 @@ function DashboardOverview({ scope }: { scope: QueryScope }) {
               <li key={invoice.id}>
                 <Link
                   to={`/sales/${encodeURIComponent(invoice.id)}`}
-                  className="flex min-h-[44px] flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded py-2 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                  className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded py-2 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                 >
                   <span>
                     <span className="font-medium underline">

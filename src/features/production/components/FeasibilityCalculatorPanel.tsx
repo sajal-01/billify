@@ -96,7 +96,7 @@ export function FeasibilityCalculatorPanel({
               id="calc_finished_item"
               value={effectiveFinishedId}
               onChange={(e) => setSelectedFinishedId(e.target.value)}
-              className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
             >
               {activeBoms.length === 0 ? (
                 <option value="">No active BOMs found</option>
@@ -121,7 +121,7 @@ export function FeasibilityCalculatorPanel({
               value={qtyInput}
               onChange={(e) => setQtyInput(e.target.value)}
               placeholder="e.g. 10"
-              className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
             />
           </div>
         </div>

@@ -228,7 +228,7 @@ export function SettingsPage() {
                 onChange={(e) => {
                   void onLogoChange(e);
                 }}
-                className="mt-1 min-h-[44px]"
+                className="mt-1 min-h-11"
               />
             </div>
           </section>
@@ -249,7 +249,7 @@ export function SettingsPage() {
                 <input
                   id="settings_legal_name"
                   type="text"
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...register("legal_name")}
                 />
                 {errors.legal_name && (
@@ -265,7 +265,7 @@ export function SettingsPage() {
                 <input
                   id="settings_trade_name"
                   type="text"
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...register("trade_name")}
                 />
               </div>
@@ -275,7 +275,7 @@ export function SettingsPage() {
                 </label>
                 <select
                   id="settings_reg_type"
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...register("registration_type")}
                 >
                   <option value="regular">Regular</option>
@@ -289,7 +289,7 @@ export function SettingsPage() {
                 </label>
                 <select
                   id="settings_state_code"
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...register("state_code")}
                 >
                   {(statesQuery.data ?? []).map((st) => (
@@ -307,7 +307,7 @@ export function SettingsPage() {
                   id="settings_gstin"
                   type="text"
                   maxLength={15}
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 uppercase"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 uppercase"
                   {...register("gstin")}
                 />
                 {errors.gstin && (
@@ -324,7 +324,7 @@ export function SettingsPage() {
                   id="settings_pan"
                   type="text"
                   maxLength={10}
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 uppercase"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 uppercase"
                   {...register("pan")}
                 />
                 {errors.pan && (
@@ -363,7 +363,7 @@ export function SettingsPage() {
             <button
               type="submit"
               disabled={isSubmitting || updateProfile.isPending}
-              className="min-h-[44px] min-w-[44px] bg-primary text-primary-foreground"
+              className="min-h-11 min-w-11 bg-primary text-primary-foreground"
             >
               {isSubmitting || updateProfile.isPending ? "Saving…" : "Save business profile"}
             </button>
@@ -387,7 +387,7 @@ export function SettingsPage() {
                         [series.id]: e.target.value,
                       }))
                     }
-                    className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                    className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   />
                 </div>
               ))}
@@ -398,7 +398,7 @@ export function SettingsPage() {
                 void onSaveSeries();
               }}
               disabled={updateSeries.isPending}
-              className="min-h-[44px] min-w-[44px] bg-primary text-primary-foreground"
+              className="min-h-11 min-w-11 bg-primary text-primary-foreground"
             >
               {updateSeries.isPending ? "Saving…" : "Save numbering prefixes"}
             </button>
@@ -433,7 +433,7 @@ export function SettingsPage() {
                       ),
                     );
                 }}
-                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
               >
                 <option value="block">Block (prevent negative stock)</option>
                 <option value="warn">Warn (allow with alert)</option>

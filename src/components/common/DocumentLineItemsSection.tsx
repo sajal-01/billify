@@ -79,13 +79,13 @@ export function DocumentLineItemsSection({
               id="invoice_discount_pct"
               type="text"
               placeholder="0"
-              className="min-h-[44px] w-20 rounded border border-input bg-background px-2 py-1 text-sm"
+              className="min-h-11 w-20 rounded border border-input bg-background px-2 py-1 text-sm"
               {...invoiceDiscountPctProps}
             />
             <button
               type="button"
               onClick={onApplyInvoiceDiscount}
-              className="min-h-[44px] text-xs"
+              className="min-h-11 text-xs"
             >
               Apply to lines
             </button>
@@ -93,7 +93,7 @@ export function DocumentLineItemsSection({
           <button
             type="button"
             onClick={onAddLine}
-            className="min-h-[44px] bg-secondary text-secondary-foreground text-sm"
+            className="min-h-11 bg-secondary text-secondary-foreground text-sm"
           >
             + Add line (Ctrl+Enter)
           </button>
@@ -119,7 +119,7 @@ export function DocumentLineItemsSection({
                   <button
                     type="button"
                     onClick={() => onPickItem(idx)}
-                    className="mt-1 flex min-h-[44px] w-full items-center justify-between rounded border border-input bg-background px-2 py-1 text-left text-sm"
+                    className="mt-1 flex min-h-11 w-full items-center justify-between rounded border border-input bg-background px-2 py-1 text-left text-sm"
                   >
                     <span className="truncate">
                       {lineVal?.item_name || "Select item…"}
@@ -147,7 +147,7 @@ export function DocumentLineItemsSection({
                   <input
                     id={`line_qty_${idx}`}
                     type="text"
-                    className="mt-1 min-h-[44px] w-full rounded border border-input bg-background px-2 py-1 text-sm"
+                    className="mt-1 min-h-11 w-full rounded border border-input bg-background px-2 py-1 text-sm"
                     {...qtyReg}
                     ref={(el) => {
                       qtyReg.ref(el);
@@ -171,7 +171,7 @@ export function DocumentLineItemsSection({
                   <input
                     id={`line_price_${idx}`}
                     type="text"
-                    className="mt-1 min-h-[44px] w-full rounded border border-input bg-background px-2 py-1 text-sm"
+                    className="mt-1 min-h-11 w-full rounded border border-input bg-background px-2 py-1 text-sm"
                     {...registerUnitPrice(idx)}
                   />
                   {lineErr?.unit_price && (
@@ -191,7 +191,7 @@ export function DocumentLineItemsSection({
                   <div className="mt-1 flex gap-1">
                     <select
                       id={`line_disc_kind_${idx}`}
-                      className="min-h-[44px] rounded border border-input bg-background px-1 text-xs"
+                      className="min-h-11 rounded border border-input bg-background px-1 text-xs"
                       {...registerDiscountKind(idx)}
                     >
                       <option value="none">None</option>
@@ -202,7 +202,7 @@ export function DocumentLineItemsSection({
                       <input
                         aria-label={`Line ${idx + 1} discount value`}
                         type="text"
-                        className="min-h-[44px] w-full rounded border border-input bg-background px-2 py-1 text-sm"
+                        className="min-h-11 w-full rounded border border-input bg-background px-2 py-1 text-sm"
                         {...registerDiscountValue(idx)}
                       />
                     )}
@@ -219,7 +219,7 @@ export function DocumentLineItemsSection({
                   <div className="mt-1 flex items-center gap-2">
                     <select
                       id={`line_treat_${idx}`}
-                      className="min-h-[44px] flex-1 rounded border border-input bg-background px-1 text-xs"
+                      className="min-h-11 flex-1 rounded border border-input bg-background px-1 text-xs"
                       {...registerTreatment(idx)}
                     >
                       <option value="taxable">Taxable</option>
@@ -228,7 +228,7 @@ export function DocumentLineItemsSection({
                       <option value="zero_rated">Zero rated</option>
                       <option value="non_gst">Non-GST</option>
                     </select>
-                    <label className="flex min-h-[44px] items-center gap-1 text-xs">
+                    <label className="flex min-h-11 items-center gap-1 text-xs">
                       <input
                         type="checkbox"
                         {...registerTaxInclusive(idx)}
@@ -250,7 +250,7 @@ export function DocumentLineItemsSection({
                     disabled={fields.length <= 1}
                     onClick={() => onRemoveLine(idx)}
                     aria-label={`Remove line ${idx + 1}`}
-                    className="min-h-[44px] min-w-[44px] text-xs text-destructive"
+                    className="min-h-11 min-w-11 text-xs text-destructive"
                   >
                     Delete
                   </button>

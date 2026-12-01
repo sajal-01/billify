@@ -74,14 +74,14 @@ export function UnitManagerDialog({
               placeholder="Code (e.g. PKT)"
               value={code}
               onChange={(e) => setCode(e.target.value)}
-              className="min-h-[44px] rounded border border-input bg-background px-2 py-1 uppercase"
+              className="min-h-11 rounded border border-input bg-background px-2 py-1 uppercase"
             />
             <input
               aria-label="Unit description"
               placeholder="Description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="min-h-[44px] rounded border border-input bg-background px-2 py-1"
+              className="min-h-11 rounded border border-input bg-background px-2 py-1"
             />
             <button
               type="button"
@@ -89,7 +89,7 @@ export function UnitManagerDialog({
               onClick={() => {
                 void handleAddUnit();
               }}
-              className="min-h-[44px] bg-primary text-primary-foreground"
+              className="min-h-11 bg-primary text-primary-foreground"
             >
               Add unit
             </button>
@@ -118,7 +118,7 @@ export function UnitManagerDialog({
                             isActive: !u.is_active,
                           });
                         }}
-                        className="min-h-[44px] text-xs"
+                        className="min-h-11 text-xs"
                       >
                         {u.is_active ? "Active (Disable)" : "Inactive (Enable)"}
                       </button>

@@ -191,7 +191,7 @@ export function ProductionOrderEditorPage() {
                   });
                   setValue("bom_id", bom?.id ?? "");
                 }}
-                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
               >
                 {activeBoms.length === 0 ? (
                   <option value="">No active BOMs — create one first</option>
@@ -223,7 +223,7 @@ export function ProductionOrderEditorPage() {
                   id="po_planned_qty"
                   type="text"
                   inputMode="decimal"
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...register("planned_qty")}
                 />
                 {errors.planned_qty && (
@@ -243,7 +243,7 @@ export function ProductionOrderEditorPage() {
                 <input
                   id="po_start_date"
                   type="date"
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...register("start_date")}
                 />
                 {errors.start_date && (
@@ -266,7 +266,7 @@ export function ProductionOrderEditorPage() {
                   id="po_labour_cost"
                   type="text"
                   inputMode="decimal"
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...register("labour_cost")}
                 />
                 {errors.labour_cost && (
@@ -287,7 +287,7 @@ export function ProductionOrderEditorPage() {
                   id="po_overhead_cost"
                   type="text"
                   inputMode="decimal"
-                  className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   {...register("overhead_cost")}
                 />
                 {errors.overhead_cost && (
@@ -313,7 +313,7 @@ export function ProductionOrderEditorPage() {
             <div className="flex flex-wrap justify-end gap-2">
               <Link
                 to="/production"
-                className="inline-flex min-h-[44px] min-w-[44px] items-center rounded-md border border-border px-4 text-sm"
+                className="inline-flex min-h-11 min-w-11 items-center rounded-md border border-border px-4 text-sm"
               >
                 Cancel
               </Link>
@@ -325,7 +325,7 @@ export function ProductionOrderEditorPage() {
                   updateDraft.isPending ||
                   !selectedFinishedId
                 }
-                className="min-h-[44px] min-w-[44px] rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
+                className="min-h-11 min-w-11 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
               >
                 {createDraft.isPending || updateDraft.isPending
                   ? "Saving…"

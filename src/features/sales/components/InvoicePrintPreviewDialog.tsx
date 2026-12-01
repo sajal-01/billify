@@ -163,7 +163,7 @@ export function InvoicePrintPreviewDialog({
                 id="pdf_template"
                 value={template}
                 onChange={(e) => setTemplate(e.target.value as PdfTemplateKind)}
-                className="mt-1 min-h-[44px] rounded-md border border-input bg-background px-3 py-2 text-sm"
+                className="mt-1 min-h-11 rounded-md border border-input bg-background px-3 py-2 text-sm"
               >
                 <option value="a4">A4 Standard GST</option>
                 <option value="a5">A5 Compact GST</option>
@@ -178,7 +178,7 @@ export function InvoicePrintPreviewDialog({
                 id="pdf_copy"
                 value={copyLabel}
                 onChange={(e) => setCopyLabel(e.target.value as PdfCopyLabel)}
-                className="mt-1 min-h-[44px] rounded-md border border-input bg-background px-3 py-2 text-sm"
+                className="mt-1 min-h-11 rounded-md border border-input bg-background px-3 py-2 text-sm"
               >
                 <option value="original">Original for Recipient</option>
                 <option value="duplicate">Duplicate</option>
@@ -191,7 +191,7 @@ export function InvoicePrintPreviewDialog({
             <button
               type="button"
               onClick={() => window.print()}
-              className="min-h-[44px] min-w-[44px]"
+              className="min-h-11 min-w-11"
             >
               Print invoice
             </button>
@@ -201,7 +201,7 @@ export function InvoicePrintPreviewDialog({
               onClick={() => {
                 void handleSavePdf();
               }}
-              className="min-h-[44px] min-w-[44px] bg-primary text-primary-foreground"
+              className="min-h-11 min-w-11 bg-primary text-primary-foreground"
             >
               {exportMutation.isPending ? "Generating PDF…" : "Save PDF"}
             </button>

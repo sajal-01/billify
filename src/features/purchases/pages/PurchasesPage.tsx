@@ -171,7 +171,7 @@ export function PurchasesPage() {
                         : `/purchases/${row.id}`,
                     )
                   }
-                  className="min-h-[44px] min-w-[44px] text-xs"
+                  className="min-h-11 min-w-11 text-xs"
                 >
                   {row.status === "draft" ? "Edit" : "View"}
                 </button>
@@ -240,7 +240,7 @@ export function PurchasesPage() {
         <div className="flex flex-wrap gap-2">
           <Link
             to="/purchases/new"
-            className="inline-flex min-h-[44px] min-w-[44px] items-center rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+            className="inline-flex min-h-11 min-w-11 items-center rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
           >
             + Record purchase bill
           </Link>
@@ -255,13 +255,13 @@ export function PurchasesPage() {
         }}
       >
         <TabsList>
-          <TabsTrigger value="all" className="min-h-[44px]">
+          <TabsTrigger value="all" className="min-h-11">
             All
           </TabsTrigger>
-          <TabsTrigger value="purchase_bill" className="min-h-[44px]">
+          <TabsTrigger value="purchase_bill" className="min-h-11">
             Purchase Bills
           </TabsTrigger>
-          <TabsTrigger value="purchase_return" className="min-h-[44px]">
+          <TabsTrigger value="purchase_return" className="min-h-11">
             Purchase Returns (Debit Notes)
           </TabsTrigger>
         </TabsList>
@@ -281,7 +281,7 @@ export function PurchasesPage() {
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Vendor, bill no, GSTIN…"
-                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
               />
             </div>
 
@@ -299,7 +299,7 @@ export function PurchasesPage() {
                   setStatus(e.target.value as PurchaseListFilters["status"]);
                   setOffset(0);
                 }}
-                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
               >
                 <option value="all">All statuses</option>
                 <option value="draft">Draft</option>
@@ -324,7 +324,7 @@ export function PurchasesPage() {
                   setDateFrom(e.target.value);
                   setOffset(0);
                 }}
-                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
               />
             </div>
 
@@ -344,7 +344,7 @@ export function PurchasesPage() {
                   setDateTo(e.target.value);
                   setOffset(0);
                 }}
-                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
               />
             </div>
 
@@ -363,7 +363,7 @@ export function PurchasesPage() {
                     setSortBy(e.target.value as PurchaseListFilters["sortBy"]);
                     setOffset(0);
                   }}
-                  className="min-h-[44px] flex-1 rounded-md border border-input bg-background px-2 py-2 text-sm"
+                  className="min-h-11 flex-1 rounded-md border border-input bg-background px-2 py-2 text-sm"
                 >
                   <option value="bill_date">Bill Date</option>
                   <option value="vendor_invoice_no">Vendor Inv #</option>
@@ -377,7 +377,7 @@ export function PurchasesPage() {
                     setSortDir((d) => (d === "desc" ? "asc" : "desc"))
                   }
                   aria-label="Toggle sort direction"
-                  className="min-h-[44px] min-w-[44px] text-xs"
+                  className="min-h-11 min-w-11 text-xs"
                 >
                   {sortDir === "desc" ? "↓" : "↑"}
                 </button>
@@ -490,7 +490,7 @@ export function PurchasesPage() {
                                   : `/purchases/${original.id}`,
                               )
                             }
-                            className="min-h-[44px] min-w-[44px] text-xs"
+                            className="min-h-11 min-w-11 text-xs"
                           >
                             {original.status === "draft" ? "Edit" : "View"}
                           </button>
@@ -511,7 +511,7 @@ export function PurchasesPage() {
                     type="button"
                     disabled={offset === 0}
                     onClick={() => setOffset((o) => Math.max(0, o - PAGE_SIZE))}
-                    className="min-h-[44px] min-w-[44px]"
+                    className="min-h-11 min-w-11"
                   >
                     Previous
                   </button>
@@ -519,7 +519,7 @@ export function PurchasesPage() {
                     type="button"
                     disabled={offset + PAGE_SIZE >= total}
                     onClick={() => setOffset((o) => o + PAGE_SIZE)}
-                    className="min-h-[44px] min-w-[44px]"
+                    className="min-h-11 min-w-11"
                   >
                     Next
                   </button>

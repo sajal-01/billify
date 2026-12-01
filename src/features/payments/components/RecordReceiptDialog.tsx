@@ -277,7 +277,7 @@ export function RecordReceiptDialog({
               <select
                 id="pay_type"
                 {...form.register("payment_type")}
-                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
               >
                 {paymentTypes.map((pt) => (
                   <option key={pt} value={pt}>
@@ -298,7 +298,7 @@ export function RecordReceiptDialog({
                 id="pay_party_id"
                 disabled={Boolean(defaultPartyId)}
                 {...form.register("party_id")}
-                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
               >
                 <option value="">Select party…</option>
                 {(partiesQuery.data?.items ?? []).map((p) => (
@@ -325,7 +325,7 @@ export function RecordReceiptDialog({
                 id="pay_date"
                 type="date"
                 {...form.register("payment_date")}
-                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
               />
               {form.formState.errors.payment_date && (
                 <p role="alert" className="mt-1 text-xs text-destructive">
@@ -344,7 +344,7 @@ export function RecordReceiptDialog({
               <select
                 id="pay_mode"
                 {...form.register("mode")}
-                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
               >
                 {paymentModes.map((m) => (
                   <option key={m} value={m}>
@@ -367,7 +367,7 @@ export function RecordReceiptDialog({
                 inputMode="decimal"
                 placeholder="0.00"
                 {...form.register("amount")}
-                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
               />
               {form.formState.errors.amount && (
                 <p role="alert" className="mt-1 text-xs text-destructive">
@@ -387,7 +387,7 @@ export function RecordReceiptDialog({
                 id="pay_reference"
                 type="text"
                 {...form.register("reference")}
-                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
               />
             </div>
 
@@ -403,7 +403,7 @@ export function RecordReceiptDialog({
                 type="text"
                 placeholder="e.g. HDFC Main"
                 {...form.register("bank_account")}
-                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
               />
             </div>
 
@@ -420,7 +420,7 @@ export function RecordReceiptDialog({
                     id="pay_cheque_number"
                     type="text"
                     {...form.register("cheque_number")}
-                    className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                    className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   />
                 </div>
                 <div>
@@ -434,7 +434,7 @@ export function RecordReceiptDialog({
                     id="pay_cheque_date"
                     type="date"
                     {...form.register("cheque_date")}
-                    className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+                    className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                   />
                 </div>
               </>
@@ -525,7 +525,7 @@ export function RecordReceiptDialog({
                               {...form.register(
                                 `allocations.${index}.cash_amount`,
                               )}
-                              className="min-h-[44px] w-24 rounded border border-input px-2 py-1"
+                              className="min-h-11 w-24 rounded border border-input px-2 py-1"
                             />
                           </td>
                           <td className="p-2">
@@ -536,7 +536,7 @@ export function RecordReceiptDialog({
                               {...form.register(
                                 `allocations.${index}.tds_amount`,
                               )}
-                              className="min-h-[44px] w-20 rounded border border-input px-2 py-1"
+                              className="min-h-11 w-20 rounded border border-input px-2 py-1"
                             />
                           </td>
                           <td className="p-2">
@@ -547,7 +547,7 @@ export function RecordReceiptDialog({
                               {...form.register(
                                 `allocations.${index}.discount_allowed`,
                               )}
-                              className="min-h-[44px] w-20 rounded border border-input px-2 py-1"
+                              className="min-h-11 w-20 rounded border border-input px-2 py-1"
                             />
                           </td>
                         </tr>
@@ -567,7 +567,7 @@ export function RecordReceiptDialog({
               id="pay_notes"
               type="text"
               {...form.register("notes")}
-              className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2"
+              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
             />
           </div>
 
@@ -575,14 +575,14 @@ export function RecordReceiptDialog({
             <button
               type="button"
               onClick={() => onOpenChange(false)}
-              className="min-h-[44px] min-w-[44px]"
+              className="min-h-11 min-w-11"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={recordMutation.isPending}
-              className="min-h-[44px] min-w-[44px] bg-primary text-primary-foreground"
+              className="min-h-11 min-w-11 bg-primary text-primary-foreground"
             >
               {recordMutation.isPending ? "Saving…" : "Save payment"}
             </button>
@@ -791,7 +791,7 @@ export function EditPaymentAllocationsDialog({
                             cash_amount: e.target.value,
                           });
                         }}
-                        className="min-h-[44px] w-24 rounded border border-input px-2 py-1"
+                        className="min-h-11 w-24 rounded border border-input px-2 py-1"
                       />
                     </td>
                     <td className="p-2">
@@ -804,7 +804,7 @@ export function EditPaymentAllocationsDialog({
                             tds_amount: e.target.value,
                           });
                         }}
-                        className="min-h-[44px] w-20 rounded border border-input px-2 py-1"
+                        className="min-h-11 w-20 rounded border border-input px-2 py-1"
                       />
                     </td>
                   </tr>
@@ -817,7 +817,7 @@ export function EditPaymentAllocationsDialog({
             <button
               type="button"
               onClick={() => onOpenChange(false)}
-              className="min-h-[44px]"
+              className="min-h-11"
             >
               Cancel
             </button>
@@ -827,7 +827,7 @@ export function EditPaymentAllocationsDialog({
               onClick={() => {
                 void handleSave();
               }}
-              className="min-h-[44px] bg-primary text-primary-foreground"
+              className="min-h-11 bg-primary text-primary-foreground"
             >
               {editMutation.isPending ? "Saving…" : "Update allocations"}
             </button>
