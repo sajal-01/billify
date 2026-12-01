@@ -20,6 +20,15 @@ Offline-first GST billing, invoicing and inventory management desktop app for In
 - ✅ Branding: Billify identity, green accent color system (WCAG AA verified)
 - ✅ CI workflow (GitHub Actions: typecheck, lint, test, build, cargo checks)
 
+### Data Safety
+
+- ✅ Native manual backup with optional age passphrase encryption and verified snapshot metadata
+- ✅ Daily and normal-exit rolling backups with configurable retention and dashboard freshness warnings
+- ✅ Validated restore with pre-restore safety backup, accounting checks, and atomic SQLite replacement
+- ✅ Full CSV/JSON export, including inventory, manufacturing, accounting, and audit tables
+
+See [Data & Backup](docs/DATA_SAFETY.md) for recovery steps, key handling, retention, and platform limitations.
+
 ### Core Data (Master Data Foundation)
 
 - ✅ Business profile schema (legal/trade name, GSTIN, PAN, addresses, bank details)

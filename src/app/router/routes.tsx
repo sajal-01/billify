@@ -34,6 +34,7 @@ import { ProductionOrderEditorPage } from "@/features/production/pages/Productio
 import { ProductionOrderDetailPage } from "@/features/production/pages/ProductionOrderDetailPage";
 import { ReportsPage } from "@/features/reports/pages/ReportsPage";
 import { SettingsPage } from "@/features/settings/pages/SettingsPage";
+import { DataBackupPage } from "@/features/settings/pages/DataBackupPage";
 import { DashboardPage } from "@/features/dashboard/DashboardPage";
 
 function ApplicationDiagnostics() {
@@ -223,6 +224,7 @@ export const routes: RouteObject[] = [
           { path: "payments", element: <PaymentsPage /> },
           { path: "reports", element: <ReportsPage /> },
           { path: "settings", element: <SettingsPage /> },
+          { path: "settings/data-backup", element: <DataBackupPage /> },
           {
             path: "*",
             element: (

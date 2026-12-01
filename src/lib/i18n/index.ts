@@ -26,6 +26,64 @@ void i18n.use(initReactI18next).init({
           payments: "Payments",
           reports: "Reports",
           settings: "Settings",
+          dataBackup: "Data & Backup",
+        },
+        backup: {
+          title: "Data & Backup",
+          statusTitle: "Backup status",
+          loading: "Checking backup status…",
+          loadError: "Unable to check backup status.",
+          retry: "Retry backup status",
+          lastBackup: "Last backup:",
+          never: "No backup yet",
+          unknownTime: "Date unavailable",
+          warning:
+            "Your backups are overdue. Create a backup to protect your data.",
+          restartPending:
+            "Restore is staged. If Billify does not restart automatically, close and reopen it before making any changes.",
+          restoreFailed:
+            "The restore was not applied. Billify kept your original database, and you can continue using it.",
+          settingsTitle: "Automatic backup settings",
+          retention: "Automatic backups to keep",
+          warningDays: "Warn after this many days without a backup",
+          settingRange: "Enter a whole number from 1 to 365.",
+          saveSettings: "Save backup settings",
+          settingsSaved: "Backup settings saved.",
+          saveError: "Unable to save backup settings.",
+          actionsTitle: "Backup, restore, and export",
+          saveLocation:
+            "If a save dialog is unavailable, Billify saves manual backups in its own backup folder.",
+          restoreFolder:
+            "If a file picker is unavailable, place the backup in Billify’s restore folder before continuing.",
+          exportLocation:
+            "Full data exports are saved in Billify’s exports folder. An export is not a restorable backup.",
+          create: "Create manual backup",
+          restore: "Restore backup",
+          export: "Export all data",
+          working: "Working…",
+          cancel: "Cancel",
+          encryptionWarning:
+            "Only manual backups can be password-protected. A lost backup password cannot be recovered.",
+          optionalPassword: "Password (optional)",
+          confirmPassword: "Confirm password",
+          passwordMismatch: "The passwords do not match.",
+          passwordTooLong: "Use a password of at most 1,024 UTF-8 bytes.",
+          restoreWarning:
+            "Restoring replaces the current database. Billify keeps a safety copy of the current database and applies the restore when the app restarts.",
+          restorePassword:
+            "Backup password (leave blank for an unencrypted backup)",
+          confirmReplace:
+            "I understand that restoring will replace the current database.",
+          confirmRequired:
+            "Confirm that you want to replace the current database.",
+          createError: "Unable to create the backup.",
+          restoreError: "Unable to restore the backup.",
+          exportError: "Unable to export your data.",
+          passwordRequired:
+            "This backup requires a password. Enter it and select the file again.",
+          decryptError: "The password is incorrect or the backup is damaged.",
+          notEncrypted:
+            "This backup is not encrypted. Leave the password blank and try again.",
         },
         parties: {
           title: "Parties",
@@ -163,6 +221,62 @@ void i18n.use(initReactI18next).init({
           payments: "भुगतान",
           reports: "रिपोर्ट",
           settings: "सेटिंग्स",
+          dataBackup: "डेटा और बैकअप",
+        },
+        backup: {
+          title: "डेटा और बैकअप",
+          statusTitle: "बैकअप की स्थिति",
+          loading: "बैकअप की स्थिति जाँची जा रही है…",
+          loadError: "बैकअप की स्थिति जाँची नहीं जा सकी।",
+          retry: "बैकअप की स्थिति फिर जाँचें",
+          lastBackup: "पिछला बैकअप:",
+          never: "अभी तक कोई बैकअप नहीं",
+          unknownTime: "तारीख उपलब्ध नहीं है",
+          warning:
+            "समय पर बैकअप नहीं लिया गया है। डेटा सुरक्षित रखने के लिए बैकअप बनाएँ।",
+          restartPending:
+            "डेटा बहाल करने की तैयारी पूरी है। अगर Billify अपने आप फिर से शुरू नहीं होता है, तो बदलाव करने से पहले उसे बंद करके फिर खोलें।",
+          restoreFailed:
+            "डेटा बहाल नहीं हो सका। Billify ने आपका मूल डेटाबेस नहीं बदला है और आप उसका इस्तेमाल जारी रख सकते हैं।",
+          settingsTitle: "स्वचालित बैकअप की सेटिंग्स",
+          retention: "रखे जाने वाले स्वचालित बैकअप की संख्या",
+          warningDays: "बैकअप के बिना इतने दिनों के बाद चेतावनी दें",
+          settingRange: "1 से 365 तक की कोई पूर्ण संख्या दर्ज करें।",
+          saveSettings: "बैकअप सेटिंग्स सहेजें",
+          settingsSaved: "बैकअप सेटिंग्स सहेजी गईं।",
+          saveError: "बैकअप सेटिंग्स सहेजी नहीं जा सकीं।",
+          actionsTitle: "बैकअप, डेटा बहाली और निर्यात",
+          saveLocation:
+            "अगर फ़ाइल सहेजने का विकल्प उपलब्ध नहीं है, तो Billify मैन्युअल बैकअप अपने बैकअप फ़ोल्डर में सहेजता है।",
+          restoreFolder:
+            "अगर फ़ाइल चुनने का विकल्प उपलब्ध नहीं है, तो आगे बढ़ने से पहले बैकअप को Billify के डेटा बहाली फ़ोल्डर में रखें।",
+          exportLocation:
+            "पूरा डेटा Billify के निर्यात फ़ोल्डर में सहेजा जाता है। निर्यात से डेटाबेस बहाल नहीं किया जा सकता।",
+          create: "मैन्युअल बैकअप बनाएँ",
+          restore: "बैकअप से बहाल करें",
+          export: "पूरा डेटा निर्यात करें",
+          working: "कार्रवाई जारी है…",
+          cancel: "रद्द करें",
+          encryptionWarning:
+            "सिर्फ़ मैन्युअल बैकअप को पासवर्ड से सुरक्षित किया जा सकता है। खोया हुआ बैकअप पासवर्ड वापस नहीं पाया जा सकता।",
+          optionalPassword: "पासवर्ड (वैकल्पिक)",
+          confirmPassword: "पासवर्ड की पुष्टि करें",
+          passwordMismatch: "दोनों पासवर्ड मेल नहीं खाते।",
+          passwordTooLong: "पासवर्ड अधिकतम 1,024 UTF-8 बाइट का होना चाहिए।",
+          restoreWarning:
+            "बैकअप से बहाल करने पर मौजूदा डेटाबेस बदल जाएगा। Billify मौजूदा डेटाबेस की सुरक्षा प्रति रखता है और ऐप फिर से शुरू होने पर बैकअप से डेटा बहाल करता है।",
+          restorePassword:
+            "बैकअप पासवर्ड (बिना एन्क्रिप्शन वाले बैकअप के लिए खाली छोड़ें)",
+          confirmReplace: "मैं समझता हूँ कि बहाल करने पर मौजूदा डेटाबेस बदल जाएगा।",
+          confirmRequired: "पुष्टि करें कि आप मौजूदा डेटाबेस बदलना चाहते हैं।",
+          createError: "बैकअप नहीं बनाया जा सका।",
+          restoreError: "बैकअप से डेटा बहाल नहीं किया जा सका।",
+          exportError: "डेटा निर्यात नहीं हो सका।",
+          passwordRequired:
+            "इस बैकअप के लिए पासवर्ड चाहिए। पासवर्ड दर्ज करें और फ़ाइल फिर से चुनें।",
+          decryptError: "पासवर्ड गलत है या बैकअप फ़ाइल खराब है।",
+          notEncrypted:
+            "यह बैकअप एन्क्रिप्ट नहीं है। पासवर्ड खाली छोड़कर फिर कोशिश करें।",
         },
         parties: {
           title: "पक्ष",

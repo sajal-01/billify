@@ -705,16 +705,91 @@ fn encode_base64(input: &[u8]) -> String {
     out
 }
 
+const EMBEDDED_LOGO_KEY: &str = "business.logo_data_url";
+
+fn logo_url(ext: &str, bytes: &[u8]) -> String {
+    let mime = if ext == "jpg" { "jpeg" } else { ext };
+    format!("data:image/{mime};base64,{}", encode_base64(bytes))
+}
+
 fn load_logo_data_url(data_dir: &Path, logo_rel: Option<&str>) -> Option<String> {
-    let rel = logo_rel?;
-    let (mime, filename) = match rel {
-        "logos/business-logo.png" => ("image/png", "business-logo.png"),
-        "logos/business-logo.jpg" => ("image/jpeg", "business-logo.jpg"),
-        "logos/business-logo.webp" => ("image/webp", "business-logo.webp"),
+    use std::io::Read as _;
+    let (ext, filename) = match logo_rel? {
+        "logos/business-logo.png" => ("png", "business-logo.png"),
+        "logos/business-logo.jpg" => ("jpg", "business-logo.jpg"),
+        "logos/business-logo.webp" => ("webp", "business-logo.webp"),
         _ => return None,
     };
-    let bytes = std::fs::read(data_dir.join("logos").join(filename)).ok()?;
-    Some(format!("data:{mime};base64,{}", encode_base64(&bytes)))
+    let mut bytes = Vec::new();
+    std::fs::File::open(data_dir.join("logos").join(filename))
+        .ok()?
+        .take(MAX_LOGO_BYTES as u64 + 1)
+        .read_to_end(&mut bytes)
+        .ok()?;
+    (bytes.len() <= MAX_LOGO_BYTES && detect_image_ext(&bytes) == Some(ext))
+        .then(|| logo_url(ext, &bytes))
+}
+
+fn embedded_logo(conn: &Connection) -> rusqlite::Result<Option<String>> {
+    conn.query_row(
+        "SELECT value FROM app_meta WHERE key = ?1 AND length(value) <= ?2",
+        params![
+            EMBEDDED_LOGO_KEY,
+            (MAX_LOGO_BYTES.div_ceil(3) * 4 + 24) as i64
+        ],
+        |r| r.get::<_, String>(0),
+    )
+    .optional()
+    .map(|logo| {
+        logo.filter(|value| {
+            value.split_once(',').is_some_and(|(prefix, data)| {
+                matches!(
+                    prefix,
+                    "data:image/png;base64" | "data:image/jpeg;base64" | "data:image/webp;base64"
+                ) && !data.is_empty()
+                    && data
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'='))
+            })
+        })
+    })
+}
+
+fn save_embedded_logo(conn: &Connection, logo: &str) -> rusqlite::Result<()> {
+    conn.execute("INSERT INTO app_meta (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+        params![EMBEDDED_LOGO_KEY, logo])?;
+    Ok(())
+}
+
+// Legacy versions stored logos beside the database. Capture that file in the
+// private SQLite snapshot so applying a restore needs only one atomic swap.
+pub(super) fn capture_legacy_logo(conn: &Connection, data_dir: &Path) -> Result<(), AppError> {
+    let has_embedded = embedded_logo(conn)
+        .map_err(|_| AppError::internal("logo_snapshot_lookup"))?
+        .is_some();
+    let restored = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM app_meta WHERE key = 'backup.applied_restore_operation')",
+            [],
+            |r| r.get::<_, bool>(0),
+        )
+        .map_err(|_| AppError::internal("logo_snapshot_lookup"))?;
+    if !has_embedded && !restored {
+        let relative = conn
+            .query_row(
+                "SELECT logo_path FROM business_profile WHERE is_active=1 LIMIT 1",
+                [],
+                |r| r.get::<_, Option<String>>(0),
+            )
+            .optional()
+            .map_err(|_| AppError::internal("logo_snapshot_lookup"))?
+            .flatten();
+        if let Some(logo) = load_logo_data_url(data_dir, relative.as_deref()) {
+            save_embedded_logo(conn, &logo)
+                .map_err(|_| AppError::internal("logo_snapshot_write"))?;
+        }
+    }
+    Ok(())
 }
 
 pub fn get_business_settings(
@@ -771,7 +846,14 @@ pub fn get_business_settings(
         })?;
 
     let mut profile = profile;
-    profile.logo_data_url = load_logo_data_url(data_dir, logo_path.as_deref());
+    profile.logo_data_url = embedded_logo(&conn).map_err(|_| AppError::internal("logo_read"))?;
+    if profile.logo_data_url.is_none() {
+        let restored = conn.query_row("SELECT EXISTS(SELECT 1 FROM app_meta WHERE key = 'backup.applied_restore_operation')", [], |r| r.get::<_, bool>(0))
+            .map_err(|_| AppError::internal("logo_read"))?;
+        if !restored {
+            profile.logo_data_url = load_logo_data_url(data_dir, logo_path.as_deref());
+        }
+    }
 
     let active_fy = conn
         .query_row(
@@ -959,7 +1041,7 @@ fn detect_image_ext(bytes: &[u8]) -> Option<&'static str> {
 
 pub fn upload_business_logo(
     db: &Database,
-    data_dir: &Path,
+    _data_dir: &Path,
     bytes: &[u8],
 ) -> Result<String, AppError> {
     if bytes.is_empty() || bytes.len() > MAX_LOGO_BYTES {
@@ -983,18 +1065,8 @@ pub fn upload_business_logo(
         validation_fields_error(fields, "Only PNG, JPEG, or WebP images are supported.")
     })?;
 
-    let logos_dir = data_dir.join("logos");
-    std::fs::create_dir_all(&logos_dir).map_err(|_| AppError::internal("logo_mkdir"))?;
-    // Remove old logo variants so stale files do not linger
-    for old_ext in ["png", "jpg", "webp"] {
-        let old_path = logos_dir.join(format!("business-logo.{old_ext}"));
-        if old_path.exists() {
-            let _ = std::fs::remove_file(old_path);
-        }
-    }
-    let rel_path = format!("logos/business-logo.{ext}");
-    let target = logos_dir.join(format!("business-logo.{ext}"));
-    std::fs::write(&target, bytes).map_err(|_| AppError::internal("logo_write"))?;
+    let logo = logo_url(ext, bytes);
+    let rel_path = "embedded";
 
     let mut conn =
         db.0.lock()
@@ -1024,6 +1096,7 @@ pub fn upload_business_logo(
         params![rel_path, now, biz_id],
     )
     .map_err(|_| AppError::internal("logo_update"))?;
+    save_embedded_logo(&tx, &logo).map_err(|_| AppError::internal("logo_write"))?;
     record_audit(
         &tx,
         "business_profile",
@@ -1037,7 +1110,7 @@ pub fn upload_business_logo(
     .map_err(|_| AppError::internal("logo_audit"))?;
     tx.commit().map_err(|_| AppError::internal("logo_commit"))?;
 
-    load_logo_data_url(data_dir, Some(&rel_path)).ok_or_else(|| AppError::internal("logo_encode"))
+    Ok(logo)
 }
 
 pub fn update_document_series_prefixes(

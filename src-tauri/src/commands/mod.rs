@@ -17,6 +17,7 @@ use crate::{
             ItemCsvPreviewResult, ItemDto, ItemInput, ListItemsInput, ListItemsResult, TaxRateDto,
             UnitDto,
         },
+        data_safety::{self, BackupAction, BackupSettings, BackupStatus},
         gst_preview::{InvoicePreviewInput, InvoicePreviewResult},
         inventory::{
             ItemStockLedgerInput, ItemStockLedgerResult, ListStockSummaryInput,
@@ -52,8 +53,16 @@ use crate::{
         },
     },
 };
-use std::sync::Arc;
+#[cfg(any(desktop, target_os = "android"))]
+use age::secrecy::{ExposeSecret, SecretString};
+use std::{path::PathBuf, sync::Arc};
 use tauri::Manager;
+#[cfg(any(desktop, target_os = "android"))]
+use tauri_plugin_dialog::DialogExt;
+#[cfg(target_os = "android")]
+use tauri_plugin_dialog::FilePath;
+#[cfg(target_os = "android")]
+use tauri_plugin_fs::{FsExt, OpenOptions};
 
 #[tauri::command]
 #[specta::specta]
@@ -1367,4 +1376,196 @@ pub async fn get_accounting_reconciliation(
     })
     .await
     .map_err(|_| AppError::internal("database_worker"))?
+}
+
+fn backup_data_dir(app: &tauri::AppHandle) -> Result<PathBuf, AppError> {
+    app.path()
+        .app_data_dir()
+        .map_err(|_| AppError::internal("app_data_dir"))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_backup_status(
+    app: tauri::AppHandle,
+    db: tauri::State<'_, Arc<Database>>,
+) -> Result<BackupStatus, AppError> {
+    let db = Arc::clone(&db);
+    let data_dir = backup_data_dir(&app)?;
+    tauri::async_runtime::spawn_blocking(move || data_safety::get_backup_status(&db, &data_dir))
+        .await
+        .map_err(|_| AppError::internal("backup_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_backup_settings(
+    db: tauri::State<'_, Arc<Database>>,
+    settings: BackupSettings,
+) -> Result<(), AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || data_safety::set_backup_settings(&db, settings))
+        .await
+        .map_err(|_| AppError::internal("backup_worker"))?
+}
+
+#[cfg(any(desktop, target_os = "android"))]
+fn backup_picker(app: &tauri::AppHandle) -> tauri_plugin_dialog::FileDialogBuilder<tauri::Wry> {
+    let picker = app.dialog().file();
+    #[cfg(desktop)]
+    let picker = picker.add_filter("Billify backup", &["billify"]);
+    // Android document providers may not recognize the custom extension's MIME type.
+    picker
+}
+
+#[cfg(target_os = "android")]
+fn open_backup_document(
+    app: &tauri::AppHandle,
+    document: FilePath,
+    options: OpenOptions,
+) -> Result<std::fs::File, AppError> {
+    if !matches!(&document, FilePath::Url(url) if url.scheme() == "content") {
+        return Err(AppError::internal("backup_document_uri"));
+    }
+    app.fs()
+        .open(document, options)
+        .map_err(|_| AppError::internal("backup_document_open"))
+}
+
+#[cfg(any(desktop, target_os = "android"))]
+#[tauri::command]
+#[specta::specta]
+pub async fn create_manual_backup(
+    app: tauri::AppHandle,
+    db: tauri::State<'_, Arc<Database>>,
+    password: Option<String>,
+) -> Result<Option<BackupAction>, AppError> {
+    let password = password.map(SecretString::from);
+    let db = Arc::clone(&db);
+    let data_dir = backup_data_dir(&app)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(target) = backup_picker(&app)
+            .set_title("Save Billify backup")
+            .set_file_name(format!(
+                "Billify-{}.billify",
+                chrono::Utc::now().format("%Y%m%d-%H%M%SZ")
+            ))
+            .blocking_save_file()
+        else {
+            return Ok(None);
+        };
+
+        // Keep the password zeroizing while waiting on the picker; only the service takes a String.
+        let service_password = || {
+            password
+                .as_ref()
+                .map(|secret| secret.expose_secret().to_owned())
+        };
+        #[cfg(desktop)]
+        {
+            let target = target
+                .into_path()
+                .map_err(|_| AppError::internal("backup_target_path"))?;
+            data_safety::backup_to_path(&db, &data_dir, &target, service_password())?;
+        }
+        #[cfg(target_os = "android")]
+        {
+            let mut options = OpenOptions::new();
+            options.read(false).write(true).truncate(true);
+            let writer = open_backup_document(&app, target, options)?;
+            data_safety::backup_to_writer(&db, &data_dir, writer, service_password())?;
+        }
+
+        Ok(Some(BackupAction {
+            message: "Backup saved.".into(),
+            restart_required: false,
+        }))
+    })
+    .await
+    .map_err(|_| AppError::internal("backup_worker"))?
+}
+
+#[cfg(any(desktop, target_os = "android"))]
+#[tauri::command]
+#[specta::specta]
+pub async fn restore_backup(
+    app: tauri::AppHandle,
+    db: tauri::State<'_, Arc<Database>>,
+    password: Option<String>,
+) -> Result<Option<BackupAction>, AppError> {
+    let password = password.map(SecretString::from);
+    let db = Arc::clone(&db);
+    let data_dir = backup_data_dir(&app)?;
+    let picker_app = app.clone();
+    let staged = tauri::async_runtime::spawn_blocking(move || -> Result<bool, AppError> {
+        let Some(source) = backup_picker(&picker_app)
+            .set_title("Open Billify backup")
+            .blocking_pick_file()
+        else {
+            return Ok(false);
+        };
+        #[cfg(desktop)]
+        let reader = {
+            let source = source
+                .into_path()
+                .map_err(|_| AppError::internal("backup_source_path"))?;
+            std::fs::File::open(source).map_err(|_| AppError::internal("backup_source_open"))?
+        };
+        #[cfg(target_os = "android")]
+        let reader = {
+            let mut options = OpenOptions::new();
+            options.read(true);
+            open_backup_document(&picker_app, source, options)?
+        };
+        let password = password
+            .as_ref()
+            .map(|secret| secret.expose_secret().to_owned());
+        data_safety::stage_restore(&db, &data_dir, reader, password)?;
+        Ok(true)
+    })
+    .await
+    .map_err(|_| AppError::internal("backup_worker"))??;
+    if !staged {
+        return Ok(None);
+    }
+
+    #[cfg(desktop)]
+    let message = {
+        app.request_restart();
+        "Restore staged. Billify is restarting to apply it."
+    };
+    #[cfg(target_os = "android")]
+    let message = {
+        let message = "Restore staged. Restart required: reopen Billify after it closes.";
+        // Show the instruction natively because shutdown can interrupt IPC delivery.
+        app.dialog()
+            .message(message)
+            .title("Restart required")
+            .buttons(tauri_plugin_dialog::MessageDialogButtons::OkCustom(
+                "Close Billify".into(),
+            ))
+            .show(move |confirmed| {
+                if confirmed {
+                    app.exit(0);
+                }
+            });
+        message
+    };
+    Ok(Some(BackupAction {
+        message: message.into(),
+        restart_required: true,
+    }))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn export_all_data(
+    app: tauri::AppHandle,
+    db: tauri::State<'_, Arc<Database>>,
+) -> Result<BackupAction, AppError> {
+    let db = Arc::clone(&db);
+    let data_dir = backup_data_dir(&app)?;
+    tauri::async_runtime::spawn_blocking(move || data_safety::export_all_data(&db, &data_dir))
+        .await
+        .map_err(|_| AppError::internal("backup_worker"))?
 }

@@ -101,6 +101,11 @@ export const commands = {
 	getOperationalReport: (input: ReportInput_Deserialize, options?: InvokeOptions) => typedError<ReportPage, AppError_Serialize>(__TAURI_INVOKE("get_operational_report", { input }, options)),
 	exportOperationalReport: (input: ReportInput_Deserialize, excel: boolean, options?: InvokeOptions) => typedError<string, AppError_Serialize>(__TAURI_INVOKE("export_operational_report", { input, excel }, options)),
 	getDashboard: (financialYearId: string, options?: InvokeOptions) => typedError<Dashboard, AppError_Serialize>(__TAURI_INVOKE("get_dashboard", { financialYearId }, options)),
+	getBackupStatus: (options?: InvokeOptions) => typedError<BackupStatus_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_backup_status", undefined, options)),
+	setBackupSettings: (settings: BackupSettings, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("set_backup_settings", { settings }, options)),
+	createManualBackup: (password: string | null, options?: InvokeOptions) => typedError<BackupAction | null, AppError_Serialize>(__TAURI_INVOKE("create_manual_backup", { password }, options)),
+	restoreBackup: (password: string | null, options?: InvokeOptions) => typedError<BackupAction | null, AppError_Serialize>(__TAURI_INVOKE("restore_backup", { password }, options)),
+	exportAllData: (options?: InvokeOptions) => typedError<BackupAction, AppError_Serialize>(__TAURI_INVOKE("export_all_data", undefined, options)),
 };
 
 /* Types */
@@ -303,6 +308,36 @@ export type AppInfo = {
 export type BackfillJournalsResult = {
 	entries_created: number,
 	entries_skipped: number,
+};
+
+export type BackupAction = {
+	message: string,
+	restart_required: boolean,
+};
+
+export type BackupSettings = {
+	retention_count: number,
+	warning_days: number,
+};
+
+export type BackupStatus = BackupStatus_Serialize | BackupStatus_Deserialize;
+
+export type BackupStatus_Deserialize = {
+	last_backup_at?: string | null,
+	warning: boolean,
+	settings: BackupSettings,
+	native_dialogs: boolean,
+	restore_pending: boolean,
+	restore_failed: boolean,
+};
+
+export type BackupStatus_Serialize = {
+	last_backup_at: string | null,
+	warning: boolean,
+	settings: BackupSettings,
+	native_dialogs: boolean,
+	restore_pending: boolean,
+	restore_failed: boolean,
 };
 
 export type BalanceSheetDto = BalanceSheetDto_Serialize | BalanceSheetDto_Deserialize;

@@ -58,7 +58,7 @@ export function AppShell() {
             <NavLink
               key={section}
               to={section === "dashboard" ? "/" : `/${section}`}
-              end
+              end={section !== "settings"}
             >
               {t(`navigation.${section}`)}
             </NavLink>

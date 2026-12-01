@@ -5,6 +5,7 @@ import { useEffect, useState, type ChangeEvent } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 import { IpcError } from "@/lib/ipc";
 import { useUIStore } from "@/stores/ui-store";
 import {
@@ -172,6 +173,9 @@ export function SettingsPage() {
   return (
     <section aria-label={t("navigation.settings")} className="max-w-3xl space-y-6">
       <h1>{t("navigation.settings")}</h1>
+      <Link to="/settings/data-backup" className="text-sm font-medium underline">
+        {t("navigation.dataBackup")}
+      </Link>
 
       {statusMessage && (
         <p role="status" className="rounded-md border border-success p-3 text-sm text-success">

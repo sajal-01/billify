@@ -3,11 +3,11 @@
 ## Trust boundary
 
 Rust owns database access, validation and financial arithmetic. The frontend has
-no SQL, filesystem, dialog or opener plugin. Only app_info and db_health are
-registered. The main-window capability grants no
-plugin/core permissions: current frontend calls only application commands.
-Future commands require explicit validation, business/FY authorization and
-parameterized SQL; this foundation does not implement authentication.
+no SQL, filesystem, dialog or opener privileges. The main-window capability
+grants no plugin/core permissions. Step 14's native backup and restore pickers
+are invoked by Rust; the webview cannot submit arbitrary filesystem paths.
+Commands require explicit validation, business/FY scoping where applicable,
+and parameterized SQL. This foundation does not implement authentication.
 
 Production CSP is restricted to local assets and Tauri IPC: default-src 'self';
 script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:;
@@ -35,11 +35,13 @@ provisioning a new device.
 WAL, foreign keys, a 5-second busy timeout and FULL synchronization apply on each
 connection. SQLite's online backup precedes a pending migration on an existing
 file. Failures stop startup instead of proceeding with unprotected migration.
-Backups stay alongside the DB and are not protection against disk loss, theft or
-ransomware. Manual encrypted off-device backup, retention, integrity metadata and
-a user-facing safe restore workflow remain future work. No destructive restore
-command exists. Migration tests demonstrate restore into temporary databases,
-not a complete disaster-recovery product.
+Local rolling and safety copies stay alongside the DB and do not protect against
+disk loss, theft or ransomware. Step 14 adds user-selected manual backups (with
+optional age passphrase encryption), integrity-checked restore, and complete
+portable exports. Restore stages a verified candidate, verifies accounting, then
+atomically applies it on restart after retaining a separate safety copy. Plain
+checksums detect corruption but not intentional rewriting. See [Data & Backup](DATA_SAFETY.md)
+for key handling, Android provider limitations, plaintext staging and recovery drills.
 
 ## Errors and diagnostics
 
@@ -61,6 +63,6 @@ Result assertion is present, and rejects any remaining `any` token.
 
 TODO: replace product/identifier placeholders before real user data (see
 DECISIONS), installed Windows second-instance/resize and exhaustive CSP checks,
-code signing, release installer validation, a supported backup/restore workflow,
-and any encryption/authentication requirements. No updater, network provider,
-sharing, export, billing or tax feature is introduced here.
+code signing, release installer validation (including backup/restore on installed
+Windows and Android), and any live database encryption/authentication requirements.
+No updater or network provider is introduced here.

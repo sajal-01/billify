@@ -4,7 +4,10 @@
 pub mod accounting;
 pub mod accounting_reports;
 pub mod audit;
+mod backup_bundle;
 pub mod catalog;
+mod data_export;
+pub mod data_safety;
 pub mod gst_preview;
 pub mod inventory;
 pub mod manufacturing;

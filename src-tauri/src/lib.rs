@@ -109,7 +109,12 @@ fn bindings() -> tauri_specta::Builder<tauri::Wry> {
             commands::get_accounting_reconciliation,
             commands::get_operational_report,
             commands::export_operational_report,
-            commands::get_dashboard
+            commands::get_dashboard,
+            commands::get_backup_status,
+            commands::set_backup_settings,
+            commands::create_manual_backup,
+            commands::restore_backup,
+            commands::export_all_data
         ])
         .error_handling(tauri_specta::ErrorHandlingMode::Result)
 }
@@ -119,7 +124,9 @@ pub fn run() {
     let bindings = bindings();
     #[cfg(all(desktop, debug_assertions))]
     export_bindings(&bindings).expect("Failed to export IPC bindings");
-    let builder = tauri::Builder::default();
+    let builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(tauri_plugin_fs::init());
     #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| {
         if let Some(window) = app.get_webview_window("main") {
@@ -127,10 +134,11 @@ pub fn run() {
             let _ = window.set_focus();
         }
     }));
-    builder
+    let app = builder
         .invoke_handler(bindings.invoke_handler())
         .setup(|app| {
             let path = app.path().app_data_dir()?;
+            let worker_path = path.clone();
             let (database, log_guard) = tauri::async_runtime::block_on(
                 tauri::async_runtime::spawn_blocking(move || -> db::DbResult<_> {
                     std::fs::create_dir_all(&path)?;
@@ -151,16 +159,61 @@ pub fn run() {
                             "Database initialization failed"
                         );
                     })?;
+                    if services::data_safety::apply_pending_restore(&database, &path).is_err() {
+                        tracing::error!(
+                            operation = "staged_restore",
+                            "Restore failed; previous database retained"
+                        );
+                        services::data_safety::discard_failed_restore(&path);
+                    }
                     Ok((database, guard))
                 }),
             )?
             .map_err(|_| std::io::Error::other("Database initialization failed"))?;
-            app.manage(Arc::new(database));
+            let database = Arc::new(database);
+            app.manage(Arc::clone(&database));
             app.manage(log_guard);
+            std::thread::Builder::new()
+                .name("billify-backup".into())
+                .spawn(move || {
+                    loop {
+                        if services::data_safety::rolling_backup(&database, &worker_path, false)
+                            .is_err()
+                        {
+                            tracing::warn!(
+                                operation = "daily_backup",
+                                "Daily backup did not complete"
+                            );
+                        }
+                        std::thread::sleep(std::time::Duration::from_secs(15 * 60));
+                    }
+                })?;
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())
         .expect("Application startup failed");
+    let exit_started = std::sync::atomic::AtomicBool::new(false);
+    app.run(move |app, event| {
+        if let tauri::RunEvent::ExitRequested {
+            code: None, api, ..
+        } = event
+        {
+            api.prevent_exit();
+            if exit_started.swap(true, std::sync::atomic::Ordering::AcqRel) {
+                return;
+            }
+            let app = app.clone();
+            let db = Arc::clone(&app.state::<Arc<db::Database>>());
+            tauri::async_runtime::spawn_blocking(move || {
+                if let Ok(dir) = app.path().app_data_dir()
+                    && services::data_safety::rolling_backup(&db, &dir, true).is_err()
+                {
+                    tracing::warn!(operation = "exit_backup", "Exit backup did not complete");
+                }
+                app.exit(0);
+            });
+        }
+    });
 }
 
 #[cfg(any(all(desktop, debug_assertions), test))]

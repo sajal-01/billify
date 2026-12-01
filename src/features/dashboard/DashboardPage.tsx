@@ -11,6 +11,8 @@ import { unwrapCommand } from "@/lib/ipc";
 import { createFeatureQueryKeys, type QueryScope } from "@/lib/ipc/query-keys";
 import { useUIStore } from "@/stores/ui-store";
 import { commands } from "@/types/generated/bindings";
+import { useBackupStatus } from "@/features/settings/api/backup-api";
+import { BackupStatusSummary } from "@/features/settings/components/BackupStatusSummary";
 
 const dashboardKeys = createFeatureQueryKeys("dashboard");
 const percent = /^(?:0|[1-9]\d?|100)$/;
@@ -28,6 +30,36 @@ export function DashboardPage() {
       ) : (
         <p role="status">{t("dashboard.noScope")}</p>
       )}
+      <DashboardBackupStatus />
+    </section>
+  );
+}
+
+function DashboardBackupStatus() {
+  const { t } = useTranslation();
+  const query = useBackupStatus();
+  const headingId = useId();
+  return (
+    <section
+      aria-labelledby={headingId}
+      className="space-y-2 rounded-md border bg-card p-3"
+    >
+      <h2 id={headingId} className="m-0 text-base font-semibold">
+        {t("backup.statusTitle")}
+      </h2>
+      {query.isPending ? (
+        <p role="status">{t("backup.loading")}</p>
+      ) : query.data ? (
+        <BackupStatusSummary status={query.data} />
+      ) : (
+        <p role="status">{t("backup.loadError")}</p>
+      )}
+      <Link
+        to="/settings/data-backup"
+        className="text-sm font-medium underline"
+      >
+        {t("navigation.dataBackup")}
+      </Link>
     </section>
   );
 }

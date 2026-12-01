@@ -143,6 +143,16 @@ describe("SetupWizardPage and SetupGuard", () => {
           financial_year_id: "fy-1",
         };
       }
+      if (command === "get_backup_status") {
+        return {
+          last_backup_at: null,
+          warning: true,
+          settings: { retention_count: 5, warning_days: 7 },
+          native_dialogs: true,
+          restore_pending: false,
+          restore_failed: false,
+        };
+      }
       if (command === "get_dashboard") {
         return {
           as_of: "2026-04-01",

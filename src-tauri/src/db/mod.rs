@@ -30,6 +30,14 @@ pub fn migrations_for_test() -> Migrations<'static> {
 }
 
 pub fn migrations_prefix_for_test(count: usize) -> Migrations<'static> {
+    migrations_prefix(count)
+}
+
+pub(crate) const fn schema_version() -> u32 {
+    MIGRATION_SQL.len() as u32
+}
+
+pub(crate) fn migrations_prefix(count: usize) -> Migrations<'static> {
     Migrations::new(
         MIGRATION_SQL[..count]
             .iter()
@@ -45,6 +53,15 @@ pub fn open(path: &Path) -> DbResult<Database> {
             backup,
             None::<fn(rusqlite::backup::Progress)>,
         )?;
+        let copy = Connection::open_with_flags(backup, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let quick_check: String = copy.pragma_query_value(None, "quick_check", |row| row.get(0))?;
+        let has_bad_fk = copy
+            .query_row("PRAGMA foreign_key_check", [], |_| Ok(()))
+            .optional()?
+            .is_some();
+        if quick_check != "ok" || has_bad_fk {
+            return Err("Pre-migration backup failed integrity verification".into());
+        }
         Ok(())
     })
 }
@@ -56,10 +73,13 @@ fn open_with_backup(
     let existed = path.exists();
     let mut conn = Connection::open(path)?;
     conn.busy_timeout(Duration::from_millis(5000))?;
+    let version: u32 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    if version > schema_version() {
+        return Err("Database schema is newer than this Billify version".into());
+    }
     conn.execute_batch(
         "PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;",
     )?;
-    let version: u32 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
     if existed && (version as usize) < MIGRATION_SQL.len() {
         // Never overwrite a previous recovery point, including after a failed migration.
         let backup_path = path.with_file_name(format!(

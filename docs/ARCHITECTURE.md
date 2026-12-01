@@ -103,6 +103,15 @@ application-level query keys. These device-level keys intentionally have no
 business/FY scope; business record keys still require both. Step 4 wires these
 hooks into the dashboard without introducing frontend database access.
 
-See [DECISIONS](DECISIONS.md) for exact dependency pins, dialog deferral, rounding
-policy and recovery constraints, and [SECURITY](SECURITY.md) for CSP, capabilities,
+See [DECISIONS](DECISIONS.md) for the historical dependency checks, rounding policy
+and recovery constraints, and [SECURITY](SECURITY.md) for CSP, capabilities,
 logging, plaintext-storage limitations and release TODOs.
+
+## Operational backup and restore (step 14)
+
+Rust owns the native pickers, verified SQLite snapshots, bundle format, retention,
+and atomic startup restore. The dashboard and Settings share an application-level
+TanStack Query key for backup status. Passwords are transient form inputs, not query
+or mutation variables. The restore uses a verified staging copy and an audited
+marker in the replacement DB to prevent replay. See [Data & Backup](DATA_SAFETY.md)
+for format, key handling and the supported recovery workflow.
