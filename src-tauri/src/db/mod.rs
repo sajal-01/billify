@@ -97,6 +97,10 @@ fn open_with_backup(
         )?;
     }
     tx.commit()?;
+    if (version as usize) < MIGRATION_SQL.len() {
+        crate::services::accounting::backfill_on_open_connection(&mut conn)
+            .map_err(|e| std::io::Error::other(e.message))?;
+    }
     Ok(Database(Mutex::new(conn)))
 }
 

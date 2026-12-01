@@ -1,6 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+pub mod accounting;
 pub mod audit;
 pub mod catalog;
 pub mod gst_preview;

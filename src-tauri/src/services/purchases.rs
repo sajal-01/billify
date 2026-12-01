@@ -1456,6 +1456,8 @@ pub fn post_purchase_bill(db: &Database, id: String) -> Result<PurchaseBillDto, 
     )
     .map_err(|_| AppError::internal("audit_purchase_post"))?;
 
+    crate::services::accounting::post_purchase_journal_tx(&tx, &id, &dev_id, &now, false)?;
+
     tx.commit()
         .map_err(|_| AppError::internal("commit_purchase_post"))?;
     query_purchase_bill_by_id(&conn, &id)
@@ -1546,6 +1548,15 @@ pub fn cancel_purchase_bill(
         &dev_id,
     )
     .map_err(|_| AppError::internal("audit_purchase_cancel"))?;
+
+    crate::services::accounting::post_purchase_cancel_journal_tx(
+        &tx,
+        &id,
+        &clean_reason,
+        &dev_id,
+        &now,
+        false,
+    )?;
 
     tx.commit()
         .map_err(|_| AppError::internal("commit_purchase_cancel"))?;

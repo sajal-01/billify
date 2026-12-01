@@ -3,6 +3,7 @@
 
 //! Pure financial primitives. IPC money is always a decimal string, never a float.
 
+pub mod accounting;
 pub mod gstin;
 pub mod itc;
 pub mod ledger;

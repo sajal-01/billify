@@ -911,6 +911,8 @@ pub fn record_payment(db: &Database, input: RecordPaymentInput) -> Result<Paymen
     )
     .map_err(|_| AppError::internal("audit_payment"))?;
 
+    crate::services::accounting::post_payment_journal_tx(&tx, &payment_id, &dev_id, &now, false)?;
+
     tx.commit()
         .map_err(|_| AppError::internal("commit_payment"))?;
     query_payment_by_id(&conn, &payment_id)
@@ -943,6 +945,10 @@ pub fn edit_payment_allocations(
     let now = chrono::Utc::now().to_rfc3339();
     let payment_amount_paise =
         parse_money(&existing.amount).map_err(|_| AppError::internal("amt"))?;
+    let old_tds_paise =
+        parse_money(&existing.tds_amount).map_err(|_| AppError::internal("old_tds"))?;
+    let old_disc_paise =
+        parse_money(&existing.discount_allowed).map_err(|_| AppError::internal("old_disc"))?;
 
     let tx = conn
         .transaction_with_behavior(TransactionBehavior::Immediate)
@@ -997,6 +1003,15 @@ pub fn edit_payment_allocations(
         &dev_id,
     )
     .map_err(|_| AppError::internal("audit_edit_allocs"))?;
+
+    crate::services::accounting::post_payment_edit_journal_tx(
+        &tx,
+        &payment_id,
+        old_tds_paise,
+        old_disc_paise,
+        &dev_id,
+        &now,
+    )?;
 
     tx.commit()
         .map_err(|_| AppError::internal("commit_edit_allocs"))?;
@@ -1190,6 +1205,14 @@ pub fn reverse_payment(
         &dev_id,
     )
     .map_err(|_| AppError::internal("audit_reversal"))?;
+
+    crate::services::accounting::post_payment_reversal_journal_tx(
+        &tx,
+        &reversal_id,
+        &dev_id,
+        &now,
+        false,
+    )?;
 
     tx.commit()
         .map_err(|_| AppError::internal("commit_reversal"))?;

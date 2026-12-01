@@ -1389,6 +1389,8 @@ pub fn issue_sales_invoice(db: &Database, id: String) -> Result<SalesInvoiceDto,
     )
     .map_err(|_| AppError::internal("audit_issue_invoice"))?;
 
+    crate::services::accounting::post_sales_journal_tx(&tx, &id, &dev_id, &now, false)?;
+
     tx.commit()
         .map_err(|_| AppError::internal("issue_invoice_commit"))?;
     query_invoice_by_id(&conn, &id)
@@ -1456,6 +1458,15 @@ pub fn cancel_sales_invoice(
         &dev_id,
     )
     .map_err(|_| AppError::internal("audit_cancel_invoice"))?;
+
+    crate::services::accounting::post_sales_cancel_journal_tx(
+        &tx,
+        &id,
+        &clean_reason,
+        &dev_id,
+        &now,
+        false,
+    )?;
 
     tx.commit()
         .map_err(|_| AppError::internal("cancel_invoice_commit"))?;

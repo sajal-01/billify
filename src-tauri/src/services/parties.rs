@@ -562,6 +562,8 @@ fn insert_party_tx(
     )
     .map_err(|_| AppError::internal("audit_create_party"))?;
 
+    crate::services::accounting::sync_party_opening_journal_tx(tx, &id, dev_id, now, false)?;
+
     Ok((id, dup.warnings))
 }
 
@@ -681,6 +683,8 @@ pub fn update_party(
         &dev_id,
     )
     .map_err(|_| AppError::internal("audit_update_party"))?;
+
+    crate::services::accounting::sync_party_opening_journal_tx(&tx, &id, &dev_id, &now, false)?;
 
     tx.commit()
         .map_err(|_| AppError::internal("update_party_commit"))?;

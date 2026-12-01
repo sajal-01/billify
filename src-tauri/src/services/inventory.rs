@@ -1419,6 +1419,14 @@ pub fn create_stock_adjustment(
         },
     )?;
 
+    crate::services::accounting::post_stock_movement_journal_tx(
+        &tx,
+        &recorded.movement_id,
+        &dev_id,
+        &now,
+        false,
+    )?;
+
     tx.commit()
         .map_err(|_| AppError::internal("stock_adjust_commit"))?;
 
@@ -1514,6 +1522,14 @@ pub fn set_opening_stock(
             device_id: &dev_id,
             now: &now,
         },
+    )?;
+
+    crate::services::accounting::post_stock_movement_journal_tx(
+        &tx,
+        &recorded.movement_id,
+        &dev_id,
+        &now,
+        false,
     )?;
 
     tx.commit()

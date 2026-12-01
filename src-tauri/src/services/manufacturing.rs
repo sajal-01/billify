@@ -1926,6 +1926,10 @@ pub fn complete_production_order_with_hook(
     )
     .map_err(|_| AppError::internal("audit_complete_po"))?;
 
+    crate::services::accounting::post_production_completion_journal_tx(
+        &tx, &input.id, &dev_id, &now, false,
+    )?;
+
     if let Some(hook) = before_commit_hook {
         hook(&tx)?;
     }
@@ -2079,6 +2083,18 @@ pub fn cancel_production_order(
         &dev_id,
     )
     .map_err(|_| AppError::internal("audit_cancel_po"))?;
+
+    if existing.status == "completed" {
+        crate::services::accounting::post_production_cancel_journal_tx(
+            &tx,
+            &input.id,
+            &cancel_date,
+            &reason,
+            &dev_id,
+            &now,
+            false,
+        )?;
+    }
 
     tx.commit()
         .map_err(|_| AppError::internal("cancel_po_commit"))?;
