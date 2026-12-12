@@ -1,8 +1,22 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import {
+  TableSelectAll,
+  TableSelectRow,
+  useTableSelection,
+} from "@/components/common/TableSelection";
+import { TablePagination } from "@/components/common/TablePagination";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
+import {
+  SortableTableHeading,
+  type SortDirection,
+} from "@/components/ui/sortable-table-heading";
 import { useRef, useState } from "react";
+import { PackagePlus, SlidersHorizontal } from "lucide-react";
 import { Link, useParams } from "react-router";
+import { PageActions } from "@/components/common/PageActions";
+import { Button } from "@/components/ui/button";
 import { useReveal } from "@/lib/animation";
 import { formatDate, formatINR } from "@/lib/format";
 import { IpcError } from "@/lib/ipc";
@@ -13,6 +27,8 @@ import {
 } from "@/features/inventory/api/inventory-api";
 import { StockAdjustmentDialog } from "@/features/inventory/components/StockAdjustmentDialog";
 import type { StockMutationResult } from "@/types/generated/bindings";
+
+const PAGE_SIZE = 200;
 
 function sourceDocHref(
   docType: string,
@@ -49,8 +65,9 @@ export function ItemStockLedgerPage() {
   const scope =
     businessId && financialYearId ? { businessId, financialYearId } : null;
 
-  const [fromDate, setFromDate] = useState("");
-  const [toDate, setToDate] = useState("");
+  const [{ from, to }, setDateRange] = useState({ from: "", to: "" });
+  const [offset, setOffset] = useState(0);
+  const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [dialogMode, setDialogMode] = useState<"adjustment" | "opening" | null>(
     null,
   );
@@ -64,10 +81,10 @@ export function ItemStockLedgerPage() {
       ? {
           item_id: itemId,
           warehouse_id: null,
-          from_date: fromDate || null,
-          to_date: toDate || null,
-          limit: 200,
-          offset: 0,
+          from_date: from || null,
+          to_date: to || null,
+          limit: PAGE_SIZE,
+          offset,
         }
       : null,
   );
@@ -75,6 +92,14 @@ export function ItemStockLedgerPage() {
 
   const item = ledgerQuery.data?.item;
   const movements = ledgerQuery.data?.movements ?? [];
+  const movementSelection = useTableSelection(movements, (row) => row.id);
+  // Retain backend order for same-day movements and keep their recorded balances.
+  const sortedMovements =
+    sortDirection === "asc"
+      ? [...movements].sort((a, b) =>
+          a.movement_date.localeCompare(b.movement_date),
+        )
+      : movements;
 
   async function toggleFlag(
     flag: "track_batch" | "track_serial" | "has_expiry",
@@ -114,40 +139,39 @@ export function ItemStockLedgerPage() {
       aria-label="Item stock ledger"
       className="item-ledger-reveal space-y-4"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Link to="/inventory" className="text-sm text-primary underline">
-            ← Back to Inventory
-          </Link>
-          <h1 className="mt-1 mb-0">
-            {item ? `${item.item_name} — Stock Ledger` : "Item Stock Ledger"}
-          </h1>
-          {item && (
-            <p className="m-0 text-sm text-muted-foreground">
-              {item.sku ? `SKU: ${item.sku} · ` : ""}
-              {item.hsn_sac_code ? `HSN: ${item.hsn_sac_code} · ` : ""}
-              Warehouse: {item.warehouse_name}
-            </p>
-          )}
-        </div>
-
+      <PageActions backTo="/inventory">
         {item?.track_stock && (
-          <div className="flex flex-wrap gap-2">
-            <button
+          <>
+            <Button
               type="button"
+              variant="outline"
               onClick={() => setDialogMode("opening")}
-              className="min-h-11 min-w-11 rounded-md border border-border px-4 text-sm font-medium"
             >
+              <PackagePlus className="size-4" aria-hidden="true" />
               Set opening stock
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="warning"
               onClick={() => setDialogMode("adjustment")}
-              className="min-h-11 min-w-11 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
             >
-              + Stock adjustment
-            </button>
-          </div>
+              <SlidersHorizontal className="size-4" aria-hidden="true" />
+              Stock adjustment
+            </Button>
+          </>
+        )}
+      </PageActions>
+
+      <div>
+        <h1 className="m-0">
+          {item ? `${item.item_name} — Stock Ledger` : "Item Stock Ledger"}
+        </h1>
+        {item && (
+          <p className="m-0 text-sm text-muted-foreground">
+            {item.sku ? `SKU: ${item.sku} · ` : ""}
+            {item.hsn_sac_code ? `HSN: ${item.hsn_sac_code} · ` : ""}
+            Warehouse: {item.warehouse_name}
+          </p>
         )}
       </div>
 
@@ -272,28 +296,15 @@ export function ItemStockLedgerPage() {
               </label>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <label htmlFor="ledger_from" className="text-xs font-medium">
-                From:
-              </label>
-              <input
-                id="ledger_from"
-                type="date"
-                value={fromDate}
-                onChange={(e) => setFromDate(e.target.value)}
-                className="min-h-11 rounded-md border border-input bg-background px-2 text-sm"
-              />
-              <label htmlFor="ledger_to" className="text-xs font-medium">
-                To:
-              </label>
-              <input
-                id="ledger_to"
-                type="date"
-                value={toDate}
-                onChange={(e) => setToDate(e.target.value)}
-                className="min-h-11 rounded-md border border-input bg-background px-2 text-sm"
-              />
-            </div>
+            <DateRangePicker
+              label="Movement date range"
+              from={from}
+              to={to}
+              onChange={(from, to) => {
+                setDateRange({ from, to });
+                setOffset(0);
+              }}
+            />
           </div>
 
           {movements.length === 0 ? (
@@ -303,11 +314,27 @@ export function ItemStockLedgerPage() {
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-border">
+            <div tabIndex={0} className="table-scroll overflow-x-auto rounded-lg border border-border">
               <table className="w-full text-left text-sm">
+                {ledgerQuery.data &&
+                  ledgerQuery.data.total > PAGE_SIZE && (
+                    <caption className="p-2 text-left text-muted-foreground">
+                      Sorting applies only to the current page.
+                    </caption>
+                  )}
                 <thead className="border-b bg-muted">
                   <tr>
-                    <th className="p-2">Date</th>
+                    <TableSelectAll selection={movementSelection} />
+                    <SortableTableHeading
+                      direction={sortDirection}
+                      onSort={() =>
+                        setSortDirection((dir) =>
+                          dir === "asc" ? "desc" : "asc",
+                        )
+                      }
+                    >
+                      Date
+                    </SortableTableHeading>
                     <th className="p-2">Source / Document</th>
                     <th className="p-2">Dir</th>
                     <th className="p-2 text-right">Qty</th>
@@ -318,13 +345,18 @@ export function ItemStockLedgerPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {movements.map((mov) => {
+                  {sortedMovements.map((mov) => {
                     const href = sourceDocHref(
                       mov.source_doc_type,
                       mov.source_doc_id,
                     );
                     return (
                       <tr key={mov.id} className="border-b">
+                        <TableSelectRow
+                          selection={movementSelection}
+                          rowId={mov.id}
+                          label={`${formatDate(mov.movement_date)} · ${mov.source_doc_number ?? sourceDocLabel(mov.source_doc_type)} · ${mov.quantity} ${mov.unit_code}`}
+                        />
                         <td className="p-2">{formatDate(mov.movement_date)}</td>
                         <td className="p-2">
                           <span className="capitalize">
@@ -390,6 +422,13 @@ export function ItemStockLedgerPage() {
               </table>
             </div>
           )}
+          <TablePagination
+            total={ledgerQuery.data.total}
+            offset={offset}
+            pageSize={PAGE_SIZE}
+            onPageChange={setOffset}
+            disabled={ledgerQuery.isPlaceholderData}
+          />
         </>
       )}
 

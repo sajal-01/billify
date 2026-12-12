@@ -203,7 +203,7 @@ export function MiniTemplateThumbnail({
         >
           <div className="flex items-start justify-between">
             <div>
-              <div className="font-bold text-slate-900">Delivery Challan</div>
+              <div className="font-bold text-slate-900">E-Comm / E-Way</div>
               <div className="text-[7px] text-slate-500">
                 Delivery # · Date · E-Comm / E-Way
               </div>

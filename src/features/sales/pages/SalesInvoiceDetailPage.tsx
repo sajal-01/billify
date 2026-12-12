@@ -1,7 +1,33 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import { BackLink, PageActions } from "@/components/common/PageActions";
+import { SelectAllLines } from "@/components/common/SelectAllLines";
+import { useLineSelection } from "@/components/common/useLineSelection";
+import {
+  SortableTableHeading,
+  type SortDirection,
+} from "@/components/ui/sortable-table-heading";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { useRef, useState } from "react";
+import {
+  CircleX,
+  Copy,
+  FileMinus,
+  FilePlus,
+  FileUp,
+  Eye,
+  Pencil,
+  Printer,
+  Receipt,
+  Send,
+  Layers2,
+  CreditCardMinus,
+  CreditCardPlus,
+  FileXCorner,
+  PencilLine,
+  ScanSearch,
+} from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router";
 import {
   Dialog,
@@ -49,10 +75,17 @@ export function SalesInvoiceDetailPage() {
 
   const [cancelOpen, setCancelOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewSidebarOpen, setPreviewSidebarOpen] = useState(false);
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
   const [cancelFieldErr, setCancelFieldErr] = useState<string | null>(null);
+
+  const selection = useLineSelection(
+    detailQuery.data?.id,
+    detailQuery.data?.lines,
+  );
+  const [lineDirection, setLineDirection] = useState<SortDirection>("asc");
 
   if (detailQuery.isPending) {
     return <p role="status">Loading document…</p>;
@@ -61,7 +94,7 @@ export function SalesInvoiceDetailPage() {
     return (
       <div role="alert" className="diagnostic space-y-3">
         <p>Unable to load sales document.</p>
-        <Link to="/sales">Back to sales</Link>
+        <PageActions backTo="/sales" />
       </div>
     );
   }
@@ -141,292 +174,396 @@ export function SalesInvoiceDetailPage() {
     <section
       ref={pageRef}
       aria-label={doc.doc_number ?? "Draft document"}
-      className="sales-detail-reveal space-y-4"
+      className="sales-detail-reveal min-w-0 space-y-4"
     >
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <Link to="/sales" className="text-sm text-primary underline">
-            ← Back to sales
-          </Link>
-          <h1 className="mt-1 mb-1">
-            {doc.doc_number ?? "Draft Document"}
-          </h1>
-          <div className="flex flex-wrap gap-2 text-xs font-medium">
-            <span className="rounded border border-border bg-muted px-2 py-1 uppercase">
-              {doc.doc_type.replace(/_/g, " ")}
-            </span>
-            <span className="rounded border border-border px-2 py-1 uppercase">
-              {doc.document_kind.replace(/_/g, " ")}
-            </span>
-            <span
-              className={`rounded border px-2 py-1 uppercase ${
-                doc.status === "issued"
-                  ? "border-success text-success"
-                  : doc.status === "cancelled"
-                    ? "border-destructive text-destructive"
-                    : "border-border text-muted-foreground"
-              }`}
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-6 print:hidden">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-start gap-2">
+          {doc.status === "issued" && (
+            <Button
+              type="button"
+              onClick={() => setCancelOpen(true)}
+              variant="destructive"
             >
-              {doc.status}
-            </span>
-            {doc.is_reverse_charge && (
-              <span className="rounded border border-warning px-2 py-1">
-                Reverse Charge
-              </span>
-            )}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
+              <FileXCorner size={20} aria-hidden="true" />
+              Discard
+            </Button>
+          )}
           {doc.status === "draft" && (
             <>
               <Link
                 to={`/sales/${doc.id}/edit`}
-                className="inline-flex min-h-11 min-w-11 items-center rounded-lg border border-border px-3 py-2 text-sm"
+                className={buttonVariants({ variant: "outline" })}
               >
-                Edit draft
+                <PencilLine className="me-2" size={20} aria-hidden="true" /> Edit draft
               </Link>
-              <button
+              <Button
                 type="button"
                 disabled={issueMutation.isPending}
                 onClick={() => {
                   void handleIssueDraft();
                 }}
-                className="min-h-11 min-w-11 bg-primary text-primary-foreground"
+                variant="default"
               >
-                Issue now
-              </button>
+                <Send size={20} aria-hidden="true" /> Issue now
+              </Button>
             </>
           )}
           {doc.status === "issued" && (
             <>
               {doc.doc_type === "sales_invoice" && (
                 <>
-                  <button
+                  <Button
                     type="button"
                     onClick={() => setReceiptOpen(true)}
-                    className="min-h-11 min-w-11 bg-primary text-primary-foreground"
+                    variant="success"
                   >
-                    Record receipt
-                  </button>
-                  <button
+                    <Receipt size={20} aria-hidden="true" />
+                    Record Receipt
+                  </Button>
+                  <Button
                     type="button"
                     onClick={() =>
                       void navigate(
                         `/sales/new?docType=credit_note&linkedInvoiceId=${doc.id}`,
                       )
                     }
-                    className="min-h-11 min-w-11"
+                    variant="info"
                   >
-                    Create credit note
-                  </button>
-                  <button
+                    <CreditCardPlus size={20} aria-hidden="true" />
+                    Credit Note
+                  </Button>
+                  <Button
                     type="button"
                     onClick={() =>
                       void navigate(
                         `/sales/new?docType=debit_note&linkedInvoiceId=${doc.id}`,
                       )
                     }
-                    className="min-h-11 min-w-11"
+                    variant="warning"
                   >
-                    Create debit note
-                  </button>
+                    <CreditCardMinus size={20} aria-hidden="true" />
+                    Debit Note
+                  </Button>
                 </>
               )}
-              <button
-                type="button"
-                onClick={() => setCancelOpen(true)}
-                className="min-h-11 min-w-11 text-destructive"
-              >
-                Cancel invoice
-              </button>
             </>
           )}
           {(doc.doc_type === "quotation" ||
             doc.doc_type === "proforma_invoice" ||
             doc.doc_type === "delivery_challan") && (
-            <button
+            <Button
               type="button"
               disabled={convertMutation.isPending}
               onClick={() => {
                 void handleConvertToInvoice();
               }}
-              className="min-h-11 min-w-11 bg-primary text-primary-foreground"
+              variant="default"
             >
-              Convert to Tax Invoice
-            </button>
+              <FileUp className="size-4" aria-hidden="true" /> Convert to Tax
+              Invoice
+            </Button>
           )}
-          <button
+          <Button
             type="button"
             onClick={() => setPreviewOpen(true)}
-            className="min-h-11 min-w-11"
+            variant="outline"
           >
-            Print / PDF
-          </button>
-          <button
+            <Printer size={16} aria-hidden="true" />
+            Print
+          </Button>
+          <Button
             type="button"
             disabled={duplicateMutation.isPending}
             onClick={() => {
               void handleDuplicate();
             }}
-            className="min-h-11 min-w-11"
+            variant="secondary"
           >
-            Duplicate as draft
-          </button>
+            <Layers2 size={20} aria-hidden="true" />
+            Duplicate
+          </Button>
         </div>
+        <BackLink to="/sales" className="ms-auto" />
       </div>
 
       {actionError && (
-        <p role="alert" className="rounded border border-destructive p-2 text-sm text-destructive">
+        <p
+          role="alert"
+          className="rounded border border-destructive p-2 text-sm text-destructive"
+        >
           {actionError}
         </p>
       )}
 
-      {scope &&
-        doc.business_id === scope.businessId &&
-        doc.financial_year_id === scope.financialYearId &&
-        doc.id === invoiceId &&
-        doc.status === "issued" &&
-        doc.doc_type === "sales_invoice" &&
-        doc.document_kind === "tax_invoice" &&
-        doc.supplier_registration_type === "regular" &&
-        doc.buyer_type === "registered" && (
-          <GstPortalExport
-            key={JSON.stringify([
-              scope.businessId,
-              scope.financialYearId,
-              doc.id,
-            ])}
-            scope={scope}
-            invoiceId={doc.id}
-            supportsRoadExport={
-              doc.lines.length > 0 &&
-              doc.lines.every((line) => !line.is_service_snapshot)
-            }
-          />
+      <div className="min-w-0 overflow-hidden rounded-xl border border-border bg-card">
+        <div className="grid min-w-0 md:grid-cols-[minmax(0,7fr)_minmax(0,13fr)]">
+          <div className="min-w-0 p-4 sm:p-5">
+            <div className="mb-2 flex flex-wrap items-center gap-3">
+              <h1 className="m-0 wrap-break-words">
+                {doc.doc_number ?? "Draft Document"}
+              </h1>
+              <div
+                className="rounded cursor-pointer flex border-dashed  border-foreground items-center gap-x-1 py-0!  text-base text-foreground"
+                aria-label={`Preview invoice ${doc.doc_number ?? "draft"}`}
+                title="Preview invoice"
+                onClick={() => setPreviewSidebarOpen(true)}
+              >
+                <ScanSearch
+                  aria-hidden="true"
+                  size={25}
+                  className="text-red-600 dark:text-red-400"
+                />
+                <span>Preview</span>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2 text-xs font-medium">
+              <span className="rounded border border-border bg-muted px-2 py-1 uppercase">
+                {doc.doc_type.replace(/_/g, " ")}
+              </span>
+              <span className="rounded border border-border px-2 py-1 uppercase">
+                {doc.document_kind.replace(/_/g, " ")}
+              </span>
+              <span
+                className={`rounded border px-2 py-1 uppercase ${
+                  doc.status === "issued"
+                    ? "border-success text-success"
+                    : doc.status === "cancelled"
+                      ? "border-destructive text-destructive"
+                      : "border-border text-muted-foreground"
+                }`}
+              >
+                {doc.status}
+              </span>
+              {doc.is_reverse_charge && (
+                <span className="rounded border border-warning px-2 py-1">
+                  Reverse Charge
+                </span>
+              )}
+            </div>
+          </div>
+          {scope &&
+            doc.business_id === scope.businessId &&
+            doc.financial_year_id === scope.financialYearId &&
+            doc.id === invoiceId &&
+            doc.status === "issued" &&
+            doc.doc_type === "sales_invoice" &&
+            doc.document_kind === "tax_invoice" &&
+            doc.supplier_registration_type === "regular" &&
+            doc.buyer_type === "registered" && (
+              <GstPortalExport
+                key={JSON.stringify([
+                  scope.businessId,
+                  scope.financialYearId,
+                  doc.id,
+                ])}
+                scope={scope}
+                invoiceId={doc.id}
+                supportsRoadExport={
+                  doc.lines.length > 0 &&
+                  doc.lines.every((line) => !line.is_service_snapshot)
+                }
+                embedded
+              />
+            )}
+        </div>
+
+        {doc.status === "cancelled" && (
+          <div
+            role="status"
+            className="border-t border-destructive/40 p-4 text-sm"
+          >
+            <strong>Cancelled:</strong> {doc.cancel_reason}
+          </div>
         )}
 
-      {doc.status === "cancelled" && (
-        <div role="status" className="rounded-md border border-destructive p-3 text-sm">
-          <strong>Cancelled:</strong> {doc.cancel_reason}
-        </div>
-      )}
+        <div className="grid gap-0 border-t border-border sm:grid-cols-2">
+          <div className="min-w-0 border-b border-border p-4 sm:border-e sm:border-b-0 sm:p-5">
+            <h2>Party snapshot</h2>
+            <dl>
+              <dt>Party</dt>
+              <dd>{doc.party_name_snapshot}</dd>
+              <dt>GSTIN</dt>
+              <dd>{doc.party_gstin_snapshot ?? "Unregistered"}</dd>
+              <dt>Billing address</dt>
+              <dd>{doc.party_billing_address_snapshot ?? "—"}</dd>
+              <dt>Place of supply</dt>
+              <dd>State {doc.place_of_supply_state_code}</dd>
+            </dl>
+          </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="diagnostic">
-          <h2>Party snapshot</h2>
-          <dl>
-            <dt>Party</dt>
-            <dd>{doc.party_name_snapshot}</dd>
-            <dt>GSTIN</dt>
-            <dd>{doc.party_gstin_snapshot ?? "Unregistered"}</dd>
-            <dt>Billing address</dt>
-            <dd>{doc.party_billing_address_snapshot ?? "—"}</dd>
-            <dt>Place of supply</dt>
-            <dd>State {doc.place_of_supply_state_code}</dd>
-          </dl>
+          <div className="min-w-0 p-4 sm:p-5">
+            <h2>Document details</h2>
+            <dl>
+              <dt>Date</dt>
+              <dd>{formatDate(doc.doc_date)}</dd>
+              <dt>Due date</dt>
+              <dd>{doc.due_date ? formatDate(doc.due_date) : "—"}</dd>
+              <dt>Tax regime</dt>
+              <dd>{doc.tax_regime.replace(/_/g, " ")}</dd>
+              {doc.linked_invoice_id && (
+                <>
+                  <dt>Linked invoice</dt>
+                  <dd>
+                    <Link
+                      to={`/sales/${doc.linked_invoice_id}`}
+                      className="text-primary underline"
+                    >
+                      View original invoice
+                    </Link>
+                  </dd>
+                </>
+              )}
+            </dl>
+          </div>
         </div>
 
-        <div className="diagnostic">
-          <h2>Document details</h2>
-          <dl>
-            <dt>Date</dt>
-            <dd>{formatDate(doc.doc_date)}</dd>
-            <dt>Due date</dt>
-            <dd>{doc.due_date ? formatDate(doc.due_date) : "—"}</dd>
-            <dt>Tax regime</dt>
-            <dd>{doc.tax_regime.replace(/_/g, " ")}</dd>
-            {doc.linked_invoice_id && (
-              <>
-                <dt>Linked invoice</dt>
-                <dd>
-                  <Link
-                    to={`/sales/${doc.linked_invoice_id}`}
-                    className="text-primary underline"
+        <div className="min-w-0 border-t border-border p-4 sm:p-5">
+          <div
+            tabIndex={0}
+            className="table-scroll overflow-x-auto rounded-lg border border-border"
+          >
+            <table className="w-full text-left text-sm">
+              <thead className="border-b bg-muted">
+                <tr>
+                  <th scope="col" className="w-10 p-2 text-center">
+                    <SelectAllLines
+                      all={selection.all}
+                      mixed={selection.mixed}
+                      disabled={doc.lines.length === 0}
+                      onChange={selection.setAll}
+                    />
+                  </th>
+                  <SortableTableHeading
+                    direction={lineDirection}
+                    onSort={() =>
+                      setLineDirection(lineDirection === "asc" ? "desc" : "asc")
+                    }
                   >
-                    View original invoice
-                  </Link>
-                </dd>
-              </>
-            )}
-          </dl>
+                    #
+                  </SortableTableHeading>
+                  <th className="p-2">Item</th>
+                  <th className="p-2">HSN/SAC</th>
+                  <th className="p-2">Qty</th>
+                  <th className="p-2">Rate</th>
+                  <th className="p-2">Discount</th>
+                  <th className="p-2">Taxable</th>
+                  <th className="p-2">GST</th>
+                  <th className="p-2 text-right">Line Total</th>
+                </tr>
+              </thead>
+              <tbody key={doc.id}>
+                {[...doc.lines]
+                  .sort((a, b) =>
+                    lineDirection === "asc"
+                      ? a.line_no - b.line_no
+                      : b.line_no - a.line_no,
+                  )
+                  .map((line) => (
+                    <tr
+                      key={line.id}
+                      className="border-b has-checked:bg-primary/5"
+                    >
+                      <td className="p-2 text-center">
+                        <input
+                          type="checkbox"
+                          checked={selection.has(line.id)}
+                          onChange={(event) =>
+                            selection.setLine(
+                              line.id,
+                              event.currentTarget.checked,
+                            )
+                          }
+                          aria-label={`Select line ${line.line_no}: ${line.item_name_snapshot}`}
+                          className="size-4 cursor-pointer align-middle accent-primary"
+                        />
+                      </td>
+                      <td className="p-2">{line.line_no}</td>
+                      <td className="p-2">
+                        {line.item_id ? (
+                          <Link
+                            to={`/inventory/${encodeURIComponent(line.item_id)}`}
+                            className="text-primary underline underline-offset-2"
+                          >
+                            {line.item_name_snapshot}
+                          </Link>
+                        ) : (
+                          line.item_name_snapshot
+                        )}
+                      </td>
+                      <td className="p-2 font-mono">
+                        {line.hsn_sac_snapshot || "—"}
+                      </td>
+                      <td className="p-2">
+                        {formatQuantity(line.quantity)}{" "}
+                        {line.unit_code_snapshot}
+                      </td>
+                      <td className="p-2">{formatINR(line.unit_price)}</td>
+                      <td className="p-2">{formatINR(line.discount_amount)}</td>
+                      <td className="p-2">{formatINR(line.taxable_value)}</td>
+                      <td className="p-2">
+                        {formatINR(line.total_tax)} (
+                        {(line.gst_rate_bps / 100).toFixed(
+                          line.gst_rate_bps % 100 === 0 ? 0 : 2,
+                        )}
+                        %)
+                      </td>
+                      <td className="p-2 text-right font-medium">
+                        {formatINR(line.line_total)}
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
 
-      <div className="overflow-x-auto rounded-lg border border-border">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b bg-muted">
-            <tr>
-              <th className="p-2">#</th>
-              <th className="p-2">Item</th>
-              <th className="p-2">HSN/SAC</th>
-              <th className="p-2">Qty</th>
-              <th className="p-2">Rate</th>
-              <th className="p-2">Discount</th>
-              <th className="p-2">Taxable</th>
-              <th className="p-2">GST</th>
-              <th className="p-2 text-right">Line Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            {doc.lines.map((line) => (
-              <tr key={line.id} className="border-b">
-                <td className="p-2">{line.line_no}</td>
-                <td className="p-2">{line.item_name_snapshot}</td>
-                <td className="p-2 font-mono">{line.hsn_sac_snapshot || "—"}</td>
-                <td className="p-2">
-                  {formatQuantity(line.quantity)} {line.unit_code_snapshot}
-                </td>
-                <td className="p-2">{formatINR(line.unit_price)}</td>
-                <td className="p-2">{formatINR(line.discount_amount)}</td>
-                <td className="p-2">{formatINR(line.taxable_value)}</td>
-                <td className="p-2">
-                  {formatINR(line.total_tax)} (
-                  {(line.gst_rate_bps / 100).toFixed(
-                    line.gst_rate_bps % 100 === 0 ? 0 : 2,
-                  )}
-                  %)
-                </td>
-                <td className="p-2 text-right font-medium">
-                  {formatINR(line.line_total)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+        <div
+          className={`grid min-w-0 items-start gap-0 border-t border-border ${doc.notes ? "md:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]" : "md:grid-cols-[minmax(0,28rem)] md:justify-end"}`}
+        >
+          {doc.notes && (
+            <div className="min-w-0 border-b border-border p-4 md:border-e md:border-b-0 md:p-5">
+              <h2>Notes</h2>
+              <p className="m-0 wrap-anywhere whitespace-pre-wrap">
+                {doc.notes}
+              </p>
+            </div>
+          )}
 
-      <div className="diagnostic ml-auto max-w-md space-y-1 text-sm">
-        <div className="flex justify-between">
-          <span>Taxable value</span>
-          <span>{formatINR(doc.total_taxable)}</span>
-        </div>
-        <div className="flex justify-between">
-          <span>CGST</span>
-          <span>{formatINR(doc.total_cgst)}</span>
-        </div>
-        <div className="flex justify-between">
-          <span>SGST / UTGST</span>
-          <span>{formatINR(doc.total_sgst)}</span>
-        </div>
-        <div className="flex justify-between">
-          <span>IGST</span>
-          <span>{formatINR(doc.total_igst)}</span>
-        </div>
-        <div className="flex justify-between">
-          <span>Cess</span>
-          <span>{formatINR(doc.total_cess)}</span>
-        </div>
-        <div className="flex justify-between">
-          <span>Round-off</span>
-          <span>{formatINR(doc.round_off)}</span>
-        </div>
-        <div className="flex justify-between border-t border-border pt-2 text-base font-semibold">
-          <span>Grand Total</span>
-          <span>{formatINR(doc.grand_total)}</span>
-        </div>
-        <div className="pt-1 text-xs font-medium text-muted-foreground">
-          {doc.amount_in_words}
+          <div
+            className={`min-w-0 space-y-1 p-4 text-sm md:p-5 [&>div>span:last-child]:text-end ${doc.notes ? "md:col-start-2" : "md:max-w-md"}`}
+          >
+            <div className="flex justify-between gap-2">
+              <span>Taxable value</span>
+              <span>{formatINR(doc.total_taxable)}</span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span>CGST</span>
+              <span>{formatINR(doc.total_cgst)}</span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span>SGST / UTGST</span>
+              <span>{formatINR(doc.total_sgst)}</span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span>IGST</span>
+              <span>{formatINR(doc.total_igst)}</span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span>Cess</span>
+              <span>{formatINR(doc.total_cess)}</span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span>Round-off</span>
+              <span>{formatINR(doc.round_off)}</span>
+            </div>
+            <div className="flex justify-between gap-2 border-t border-border pt-2 text-base font-semibold">
+              <span>Grand Total</span>
+              <span>{formatINR(doc.grand_total)}</span>
+            </div>
+            <div className="pt-1 text-xs font-medium text-muted-foreground">
+              {doc.amount_in_words}
+            </div>
+          </div>
         </div>
       </div>
 
@@ -435,6 +572,13 @@ export function SalesInvoiceDetailPage() {
         onOpenChange={setPreviewOpen}
         invoice={doc}
         scope={scope}
+      />
+      <InvoicePrintPreviewDialog
+        open={previewSidebarOpen}
+        onOpenChange={setPreviewSidebarOpen}
+        invoice={doc}
+        scope={scope}
+        sidebarMode
       />
 
       <RecordReceiptDialog
@@ -446,25 +590,21 @@ export function SalesInvoiceDetailPage() {
         defaultAmount={doc.grand_total}
       />
 
-      {doc.notes && (
-        <div className="diagnostic">
-          <h2>Notes</h2>
-          <p className="m-0">{doc.notes}</p>
-        </div>
-      )}
-
       <Dialog open={cancelOpen} onOpenChange={setCancelOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Cancel issued invoice</DialogTitle>
             <DialogDescription>
-              Document number {doc.doc_number} will remain reserved and cannot be
-              reused. Provide a cancellation reason.
+              Document number {doc.doc_number} will remain reserved and cannot
+              be reused. Provide a cancellation reason.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <div>
-              <label htmlFor="cancel_reason" className="block text-sm font-medium">
+              <label
+                htmlFor="cancel_reason"
+                className="block text-sm font-medium"
+              >
                 Cancellation reason *
               </label>
               <textarea

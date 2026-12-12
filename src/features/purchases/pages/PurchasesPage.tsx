@@ -1,14 +1,27 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-import { useMemo, useRef, useState, useEffect, type KeyboardEvent } from "react";
-import { Link, useNavigate } from "react-router";
-import { useTranslation } from "react-i18next";
+import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import {
-  createColumnHelper,
-  tableFeatures,
-  useTable,
-} from "@tanstack/react-table";
+  TableSelectAll,
+  TableSelectRow,
+  useTableSelection,
+} from "@/components/common/TableSelection";
+import { PageHeader } from "@/components/common/PageHeader";
+import { TablePagination } from "@/components/common/TablePagination";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
+import { SearchInput } from "@/components/ui/search-input";
+import {
+  useMemo,
+  useRef,
+  useState,
+  useEffect,
+  type KeyboardEvent,
+} from "react";
+import { Link, useNavigate } from "react-router";
+import { FilePlus, ShoppingCart } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { useTranslation } from "react-i18next";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useReveal } from "@/lib/animation";
@@ -20,13 +33,18 @@ import {
 } from "@/features/purchases/api/purchases-api";
 import type { PurchaseBillSummaryDto } from "@/types/generated/bindings";
 
-const features = tableFeatures({});
-const columnHelper = createColumnHelper<
-  typeof features,
-  PurchaseBillSummaryDto
->();
 const PAGE_SIZE = 100;
 const ROW_HEIGHT = 56;
+const getBillId = (row: PurchaseBillSummaryDto) => row.id;
+const sortableColumns = [
+  ["vendor_invoice_no", "Vendor Inv # / Ref", "w-40"],
+  ["bill_date", "Bill Date", "w-28"],
+  ["vendor_name", "Vendor", ""],
+  ["status", "Status", "w-24"],
+  ["eligible_itc", "Eligible ITC", "w-28"],
+  ["vendor_payable", "Vendor Payable", "w-36"],
+] as const;
+const TABLE_COLUMN_COUNT = sortableColumns.length + 2;
 
 function statusChipClass(status: string): string {
   switch (status) {
@@ -52,8 +70,7 @@ export function PurchasesPage() {
 
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [docType, setDocType] =
-    useState<PurchaseListFilters["docType"]>("all");
+  const [docType, setDocType] = useState<PurchaseListFilters["docType"]>("all");
   const [status, setStatus] = useState<PurchaseListFilters["status"]>("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -64,12 +81,13 @@ export function PurchasesPage() {
   const [offset, setOffset] = useState(0);
 
   useEffect(() => {
+    if (searchInput === debouncedSearch) return;
     const timer = setTimeout(() => {
       setDebouncedSearch(searchInput);
       setOffset(0);
     }, 250);
     return () => clearTimeout(timer);
-  }, [searchInput]);
+  }, [searchInput, debouncedSearch]);
 
   const filters: PurchaseListFilters = useMemo(
     () => ({
@@ -84,7 +102,16 @@ export function PurchasesPage() {
       limit: PAGE_SIZE,
       offset,
     }),
-    [docType, status, dateFrom, dateTo, debouncedSearch, sortBy, sortDir, offset],
+    [
+      docType,
+      status,
+      dateFrom,
+      dateTo,
+      debouncedSearch,
+      sortBy,
+      sortDir,
+      offset,
+    ],
   );
 
   const listQuery = usePurchaseBillsList(scope, filters);
@@ -94,125 +121,41 @@ export function PurchasesPage() {
   );
   const total = listQuery.data?.total ?? 0;
 
-  const columns = useMemo(
-    () =>
-      columnHelper.columns([
-        columnHelper.accessor("vendor_invoice_no", {
-          header: "Vendor Inv # / Ref",
-          cell: (info) => {
-            const row = info.row.original;
-            return (
-              <div>
-                <div className="font-medium">{info.getValue()}</div>
-                <div className="text-xs text-muted-foreground">
-                  {row.doc_number ?? "Draft"} · {row.doc_type.replace(/_/g, " ")}
-                </div>
-              </div>
-            );
-          },
-        }),
-        columnHelper.accessor("bill_date", {
-          header: "Bill Date",
-          cell: (info) => formatDate(info.getValue()),
-        }),
-        columnHelper.accessor("vendor_name_snapshot", {
-          header: "Vendor",
-          cell: (info) => {
-            const row = info.row.original;
-            return (
-              <div>
-                <div>{info.getValue()}</div>
-                {row.is_reverse_charge && (
-                  <span className="inline-block rounded border border-warning px-1.5 py-0.5 text-[10px] font-medium">
-                    RCM
-                  </span>
-                )}
-              </div>
-            );
-          },
-        }),
-        columnHelper.accessor("status", {
-          header: "Status",
-          cell: (info) => {
-            const st = info.getValue();
-            return (
-              <span
-                className={`inline-block rounded border px-2 py-0.5 text-xs font-medium uppercase ${statusChipClass(st)}`}
-              >
-                {st}
-              </span>
-            );
-          },
-        }),
-        columnHelper.accessor("eligible_itc", {
-          header: "Eligible ITC",
-          cell: (info) => formatINR(info.getValue()),
-        }),
-        columnHelper.accessor("vendor_payable", {
-          header: "Vendor Payable",
-          cell: (info) => formatINR(info.getValue()),
-        }),
-        columnHelper.display({
-          id: "actions",
-          header: "Actions",
-          cell: (info) => {
-            const row = info.row.original;
-            return (
-              <div
-                className="flex gap-1"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <button
-                  type="button"
-                  onClick={() =>
-                    void navigate(
-                      row.status === "draft"
-                        ? `/purchases/${row.id}/edit`
-                        : `/purchases/${row.id}`,
-                    )
-                  }
-                  className="min-h-11 min-w-11 text-xs"
-                >
-                  {row.status === "draft" ? "Edit" : "View"}
-                </button>
-              </div>
-            );
-          },
-        }),
-      ]),
-    [navigate],
-  );
-
-  const table = useTable({
-    features,
-    data: items,
-    columns,
-  });
-
-  const rows = table.getRowModel().rows;
+  const selection = useTableSelection(items, getBillId);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   // eslint-disable-next-line react-hooks/incompatible-library
   const rowVirtualizer = useVirtualizer({
-    count: rows.length,
+    count: items.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => ROW_HEIGHT,
     overscan: 8,
     initialRect: { width: 800, height: 480 },
   });
   const virtualItems = rowVirtualizer.getVirtualItems();
-  const visibleItems =
-    virtualItems.length > 0
-      ? virtualItems
-      : rows.slice(0, 50).map((_, index) => ({
-          index,
-          start: index * ROW_HEIGHT,
-          size: ROW_HEIGHT,
-        }));
+  const visibleItems = virtualItems.length
+    ? virtualItems.map(({ index }) => index)
+    : items.slice(0, 50).map((_, index) => index);
+  const paddingTop = virtualItems[0]?.start ?? 0;
+  const paddingBottom = Math.max(
+    0,
+    rowVirtualizer.getTotalSize() -
+      (virtualItems[virtualItems.length - 1]?.end ?? visibleItems.length * ROW_HEIGHT),
+  );
+
+  function updateSort(column: PurchaseListFilters["sortBy"], toggle: boolean) {
+    setSortBy(column);
+    if (toggle) {
+      setSortDir(column === sortBy && sortDir === "asc" ? "desc" : "asc");
+    }
+    setOffset(0);
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }
 
   function onRowKeyDown(
-    event: KeyboardEvent<HTMLDivElement>,
+    event: KeyboardEvent<HTMLTableRowElement>,
     row: PurchaseBillSummaryDto,
   ) {
+    if (event.target !== event.currentTarget) return;
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       void navigate(
@@ -227,30 +170,83 @@ export function PurchasesPage() {
     <section
       ref={pageRef}
       aria-label={t("navigation.purchases")}
-      className="purchases-page-reveal space-y-4"
+      className="purchases-page-reveal min-w-0 space-y-2"
     >
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="m-0">{t("navigation.purchases")}</h1>
-          <p className="m-0 text-sm text-muted-foreground">
-            Record vendor bills, reverse-charge supplies, Section 17(5) ITC
-            classification, and purchase returns.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link
-            to="/purchases/new"
-            className="inline-flex min-h-11 min-w-11 items-center rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-          >
-            + Record purchase bill
-          </Link>
-          <Link
-            to="/purchases/new?docType=purchase_order"
-            className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-muted"
-          >
-            + New Purchase Order
-          </Link>
-        </div>
+      <PageHeader
+        title={t("navigation.purchases")}
+        description="Record vendor bills, reverse-charge supplies, Section 17(5) ITC classification, and purchase returns."
+        actions={
+          <>
+            <Link to="/purchases/new" className={buttonVariants()}>
+              <FilePlus className="size-4" aria-hidden="true" /> Record purchase
+              bill
+            </Link>
+            <Link
+              to="/purchases/new?docType=purchase_order"
+              className={buttonVariants({ variant: "outline" })}
+            >
+              <ShoppingCart className="size-4" aria-hidden="true" /> New Purchase
+              Order
+            </Link>
+          </>
+        }
+      />
+
+      <div className="grid items-end gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_repeat(2,minmax(0,1fr))_minmax(0,1.3fr)]">
+        <SearchInput
+          id="purchases_search"
+          aria-label="Search vendor or bill number"
+          value={searchInput}
+          onChange={(e) => setSearchInput(e.target.value)}
+          placeholder="Vendor, bill no, GSTIN…"
+          className="min-h-11"
+          wrapperClassName="max-w-2xl"
+        />
+
+        <select
+          id="purchases_status"
+          aria-label="Filter purchases by status"
+          value={status}
+          onChange={(e) => {
+            setStatus(e.target.value as PurchaseListFilters["status"]);
+            setOffset(0);
+          }}
+          className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+        >
+          <option value="all">All statuses</option>
+          <option value="draft">Draft</option>
+          <option value="posted">Posted</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+
+        <DateRangePicker
+          from={dateFrom}
+          to={dateTo}
+          onChange={(from, to) => {
+            setDateFrom(from);
+            setDateTo(to);
+            setOffset(0);
+          }}
+          className="min-h-11 w-full"
+        />
+
+        <select
+          id="purchases_sort"
+          aria-label="Sort purchases by"
+          value={sortBy}
+          onChange={(e) => {
+            updateSort(e.target.value as PurchaseListFilters["sortBy"], true);
+          }}
+          className="min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-2 py-2 text-sm"
+        >
+          <option value="bill_date">Bill Date</option>
+          <option value="vendor_invoice_no">Vendor Inv #</option>
+          <option value="vendor_name">Vendor</option>
+          <option value="grand_total">Amount</option>
+          <option value="status">Status</option>
+          <option value="eligible_itc">Eligible ITC</option>
+          <option value="vendor_payable">Vendor Payable</option>
+        </select>
       </div>
 
       <Tabs
@@ -259,146 +255,25 @@ export function PurchasesPage() {
           setDocType(val as PurchaseListFilters["docType"]);
           setOffset(0);
         }}
+        className="gap-1"
       >
-        <TabsList>
-          <TabsTrigger value="all">
-            All
-          </TabsTrigger>
-          <TabsTrigger value="purchase_bill">
-            Purchase Bills
-          </TabsTrigger>
-          <TabsTrigger value="purchase_order">
-            Purchase Orders
-          </TabsTrigger>
+        <TabsList aria-label="Filter by document type">
+          <TabsTrigger value="all">All</TabsTrigger>
+          <TabsTrigger value="purchase_bill">Purchase Bills</TabsTrigger>
+          <TabsTrigger value="purchase_order">Purchase Orders</TabsTrigger>
           <TabsTrigger value="purchase_return">
             Purchase Returns (Debit Notes)
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value={docType} className="mt-3 space-y-3">
-          <div className="diagnostic grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <div>
-              <label
-                htmlFor="purchases_search"
-                className="block text-xs font-medium"
-              >
-                Search vendor / bill no
-              </label>
-              <input
-                id="purchases_search"
-                type="search"
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Vendor, bill no, GSTIN…"
-                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="purchases_status"
-                className="block text-xs font-medium"
-              >
-                Status
-              </label>
-              <select
-                id="purchases_status"
-                value={status}
-                onChange={(e) => {
-                  setStatus(e.target.value as PurchaseListFilters["status"]);
-                  setOffset(0);
-                }}
-                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              >
-                <option value="all">All statuses</option>
-                <option value="draft">Draft</option>
-                <option value="posted">Posted</option>
-                <option value="cancelled">Cancelled</option>
-              </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor="purchases_date_from"
-                className="block text-xs font-medium"
-              >
-                From date
-              </label>
-              <input
-                id="purchases_date_from"
-                type="date"
-                value={dateFrom}
-                onChange={(e) => {
-                  setDateFrom(e.target.value);
-                  setOffset(0);
-                }}
-                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="purchases_date_to"
-                className="block text-xs font-medium"
-              >
-                To date
-              </label>
-              <input
-                id="purchases_date_to"
-                type="date"
-                value={dateTo}
-                onChange={(e) => {
-                  setDateTo(e.target.value);
-                  setOffset(0);
-                }}
-                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="purchases_sort"
-                className="block text-xs font-medium"
-              >
-                Sort by
-              </label>
-              <div className="mt-1 flex gap-1">
-                <select
-                  id="purchases_sort"
-                  value={sortBy}
-                  onChange={(e) => {
-                    setSortBy(e.target.value as PurchaseListFilters["sortBy"]);
-                    setOffset(0);
-                  }}
-                  className="min-h-11 flex-1 rounded-md border border-input bg-background px-2 py-2 text-sm"
-                >
-                  <option value="bill_date">Bill Date</option>
-                  <option value="vendor_invoice_no">Vendor Inv #</option>
-                  <option value="vendor_name">Vendor</option>
-                  <option value="grand_total">Amount</option>
-                  <option value="status">Status</option>
-                </select>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSortDir((d) => (d === "desc" ? "asc" : "desc"))
-                  }
-                  aria-label="Toggle sort direction"
-                  className="min-h-11 min-w-11 text-xs"
-                >
-                  {sortDir === "desc" ? "↓" : "↑"}
-                </button>
-              </div>
-            </div>
-          </div>
-
+        <TabsContent value={docType} className="min-w-0">
           {listQuery.isPending ? (
             <p role="status">Loading purchase register…</p>
           ) : listQuery.isError ? (
             <p role="alert" className="text-destructive">
               Failed to load purchase bills.
             </p>
-          ) : rows.length === 0 ? (
+          ) : items.length === 0 ? (
             <div className="diagnostic text-center text-sm text-muted-foreground">
               <p className="m-0 mb-2">
                 No purchase bills found matching the current filters.
@@ -408,130 +283,156 @@ export function PurchasesPage() {
               </Link>
             </div>
           ) : (
-            <div className="diagnostic overflow-hidden p-0">
+            <div className="space-y-2">
               <div
-                className="grid grid-cols-7 border-b border-border bg-muted px-3 py-2 text-xs font-medium uppercase text-muted-foreground"
-                role="row"
-              >
-                <span>Vendor Inv # / Ref</span>
-                <span>Bill Date</span>
-                <span>Vendor</span>
-                <span>Status</span>
-                <span>Eligible ITC</span>
-                <span>Vendor Payable</span>
-                <span>Actions</span>
-              </div>
-
-              <div
+                tabIndex={0}
                 ref={scrollRef}
-                role="grid"
-                aria-label="Purchase bills table"
-                className="relative max-h-[520px] overflow-auto"
+                className="table-scroll max-h-130 overflow-auto rounded-lg border border-border"
               >
-                <div
-                  style={{
-                    height: `${Math.max(rowVirtualizer.getTotalSize(), visibleItems.length * ROW_HEIGHT)}px`,
-                    position: "relative",
-                  }}
+                <table
+                  aria-label="Purchase bills table"
+                  aria-busy={listQuery.isFetching}
+                  className="w-full min-w-[55rem] table-fixed text-left text-sm"
                 >
-                  {visibleItems.map((virtualRow) => {
-                    const row = rows[virtualRow.index];
-                    if (!row) return null;
-                    const original = row.original;
-                    return (
-                      <div
-                        key={row.id}
-                        role="row"
-                        tabIndex={0}
-                        onKeyDown={(e) => onRowKeyDown(e, original)}
-                        onClick={() =>
-                          void navigate(
-                            original.status === "draft"
-                              ? `/purchases/${original.id}/edit`
-                              : `/purchases/${original.id}`,
-                          )
-                        }
-                        style={{
-                          position: "absolute",
-                          top: 0,
-                          left: 0,
-                          width: "100%",
-                          height: `${virtualRow.size}px`,
-                          transform: `translateY(${virtualRow.start}px)`,
-                        }}
-                        className="grid cursor-pointer grid-cols-7 items-center border-b border-border px-3 text-sm hover:bg-muted/50"
-                      >
-                        <span className="truncate font-medium">
-                          {original.vendor_invoice_no}
-                        </span>
-                        <span>{formatDate(original.bill_date)}</span>
-                        <span className="truncate">
-                          {original.vendor_name_snapshot}
-                          {original.is_reverse_charge && (
-                            <span className="ml-1 rounded border border-warning px-1 py-0.5 text-[10px]">
-                              RCM
-                            </span>
-                          )}
-                        </span>
-                        <span>
-                          <span
-                            className={`inline-block rounded border px-2 py-0.5 text-xs font-medium uppercase ${statusChipClass(original.status)}`}
-                          >
-                            {original.status}
-                          </span>
-                        </span>
-                        <span>{formatINR(original.eligible_itc)}</span>
-                        <span className="font-medium">
-                          {formatINR(original.vendor_payable)}
-                        </span>
-                        <span
-                          className="flex gap-1"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void navigate(
-                                original.status === "draft"
-                                  ? `/purchases/${original.id}/edit`
-                                  : `/purchases/${original.id}`,
-                              )
+                  <thead className="sticky top-0 z-10 border-b border-border bg-muted text-xs font-medium text-muted-foreground uppercase">
+                    <tr>
+                      <TableSelectAll selection={selection} className="w-10" />
+                      {sortableColumns.map(([column, label, width]) => {
+                        const direction =
+                          sortBy === column ? sortDir : undefined;
+                        const Icon =
+                          direction === "asc"
+                            ? ArrowUp
+                            : direction === "desc"
+                              ? ArrowDown
+                              : ArrowUpDown;
+                        return (
+                          <th
+                            key={column}
+                            scope="col"
+                            className={`px-2 whitespace-nowrap ${width}`}
+                            aria-sort={
+                              direction &&
+                              (direction === "asc" ? "ascending" : "descending")
                             }
-                            className="min-h-11 min-w-11 text-xs"
                           >
-                            {original.status === "draft" ? "Edit" : "View"}
-                          </button>
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
+                            <button
+                              type="button"
+                              className="table-sort-trigger inline-flex min-h-11 items-center gap-1 rounded border-0 bg-transparent px-1 text-left text-inherit uppercase hover:bg-transparent focus-visible:outline-2 focus-visible:outline-ring"
+                              onClick={() => updateSort(column, true)}
+                            >
+                              {label}
+                              <Icon
+                                aria-hidden="true"
+                                className="size-3.5 shrink-0"
+                              />
+                            </button>
+                          </th>
+                        );
+                      })}
+                      <th scope="col" className="w-20 px-3">
+                        Actions
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {paddingTop > 0 && (
+                      <tr aria-hidden="true">
+                        <td
+                          colSpan={TABLE_COLUMN_COUNT}
+                          style={{ height: paddingTop }}
+                        />
+                      </tr>
+                    )}
+                    {visibleItems.map((index) => {
+                      const original = items[index];
+                      if (!original) return null;
+                      const href =
+                        original.status === "draft"
+                          ? `/purchases/${original.id}/edit`
+                          : `/purchases/${original.id}`;
+                      return (
+                        <tr
+                          key={original.id}
+                          tabIndex={0}
+                          onKeyDown={(event) => onRowKeyDown(event, original)}
+                          onClick={(event) => {
+                            if (
+                              event.target instanceof Element &&
+                              event.target.closest(".register-selection-cell")
+                            )
+                              return;
+                            void navigate(href);
+                          }}
+                          style={{ height: ROW_HEIGHT }}
+                          className="cursor-pointer border-b border-border hover:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                        >
+                          <TableSelectRow
+                            selection={selection}
+                            rowId={original.id}
+                            label={`Select ${original.vendor_invoice_no || original.doc_number || `draft for ${original.vendor_name_snapshot}`}`}
+                            className="register-selection-cell"
+                          />
+                          <td className="truncate px-3 font-medium">
+                            {original.vendor_invoice_no}
+                          </td>
+                          <td className="px-3 whitespace-nowrap">
+                            {formatDate(original.bill_date)}
+                          </td>
+                          <td className="truncate px-3">
+                            {original.vendor_name_snapshot}
+                            {original.is_reverse_charge && (
+                              <span className="ml-1 rounded border border-warning px-1 py-0.5 text-[10px]">
+                                RCM
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-3 whitespace-nowrap">
+                            <span
+                              className={`inline-block rounded border px-2 py-0.5 text-xs font-medium uppercase ${statusChipClass(original.status)}`}
+                            >
+                              {original.status}
+                            </span>
+                          </td>
+                          <td className="px-3 whitespace-nowrap">
+                            {formatINR(original.eligible_itc)}
+                          </td>
+                          <td className="px-3 font-medium whitespace-nowrap">
+                            {formatINR(original.vendor_payable)}
+                          </td>
+                          <td
+                            className="px-3"
+                            onClick={(event) => event.stopPropagation()}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => void navigate(href)}
+                              className="min-h-11 min-w-11 text-xs"
+                            >
+                              {original.status === "draft" ? "Edit" : "View"}
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {paddingBottom > 0 && (
+                      <tr aria-hidden="true">
+                        <td
+                          colSpan={TABLE_COLUMN_COUNT}
+                          style={{ height: paddingBottom }}
+                        />
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
               </div>
 
-              <div className="flex items-center justify-between border-t border-border px-3 py-2 text-xs text-muted-foreground">
-                <span>
-                  Showing {offset + 1}–{Math.min(offset + PAGE_SIZE, total)} of{" "}
-                  {total}
-                </span>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    disabled={offset === 0}
-                    onClick={() => setOffset((o) => Math.max(0, o - PAGE_SIZE))}
-                    className="min-h-11 min-w-11"
-                  >
-                    Previous
-                  </button>
-                  <button
-                    type="button"
-                    disabled={offset + PAGE_SIZE >= total}
-                    onClick={() => setOffset((o) => o + PAGE_SIZE)}
-                    className="min-h-11 min-w-11"
-                  >
-                    Next
-                  </button>
-                </div>
-              </div>
+              <TablePagination
+                total={total}
+                offset={offset}
+                pageSize={PAGE_SIZE}
+                onPageChange={setOffset}
+              />
             </div>
           )}
         </TabsContent>

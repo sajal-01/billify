@@ -1306,6 +1306,8 @@ pub fn list_payments(
         Some("doc_number") => "p.doc_number",
         Some("party_name") => "pt.name",
         Some("amount") => "p.amount_paise",
+        Some("mode") => "p.mode",
+        Some("unallocated_amount") => "MAX(p.amount_paise - allocated_paise, 0)",
         Some("status") => "p.status",
         _ => "p.payment_date",
     };
@@ -1320,12 +1322,12 @@ pub fn list_payments(
     let sql = format!(
         "SELECT p.id, p.doc_number, p.payment_type, p.payment_date, p.party_id, pt.name,
                 p.mode, p.reference, p.cheque_status, p.amount_paise,
-                COALESCE((SELECT SUM(pa.amount_paise) FROM payment_allocations pa WHERE pa.payment_id = p.id AND pa.is_active = 1), 0),
+                COALESCE((SELECT SUM(pa.amount_paise) FROM payment_allocations pa WHERE pa.payment_id = p.id AND pa.is_active = 1), 0) AS allocated_paise,
                 p.tds_paise, p.discount_allowed_paise, p.status, p.is_reversal
          FROM payments p
          JOIN parties pt ON pt.id = p.party_id
          {where_clause}
-         ORDER BY {order_col} {order_dir}, p.created_at {order_dir}
+         ORDER BY {order_col} {order_dir}, p.created_at {order_dir}, p.id {order_dir}
          LIMIT ? OFFSET ?"
     );
     let mut query_vals = values;

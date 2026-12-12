@@ -42,9 +42,12 @@ it("isolates feature, context, filter and detail query keys", () => {
 
 describe("UI persistence", () => {
   it("persists only preferences and rejects injected session data on hydration", async () => {
-    useUIStore
-      .getState()
-      .setPreferences({ theme: "dark", language: "hi", sidebarOpen: false });
+    useUIStore.getState().setPreferences({
+      theme: "dark",
+      language: "hi",
+      sidebarOpen: false,
+      colorPalette: "ocean",
+    });
     useUIStore.getState().setPaletteOpen(true);
     useUIStore.getState().setActiveContext("secret-business", "secret-fy");
     const stored = JSON.parse(
@@ -54,6 +57,7 @@ describe("UI persistence", () => {
       theme: "dark",
       language: "hi",
       sidebarOpen: false,
+      colorPalette: "ocean",
     });
     useUIStore.getState().setActiveContext(null, null);
     useUIStore.getState().setPaletteOpen(false);
@@ -73,9 +77,12 @@ describe("UI persistence", () => {
     expect(useUIStore.getState().activeBusinessId).toBeNull();
     expect(useUIStore.getState().activeFinancialYearId).toBeNull();
     expect(useUIStore.getState().paletteOpen).toBe(false);
-    useUIStore
-      .getState()
-      .setPreferences({ theme: "system", language: "en", sidebarOpen: true });
+    useUIStore.getState().setPreferences({
+      theme: "system",
+      language: "en",
+      sidebarOpen: true,
+      colorPalette: "rose",
+    });
   });
 });
 
@@ -92,16 +99,27 @@ it("provides stable query client defaults and follows store language", async () 
     </AppProviders>,
   );
   expect(await screen.findByText("Sales")).toBeInTheDocument();
-  act(() => useUIStore.getState().setPreferences({ language: "hi" }));
+  act(() =>
+    useUIStore
+      .getState()
+      .setPreferences({ language: "hi", colorPalette: "ocean" }),
+  );
   await waitFor(() => expect(screen.getByText("बिक्री")).toBeInTheDocument());
+  await waitFor(() =>
+    expect(document.documentElement.dataset.appPalette).toBe("ocean"),
+  );
   view.rerender(
     <AppProviders>
       <Probe />
     </AppProviders>,
   );
   expect(clients.size).toBe(1);
+  act(() =>
+    useUIStore
+      .getState()
+      .setPreferences({ language: "en", colorPalette: "rose" }),
+  );
   view.unmount();
-  useUIStore.getState().setPreferences({ language: "en" });
   const client = createQueryClient();
   expect(client.getDefaultOptions().queries).toMatchObject({
     retry: false,

@@ -30,6 +30,8 @@ export type PaymentsListFilters = {
   partyId: string;
   unallocatedOnly: boolean;
   search: string;
+  sortBy: "payment_date" | "doc_number" | "party_name" | "mode" | "amount" | "unallocated_amount" | "status";
+  sortDir: "asc" | "desc";
   limit: number;
   offset: number;
 };
@@ -49,8 +51,8 @@ export function usePaymentsList(
         date_to: null,
         unallocated_only: filters.unallocatedOnly,
         search: filters.search.trim() || null,
-        sort_by: "payment_date",
-        sort_dir: "desc",
+        sort_by: filters.sortBy,
+        sort_dir: filters.sortDir,
         limit: filters.limit,
         offset: filters.offset,
       }

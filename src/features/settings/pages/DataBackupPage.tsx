@@ -1,13 +1,19 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import {
+  FileDown,
+  HardDriveDownload,
+  HardDriveUpload,
+  Save,
+} from "lucide-react";
 import { useId, useState, type ComponentProps } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
 import { z } from "zod";
+import { PageActions } from "@/components/common/PageActions";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -69,16 +75,13 @@ const restoreSchema = passwordFields.refine(
 
 type BackupOperation = "create" | "restore";
 
-export function DataBackupPage() {
+export function DataBackupSection() {
   const { t } = useTranslation();
   const query = useBackupStatus();
 
   return (
     <section className="max-w-3xl space-y-4">
-      <Link to="/settings" className="text-sm font-medium underline">
-        {t("navigation.settings")}
-      </Link>
-      <h1>{t("backup.title")}</h1>
+      <h2>{t("backup.title")}</h2>
       {query.isPending ? (
         <p role="status">{t("backup.loading")}</p>
       ) : query.isError && !query.data ? (
@@ -94,6 +97,7 @@ export function DataBackupPage() {
     </section>
   );
 }
+
 
 function BackupControls({ status }: { status: BackupStatus_Serialize }) {
   const { t } = useTranslation();
@@ -119,7 +123,7 @@ function BackupControls({ status }: { status: BackupStatus_Serialize }) {
     setError("");
     try {
       const result = await (operation === "export"
-        ? backupCommands.exportAll()
+        ? backupCommands.saveExport()
         : backupCommands[operation](password));
       if (result === null) return;
       setMessage(result.message);
@@ -136,7 +140,14 @@ function BackupControls({ status }: { status: BackupStatus_Serialize }) {
       }
     } catch (failure) {
       if (operation !== "export") throw failure;
-      setError("backup.exportError");
+      const code = failure instanceof IpcError ? failure.code : undefined;
+      setError(
+        code === "DESTINATION_EXISTS"
+          ? "backup.exportExists"
+          : code === "INVALID_DESTINATION"
+            ? "backup.exportInvalidDestination"
+            : "backup.exportError",
+      );
     } finally {
       setPending(false);
     }
@@ -144,9 +155,6 @@ function BackupControls({ status }: { status: BackupStatus_Serialize }) {
 
   return (
     <>
-      <div className="diagnostic space-y-2">
-        <BackupStatusSummary status={status} />
-      </div>
       <form
         className="diagnostic space-y-4"
         noValidate
@@ -164,7 +172,7 @@ function BackupControls({ status }: { status: BackupStatus_Serialize }) {
           })(event)
         }
       >
-        <h2>{t("backup.settingsTitle")}</h2>
+        <h3 className="text-lg font-semibold">{t("backup.settingsTitle")}</h3>
         <fieldset disabled={disabled} className="grid gap-4 sm:grid-cols-2">
           <BackupField
             {...form.register("retention_count", { valueAsNumber: true })}
@@ -185,16 +193,19 @@ function BackupControls({ status }: { status: BackupStatus_Serialize }) {
             error={errors.warning_days?.message}
           />
         </fieldset>
-        <Button type="submit" disabled={disabled}>
-          {t(isSubmitting ? "backup.working" : "backup.saveSettings")}
-        </Button>
+        <PageActions>
+          <Button type="submit" disabled={disabled}>
+            <Save aria-hidden="true" className="size-4" />
+            {t(isSubmitting ? "backup.working" : "backup.saveSettings")}
+          </Button>
+        </PageActions>
       </form>
       <div className="diagnostic space-y-3">
-        <h2>{t("backup.actionsTitle")}</h2>
+        <h3 className="text-lg font-semibold">{t("backup.actionsTitle")}</h3>
         <p>{t("backup.saveLocation")}</p>
         {!status.native_dialogs && <p>{t("backup.restoreFolder")}</p>}
         <p>{t("backup.exportLocation")}</p>
-        <div className="flex flex-wrap gap-2">
+        <PageActions>
           <PasswordDialog
             operation="create"
             disabled={disabled}
@@ -206,12 +217,16 @@ function BackupControls({ status }: { status: BackupStatus_Serialize }) {
             onSubmit={runAction}
           />
           <Button
-            variant="outline"
+            variant="info"
             disabled={disabled}
             onClick={() => void runAction("export")}
           >
+            <FileDown aria-hidden="true" className="size-4" />
             {t("backup.export")}
           </Button>
+        </PageActions>
+        <div className="space-y-2 font-bold">
+          <BackupStatusSummary status={status} />
         </div>
       </div>
       {pending && <p role="status">{t("backup.working")}</p>}
@@ -265,6 +280,7 @@ function PasswordDialog({
   const { errors, isSubmitting } = form.formState;
   const confirmId = useId();
   const title = t(isRestore ? "backup.restore" : "backup.create");
+  const ActionIcon = isRestore ? HardDriveUpload : HardDriveDownload;
 
   return (
     <Dialog
@@ -278,7 +294,15 @@ function PasswordDialog({
         setOpen(next);
       }}
     >
-      <DialogTrigger render={<Button variant="outline" disabled={disabled} />}>
+      <DialogTrigger
+        render={
+          <Button
+            variant={isRestore ? "outline" : "default"}
+            disabled={disabled}
+          />
+        }
+      >
+        <ActionIcon aria-hidden="true" className="size-4" />
         {title}
       </DialogTrigger>
       <DialogContent
@@ -360,7 +384,7 @@ function PasswordDialog({
               render={
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="destructive"
                   disabled={isSubmitting}
                 />
               }

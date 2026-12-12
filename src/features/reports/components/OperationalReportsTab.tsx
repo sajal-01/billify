@@ -1,12 +1,21 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import {
+  TableSelectAll,
+  TableSelectRow,
+  useTableSelection,
+} from "@/components/common/TableSelection";
+import { FileDown, FileSpreadsheet } from "lucide-react";
 import { useId, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { PageActions } from "@/components/common/PageActions";
 import { Button } from "@/components/ui/button";
 import { reportsKeys } from "@/features/reports/api/query-keys";
 import type { PeriodProps } from "@/features/reports/components/TrialBalanceTab";
+import { SortableTableHeading } from "@/components/ui/sortable-table-heading";
+import { exactReportDecimal, useReportSort } from "../hooks/use-report-sort";
 import { formatINR } from "@/lib/format";
 import { unwrapCommand } from "@/lib/ipc";
 import type { QueryScope } from "@/lib/ipc/query-keys";
@@ -107,6 +116,7 @@ function OperationalReportView({
 }) {
   const { t } = useTranslation();
   const headingId = useId();
+  const sort = useReportSort<number>();
   const [page, setPage] = useState(0);
   const input = { ...filters, page };
   const query = useQuery({
@@ -120,6 +130,20 @@ function OperationalReportView({
       ),
   });
   const { data } = query;
+  const rows = data
+    ? sort.rows(
+        data.rows.map((row, rowIndex) => ({ row, rowIndex })),
+        ({ row }, index) => {
+          const value = row[index];
+          const column = data.columns[index];
+          return value &&
+            (column.money || column.label.toLowerCase().endsWith("quantity"))
+            ? exactReportDecimal(value)
+            : value;
+        },
+      )
+    : [];
+  const selection = useTableSelection(rows, ({ rowIndex }) => `${page}:${rowIndex}`);
   const canExport =
     !query.isError && !!data?.rows.length && !reportExport.isPending;
   const workingView = gstWorksheets.some((kind) => kind === filters.kind);
@@ -130,22 +154,24 @@ function OperationalReportView({
         <h2 id={headingId} className="m-0 text-base font-semibold">
           {t(`reports.operational.views.${filters.kind}`)}
         </h2>
-        <div className="flex flex-wrap gap-2">
+        <PageActions>
           <Button
-            variant="outline"
+            variant="info"
             disabled={!canExport}
             onClick={() => reportExport.mutate(false)}
           >
+            <FileDown aria-hidden="true" className="size-4" />
             {t("reports.operational.exportCsv")}
           </Button>
           <Button
-            variant="outline"
+            variant="info"
             disabled={!canExport}
             onClick={() => reportExport.mutate(true)}
           >
+            <FileSpreadsheet aria-hidden="true" className="size-4" />
             {t("reports.operational.exportExcel")}
           </Button>
-        </div>
+        </PageActions>
       </div>
       {workingView && (
         <p className="text-muted-foreground">
@@ -186,7 +212,7 @@ function OperationalReportView({
         <p role="status">{t("reports.operational.empty")}</p>
       ) : (
         <div
-          className="max-w-full overflow-x-auto rounded-md border focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+          className="table-scroll max-w-full overflow-x-auto rounded-md border focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
           tabIndex={0}
           role="region"
           aria-labelledby={headingId}
@@ -195,22 +221,33 @@ function OperationalReportView({
             className="w-full min-w-max text-left text-sm whitespace-nowrap"
             aria-labelledby={headingId}
           >
+            {(page > 0 || data.has_more) && (
+              <caption className="caption-bottom p-2 text-xs text-muted-foreground">
+                Sorting applies to this page only and does not affect exports.
+              </caption>
+            )}
             <thead className="bg-muted">
               <tr>
+                <TableSelectAll selection={selection} />
                 {data.columns.map((column, index) => (
-                  <th
+                  <SortableTableHeading
                     key={index}
-                    scope="col"
-                    className={`p-2 ${column.money ? "text-right" : ""}`}
+                    className={column.money ? "text-right" : undefined}
+                    {...sort.header(index)}
                   >
                     {column.label}
-                  </th>
+                  </SortableTableHeading>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {data.rows.map((row, rowIndex) => (
+              {rows.map(({ row, rowIndex }) => (
                 <tr key={rowIndex} className="border-t">
+                  <TableSelectRow
+                    selection={selection}
+                    rowId={`${page}:${rowIndex}`}
+                    label={row.find((value) => value?.trim()) || `Report row ${rowIndex + 1}`}
+                  />
                   {data.columns.map((column, columnIndex) => {
                     const value = row[columnIndex];
                     return (

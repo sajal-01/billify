@@ -1,7 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -9,6 +9,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { AppProviders } from "@/app/providers/AppProviders";
 import { routes } from "@/app/router/routes";
 import { purchaseBillFormSchema } from "@/features/purchases/schemas/purchase-schema";
+import { useBusinessBranding } from "@/stores/business-branding-store";
 import { useUIStore } from "@/stores/ui-store";
 import type {
   ItemDto,
@@ -18,6 +19,18 @@ import type {
 } from "@/types/generated/bindings";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
+vi.mock(import("@/stores/business-branding-store"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  useBusinessBranding: vi.fn(),
+}));
+
+const defaultBranding = {
+  avatarColor: null,
+  showLogo: true,
+  signatureMode: null,
+  signatureText: "",
+  showSignature: true,
+};
 
 const sampleVendor: PartyDto = {
   id: "vendor-1",
@@ -286,7 +299,9 @@ describe("purchase-schema and decimal safety", () => {
     );
     expect(nonTest.length).toBeGreaterThan(4);
     for (const [p, content] of nonTest) {
-      expect(content, `parseFloat found in ${p}`).not.toMatch(/\bparseFloat\s*\(/);
+      expect(content, `parseFloat found in ${p}`).not.toMatch(
+        /\bparseFloat\s*\(/,
+      );
       expect(content, `Number() found in ${p}`).not.toMatch(/\bNumber\s*\(/);
     }
   });
@@ -300,11 +315,10 @@ describe("Purchases pages & vendor workflows", () => {
       paletteOpen: false,
     });
     vi.mocked(invoke).mockReset();
+    vi.mocked(useBusinessBranding).mockReturnValue(defaultBranding);
   });
 
-  function mockCommands(
-    custom?: (cmd: string, args: unknown) => unknown,
-  ) {
+  function mockCommands(custom?: (cmd: string, args: unknown) => unknown) {
     vi.mocked(invoke).mockImplementation(async (command, args) => {
       if (custom) {
         const res = custom(command, args);
@@ -346,6 +360,7 @@ describe("Purchases pages & vendor workflows", () => {
               upi_id: null,
               invoice_terms: null,
               invoice_declaration: null,
+              logo_data_url: "data:image/png;base64,ISSUER",
             },
             financial_years: [],
             series: [],
@@ -359,7 +374,17 @@ describe("Purchases pages & vendor workflows", () => {
             },
           };
         case "get_app_info":
-          return { name: "billify", version: "0.1.0", schema_version: 6 };
+          return {
+            name: "billify",
+            version: "0.1.0",
+            schema_version: 6,
+            device_id: "device-test",
+            platform: "windows",
+            architecture: "x86_64",
+            sqlite_version: "3.46.0",
+            database_size_bytes: "4096",
+            app_binary_size_bytes: "1048576",
+          };
         case "check_db_health":
           return { ok: true, sqlite_version: "3.46.0" };
         case "list_parties":
@@ -465,12 +490,93 @@ describe("Purchases pages & vendor workflows", () => {
     });
   });
 
+  it("selects bills on the current register page without opening them", async () => {
+    const user = userEvent.setup();
+    const nextBill = {
+      ...sampleSummary,
+      id: "pb-2",
+      vendor_invoice_no: "SUPP-26-010",
+    };
+    mockCommands((command, args) => {
+      if (command !== "list_purchase_bills") return undefined;
+      const { input } = args as { input: { offset: number } };
+      return {
+        items: [input.offset === 0 ? sampleSummary : nextBill],
+        total: 101,
+      };
+    });
+    renderAt("/purchases");
+
+    const bill = await screen.findByRole("checkbox", { name: /SUPP-26-009/ });
+    await user.click(bill);
+    expect(bill).toBeChecked();
+    const table = screen.getByRole("table", { name: "Purchase bills table" });
+    const selectAll = within(table.querySelector("thead")!).getByRole(
+      "checkbox",
+    );
+    expect(selectAll).toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    const nextCheckbox = await screen.findByRole("checkbox", {
+      name: /SUPP-26-010/,
+    });
+    expect(nextCheckbox).not.toBeChecked();
+    expect(selectAll).not.toBeChecked();
+    await user.click(selectAll);
+    expect(nextCheckbox).toBeChecked();
+    expect(
+      screen.queryByRole("checkbox", { name: /SUPP-26-009/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("sorts purchase bills from the headers before paginating", async () => {
+    const user = userEvent.setup();
+    const listCalls: unknown[] = [];
+    mockCommands((cmd, args) => {
+      if (cmd === "list_purchase_bills") {
+        listCalls.push((args as { input: unknown }).input);
+        return { items: [sampleSummary], total: 101 };
+      }
+      return undefined;
+    });
+    renderAt("/purchases");
+
+    const billDate = await screen.findByRole("button", { name: "Bill Date" });
+    const dateHeading = screen.getByRole("columnheader", { name: "Bill Date" });
+    expect(dateHeading).toHaveAttribute("aria-sort", "descending");
+    await user.click(screen.getByRole("button", { name: /next/i }));
+    await waitFor(() =>
+      expect(listCalls[listCalls.length - 1]).toMatchObject({ offset: 100 }),
+    );
+    await user.click(billDate);
+    expect(dateHeading).toHaveAttribute("aria-sort", "ascending");
+    await waitFor(() =>
+      expect(listCalls[listCalls.length - 1]).toMatchObject({
+        sort_by: "bill_date",
+        sort_dir: "asc",
+        offset: 0,
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: "Vendor Payable" }));
+    await waitFor(() =>
+      expect(listCalls[listCalls.length - 1]).toMatchObject({
+        sort_by: "vendor_payable",
+        sort_dir: "asc",
+        offset: 0,
+      }),
+    );
+  });
+
   it("creates, checks duplicate, validates ITC reason, and posts a purchase bill", async () => {
     const user = userEvent.setup();
     mockCommands((cmd) => {
       if (cmd === "check_vendor_invoice_duplicate") return true;
       if (cmd === "create_purchase_draft") {
-        return { ...sampleDetail, id: "pb-draft", status: "draft", doc_number: null };
+        return {
+          ...sampleDetail,
+          id: "pb-draft",
+          status: "draft",
+          doc_number: null,
+        };
       }
       if (cmd === "post_purchase_bill") {
         return { ...sampleDetail, id: "pb-draft", status: "posted" };
@@ -503,7 +609,9 @@ describe("Purchases pages & vendor workflows", () => {
       screen.getByLabelText(/ITC Eligibility \(GSTR-3B\) \*/i),
       "blocked_17_5",
     );
-    await user.click(screen.getByRole("button", { name: "Post purchase bill" }));
+    await user.click(
+      screen.getByRole("button", { name: "Post purchase bill" }),
+    );
     expect(
       await screen.findByText(/Specify Section 17\(5\) blocked-credit reason/i),
     ).toBeInTheDocument();
@@ -513,7 +621,9 @@ describe("Purchases pages & vendor workflows", () => {
       screen.getByLabelText(/ITC Classification Reason/i),
       "Motor vehicle purchase",
     );
-    await user.click(screen.getByRole("button", { name: "Post purchase bill" }));
+    await user.click(
+      screen.getByRole("button", { name: "Post purchase bill" }),
+    );
     await user.click(
       await screen.findByRole("button", { name: "Confirm & Post" }),
     );
@@ -521,6 +631,52 @@ describe("Purchases pages & vendor workflows", () => {
     await waitFor(() => {
       expect(screen.getByText(/PB-0001 — SUPP-26-009/i)).toBeInTheDocument();
     });
+  });
+
+  it("uses business visibility defaults in the editor and preserves a custom signature in print and export", async () => {
+    const user = userEvent.setup();
+    const customSignature =
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABAQMAAAAl21bKAAAABlBMVEUAAAD///+l2Z/dAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==";
+    vi.mocked(useBusinessBranding).mockReturnValue({
+      ...defaultBranding,
+      showLogo: false,
+      showSignature: false,
+    });
+    mockCommands((cmd) => {
+      if (cmd === "get_document_template_config") {
+        return {
+          template_id: "tax_invoice_format",
+          meta_json: JSON.stringify({ declaration_text: "Sample declaration" }),
+          logo_mode: "default",
+          signature_mode: "custom",
+          signature_data_url: customSignature,
+        };
+      }
+      if (cmd === "export_purchase_pdf") {
+        return { file_name: "branded-purchase.pdf", size_bytes: 123 };
+      }
+      return undefined;
+    });
+
+    const editor = renderAt("/purchases/new");
+    expect(await screen.findByText("No logo displayed")).toBeInTheDocument();
+    expect(screen.queryByAltText("Document logo")).not.toBeInTheDocument();
+    editor.unmount();
+
+    renderAt("/purchases/pb-1");
+    await user.click(
+      await screen.findByRole("button", { name: "Print / PDF" }),
+    );
+    const sheet = within(await screen.findByTestId("invoice-print-sheet"));
+    expect(sheet.getByAltText("Authorized signature")).toHaveAttribute(
+      "src",
+      customSignature,
+    );
+    expect(sheet.queryByAltText(/logo$/i)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save PDF" }));
+    expect(
+      await screen.findByText(/Saved branded-purchase\.pdf/),
+    ).toBeInTheDocument();
   });
 
   it("renders PurchaseBillDetailPage with ITC breakdown, payment allocation dialog, and cancel", async () => {
@@ -547,7 +703,22 @@ describe("Purchases pages & vendor workflows", () => {
 
     renderAt("/purchases/pb-1");
 
-    expect(await screen.findByText(/PB-0001 — SUPP-26-009/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/PB-0001 — SUPP-26-009/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Steel Sheet 2mm" }),
+    ).toHaveAttribute("href", "/inventory/item-1");
+    const line = screen.getByRole("checkbox", {
+      name: "Select line 1: Steel Sheet 2mm",
+    });
+    const selectAll = screen.getByRole("checkbox", {
+      name: "Select all line items",
+    });
+    await user.click(selectAll);
+    expect(line).toBeChecked();
+    await user.click(line);
+    expect(selectAll).not.toBeChecked();
     expect(screen.getByText(/Eligible ITC \(Table 4A\)/i)).toBeInTheDocument();
     expect(screen.getAllByText("₹100.00").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("₹80.00")).toBeInTheDocument();
@@ -562,7 +733,9 @@ describe("Purchases pages & vendor workflows", () => {
     await user.keyboard("{Escape}");
 
     // Cancel bill with audit reason
-    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    const cancelButton = screen.getByRole("button", { name: "Cancel" });
+    expect(cancelButton.parentElement?.firstElementChild).toBe(cancelButton);
+    await user.click(cancelButton);
     await user.type(
       await screen.findByLabelText(/Cancellation reason/i),
       "Entered in wrong GSTIN",

@@ -20,6 +20,7 @@ export function AppProviders({ children }: PropsWithChildren) {
   const [client] = useState(createQueryClient);
   const language = useUIStore((state) => state.language);
   const theme = useUIStore((state) => state.theme);
+  const colorPalette = useUIStore((state) => state.colorPalette);
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     const apply = () => {
@@ -31,6 +32,9 @@ export function AppProviders({ children }: PropsWithChildren) {
     media.addEventListener("change", apply);
     return () => media.removeEventListener("change", apply);
   }, [theme]);
+  useEffect(() => {
+    document.documentElement.dataset.appPalette = colorPalette;
+  }, [colorPalette]);
   useEffect(() => {
     void i18n.changeLanguage(language);
     document.documentElement.lang = language;

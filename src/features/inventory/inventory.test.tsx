@@ -228,6 +228,90 @@ describe("inventory Zod schemas", () => {
 });
 
 describe("Inventory UI flows", () => {
+  it("sorts Last Moved only within the current summary page", async () => {
+    const user = userEvent.setup();
+    const mock = vi.mocked(invoke).getMockImplementation()!;
+    vi.mocked(invoke).mockImplementation(async (command, ...args) => {
+      if (command !== "get_stock_summary") return mock(command, ...args);
+      return {
+        items: [
+          sampleStockItem,
+          {
+            ...sampleStockItem,
+            item_id: "item-2",
+            item_name: "Early",
+            last_movement_date: "2026-05-30",
+          },
+          {
+            ...sampleStockItem,
+            item_id: "item-3",
+            item_name: "Never moved",
+            last_movement_date: null,
+          },
+        ],
+        total: 101,
+        total_stock_value: "3825.00",
+        low_stock_count: 1,
+      };
+    });
+    mountRoute("/inventory");
+
+    const heading = await screen.findByRole("columnheader", {
+      name: "Last Moved",
+    });
+    const order = () =>
+      screen
+        .getAllByRole("link", { name: /Copper Winding Wire|Early|Never moved/ })
+        .map((link) => link.textContent);
+    expect(
+      screen.getByText("Sorting applies only to the current page."),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Next" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Last Moved" }));
+    expect(heading).toHaveAttribute("aria-sort", "ascending");
+    expect(order()).toEqual(["Early", "Copper Winding Wire", "Never moved"]);
+    await user.keyboard("{Enter}");
+    expect(heading).toHaveAttribute("aria-sort", "descending");
+    expect(order()).toEqual(["Copper Winding Wire", "Early", "Never moved"]);
+  });
+
+  it("toggles ledger date order without changing recorded running balances", async () => {
+    const user = userEvent.setup();
+    const mock = vi.mocked(invoke).getMockImplementation()!;
+    vi.mocked(invoke).mockImplementation(async (command, ...args) => {
+      if (command !== "get_item_stock_ledger") return mock(command, ...args);
+      return {
+        item: sampleStockItem,
+        movements: [
+          sampleMovement,
+          {
+            ...sampleMovement,
+            id: "mov-older",
+            movement_date: "2026-05-30",
+            source_doc_number: "PINV-older",
+            running_stock: "2",
+          },
+        ],
+        total: 201,
+      };
+    });
+    mountRoute("/inventory/item-1");
+
+    const heading = await screen.findByRole("columnheader", { name: "Date" });
+    const firstMovement = () => screen.getAllByRole("row")[1];
+    expect(heading).toHaveAttribute("aria-sort", "descending");
+    expect(firstMovement()).toHaveTextContent("PINV-0001");
+    expect(
+      screen.getByText("Sorting applies only to the 2 loaded movements."),
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Date" }));
+    expect(heading).toHaveAttribute("aria-sort", "ascending");
+    expect(firstMovement()).toHaveTextContent("PINV-older");
+    expect(firstMovement()).toHaveTextContent("2 KGS");
+    await user.click(screen.getByRole("button", { name: "Date" }));
+    expect(heading).toHaveAttribute("aria-sort", "descending");
+    expect(firstMovement()).toHaveTextContent("PINV-0001");
+  });
   it("renders stock summary, submits adjustment, and updates negative stock policy", async () => {
     const user = userEvent.setup();
     mountRoute("/inventory");
@@ -285,6 +369,10 @@ describe("Inventory UI flows", () => {
         name: "Copper Winding Wire — Stock Ledger",
       }),
     ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go Back" })).toHaveAttribute(
+      "href",
+      "/inventory",
+    );
     expect(screen.getByText("PINV-0001")).toBeInTheDocument();
     expect(screen.getByLabelText("Track batch numbers")).not.toBeChecked();
   });

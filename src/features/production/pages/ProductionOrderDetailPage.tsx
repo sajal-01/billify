@@ -1,10 +1,19 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import {
+  TableSelectAll,
+  TableSelectRow,
+  useTableSelection,
+} from "@/components/common/TableSelection";
+import { FormDatePickerInput } from "@/components/ui/date-picker-input";
 import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { CircleCheck, CircleX, Pencil, Play } from "lucide-react";
 import { Link, useParams } from "react-router";
+import { PageActions } from "@/components/common/PageActions";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -12,6 +21,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  SortableTableHeading,
+  type SortDirection,
+} from "@/components/ui/sortable-table-heading";
 import { useReveal } from "@/lib/animation";
 import { formatDate, formatINR } from "@/lib/format";
 import { IpcError } from "@/lib/ipc";
@@ -60,6 +73,7 @@ export function ProductionOrderDetailPage() {
   const completeMutation = useCompleteProductionOrder(scope);
   const cancelMutation = useCancelProductionOrder(scope);
 
+  const [lineCostSort, setLineCostSort] = useState<SortDirection>();
   const [completeOpen, setCompleteOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
@@ -86,6 +100,14 @@ export function ProductionOrderDetailPage() {
   });
 
   const order = orderQuery.data;
+  const components = order?.components ?? [];
+  const componentSelection = useTableSelection(components, (row) => row.id);
+  const sortedComponents = lineCostSort
+    ? [...components].sort((a, b) => {
+        const difference = Number(a.line_cost) - Number(b.line_cost);
+        return lineCostSort === "asc" ? difference : -difference;
+      })
+    : components;
 
   function openCompleteDialog() {
     if (!order) return;
@@ -220,84 +242,77 @@ export function ProductionOrderDetailPage() {
       aria-label="Production order detail"
       className="po-detail-reveal space-y-4"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Link to="/production" className="text-sm text-primary underline">
-            ← Back to Production
-          </Link>
-          <div className="mt-1 flex flex-wrap items-center gap-2">
-            <h1 className="m-0">
-              {order
-                ? `${order.doc_number ?? "Draft Order"} — ${order.finished_item_name}`
-                : "Production Order"}
-            </h1>
-            {order && (
-              <span
-                className={`rounded-md border px-2 py-0.5 text-xs font-semibold uppercase ${statusChipClass(order.status)}`}
-              >
-                {order.status.replace("_", " ")}
-              </span>
-            )}
-            {order?.cost_estimated && (
-              <span className="rounded-md border border-amber-500 px-2 py-0.5 text-xs font-semibold text-amber-600 dark:text-amber-400">
-                Cost estimated (fallback)
-              </span>
-            )}
-          </div>
-          {order && (
-            <p className="m-0 text-sm text-muted-foreground">
-              BOM v{order.bom_version} · Start date{" "}
-              {formatDate(order.start_date)}
-              {order.completion_date
-                ? ` · Completed ${formatDate(order.completion_date)}`
-                : ""}
-            </p>
-          )}
-        </div>
-
+      <PageActions backTo="/production">
         {order && (
-          <div className="flex flex-wrap gap-2">
+          <>
+            {order.status !== "cancelled" && (
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={() => setCancelOpen(true)}
+              >
+                <CircleX className="size-4" aria-hidden="true" />
+                {order.status === "completed"
+                  ? "Cancel & reverse stock"
+                  : "Cancel order"}
+              </Button>
+            )}
             {order.status === "draft" && (
               <>
                 <Link
                   to={`/production/orders/${order.id}/edit`}
-                  className="inline-flex min-h-11 min-w-11 items-center rounded-md border border-border px-4 text-sm"
+                  className={buttonVariants({ variant: "outline" })}
                 >
+                  <Pencil className="size-4" aria-hidden="true" />
                   Edit draft
                 </Link>
-                <button
+                <Button
                   type="button"
                   disabled={startMutation.isPending}
-                  onClick={() => {
-                    void runStart(false);
-                  }}
-                  className="min-h-11 min-w-11 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
+                  onClick={() => void runStart(false)}
                 >
+                  <Play className="size-4" aria-hidden="true" />
                   Start production
-                </button>
+                </Button>
               </>
             )}
             {order.status === "in_progress" && (
-              <button
-                type="button"
-                onClick={openCompleteDialog}
-                className="min-h-11 min-w-11 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
-              >
+              <Button type="button" onClick={openCompleteDialog}>
+                <CircleCheck className="size-4" aria-hidden="true" />
                 Complete production
-              </button>
+              </Button>
             )}
-            {order.status !== "cancelled" && (
-              <button
-                type="button"
-                onClick={() => setCancelOpen(true)}
-                className="min-h-11 min-w-11 rounded-md border border-destructive px-4 text-sm font-medium text-destructive"
-              >
-                {order.status === "completed"
-                  ? "Cancel & reverse stock"
-                  : "Cancel order"}
-              </button>
-            )}
-          </div>
+          </>
+        )}
+      </PageActions>
+
+      <div>
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="m-0">
+            {order
+              ? `${order.doc_number ?? "Draft Order"} — ${order.finished_item_name}`
+              : "Production Order"}
+          </h1>
+          {order && (
+            <span
+              className={`rounded-md border px-2 py-0.5 text-xs font-semibold uppercase ${statusChipClass(order.status)}`}
+            >
+              {order.status.replace("_", " ")}
+            </span>
+          )}
+          {order?.cost_estimated && (
+            <span className="rounded-md border border-amber-500 px-2 py-0.5 text-xs font-semibold text-amber-600 dark:text-amber-400">
+              Cost estimated (fallback)
+            </span>
+          )}
+        </div>
+        {order && (
+          <p className="m-0 text-sm text-muted-foreground">
+            BOM v{order.bom_version} · Start date {formatDate(order.start_date)}
+            {order.completion_date
+              ? ` · Completed ${formatDate(order.completion_date)}`
+              : ""}
+          </p>
         )}
       </div>
 
@@ -393,10 +408,11 @@ export function ProductionOrderDetailPage() {
             </div>
           )}
 
-          <div className="overflow-x-auto rounded-lg border border-border">
+          <div tabIndex={0} className="table-scroll overflow-x-auto rounded-lg border border-border">
             <table className="w-full text-left text-sm">
               <thead className="border-b bg-muted">
                 <tr>
+                  <TableSelectAll selection={componentSelection} />
                   <th className="p-2">Component</th>
                   <th className="p-2 text-right">BOM Qty</th>
                   <th className="p-2 text-right">Scrap %</th>
@@ -407,12 +423,25 @@ export function ProductionOrderDetailPage() {
                       : "Expected Req."}
                   </th>
                   <th className="p-2 text-right">Unit Cost</th>
-                  <th className="p-2 text-right">Line Cost</th>
+                  <SortableTableHeading
+                    className="text-right"
+                    direction={lineCostSort}
+                    onSort={() =>
+                      setLineCostSort((dir) => (dir === "asc" ? "desc" : "asc"))
+                    }
+                  >
+                    Line Cost
+                  </SortableTableHeading>
                 </tr>
               </thead>
               <tbody>
-                {order.components.map((c) => (
+                {sortedComponents.map((c) => (
                   <tr key={c.id} className="border-b">
+                    <TableSelectRow
+                      selection={componentSelection}
+                      rowId={c.id}
+                      label={c.item_name_snapshot}
+                    />
                     <td className="p-2 font-medium">
                       {c.item_name_snapshot}
                       {c.is_cost_estimated && (
@@ -492,11 +521,11 @@ export function ProductionOrderDetailPage() {
                 >
                   Completion date *
                 </label>
-                <input
+                <FormDatePickerInput
                   id="comp_date"
-                  type="date"
-                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
-                  {...completeForm.register("completion_date")}
+                  className="mt-1 w-full"
+                  control={completeForm.control}
+                  name="completion_date"
                 />
                 {completeForm.formState.errors.completion_date && (
                   <p role="alert" className="mt-1 text-sm text-destructive">

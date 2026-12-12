@@ -58,6 +58,15 @@ export function resolveSafeLogoDataUrl(
     : null;
 }
 
+function resolveInvoiceLogo(input: BuildInvoicePdfInput): string | null {
+  // Only an omitted override inherits the business logo; null means no logo.
+  return resolveSafeLogoDataUrl(
+    input.logoDataUrl === undefined
+      ? input.business.logo_data_url
+      : input.logoDataUrl,
+  );
+}
+
 export function resolveDocumentTitle(invoice: SalesInvoiceDto): string {
   if (invoice.doc_type === "credit_note") return "CREDIT NOTE";
   if (invoice.doc_type === "debit_note") return "DEBIT NOTE";
@@ -227,7 +236,8 @@ function buildClassicStandardDocDefinition(
   isA5: boolean,
 ): TDocumentDefinitions {
   const { invoice, business, stateNames, copyLabel, upiQrSvg } = input;
-  const safeLogo = resolveSafeLogoDataUrl(business.logo_data_url);
+  const safeLogo = resolveInvoiceLogo(input);
+  const safeSignature = resolveSafeLogoDataUrl(input.signatureDataUrl);
   const title = resolveDocumentTitle(invoice);
   const copyBadge = resolveCopyBadge(copyLabel, invoice);
   const supplierName = business.trade_name?.trim() || business.legal_name;
@@ -709,8 +719,17 @@ function buildClassicStandardDocDefinition(
         bold: true,
         fontSize: smallFontSize,
         alignment: "right",
-        margin: [0, 0, 0, 32],
+        margin: [0, 0, 0, safeSignature ? 4 : 32],
       },
+      ...(safeSignature
+        ? [
+            {
+              image: safeSignature,
+              fit: [100, 38],
+              alignment: "right",
+            } satisfies Content,
+          ]
+        : []),
       {
         text: "Authorized Signatory",
         fontSize: smallFontSize,
@@ -755,7 +774,8 @@ function buildModernBlueStandardDocDefinition(
   isA5: boolean,
 ): TDocumentDefinitions {
   const { invoice, business, stateNames, copyLabel, upiQrSvg } = input;
-  const safeLogo = resolveSafeLogoDataUrl(business.logo_data_url);
+  const safeLogo = resolveInvoiceLogo(input);
+  const safeSignature = resolveSafeLogoDataUrl(input.signatureDataUrl);
   const title = resolveDocumentTitle(invoice);
   const copyBadge = resolveCopyBadge(copyLabel, invoice);
   const supplierName = business.trade_name?.trim() || business.legal_name;
@@ -1251,6 +1271,15 @@ function buildModernBlueStandardDocDefinition(
       bold: true,
       margin: [0, 1, 0, 8],
     },
+    ...(safeSignature
+      ? [
+          {
+            image: safeSignature,
+            fit: [100, 38],
+            alignment: "right",
+          } satisfies Content,
+        ]
+      : []),
     {
       text: richPdfText(`For ${supplierName} — Authorized Signatory`),
       fontSize: smallFontSize,
@@ -1297,6 +1326,8 @@ function buildThermal80DocDefinition(
   input: BuildInvoicePdfInput,
 ): TDocumentDefinitions {
   const { invoice, business, stateNames, copyLabel, upiQrSvg } = input;
+  const safeLogo = resolveInvoiceLogo(input);
+  const safeSignature = resolveSafeLogoDataUrl(input.signatureDataUrl);
   const title = resolveDocumentTitle(invoice);
   const copyBadge = resolveCopyBadge(copyLabel, invoice);
   const supplierName = business.trade_name?.trim() || business.legal_name;
@@ -1334,6 +1365,16 @@ function buildThermal80DocDefinition(
   ];
 
   const content: Content[] = [
+    ...(safeLogo
+      ? [
+          {
+            image: safeLogo,
+            fit: [32, 32],
+            alignment: "center",
+            margin: [0, 0, 0, 3],
+          } satisfies Content,
+        ]
+      : []),
     {
       text: richPdfText(supplierName),
       bold: true,
@@ -1490,6 +1531,14 @@ function buildThermal80DocDefinition(
     });
   }
 
+  if (safeSignature) {
+    content.push({
+      image: safeSignature,
+      fit: [75, 25],
+      alignment: "center",
+      margin: [0, 6, 0, 0],
+    });
+  }
   content.push({
     text: richPdfText(`For ${supplierName} — Authorized Signatory`),
     fontSize: 7,
@@ -1540,10 +1589,7 @@ export function buildInvoicePdfDefinition(
         printable.documentKind,
         input.design,
       ),
-    logoDataUrl:
-      input.logoDataUrl !== undefined
-        ? (input.logoDataUrl ?? null)
-        : (input.business.logo_data_url ?? null),
+    logoDataUrl: resolveInvoiceLogo(input),
     signatureDataUrl: input.signatureDataUrl ?? null,
     upiQrSvg: input.upiQrSvg ?? null,
     meta,

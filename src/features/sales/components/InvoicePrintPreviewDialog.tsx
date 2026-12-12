@@ -1,7 +1,8 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Download, Printer, Share2, ZoomIn, ZoomOut } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -9,6 +10,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { normalizeHexColor } from "@/components/common/ColorWheelPicker";
 import { IpcError } from "@/lib/ipc";
 import type { QueryScope } from "@/lib/ipc/query-keys";
@@ -23,6 +29,10 @@ import {
 } from "@/features/setup/api/setup-api";
 import { useExportSalesInvoicePdf } from "@/features/sales/api/sales-api";
 import { useExportPurchasePdf } from "@/features/purchases/api/purchases-api";
+import {
+  resolveDocumentMedia,
+  useInvoiceBranding,
+} from "@/features/sales/hooks/use-invoice-branding";
 import {
   DynamicDocumentTemplateRenderer,
   ThermalReceiptPreview,
@@ -48,11 +58,16 @@ import {
   type InvoiceDesignTemplate,
   type PrintableTemplateMeta,
 } from "@/features/sales/pdf/template-model";
-import { buildUpiPaymentUri, generateUpiQrSvg } from "@/features/sales/pdf/upi-qr";
+import {
+  buildUpiPaymentUri,
+  generateUpiQrSvg,
+} from "@/features/sales/pdf/upi-qr";
 import type {
   PurchaseBillDto,
   SalesInvoiceDto,
 } from "@/types/generated/bindings";
+
+const ZOOM_CURSOR = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath d='M14 14l6 6M5 9h8M9 5v8' stroke='white' stroke-width='4'/%3E%3Ccircle cx='9' cy='9' r='7' stroke='white' stroke-width='4'/%3E%3Cpath d='M14 14l6 6M6 9h6M9 6v6' stroke='black' stroke-width='2'/%3E%3Ccircle cx='9' cy='9' r='7' stroke='black' stroke-width='2'/%3E%3C/g%3E%3C/svg%3E") 9 9, zoom-in`;
 
 interface InvoicePrintPreviewDialogProps {
   open: boolean;
@@ -60,6 +75,7 @@ interface InvoicePrintPreviewDialogProps {
   invoice?: SalesInvoiceDto;
   purchaseBill?: PurchaseBillDto;
   scope: QueryScope | null;
+  sidebarMode?: boolean;
 }
 
 export function InvoicePrintPreviewDialog({
@@ -68,6 +84,7 @@ export function InvoicePrintPreviewDialog({
   invoice,
   purchaseBill,
   scope,
+  sidebarMode = false,
 }: InvoicePrintPreviewDialogProps) {
   const docScope: "sales" | "purchase" = invoice ? "sales" : "purchase";
   const docId = invoice?.id ?? purchaseBill?.id;
@@ -82,6 +99,17 @@ export function InvoicePrintPreviewDialog({
   const [savedInfo, setSavedInfo] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const [editMode, setEditMode] = useState(false);
+  const [previewZoom, setPreviewZoom] = useState(1);
+  const [previewPan, setPreviewPan] = useState({ x: 0, y: 0 });
+  const [isPanning, setIsPanning] = useState(false);
+  const panStart = useRef<{
+    pointerId: number;
+    pointerX: number;
+    pointerY: number;
+    panX: number;
+    panY: number;
+  } | null>(null);
+  const previewViewport = useRef<HTMLDivElement>(null);
 
   const settingsQuery = useBusinessSettings(scope);
   const templatePrefQuery = useInvoiceTemplatePreference(scope);
@@ -96,10 +124,16 @@ export function InvoicePrintPreviewDialog({
   const business = settingsQuery.data?.profile;
   const tplDesignData = templateDesignQuery.data;
   const docConfig = docConfigQuery.data;
+  const defaultBranding = useInvoiceBranding(
+    scope?.businessId ?? null,
+    business?.logo_data_url,
+    tplDesignData?.signature_data_url,
+  );
 
   const baseDefaultTemplate = resolveDefaultTemplateForDocType(
     rawDocType,
-    templatePrefQuery.data?.template_id ?? tplDesignData?.default_sales_template,
+    templatePrefQuery.data?.template_id ??
+      tplDesignData?.default_sales_template,
   );
   const activePresets = useMemo(
     () => parseSavedPresets(tplDesignData?.saved_presets_json),
@@ -121,7 +155,9 @@ export function InvoicePrintPreviewDialog({
 
   const sessionKey = `${open ? "open" : "closed"}:${docScope}:${docId ?? "none"}`;
 
-  const baseDesignDraft = useMemo<Omit<PreviewDesignDraftState, "sessionKey">>(() => {
+  const baseDesignDraft = useMemo<
+    Omit<PreviewDesignDraftState, "sessionKey">
+  >(() => {
     const chosenTpl = docConfig?.template_id
       ? normalizeInvoiceDesignTemplate(docConfig.template_id)
       : baseDefaultTemplate;
@@ -267,19 +303,16 @@ export function InvoicePrintPreviewDialog({
     return null;
   }, [business, invoice, purchaseBill, metaDraft]);
 
-  const effectiveLogoUrl =
-    logoMode === "hidden"
-      ? null
-      : logoMode === "custom"
-        ? customLogoUrl
-        : business?.logo_data_url ?? null;
-
-  const effectiveSignatureUrl =
-    signatureMode === "hidden"
-      ? null
-      : signatureMode === "custom"
-        ? customSignatureUrl
-        : tplDesignData?.signature_data_url ?? null;
+  const effectiveLogoUrl = resolveDocumentMedia(
+    logoMode,
+    customLogoUrl,
+    defaultBranding.logoUrl,
+  );
+  const effectiveSignatureUrl = resolveDocumentMedia(
+    signatureMode,
+    customSignatureUrl,
+    defaultBranding.signatureUrl,
+  );
 
   const payeeName =
     printableDoc?.issuerName ??
@@ -353,8 +386,11 @@ export function InvoicePrintPreviewDialog({
     }
   }
 
+  const isBrandingLoading =
+    templateDesignQuery.isLoading || docConfigQuery.isLoading;
+
   async function handleSaveTemplateChanges() {
-    if (!docId) return;
+    if (!docId || isBrandingLoading) return;
     setSavedInfo(null);
     setExportError(null);
     try {
@@ -371,7 +407,9 @@ export function InvoicePrintPreviewDialog({
         signature_data_url:
           signatureMode === "custom" ? customSignatureUrl : null,
       });
-      setSavedInfo("Template layout, logo/signature, and editable fields saved.");
+      setSavedInfo(
+        "Template layout, logo/signature, and editable fields saved.",
+      );
       setEditMode(false);
     } catch (err: unknown) {
       setExportError(
@@ -383,7 +421,7 @@ export function InvoicePrintPreviewDialog({
   }
 
   async function handleSavePdf() {
-    if (!business || !printableDoc) return;
+    if (!business || !printableDoc || isBrandingLoading) return;
     setSavedInfo(null);
     setExportError(null);
     try {
@@ -408,7 +446,7 @@ export function InvoicePrintPreviewDialog({
           pdf_bytes: Array.from(bytes),
         });
         setSavedInfo(
-          `Saved ${result.file_name} (${result.size_bytes} bytes) to app exports folder: ${result.export_path}`,
+          `Saved ${result.file_name} (${result.size_bytes} bytes) to ${result.export_path}`,
         );
       } else if (purchaseBill) {
         const bytes = await generatePrintableDocumentPdfBytes({
@@ -431,10 +469,11 @@ export function InvoicePrintPreviewDialog({
           pdf_bytes: Array.from(bytes),
         });
         setSavedInfo(
-          `Saved ${result.file_name} (${result.size_bytes} bytes) to app exports folder: ${result.export_path}`,
+          `Saved ${result.file_name} (${result.size_bytes} bytes) to ${result.export_path}`,
         );
       }
     } catch (err: unknown) {
+      if (err instanceof IpcError && err.code === "DIALOG_CANCELLED") return;
       setExportError(
         err instanceof IpcError
           ? err.message
@@ -468,268 +507,458 @@ export function InvoicePrintPreviewDialog({
   const isExporting =
     exportSalesMutation.isPending || exportPurchaseMutation.isPending;
 
-  const isCustomCardTemplate =
-    designDraft === "classic" && Boolean(invoice);
+  const isCustomCardTemplate = designDraft === "classic" && Boolean(invoice);
   void isCustomCardTemplate;
 
   const activeTemplateName =
     TEMPLATE_CATALOG.find((t) => t.id === designDraft)?.name ?? "Template";
 
+  function changePreviewZoom(delta: number) {
+    const nextZoom = Math.min(2.5, Math.max(0.6, previewZoom + delta));
+    setPreviewZoom(nextZoom);
+    if (nextZoom <= 1) setPreviewPan({ x: 0, y: 0 });
+  }
+
+  async function handleShare() {
+    if (!printableDoc) return;
+    setSavedInfo(null);
+    setExportError(null);
+    const url = window.location.href;
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: invoice?.doc_number ?? purchaseBill?.doc_number ?? "Invoice",
+          text: `Invoice ${invoice?.doc_number ?? purchaseBill?.doc_number ?? ""}`.trim(),
+          url,
+        });
+      } else if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        setSavedInfo("Invoice link copied to clipboard.");
+      } else {
+        setExportError("Sharing is not available in this environment.");
+      }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      setExportError("Unable to share this invoice.");
+    }
+  }
+
+  function renderPreviewSheet() {
+    if (!business || !printableDoc) {
+      return <p role="status">Loading business profile…</p>;
+    }
+    if (isBrandingLoading) {
+      return <p role="status">Loading document branding…</p>;
+    }
+
+    return (
+      <div
+        data-testid="invoice-print-sheet"
+        data-template={paper}
+        data-design={designDraft}
+        className={`invoice-print-sheet relative rounded-lg border border-slate-300 bg-white text-slate-900 shadow-sm ${sheetWidthClass}`}
+      >
+        {printableDoc.status !== "issued" &&
+          printableDoc.status !== "posted" && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center"
+            >
+              <span className="rotate-[-28deg] text-5xl font-bold tracking-widest uppercase opacity-15">
+                {printableDoc.status === "cancelled" ? "CANCELLED" : "DRAFT"}
+              </span>
+            </div>
+          )}
+        {paper === "thermal80" && invoice ? (
+          <ThermalReceiptPreview
+            invoice={invoice}
+            business={business}
+            stateNames={stateNames}
+            payeeName={payeeName}
+            docTitle={titleDraft}
+            copyBadge={copyBadge}
+            safeLogo={effectiveLogoUrl}
+            safeSignature={effectiveSignatureUrl}
+            qrImgSrc={qrImgSrc}
+          />
+        ) : (
+          <DynamicDocumentTemplateRenderer
+            design={designDraft}
+            doc={printableDoc}
+            business={business}
+            templateSettings={tplDesignData}
+            stateNames={stateNames}
+            docTitle={titleDraft}
+            copyBadge={copyBadge}
+            accentColor={accentDraft}
+            safeLogo={effectiveLogoUrl}
+            safeSignature={effectiveSignatureUrl}
+            logoMode={logoMode}
+            signatureMode={signatureMode}
+            qrImgSrc={qrImgSrc}
+            meta={metaDraft}
+            editMode={editMode}
+            rawSalesInvoice={invoice}
+            onTitleChange={setTitleDraft}
+            onMetaChange={(patch) =>
+              setMetaDraft((prev) => ({ ...prev, ...patch }))
+            }
+            onLogoFileChange={(file) => {
+              void handleLogoFileChange(file);
+            }}
+            onLogoModeChange={(mode) => {
+              setLogoMode(mode);
+              if (mode === "default") setCustomLogoUrl(null);
+            }}
+            onSignatureFileChange={(file) => {
+              void handleSignatureFileChange(file);
+            }}
+            onSignatureModeChange={(mode) => {
+              setSignatureMode(mode);
+              if (mode === "default") setCustomSignatureUrl(null);
+            }}
+          />
+        )}
+      </div>
+    );
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-5xl">
-        <DialogHeader className="no-print">
-          <DialogTitle>Print &amp; Export PDF</DialogTitle>
-          <DialogDescription>
-            Preview and edit using the{" "}
-            <strong>{activeTemplateName}</strong> layout, print via system
-            dialog, or save an offline PDF.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="no-print flex flex-wrap items-end justify-between gap-3 border-b border-border pb-3">
-          <div className="flex flex-wrap gap-3">
-            <div>
-              <label
-                htmlFor="pdf_design_template"
-                className="block text-xs font-medium"
-              >
-                Template layout
-              </label>
-              <select
-                id="pdf_design_template"
-                value={designDraft}
-                onChange={(e) => {
-                  const next = normalizeInvoiceDesignTemplate(e.target.value);
-                  setDesignDraft(next);
-                  setTitleDraft(
-                    activePresets[next]?.document_title ||
-                      resolveDefaultTitleForDoc(
-                        rawDocType,
-                        invoice?.document_kind ?? "tax_invoice",
-                        next,
-                      ),
-                  );
-                }}
-                className="mt-1 min-h-11 rounded-md border border-input bg-background px-2.5 py-2 text-sm"
-              >
-                {TEMPLATE_CATALOG.map((tpl) => (
-                  <option key={tpl.id} value={tpl.id}>
-                    {tpl.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor="pdf_template"
-                className="block text-xs font-medium"
-              >
-                Paper template
-              </label>
-              <select
-                id="pdf_template"
-                value={paper}
-                onChange={(e) => setPaper(e.target.value as PdfTemplateKind)}
-                className="mt-1 min-h-11 rounded-md border border-input bg-background px-2.5 py-2 text-sm"
-              >
-                <option value="a4">A4 Standard GST</option>
-                <option value="a5">A5 Compact GST</option>
-                {invoice && (
-                  <option value="thermal80">Thermal 80 mm Receipt</option>
-                )}
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="pdf_copy" className="block text-xs font-medium">
-                Copy label (Rule 48)
-              </label>
-              <select
-                id="pdf_copy"
-                value={copyLabel}
-                onChange={(e) => setCopyLabel(e.target.value as PdfCopyLabel)}
-                className="mt-1 min-h-11 rounded-md border border-input bg-background px-2.5 py-2 text-sm"
-              >
-                <option value="original">Original for Recipient</option>
-                <option value="duplicate">Duplicate</option>
-                <option value="triplicate">Triplicate for Supplier</option>
-              </select>
-            </div>
-
-            {editMode && (
-              <div>
-                <label
-                  htmlFor="preview_accent_color"
-                  className="block text-xs font-medium"
+      {sidebarMode ? (
+        <SheetContent
+          side="right"
+          initialFocus={previewViewport}
+          showCloseButton={false}
+          className="h-[calc(100dvh-var(--window-titlebar-height,0px))] max-h-[calc(100dvh-var(--window-titlebar-height,0px))] w-full overflow-hidden border-border bg-background p-0 text-foreground sm:w-[min(85vw,56rem)] sm:max-w-none"
+        >
+          <SheetTitle className="sr-only">Invoice preview</SheetTitle>
+          <SheetDescription className="sr-only">
+            Scroll to view the invoice, double-click to zoom, and drag while
+            zoomed to pan. Use the controls to print, share, or save a PDF.
+          </SheetDescription>
+          {(savedInfo || exportError) && (
+            <div className="absolute top-4 left-4 z-20 max-w-[min(80%,36rem)]">
+              {savedInfo && (
+                <p
+                  role="status"
+                  className="m-0 rounded-md border border-success bg-background/95 p-2 text-xs text-success shadow-lg"
                 >
-                  Accent colour
-                </label>
-                <input
-                  id="preview_accent_color"
-                  type="color"
-                  value={normalizeHexColor(accentDraft)}
-                  onChange={(e) =>
-                    setAccentDraft(e.target.value.toUpperCase())
-                  }
-                  className="mt-1 h-11 w-14 cursor-pointer rounded border border-input bg-background p-1"
-                />
+                  {savedInfo}
+                </p>
+              )}
+              {exportError && (
+                <p
+                  role="alert"
+                  className="m-0 rounded-md border border-destructive bg-background/95 p-2 text-xs text-destructive shadow-lg"
+                >
+                  {exportError}
+                </p>
+              )}
+            </div>
+          )}
+          <div className="min-h-0 flex-1 overflow-hidden pt-8">
+            <div
+              ref={previewViewport}
+              className={`h-full overflow-auto px-4 pt-6 pb-28 sm:px-8 ${previewZoom > 1 ? "invoice-preview-pan-surface cursor-grab active:cursor-grabbing" : ""}`}
+              style={{
+                touchAction: previewZoom > 1 ? "none" : "pan-x pan-y",
+                cursor:
+                  previewZoom > 1
+                    ? isPanning
+                      ? "grabbing"
+                      : "grab"
+                    : ZOOM_CURSOR,
+              }}
+              onDoubleClick={() => {
+                const nextZoom = previewZoom > 1 ? 1 : 2;
+                setPreviewZoom(nextZoom);
+                if (nextZoom === 1) setPreviewPan({ x: 0, y: 0 });
+              }}
+              onPointerDown={(event) => {
+                if (previewZoom <= 1) return;
+                event.preventDefault();
+                event.currentTarget.setPointerCapture(event.pointerId);
+                panStart.current = {
+                  pointerId: event.pointerId,
+                  pointerX: event.clientX,
+                  pointerY: event.clientY,
+                  panX: previewPan.x,
+                  panY: previewPan.y,
+                };
+                setIsPanning(true);
+              }}
+              onPointerMove={(event) => {
+                const start = panStart.current;
+                if (!start || start.pointerId !== event.pointerId) return;
+                setPreviewPan({
+                  x: start.panX + event.clientX - start.pointerX,
+                  y: start.panY + event.clientY - start.pointerY,
+                });
+              }}
+              onPointerUp={() => {
+                panStart.current = null;
+                setIsPanning(false);
+              }}
+              onPointerCancel={() => {
+                panStart.current = null;
+                setIsPanning(false);
+              }}
+              onLostPointerCapture={() => {
+                panStart.current = null;
+                setIsPanning(false);
+              }}
+            >
+              <div className="flex min-h-full w-full items-start justify-center">
+                <div
+                  className={`w-full origin-top ${isPanning ? "duration-0" : "transition-transform duration-150"}`}
+                  style={{
+                    transform: `translate(${previewPan.x}px, ${previewPan.y}px) scale(${previewZoom})`,
+                  }}
+                >
+                  {renderPreviewSheet()}
+                </div>
               </div>
-            )}
+            </div>
           </div>
-
-          <div className="flex flex-wrap gap-2">
+          <div
+            role="group"
+            aria-label="Invoice preview controls"
+            className="absolute bottom-8 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full border border-border bg-popover/95 px-2 py-1.5 text-popover-foreground shadow-2xl backdrop-blur-md"
+          >
             <button
               type="button"
-              aria-pressed={editMode}
-              onClick={() => setEditMode((m) => !m)}
-              className={`min-h-11 min-w-11 ${
-                editMode ? "border-primary bg-primary/10 font-semibold" : ""
-              }`}
+              className="flex size-10 items-center justify-center rounded-full transition hover:bg-primary/10 disabled:opacity-40"
+              aria-label="Zoom out"
+              title="Zoom out"
+              disabled={previewZoom <= 0.6}
+              onClick={() => changePreviewZoom(-0.2)}
             >
-              {editMode ? "Done editing" : "Edit template data"}
+              <ZoomOut aria-hidden="true" className="size-5" />
             </button>
-            {editMode && docId && (
+            <span className="w-12 text-center text-xs font-semibold tabular-nums">
+              {Math.round(previewZoom * 100)}%
+            </span>
+            <button
+              type="button"
+              className="flex size-10 items-center justify-center rounded-full transition hover:bg-primary/10 disabled:opacity-40"
+              aria-label="Zoom in"
+              title="Zoom in"
+              disabled={previewZoom >= 2.5}
+              onClick={() => changePreviewZoom(0.2)}
+            >
+              <ZoomIn aria-hidden="true" className="size-5" />
+            </button>
+            <span aria-hidden="true" className="mx-1 h-6 w-px bg-border" />
+            <button
+              type="button"
+              className="flex size-10 items-center justify-center rounded-full transition hover:bg-primary/10 disabled:opacity-40"
+              aria-label="Print invoice"
+              title="Print invoice"
+              disabled={!printableDoc || isBrandingLoading}
+              onClick={() => window.print()}
+            >
+              <Printer aria-hidden="true" className="size-5" />
+            </button>
+            <button
+              type="button"
+              className="flex size-10 items-center justify-center rounded-full transition hover:bg-primary/10 disabled:opacity-40"
+              aria-label="Share invoice"
+              title="Share invoice"
+              disabled={!printableDoc}
+              onClick={() => void handleShare()}
+            >
+              <Share2 aria-hidden="true" className="size-5" />
+            </button>
+            <button
+              type="button"
+              className="flex size-10 items-center justify-center rounded-full transition hover:bg-primary/10 disabled:opacity-40"
+              aria-label="Download invoice PDF"
+              title="Download invoice PDF"
+              disabled={!printableDoc || isBrandingLoading || isExporting}
+              onClick={() => void handleSavePdf()}
+            >
+              <Download aria-hidden="true" className="size-5" />
+            </button>
+          </div>
+        </SheetContent>
+      ) : (
+        <DialogContent
+          showCloseButton={false}
+          className="max-h-[calc(100dvh-1rem)] overflow-y-auto sm:max-w-5xl"
+        >
+          <DialogHeader className="no-print">
+            <DialogTitle>Print &amp; Export PDF</DialogTitle>
+            <DialogDescription>
+              Preview and edit using the <strong>{activeTemplateName}</strong>{" "}
+              layout, print via system dialog, or save an offline PDF.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="no-print flex flex-wrap items-end justify-between gap-3 border-b border-border pb-3">
+            <div className="flex flex-wrap gap-3">
+              <div>
+                <label
+                  htmlFor="pdf_design_template"
+                  className="block text-xs font-medium"
+                >
+                  Template layout
+                </label>
+                <select
+                  id="pdf_design_template"
+                  value={designDraft}
+                  onChange={(e) => {
+                    const next = normalizeInvoiceDesignTemplate(e.target.value);
+                    setDesignDraft(next);
+                    setTitleDraft(
+                      activePresets[next]?.document_title ||
+                        resolveDefaultTitleForDoc(
+                          rawDocType,
+                          invoice?.document_kind ?? "tax_invoice",
+                          next,
+                        ),
+                    );
+                  }}
+                  className="mt-1 min-h-11 rounded-md border border-input bg-background px-2.5 py-2 text-sm"
+                >
+                  {TEMPLATE_CATALOG.map((tpl) => (
+                    <option key={tpl.id} value={tpl.id}>
+                      {tpl.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="pdf_template"
+                  className="block text-xs font-medium"
+                >
+                  Paper template
+                </label>
+                <select
+                  id="pdf_template"
+                  value={paper}
+                  onChange={(e) => setPaper(e.target.value as PdfTemplateKind)}
+                  className="mt-1 min-h-11 rounded-md border border-input bg-background px-2.5 py-2 text-sm"
+                >
+                  <option value="a4">A4 Standard GST</option>
+                  <option value="a5">A5 Compact GST</option>
+                  {invoice && (
+                    <option value="thermal80">Thermal 80 mm Receipt</option>
+                  )}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="pdf_copy" className="block text-xs font-medium">
+                  Copy label (Rule 48)
+                </label>
+                <select
+                  id="pdf_copy"
+                  value={copyLabel}
+                  onChange={(e) => setCopyLabel(e.target.value as PdfCopyLabel)}
+                  className="mt-1 min-h-11 rounded-md border border-input bg-background px-2.5 py-2 text-sm"
+                >
+                  <option value="original">Original for Recipient</option>
+                  <option value="duplicate">Duplicate</option>
+                  <option value="triplicate">Triplicate for Supplier</option>
+                </select>
+              </div>
+
+              {editMode && (
+                <div>
+                  <label
+                    htmlFor="preview_accent_color"
+                    className="block text-xs font-medium"
+                  >
+                    Accent colour
+                  </label>
+                  <input
+                    id="preview_accent_color"
+                    type="color"
+                    value={normalizeHexColor(accentDraft)}
+                    onChange={(e) =>
+                      setAccentDraft(e.target.value.toUpperCase())
+                    }
+                    className="mt-1 h-11 w-14 cursor-pointer rounded border border-input bg-background p-1"
+                  />
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                disabled={saveDocConfig.isPending}
+                aria-pressed={editMode}
+                onClick={() => setEditMode((m) => !m)}
+                className={`min-h-11 min-w-11 ${
+                  editMode ? "border-primary bg-primary/10 font-semibold" : ""
+                }`}
+              >
+                {editMode ? "Done editing" : "Edit template data"}
+              </button>
+              {editMode && docId && (
+                <button
+                  type="button"
+                  disabled={isBrandingLoading || saveDocConfig.isPending}
+                  onClick={() => {
+                    void handleSaveTemplateChanges();
+                  }}
+                  className="min-h-11 min-w-11 bg-primary text-primary-foreground"
+                >
+                  {saveDocConfig.isPending
+                    ? "Saving…"
+                    : "Save template changes"}
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={!printableDoc || isBrandingLoading}
+                onClick={() => window.print()}
+                className="min-h-11 min-w-11"
+              >
+                Print invoice
+              </button>
+              <button
+                type="button"
+                disabled={!printableDoc || isBrandingLoading || isExporting}
                 onClick={() => {
-                  void handleSaveTemplateChanges();
+                  void handleSavePdf();
                 }}
                 className="min-h-11 min-w-11 bg-primary text-primary-foreground"
               >
-                {saveDocConfig.isPending
-                  ? "Saving…"
-                  : "Save template changes"}
+                {isExporting ? "Generating PDF…" : "Save PDF"}
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="min-h-11 min-w-11"
-            >
-              Print invoice
-            </button>
-            <button
-              type="button"
-              disabled={!business || isExporting}
-              onClick={() => {
-                void handleSavePdf();
-              }}
-              className="min-h-11 min-w-11 bg-primary text-primary-foreground"
-            >
-              {isExporting ? "Generating PDF…" : "Save PDF"}
-            </button>
+            </div>
           </div>
-        </div>
 
-        {savedInfo && (
-          <p
-            role="status"
-            className="no-print rounded border border-success p-2 text-xs text-success"
-          >
-            {savedInfo}
+          {savedInfo && (
+            <p
+              role="status"
+              className="no-print rounded border border-success p-2 text-xs text-success"
+            >
+              {savedInfo}
+            </p>
+          )}
+          {exportError && (
+            <p
+              role="alert"
+              className="no-print rounded border border-destructive p-2 text-xs text-destructive"
+            >
+              {exportError}
+            </p>
+          )}
+
+          <p className="no-print text-xs text-muted-foreground">
+            Choose a destination in the native Save dialog. On platforms where
+            native save dialogs are unavailable, PDFs are saved to the app
+            exports folder.
           </p>
-        )}
-        {exportError && (
-          <p
-            role="alert"
-            className="no-print rounded border border-destructive p-2 text-xs text-destructive"
-          >
-            {exportError}
-          </p>
-        )}
 
-        <p className="no-print text-xs text-muted-foreground">
-          PDFs save to the app-managed exports directory because native file-save
-          dialogs remain deferred due to an upstream Linux GTK dependency
-          conflict.
-        </p>
-
-        {!business || !printableDoc ? (
-          <p role="status">Loading business profile…</p>
-        ) : (
-          <div
-            data-testid="invoice-print-sheet"
-            data-template={paper}
-            data-design={designDraft}
-            className={`invoice-print-sheet relative rounded-lg border border-border bg-white text-slate-900 ${sheetWidthClass}`}
-            style={{
-              fontFamily:
-                '"Inter Variable", "Noto Sans", "Noto Sans Devanagari", sans-serif',
-            }}
-          >
-            {printableDoc.status !== "issued" &&
-              printableDoc.status !== "posted" && (
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center"
-                >
-                  <span className="rotate-[-28deg] text-5xl font-bold tracking-widest uppercase opacity-15">
-                    {printableDoc.status === "cancelled"
-                      ? "CANCELLED"
-                      : "DRAFT"}
-                  </span>
-                </div>
-              )}
-
-            {paper === "thermal80" && invoice ? (
-              <ThermalReceiptPreview
-                invoice={invoice}
-                business={business}
-                stateNames={stateNames}
-                payeeName={payeeName}
-                docTitle={titleDraft}
-                copyBadge={copyBadge}
-                safeLogo={effectiveLogoUrl}
-                qrImgSrc={qrImgSrc}
-              />
-            ) : (
-              <DynamicDocumentTemplateRenderer
-                design={designDraft}
-                doc={printableDoc}
-                business={business}
-                templateSettings={tplDesignData}
-                stateNames={stateNames}
-                docTitle={titleDraft}
-                copyBadge={copyBadge}
-                accentColor={accentDraft}
-                safeLogo={effectiveLogoUrl}
-                safeSignature={effectiveSignatureUrl}
-                logoMode={logoMode === "hidden" ? "hidden" : logoMode}
-                signatureMode={
-                  signatureMode === "hidden" ? "hidden" : signatureMode
-                }
-                qrImgSrc={qrImgSrc}
-                meta={metaDraft}
-                editMode={editMode}
-                rawSalesInvoice={invoice}
-                onTitleChange={setTitleDraft}
-                onMetaChange={(patch) =>
-                  setMetaDraft((prev) => ({ ...prev, ...patch }))
-                }
-                onLogoFileChange={(f) => {
-                  void handleLogoFileChange(f);
-                }}
-                onLogoModeChange={(mode) => {
-                  setLogoMode(mode);
-                  if (mode !== "default") return;
-                  setCustomLogoUrl(null);
-                }}
-                onSignatureFileChange={(f) => {
-                  void handleSignatureFileChange(f);
-                }}
-                onSignatureModeChange={(mode) => {
-                  setSignatureMode(mode);
-                  if (mode !== "default") return;
-                  setCustomSignatureUrl(null);
-                }}
-              />
-            )}
-          </div>
-        )}
-      </DialogContent>
+          {renderPreviewSheet()}
+        </DialogContent>
+      )}
     </Dialog>
   );
 }

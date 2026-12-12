@@ -1,8 +1,12 @@
 # Reports and dashboard
 
-GST Portal sources below were checked on **2026-12-01**. No filing or electronic submission is implemented.
+GST Portal sources below were checked on **2026-12-01**. The [finance and GST milestone](../plan-docs/ROADMAP.md#m4--complete-finance-payments-and-gst) covers filing exports and electronic submission.
 
 These are source-document worksheets for reconciliation, not filed returns or upload templates. The SQL definitions are in [`reports_trade.rs`](../src-tauri/src/services/reports_trade.rs). Each report accepts an optional financial year and an inclusive date range. Sales use the invoice or note date; purchases use the posting date, not the vendor invoice date. A note or return is included by its own date and financial year even when the original document is outside the report window.
+
+## Accounting statements
+
+The local **Reports** workspace includes read-only Trial Balance, Account Ledger, Day Book, Profit & Loss and Balance Sheet, and reconciliation views. Chart of Accounts supports custom accounts. Use the [posting rules](ACCOUNTING_DESIGN.md) to trace balances to the source records.
 
 ## Registers and summaries
 
@@ -25,13 +29,13 @@ Draft and cancelled documents are omitted from all trade reports. The app dates 
 
 ## GSTR-1 working sections
 
-| View | Working classification |
-| --- | --- |
-| B2B | Regular-supplier invoices to buyers recorded as registered or SEZ, by invoice and recorded rate, with the buyer type and reverse-charge flag. Taxable lines and SEZ zero-rated lines are included. |
-| B2CL | Taxable interstate invoices to buyers recorded as unregistered whose **full, tax-inclusive invoice total** exceeds the applicable cutoff. The cutoff is **₹2,50,000 before August 2024** and **₹1,00,000 from August 2024**. An invoice exactly on the cutoff is not B2CL. |
-| B2CS | Remaining taxable domestic unregistered supplies, net of B2CS debit/credit notes, by intra/inter-state, place of supply, and recorded rate. |
-| CDNR | Registered/SEZ credit and debit notes, by note and rate, with the original invoice reference and the note's buyer type, PoS, and reverse-charge snapshot. |
-| CDNUR | Separately lists B2CL and export notes (`EXPWP`/`EXPWOP`); B2CS notes are netted in B2CS instead. |
+| View  | Working classification                                                                                                                                                                                                                                                     |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| B2B   | Regular-supplier invoices to buyers recorded as registered or SEZ, by invoice and recorded rate, with the buyer type and reverse-charge flag. Taxable lines and SEZ zero-rated lines are included.                                                                         |
+| B2CL  | Taxable interstate invoices to buyers recorded as unregistered whose **full, tax-inclusive invoice total** exceeds the applicable cutoff. The cutoff is **₹2,50,000 before August 2024** and **₹1,00,000 from August 2024**. An invoice exactly on the cutoff is not B2CL. |
+| B2CS  | Remaining taxable domestic unregistered supplies, net of B2CS debit/credit notes, by intra/inter-state, place of supply, and recorded rate.                                                                                                                                |
+| CDNR  | Registered/SEZ credit and debit notes, by note and rate, with the original invoice reference and the note's buyer type, PoS, and reverse-charge snapshot.                                                                                                                  |
+| CDNUR | Separately lists B2CL and export notes (`EXPWP`/`EXPWOP`); B2CS notes are netted in B2CS instead.                                                                                                                                                                          |
 
 The [GST Portal GSTR-1 manual][gstr1-manual] (Tables 5 and 7) explicitly confirms both cutoffs and the August 2024 transition; the general invoice-details answer in the [GSTR-1 FAQ][gstr1] still gives the old ₹2,50,000 figure. The FAQ covers tax-inclusive invoice value, netting B2CS versus separately disclosing B2CL notes, and the delinking of notes on the portal. This worksheet uses the invoice date as the period proxy. For domestic consumer notes it looks up the original invoice's date, place of supply and total for B2CL/B2CS routing, even outside the selected period. The note's own snapshot supplies the reported PoS and amounts. Review late reports, amendments, changes to buyer type or PoS between a note and its invoice, and notes with missing or inconsistent linkage against the portal. A domestic unregistered note linked to a non-unregistered invoice is excluded from the consumer views and needs manual classification.
 

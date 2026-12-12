@@ -1,13 +1,19 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import { Save } from "lucide-react";
 import { useEffect, useMemo, useState, type ChangeEvent } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { useSearchParams } from "react-router";
+import { BusinessBrandingSettings } from "@/features/settings/components/BusinessBrandingSettings";
+import { DataBackupSection } from "./DataBackupPage";
+import { useBusinessBrandingStore } from "@/stores/business-branding-store";
 import { ColorWheelPicker, PhoneInput } from "@/components";
 import { normalizeHexColor } from "@/components/common/ColorWheelPicker";
+import { PageActions } from "@/components/common/PageActions";
+import { Button } from "@/components/ui/button";
 import { IpcError } from "@/lib/ipc";
 import { useUIStore } from "@/stores/ui-store";
 import {
@@ -31,7 +37,7 @@ import {
   TEMPLATE_CATALOG,
   type SavedTemplatePresets,
 } from "@/features/sales/pdf/template-model";
-import { MiniTemplateThumbnail } from "@/features/settings/components/TemplateGalleryPreview";
+import { InvoiceTemplateGallery } from "@/features/settings/components/InvoiceTemplateGallery";
 import {
   useNegativeStockPolicy,
   useSetNegativeStockPolicy,
@@ -54,6 +60,17 @@ export function SettingsPage() {
     businessId && financialYearId ? { businessId, financialYearId } : null;
 
   const settingsQuery = useBusinessSettings(scope);
+  const [searchParams] = useSearchParams();
+  const section = searchParams.get("section");
+  const profileReady = settingsQuery.isSuccess;
+  useEffect(() => {
+    if (section !== "business-profile" && section !== "data-backup") return;
+    if (section === "business-profile" && !profileReady) return;
+    const frame = requestAnimationFrame(() => {
+      document.getElementById(section)?.scrollIntoView?.({ block: "start" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [section, profileReady]);
   const statesQuery = useStates();
   const updateProfile = useUpdateBusinessProfile(scope);
   const uploadLogo = useUploadBusinessLogo(scope);
@@ -272,21 +289,21 @@ export function SettingsPage() {
     }
   }
 
-  async function onSignatureChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) return;
+  async function onSignatureChange(file: File) {
     setStatusMessage(null);
     setErrorMessage(null);
     try {
       const buf = await file.arrayBuffer();
       await uploadSignature.mutateAsync(Array.from(new Uint8Array(buf)));
+      if (businessId)
+        useBusinessBrandingStore
+          .getState()
+          .update(businessId, { signatureMode: "image" });
       setStatusMessage("Default authorized signature updated.");
     } catch (err: unknown) {
       setErrorMessage(
         err instanceof IpcError ? err.message : "Unable to upload signature.",
       );
-    } finally {
-      event.target.value = "";
     }
   }
 
@@ -295,6 +312,10 @@ export function SettingsPage() {
     setErrorMessage(null);
     try {
       await removeSignature.mutateAsync();
+      if (businessId)
+        useBusinessBrandingStore
+          .getState()
+          .update(businessId, { signatureMode: "text" });
       setStatusMessage("Default authorized signature removed.");
     } catch (err: unknown) {
       setErrorMessage(
@@ -303,7 +324,9 @@ export function SettingsPage() {
     }
   }
 
-  async function onSaveTemplateDesign(overrideTemplateId?: InvoiceDesignTemplate) {
+  async function onSaveTemplateDesign(
+    overrideTemplateId?: InvoiceDesignTemplate,
+  ) {
     setStatusMessage(null);
     setErrorMessage(null);
     try {
@@ -370,15 +393,7 @@ export function SettingsPage() {
       aria-label={t("navigation.settings")}
       className="max-w-5xl space-y-6"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1>{t("navigation.settings")}</h1>
-        <Link
-          to="/settings/data-backup"
-          className="text-sm font-medium underline"
-        >
-          {t("navigation.dataBackup")}
-        </Link>
-      </div>
+      <h1>{t("navigation.settings")}</h1>
 
       {statusMessage && (
         <p
@@ -417,456 +432,28 @@ export function SettingsPage() {
         </div>
       ) : (
         <>
-          {/* Default Logo & Signature Images */}
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <section
-              className="diagnostic space-y-4"
-              aria-label="Business logo"
-            >
-              <h2 className="m-0">Business logo</h2>
-              <p className="m-0 text-xs text-muted-foreground">
-                Default logo displayed across all invoices, quotations,
-                challans, and purchase orders.
-              </p>
-              {settingsQuery.data.profile.logo_data_url ? (
-                <div className="flex flex-wrap items-center gap-3">
-                  <img
-                    src={settingsQuery.data.profile.logo_data_url}
-                    alt="Business logo"
-                    className="h-16 w-auto max-w-45 rounded border border-border bg-white object-contain p-1"
-                  />
-                  <button
-                    type="button"
-                    disabled={removeLogo.isPending}
-                    onClick={() => {
-                      void onRemoveLogo();
-                    }}
-                    className="min-h-10 text-xs text-destructive"
-                  >
-                    {removeLogo.isPending ? "Removing…" : "Remove default logo"}
-                  </button>
-                </div>
-              ) : (
-                <p className="m-0 text-xs italic text-muted-foreground">
-                  No default logo uploaded yet.
-                </p>
-              )}
-              <div>
-                <label
-                  htmlFor="logo_upload"
-                  className="block text-sm font-medium"
-                >
-                  Upload PNG, JPEG, or WebP (max 2 MB)
-                </label>
-                <input
-                  id="logo_upload"
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  onChange={(e) => {
-                    void onLogoChange(e);
-                  }}
-                  className="mt-1 min-h-11 w-full"
-                />
-              </div>
-            </section>
-
-            <section
-              className="diagnostic space-y-4"
-              aria-label="Default authorized signature"
-            >
-              <h2 className="m-0">Default authorized signature</h2>
-              <p className="m-0 text-xs text-muted-foreground">
-                Default signature image placed in the Authorised Signatory
-                block of templates.
-              </p>
-              {templateDesignQuery.data?.signature_data_url ? (
-                <div className="flex flex-wrap items-center gap-3">
-                  <img
-                    src={templateDesignQuery.data.signature_data_url}
-                    alt="Authorized signature"
-                    className="h-16 w-auto max-w-45 rounded border border-border bg-white object-contain p-1"
-                  />
-                  <button
-                    type="button"
-                    disabled={removeSignature.isPending}
-                    onClick={() => {
-                      void onRemoveSignature();
-                    }}
-                    className="min-h-10 text-xs text-destructive"
-                  >
-                    {removeSignature.isPending
-                      ? "Removing…"
-                      : "Remove default signature"}
-                  </button>
-                </div>
-              ) : (
-                <p className="m-0 text-xs italic text-muted-foreground">
-                  No default signature uploaded yet.
-                </p>
-              )}
-              <div>
-                <label
-                  htmlFor="signature_upload"
-                  className="block text-sm font-medium"
-                >
-                  Upload signature image (PNG, JPEG, or WebP, max 2 MB)
-                </label>
-                <input
-                  id="signature_upload"
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  onChange={(e) => {
-                    void onSignatureChange(e);
-                  }}
-                  className="mt-1 min-h-11 w-full"
-                />
-              </div>
-            </section>
-          </div>
-
-          {/* Dynamic Accent Color Wheel & Template Selection */}
-          <section
-            className="diagnostic space-y-5"
-            aria-label="Invoice accent color and dynamic templates"
-          >
-            <div>
-              <h2 className="m-0">Invoice accent colour</h2>
-              <p className="mt-1 mb-0 text-sm text-muted-foreground">
-                Use the colour wheel or presets to customize borders, headers,
-                banners, and table highlights dynamically across all document
-                templates.
-              </p>
-            </div>
-
-            <ColorWheelPicker
-              value={accentColor}
-              onChange={(hex) => setAccentColor(hex)}
-            />
-
-            <div className="grid grid-cols-1 gap-4 border-t border-border pt-4 sm:grid-cols-2 lg:grid-cols-3">
-              <div>
-                <label
-                  htmlFor="tpl_bank_account_holder"
-                  className="block text-sm font-medium"
-                >
-                  Bank account holder name
-                </label>
-                <input
-                  id="tpl_bank_account_holder"
-                  type="text"
-                  value={bankAccountHolder}
-                  onChange={(e) => setBankAccountHolder(e.target.value)}
-                  placeholder="Account holder name"
-                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="tpl_bank_account_type"
-                  className="block text-sm font-medium"
-                >
-                  Bank account type
-                </label>
-                <select
-                  id="tpl_bank_account_type"
-                  value={bankAccountType}
-                  onChange={(e) => setBankAccountType(e.target.value)}
-                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                >
-                  <option value="Current">Current</option>
-                  <option value="Savings">Savings</option>
-                  <option value="Overdraft">Overdraft / CC</option>
-                </select>
-              </div>
-              <div>
-                <label
-                  htmlFor="tpl_country_of_supply"
-                  className="block text-sm font-medium"
-                >
-                  Country of supply
-                </label>
-                <input
-                  id="tpl_country_of_supply"
-                  type="text"
-                  value={countryOfSupply}
-                  onChange={(e) => setCountryOfSupply(e.target.value)}
-                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="tpl_website"
-                  className="block text-sm font-medium"
-                >
-                  Business website
-                </label>
-                <input
-                  id="tpl_website"
-                  type="text"
-                  value={website}
-                  onChange={(e) => setWebsite(e.target.value)}
-                  placeholder="https://company.in"
-                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <label
-                  htmlFor="tpl_cheque_note"
-                  className="block text-sm font-medium"
-                >
-                  Default cheque / payment favor note
-                </label>
-                <input
-                  id="tpl_cheque_note"
-                  type="text"
-                  value={defaultChequeNote}
-                  onChange={(e) => setDefaultChequeNote(e.target.value)}
-                  placeholder='e.g. Please make cheques in favor of "Company Name"'
-                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                />
-              </div>
-              <div className="sm:col-span-2 lg:col-span-3">
-                <label
-                  htmlFor="tpl_declaration"
-                  className="block text-sm font-medium"
-                >
-                  Default tax invoice declaration
-                </label>
-                <textarea
-                  id="tpl_declaration"
-                  rows={2}
-                  value={defaultDeclaration}
-                  onChange={(e) => setDefaultDeclaration(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                />
-              </div>
-            </div>
-
-            <div className="border-t border-border pt-4">
-              <h2 className="m-0">Default sales invoice template</h2>
-              <p className="mt-1 mb-3 text-sm text-muted-foreground">
-                Select the default template used for Tax Invoices (specialized
-                documents such as Quotations, Proforma Invoices, Delivery
-                Challans, and Purchase Orders automatically match their dedicated
-                template).
-              </p>
-
-              <fieldset className="space-y-3 border-0 p-0">
-                <legend className="sr-only">Sales invoice design template</legend>
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {TEMPLATE_CATALOG.map((tpl) => {
-                    const selected = selectedDefaultTemplate === tpl.id;
-                    return (
-                      <label
-                        key={tpl.id}
-                        htmlFor={`tpl_${tpl.id}`}
-                        className={`flex cursor-pointer flex-col justify-between gap-3 rounded-lg border p-3.5 transition-colors ${
-                          selected
-                            ? "border-primary bg-primary/5 ring-2 ring-primary/30"
-                            : "border-border bg-card hover:border-primary/50"
-                        }`}
-                      >
-                        <div className="flex items-start gap-2">
-                          <input
-                            id={`tpl_${tpl.id}`}
-                            type="radio"
-                            name="default_sales_invoice_template"
-                            value={tpl.id}
-                            checked={selected}
-                            disabled={
-                              invoiceTemplateQuery.isPending ||
-                              setInvoiceTemplate.isPending
-                            }
-                            onChange={() => {
-                              setStatusMessage(null);
-                              setErrorMessage(null);
-                              setEditingPresetId(tpl.id);
-                              void setInvoiceTemplate
-                                .mutateAsync(tpl.id)
-                                .then(() =>
-                                  setStatusMessage(
-                                    `Default sales invoice template set to ${tpl.name}.`,
-                                  ),
-                                )
-                                .catch((err: unknown) =>
-                                  setErrorMessage(
-                                    err instanceof IpcError
-                                      ? err.message
-                                      : "Unable to save sales invoice template.",
-                                  ),
-                                );
-                            }}
-                            className="mt-1 h-4 w-4 shrink-0"
-                          />
-                          <div className="min-w-0 flex-1">
-                            <div className="text-sm font-semibold">
-                              {tpl.name}
-                            </div>
-                            <div className="text-[11px] font-medium text-primary">
-                              {tpl.purpose}
-                            </div>
-                            <p className="mt-1 mb-0 text-xs text-muted-foreground">
-                              {tpl.description}
-                            </p>
-                          </div>
-                        </div>
-
-                        <MiniTemplateThumbnail
-                          templateId={tpl.id}
-                          accentColor={accentColor}
-                        />
-                      </label>
-                    );
-                  })}
-                </div>
-              </fieldset>
-            </div>
-
-            {/* Per-Template Dynamic Design Customizer */}
-            <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="m-0 text-sm font-semibold">
-                    Customize &amp; save dynamic template defaults
-                  </h3>
-                  <p className="m-0 text-xs text-muted-foreground">
-                    Save per-template custom titles, colour overrides, and
-                    default terms/notes.
-                  </p>
-                </div>
-                <select
-                  aria-label="Template preset to customize"
-                  value={editingPresetId}
-                  onChange={(e) =>
-                    setEditingPresetId(
-                      normalizeInvoiceDesignTemplate(e.target.value),
-                    )
-                  }
-                  className="min-h-10 max-w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
-                >
-                  {TEMPLATE_CATALOG.map((tpl) => (
-                    <option key={tpl.id} value={tpl.id}>
-                      {tpl.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor="preset_title"
-                    className="block text-xs font-medium"
-                  >
-                    Custom document title override
-                  </label>
-                  <input
-                    id="preset_title"
-                    type="text"
-                    value={activePreset.document_title ?? ""}
-                    onChange={(e) =>
-                      updatePresetField("document_title", e.target.value)
-                    }
-                    placeholder="Leave blank for automatic title"
-                    className="mt-1 min-h-10 w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="preset_cheque"
-                    className="block text-xs font-medium"
-                  >
-                    Default cheque / remittance note
-                  </label>
-                  <input
-                    id="preset_cheque"
-                    type="text"
-                    value={activePreset.cheque_favor_note ?? ""}
-                    onChange={(e) =>
-                      updatePresetField("cheque_favor_note", e.target.value)
-                    }
-                    placeholder='e.g. Please quote invoice number when remitting'
-                    className="mt-1 min-h-10 w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="preset_terms"
-                    className="block text-xs font-medium"
-                  >
-                    Template-specific terms &amp; conditions
-                  </label>
-                  <textarea
-                    id="preset_terms"
-                    rows={2}
-                    value={activePreset.terms_text ?? ""}
-                    onChange={(e) =>
-                      updatePresetField("terms_text", e.target.value)
-                    }
-                    placeholder="Optional per-template terms"
-                    className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="preset_notes"
-                    className="block text-xs font-medium"
-                  >
-                    Template-specific additional notes
-                  </label>
-                  <textarea
-                    id="preset_notes"
-                    rows={2}
-                    value={activePreset.additional_notes ?? ""}
-                    onChange={(e) =>
-                      updatePresetField("additional_notes", e.target.value)
-                    }
-                    placeholder="Optional per-template notes"
-                    className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
-                  />
-                </div>
-              </div>
-
-              <div className="flex flex-wrap gap-4 text-xs">
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(activePreset.hide_bank_details)}
-                    onChange={(e) =>
-                      updatePresetField("hide_bank_details", e.target.checked)
-                    }
-                  />
-                  Hide bank details by default on this template
-                </label>
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(activePreset.hide_upi_details)}
-                    onChange={(e) =>
-                      updatePresetField("hide_upi_details", e.target.checked)
-                    }
-                  />
-                  Hide UPI QR by default on this template
-                </label>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              disabled={saveTemplateDesign.isPending}
-              onClick={() => {
-                void onSaveTemplateDesign();
-              }}
-              className="min-h-11 bg-primary px-4 py-2 text-primary-foreground"
-            >
-              {saveTemplateDesign.isPending
-                ? "Saving template settings…"
-                : "Save template colour & design settings"}
-            </button>
-          </section>
+          <BusinessBrandingSettings
+            key={settingsQuery.data.profile.id}
+            businessId={settingsQuery.data.profile.id}
+            name={
+              settingsQuery.data.profile.trade_name?.trim() ||
+              settingsQuery.data.profile.legal_name
+            }
+            logoUrl={settingsQuery.data.profile.logo_data_url}
+            signatureUrl={templateDesignQuery.data?.signature_data_url}
+            logoBusy={uploadLogo.isPending || removeLogo.isPending}
+            signatureBusy={
+              uploadSignature.isPending || removeSignature.isPending
+            }
+            onLogoUpload={(event) => void onLogoChange(event)}
+            onSignatureUpload={(event) => void onSignatureChange(event)}
+            onLogoRemove={() => void onRemoveLogo()}
+            onSignatureRemove={() => void onRemoveSignature()}
+          />
 
           {/* Business Profile & Invoice Defaults */}
           <form
+            id="business-profile"
             onSubmit={(e) => {
               void handleSubmit(onSaveProfile)(e);
             }}
@@ -1173,16 +760,316 @@ export function SettingsPage() {
               </div>
             </div>
 
-            <button
-              type="submit"
-              disabled={isSubmitting || updateProfile.isPending}
-              className="min-h-11 min-w-11 bg-primary text-primary-foreground"
-            >
-              {isSubmitting || updateProfile.isPending
-                ? "Saving…"
-                : "Save business profile"}
-            </button>
+            <PageActions>
+              <Button
+                type="submit"
+                disabled={isSubmitting || updateProfile.isPending}
+                className="min-h-11 min-w-11"
+              >
+                <Save aria-hidden="true" className="size-4" />
+                {isSubmitting || updateProfile.isPending
+                  ? "Saving…"
+                  : "Save business profile"}
+              </Button>
+            </PageActions>
           </form>
+
+          {/* Dynamic Accent Color Wheel & Template Selection */}
+          <section
+            className="diagnostic space-y-5"
+            aria-label="Invoice accent color and dynamic templates"
+          >
+            <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+              <div className="space-y-3">
+                <h2 className="m-0">Invoice accent colour</h2>
+                <ColorWheelPicker
+                  compact
+                  value={accentColor}
+                  onChange={setAccentColor}
+                />
+              </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="tpl_bank_account_holder"
+                    className="block text-sm font-medium"
+                  >
+                    Bank account holder name
+                  </label>
+                  <input
+                    id="tpl_bank_account_holder"
+                    type="text"
+                    value={bankAccountHolder}
+                    onChange={(e) => setBankAccountHolder(e.target.value)}
+                    placeholder="Account holder name"
+                    className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="tpl_bank_account_type"
+                    className="block text-sm font-medium"
+                  >
+                    Bank account type
+                  </label>
+                  <select
+                    id="tpl_bank_account_type"
+                    value={bankAccountType}
+                    onChange={(e) => setBankAccountType(e.target.value)}
+                    className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  >
+                    <option value="Current">Current</option>
+                    <option value="Savings">Savings</option>
+                    <option value="Overdraft">Overdraft / CC</option>
+                  </select>
+                </div>
+                <div>
+                  <label
+                    htmlFor="tpl_country_of_supply"
+                    className="block text-sm font-medium"
+                  >
+                    Country of supply
+                  </label>
+                  <input
+                    id="tpl_country_of_supply"
+                    type="text"
+                    value={countryOfSupply}
+                    onChange={(e) => setCountryOfSupply(e.target.value)}
+                    className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="tpl_website"
+                    className="block text-sm font-medium"
+                  >
+                    Business website
+                  </label>
+                  <input
+                    id="tpl_website"
+                    type="text"
+                    value={website}
+                    onChange={(e) => setWebsite(e.target.value)}
+                    placeholder="https://company.in"
+                    className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label
+                    htmlFor="tpl_cheque_note"
+                    className="block text-sm font-medium"
+                  >
+                    Default cheque / payment favor note
+                  </label>
+                  <input
+                    id="tpl_cheque_note"
+                    type="text"
+                    value={defaultChequeNote}
+                    onChange={(e) => setDefaultChequeNote(e.target.value)}
+                    placeholder='e.g. Please make cheques in favor of "Company Name"'
+                    className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label
+                    htmlFor="tpl_declaration"
+                    className="block text-sm font-medium"
+                  >
+                    Default tax invoice declaration
+                  </label>
+                  <textarea
+                    id="tpl_declaration"
+                    rows={2}
+                    value={defaultDeclaration}
+                    onChange={(e) => setDefaultDeclaration(e.target.value)}
+                    className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="border-t border-border pt-4">
+              <h2 className="m-0">Available Invoice Templates</h2>
+              <p className="mt-1 mb-3 text-sm text-muted-foreground">
+                Select the default template used for Tax Invoices (specialized
+                documents such as Quotations, Proforma Invoices, Delivery
+                Challans, and Purchase Orders automatically match their
+                dedicated template).
+              </p>
+
+              <InvoiceTemplateGallery
+                selectedTemplate={selectedDefaultTemplate}
+                accentColor={accentColor}
+                selectionDisabled={
+                  invoiceTemplateQuery.isPending || setInvoiceTemplate.isPending
+                }
+                onSelectDefault={async (template) => {
+                  setStatusMessage(null);
+                  setErrorMessage(null);
+                  try {
+                    await setInvoiceTemplate.mutateAsync(template.id);
+                    setEditingPresetId(template.id);
+                    setStatusMessage(
+                      `Default sales invoice template set to ${template.name}.`,
+                    );
+                    return true;
+                  } catch (err) {
+                    setErrorMessage(
+                      err instanceof IpcError
+                        ? err.message
+                        : "Unable to save sales invoice template.",
+                    );
+                    return false;
+                  }
+                }}
+              />
+            </div>
+
+            {/* Per-Template Dynamic Design Customizer */}
+            <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="m-0 text-sm font-semibold">
+                    Customize &amp; save dynamic template defaults
+                  </h3>
+                  <p className="m-0 text-xs text-muted-foreground">
+                    Save per-template custom titles, colour overrides, and
+                    default terms/notes.
+                  </p>
+                </div>
+                <select
+                  aria-label="Template preset to customize"
+                  value={editingPresetId}
+                  onChange={(e) =>
+                    setEditingPresetId(
+                      normalizeInvoiceDesignTemplate(e.target.value),
+                    )
+                  }
+                  className="min-h-10 max-w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
+                >
+                  {TEMPLATE_CATALOG.map((tpl) => (
+                    <option key={tpl.id} value={tpl.id}>
+                      {tpl.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="preset_title"
+                    className="block text-xs font-medium"
+                  >
+                    Custom document title override
+                  </label>
+                  <input
+                    id="preset_title"
+                    type="text"
+                    value={activePreset.document_title ?? ""}
+                    onChange={(e) =>
+                      updatePresetField("document_title", e.target.value)
+                    }
+                    placeholder="Leave blank for automatic title"
+                    className="mt-1 min-h-10 w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="preset_cheque"
+                    className="block text-xs font-medium"
+                  >
+                    Default cheque / remittance note
+                  </label>
+                  <input
+                    id="preset_cheque"
+                    type="text"
+                    value={activePreset.cheque_favor_note ?? ""}
+                    onChange={(e) =>
+                      updatePresetField("cheque_favor_note", e.target.value)
+                    }
+                    placeholder="e.g. Please quote invoice number when remitting"
+                    className="mt-1 min-h-10 w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="preset_terms"
+                    className="block text-xs font-medium"
+                  >
+                    Template-specific terms &amp; conditions
+                  </label>
+                  <textarea
+                    id="preset_terms"
+                    rows={2}
+                    value={activePreset.terms_text ?? ""}
+                    onChange={(e) =>
+                      updatePresetField("terms_text", e.target.value)
+                    }
+                    placeholder="Optional per-template terms"
+                    className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="preset_notes"
+                    className="block text-xs font-medium"
+                  >
+                    Template-specific additional notes
+                  </label>
+                  <textarea
+                    id="preset_notes"
+                    rows={2}
+                    value={activePreset.additional_notes ?? ""}
+                    onChange={(e) =>
+                      updatePresetField("additional_notes", e.target.value)
+                    }
+                    placeholder="Optional per-template notes"
+                    className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-4 text-xs">
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(activePreset.hide_bank_details)}
+                    onChange={(e) =>
+                      updatePresetField("hide_bank_details", e.target.checked)
+                    }
+                  />
+                  Hide bank details by default on this template
+                </label>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(activePreset.hide_upi_details)}
+                    onChange={(e) =>
+                      updatePresetField("hide_upi_details", e.target.checked)
+                    }
+                  />
+                  Hide UPI QR by default on this template
+                </label>
+              </div>
+            </div>
+
+            <PageActions>
+              <Button
+                type="button"
+                disabled={saveTemplateDesign.isPending}
+                onClick={() => {
+                  void onSaveTemplateDesign();
+                }}
+                className="h-auto min-h-11 max-w-full whitespace-normal"
+              >
+                <Save aria-hidden="true" className="size-4" />
+                {saveTemplateDesign.isPending
+                  ? "Saving template settings…"
+                  : "Save template colour & design settings"}
+              </Button>
+            </PageActions>
+          </section>
 
           {/* Document Numbering Prefixes */}
           <section
@@ -1215,16 +1102,19 @@ export function SettingsPage() {
                 </div>
               ))}
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                void onSaveSeries();
-              }}
-              disabled={updateSeries.isPending}
-              className="min-h-11 min-w-11 bg-primary text-primary-foreground"
-            >
-              {updateSeries.isPending ? "Saving…" : "Save numbering prefixes"}
-            </button>
+            <PageActions>
+              <Button
+                type="button"
+                onClick={() => {
+                  void onSaveSeries();
+                }}
+                disabled={updateSeries.isPending}
+                className="min-h-11 min-w-11"
+              >
+                <Save aria-hidden="true" className="size-4" />
+                {updateSeries.isPending ? "Saving…" : "Save numbering prefixes"}
+              </Button>
+            </PageActions>
           </section>
 
           {/* Inventory Policy */}
@@ -1232,15 +1122,19 @@ export function SettingsPage() {
             className="diagnostic space-y-3"
             aria-label="Inventory settings"
           >
-            <h2>Inventory &amp; negative stock policy</h2>
-            <p className="m-0 text-sm text-muted-foreground">
-              Choose how Billify handles outward sales or stock adjustments when
-              an item&apos;s on-hand quantity would go below zero.
-            </p>
-            <div className="max-w-sm">
+            <div className="flex flex-col items-start gap-0">
+              <p className="m-0 text-xl font-semibold text-foreground">
+                Inventory &amp; stock
+              </p>
+              <p className="m-0 text-sm text-muted-foreground">
+                Choose how to handle outward sales &amp; stock adjustments when
+                an item&apos;s on-hand quantity would go below zero.
+              </p>
+            </div>
+            <div className="flex max-w-prose flex-col items-start pt-4">
               <label
                 htmlFor="settings_neg_stock_policy"
-                className="block text-sm font-medium"
+                className="font-regular block pb-1 pl-1 text-sm"
               >
                 Negative stock policy
               </label>
@@ -1267,7 +1161,7 @@ export function SettingsPage() {
                       ),
                     );
                 }}
-                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                className="min-h-5 w-fit rounded-md border border-input bg-background px-3 py-2 text-sm"
               >
                 <option value="block">Block (prevent negative stock)</option>
                 <option value="warn">Warn (allow with alert)</option>
@@ -1277,6 +1171,9 @@ export function SettingsPage() {
           </section>
         </>
       )}
+      <div id="data-backup">
+        <DataBackupSection />
+      </div>
     </section>
   );
 }

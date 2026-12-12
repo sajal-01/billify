@@ -1,7 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -165,10 +165,17 @@ describe("PartiesPage, QuickAddPartyDialog, and CSV Import", () => {
 
     const rowCell = await screen.findByText("Acme Traders");
     expect(rowCell).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Go Back" }),
+    ).not.toBeInTheDocument();
     expect(screen.getByText("₹1,250.50 DR")).toBeInTheDocument();
 
-    // Sort by Name
-    await user.click(screen.getByRole("button", { name: /^Name/ }));
+    const nameHeading = screen.getByRole("columnheader", { name: "Name" });
+    expect(nameHeading).toHaveAttribute("aria-sort", "ascending");
+    await user.click(screen.getByRole("button", { name: "Name" }));
+    await waitFor(() =>
+      expect(nameHeading).toHaveAttribute("aria-sort", "descending"),
+    );
     await waitFor(() =>
       expect(invoke).toHaveBeenCalledWith(
         "list_parties",
@@ -202,6 +209,44 @@ describe("PartiesPage, QuickAddPartyDialog, and CSV Import", () => {
     expect(
       await screen.findByRole("tab", { name: "Ledger" }),
     ).toBeInTheDocument();
+    await user.click(screen.getByRole("link", { name: "Go Back" }));
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe("/parties"),
+    );
+  });
+
+  it("selects only the current page without opening a party", async () => {
+    const user = userEvent.setup();
+    const nextParty = {
+      ...sampleParties[0],
+      id: "party-101",
+      name: "Next Page Party",
+    };
+    mockBaseCommands((cmd, args) => {
+      if (cmd !== "list_parties") return undefined;
+      const offset = (args as { input: { offset: number } }).input.offset;
+      return { items: offset ? [nextParty] : sampleParties, total: 101 };
+    });
+    const router = mount("/parties");
+
+    const table = within(await screen.findByRole("table"));
+    const [selectAll, selectParty] = table.getAllByRole("checkbox");
+    await user.click(selectParty);
+    expect(selectParty).toBeChecked();
+    expect(router.state.location.pathname).toBe("/parties");
+
+    selectParty.focus();
+    await user.keyboard(" ");
+    expect(selectParty).not.toBeChecked();
+    expect(router.state.location.pathname).toBe("/parties");
+
+    await user.click(selectAll);
+    expect(selectParty).toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText(nextParty.name)).toBeVisible();
+    const nextRow = screen.getByRole("row", { name: /Next Page Party/ });
+    expect(within(nextRow).getByRole("checkbox")).not.toBeChecked();
+    expect(selectAll).not.toBeChecked();
   });
 
   it("auto-fills state from GSTIN and validates create form", async () => {

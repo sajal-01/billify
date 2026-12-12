@@ -55,10 +55,12 @@ export function GstPortalExport({
   scope,
   invoiceId,
   supportsRoadExport,
+  embedded = false,
 }: {
   scope: QueryScope;
   invoiceId: string;
   supportsRoadExport: boolean;
+  embedded?: boolean;
 }) {
   const id = useId();
   const [roadOpen, setRoadOpen] = useState(false);
@@ -92,24 +94,30 @@ export function GstPortalExport({
 
   return (
     <section
-      className="diagnostic space-y-3 text-sm"
+      className={
+        embedded
+          ? "min-w-0 space-y-3 border-t border-border bg-muted/20 p-4 text-sm sm:p-5 md:border-s md:border-t-0"
+          : "diagnostic space-y-3 text-sm"
+      }
       aria-labelledby={`${id}-title`}
     >
-      <h2 id={`${id}-title`}>GST portal JSON</h2>
-      <p>
+      <h2 id={`${id}-title`} className={embedded ? "m-0 text-base" : undefined}>
+        GST portal JSON
+      </h2>
+      <p className={embedded ? "m-0 leading-relaxed" : undefined}>
         Exporting only prepares a file. It does not determine whether filing is
         required, submit anything, generate an IRN (Invoice Reference Number) or
         e-way bill, or authorize movement of goods. An invoice that requires an
         IRN is not made valid by export. Save the file securely and upload it
         only to the official portal.
       </p>
-      <p>
+      <p className={embedded ? "m-0 leading-relaxed" : undefined}>
         For e-invoicing, use <strong>e-Invoice → Bulk Upload</strong> on NIC
         IRP1. If the supplier is IRN-enabled for this transaction, obtain the
         IRN first and generate any required e-way bill by IRN, not by standalone
         upload.
       </p>
-      <div className="flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-wrap gap-3">
         <button
           type="button"
           className="min-h-11"
@@ -143,8 +151,9 @@ export function GstPortalExport({
         >
           <p>
             For a regular road consignment from supplier to buyer without
-            assigning a transporter, use <strong>e-Waybill → Generate Bulk</strong>
-            {" "}on the NIC e-way bill portal.
+            assigning a transporter, use{" "}
+            <strong>e-Waybill → Generate Bulk</strong> on the NIC e-way bill
+            portal.
           </p>
           <fieldset disabled={busy} className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-2">

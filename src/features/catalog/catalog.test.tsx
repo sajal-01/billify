@@ -1,7 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -165,6 +165,33 @@ describe("CatalogPage, ItemForm, CSV Import, and ItemPicker", () => {
     expect(screen.getByText("₹4,500.00")).toBeInTheDocument();
     expect(screen.getByText("18%")).toBeInTheDocument();
 
+    const salePriceHeading = screen.getByRole("columnheader", {
+      name: "Sale Price",
+    });
+    expect(screen.getByRole("columnheader", { name: "Name" })).toHaveAttribute(
+      "aria-sort",
+      "ascending",
+    );
+    await user.click(screen.getByRole("button", { name: "Sale Price" }));
+    await waitFor(() =>
+      expect(salePriceHeading).toHaveAttribute("aria-sort", "ascending"),
+    );
+    await user.click(screen.getByRole("button", { name: "Sale Price" }));
+    await waitFor(() =>
+      expect(salePriceHeading).toHaveAttribute("aria-sort", "descending"),
+    );
+    expect(invoke).toHaveBeenCalledWith(
+      "list_items",
+      expect.objectContaining({
+        input: expect.objectContaining({
+          sort_by: "sale_price",
+          sort_dir: "desc",
+          offset: 0,
+        }),
+      }),
+      undefined,
+    );
+
     await user.click(screen.getByRole("tab", { name: "Services" }));
     await waitFor(() =>
       expect(invoke).toHaveBeenCalledWith(
@@ -175,6 +202,25 @@ describe("CatalogPage, ItemForm, CSV Import, and ItemPicker", () => {
         undefined,
       ),
     );
+  });
+
+  it("sorts units by code in the unit manager dialog", async () => {
+    const user = userEvent.setup();
+    mockBaseCommands();
+    mount();
+
+    await user.click(await screen.findByRole("button", { name: "Manage units" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    const heading = await dialog.findByRole("columnheader", { name: "Code" });
+    const button = dialog.getByRole("button", { name: "Code" });
+    const firstUnit = () => dialog.getAllByRole("row")[1];
+    expect(heading).not.toHaveAttribute("aria-sort");
+    await user.click(button);
+    expect(heading).toHaveAttribute("aria-sort", "ascending");
+    expect(firstUnit()).toHaveTextContent("KGS");
+    await user.keyboard("{Enter}");
+    expect(heading).toHaveAttribute("aria-sort", "descending");
+    expect(firstUnit()).toHaveTextContent("NOS");
   });
 
   it("validates HSN policy on taxable items and submits create_item via HsnPicker", async () => {

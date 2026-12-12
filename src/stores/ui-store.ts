@@ -5,10 +5,13 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
 export type Language = "en" | "hi";
+export type AppColorPalette =
+  "rose" | "ocean" | "ember" | "forest" | "lavender" | "sunset";
 type Preferences = {
   sidebarOpen: boolean;
   theme: "system" | "light" | "dark";
   language: Language;
+  colorPalette: AppColorPalette;
 };
 type Session = {
   paletteOpen: boolean;
@@ -31,6 +34,7 @@ export const useUIStore = create<UIState>()(
       sidebarOpen: true,
       theme: "light",
       language: "en",
+      colorPalette: "rose",
       paletteOpen: false,
       activeBusinessId: null,
       activeFinancialYearId: null,
@@ -42,10 +46,11 @@ export const useUIStore = create<UIState>()(
     {
       name: "billing-ui-preferences",
       version: 1,
-      partialize: ({ sidebarOpen, theme, language }) => ({
+      partialize: ({ sidebarOpen, theme, language, colorPalette }) => ({
         sidebarOpen,
         theme,
         language,
+        colorPalette,
       }),
       // Whitelist hydration as well as writes: never restore session IDs or records.
       merge: (persisted, current) => {
@@ -66,6 +71,15 @@ export const useUIStore = create<UIState>()(
             preferences?.language === "hi" || preferences?.language === "en"
               ? preferences.language
               : current.language,
+          colorPalette:
+            preferences?.colorPalette === "rose" ||
+            preferences?.colorPalette === "ocean" ||
+            preferences?.colorPalette === "ember" ||
+            preferences?.colorPalette === "forest" ||
+            preferences?.colorPalette === "lavender" ||
+            preferences?.colorPalette === "sunset"
+              ? preferences.colorPalette
+              : current.colorPalette,
         };
       },
     },

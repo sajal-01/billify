@@ -1,7 +1,16 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import {
+  TableSelectAll,
+  TableSelectRow,
+  useTableSelection,
+} from "@/components/common/TableSelection";
 import { useState } from "react";
+import {
+  SortableTableHeading,
+  type SortDirection,
+} from "@/components/ui/sortable-table-heading";
 import { formatINR } from "@/lib/format";
 import { useUIStore } from "@/stores/ui-store";
 import {
@@ -34,6 +43,7 @@ export function FeasibilityCalculatorPanel({
 
   const [selectedFinishedId, setSelectedFinishedId] = useState("");
   const [qtyInput, setQtyInput] = useState("");
+  const [shortfallSort, setShortfallSort] = useState<SortDirection>();
 
   const activeBoms = bomsQuery.data?.items ?? [];
   const effectiveFinishedId =
@@ -46,6 +56,14 @@ export function FeasibilityCalculatorPanel({
     effectiveQty,
   );
   const data = feasibilityQuery.data;
+  const components = data?.components ?? [];
+  const componentSelection = useTableSelection(components, (row) => row.component_item_id);
+  const sortedComponents = shortfallSort
+    ? [...components].sort((a, b) => {
+        const difference = Number(a.shortfall_qty) - Number(b.shortfall_qty);
+        return shortfallSort === "asc" ? difference : -difference;
+      })
+    : components;
 
   return (
     <section
@@ -155,24 +173,38 @@ export function FeasibilityCalculatorPanel({
               tabIndex={0}
               role="region"
               aria-label="Component feasibility breakdown"
-              className="overflow-x-auto rounded-md border border-border"
+              className="table-scroll overflow-x-auto rounded-md border border-border"
             >
               <table className="w-full min-w-[540px] text-left text-xs sm:text-sm">
                 <thead className="border-b bg-muted">
                   <tr>
+                    <TableSelectAll selection={componentSelection} />
                     <th className="p-2">Component</th>
                     <th className="whitespace-nowrap p-2 text-right">
                       BOM × (1+Scrap)
                     </th>
                     <th className="whitespace-nowrap p-2 text-right">Required</th>
                     <th className="whitespace-nowrap p-2 text-right">Available</th>
-                    <th className="whitespace-nowrap p-2 text-right">Shortfall</th>
+                    <SortableTableHeading
+                      className="text-right"
+                      direction={shortfallSort}
+                      onSort={() =>
+                        setShortfallSort((dir) => (dir === "asc" ? "desc" : "asc"))
+                      }
+                    >
+                      Shortfall
+                    </SortableTableHeading>
                     <th className="whitespace-nowrap p-2 text-right">Est. Cost</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {data.components.map((comp) => (
+                  {sortedComponents.map((comp) => (
                     <tr key={comp.component_item_id} className="border-b">
+                      <TableSelectRow
+                        selection={componentSelection}
+                        rowId={comp.component_item_id}
+                        label={comp.component_item_name}
+                      />
                       <td className="p-2 font-medium">
                         <div>{comp.component_item_name}</div>
                         {(comp.is_cost_estimated || comp.has_zero_cost) && (

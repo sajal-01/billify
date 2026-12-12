@@ -1,6 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import { FormDatePickerInput } from "@/components/ui/date-picker-input";
 import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -257,11 +258,11 @@ export function StockAdjustmentDialog({
                 <label htmlFor="adj_date" className="block text-sm font-medium">
                   Date *
                 </label>
-                <input
+                <FormDatePickerInput
                   id="adj_date"
-                  type="date"
-                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
-                  {...adjustForm.register("movement_date")}
+                  className="mt-1 w-full"
+                  control={adjustForm.control}
+                  name="movement_date"
                 />
                 {adjustForm.formState.errors.movement_date && (
                   <p role="alert" className="mt-1 text-sm text-destructive">
@@ -330,7 +331,7 @@ export function StockAdjustmentDialog({
                         shouldValidate: true,
                       })
                     }
-                    className="min-h-[36px] rounded-md border border-border px-2.5 text-xs hover:bg-muted"
+                    className="min-h-9 rounded-md border border-border px-2.5 text-xs hover:bg-muted"
                   >
                     {preset}
                   </button>
@@ -391,11 +392,11 @@ export function StockAdjustmentDialog({
                     >
                       Expiry date
                     </label>
-                    <input
+                    <FormDatePickerInput
                       id="adj_expiry"
-                      type="date"
-                      className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
-                      {...adjustForm.register("expiry_date")}
+                      className="mt-1 w-full"
+                      control={adjustForm.control}
+                      name="expiry_date"
                     />
                   </div>
                 )}
@@ -434,11 +435,11 @@ export function StockAdjustmentDialog({
                 <label htmlFor="op_date" className="block text-sm font-medium">
                   As-of date *
                 </label>
-                <input
+                <FormDatePickerInput
                   id="op_date"
-                  type="date"
-                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
-                  {...openingForm.register("as_of_date")}
+                  className="mt-1 w-full"
+                  control={openingForm.control}
+                  name="as_of_date"
                 />
                 {openingForm.formState.errors.as_of_date && (
                   <p role="alert" className="mt-1 text-sm text-destructive">
@@ -540,11 +541,11 @@ export function StockAdjustmentDialog({
                     >
                       Expiry date
                     </label>
-                    <input
+                    <FormDatePickerInput
                       id="op_expiry"
-                      type="date"
-                      className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
-                      {...openingForm.register("expiry_date")}
+                      className="mt-1 w-full"
+                      control={openingForm.control}
+                      name="expiry_date"
                     />
                   </div>
                 )}

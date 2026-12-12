@@ -55,6 +55,11 @@ pub struct AppInfo {
     pub version: String,
     pub schema_version: u32,
     pub device_id: String,
+    pub platform: String,
+    pub architecture: String,
+    pub sqlite_version: String,
+    pub database_size_bytes: String,
+    pub app_binary_size_bytes: Option<String>,
 }
 
 #[derive(Serialize, Type)]
@@ -76,11 +81,33 @@ pub fn app_info(db: &crate::db::Database) -> Result<AppInfo, AppError> {
             |r| r.get(0),
         )
         .map_err(|_| AppError::internal("device_identity"))?;
+    let sqlite_version: String = conn
+        .query_row("SELECT sqlite_version()", [], |r| r.get(0))
+        .map_err(|_| AppError::internal("sqlite_version"))?;
+    let page_count: i64 = conn
+        .pragma_query_value(None, "page_count", |r| r.get(0))
+        .map_err(|_| AppError::internal("database_page_count"))?;
+    let page_size: i64 = conn
+        .pragma_query_value(None, "page_size", |r| r.get(0))
+        .map_err(|_| AppError::internal("database_page_size"))?;
+    let database_size_bytes = page_count
+        .checked_mul(page_size)
+        .and_then(|size| u64::try_from(size).ok())
+        .ok_or_else(|| AppError::internal("database_size"))?;
+    let app_binary_size_bytes = std::env::current_exe()
+        .ok()
+        .and_then(|path| std::fs::metadata(path).ok())
+        .map(|metadata| metadata.len());
     Ok(AppInfo {
         name: env!("CARGO_PKG_NAME").into(),
         version: env!("CARGO_PKG_VERSION").into(),
         schema_version,
         device_id,
+        platform: std::env::consts::OS.into(),
+        architecture: std::env::consts::ARCH.into(),
+        sqlite_version,
+        database_size_bytes: database_size_bytes.to_string(),
+        app_binary_size_bytes: app_binary_size_bytes.map(|size| size.to_string()),
     })
 }
 
@@ -117,6 +144,11 @@ mod tests {
         let db = crate::db::open(&temp.path().join("billing.sqlite")).unwrap();
         let info = app_info(&db).unwrap();
         assert_eq!(info.schema_version, 11);
+        assert_eq!(info.platform, std::env::consts::OS);
+        assert_eq!(info.architecture, std::env::consts::ARCH);
+        assert!(!info.sqlite_version.is_empty());
+        assert!(info.database_size_bytes.parse::<u64>().unwrap() > 0);
+        assert!(info.app_binary_size_bytes.is_some());
         assert_eq!(
             uuid::Uuid::parse_str(&info.device_id)
                 .unwrap()

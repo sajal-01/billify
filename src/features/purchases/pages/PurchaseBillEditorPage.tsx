@@ -1,6 +1,10 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import { Save, Send } from "lucide-react";
+import { PageActions } from "@/components/common/PageActions";
+import { Button } from "@/components/ui/button";
+import { FormDatePickerInput } from "@/components/ui/date-picker-input";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -31,6 +35,7 @@ import {
 import { formatINR } from "@/lib/format";
 import { IpcError } from "@/lib/ipc";
 import { useUIStore } from "@/stores/ui-store";
+import { useInvoiceBranding } from "@/features/sales/hooks/use-invoice-branding";
 import {
   useBusinessSettings,
   useDocumentTemplateConfig,
@@ -362,6 +367,11 @@ export function PurchaseBillEditorPage() {
 
   const watched = useWatch({ control });
   const tplDesignData = templateDesignQuery.data;
+  const defaultBranding = useInvoiceBranding(
+    businessId,
+    settingsQuery.data?.profile.logo_data_url,
+    tplDesignData?.signature_data_url,
+  );
   const presetsMap = useMemo(
     () => parseSavedPresets(tplDesignData?.saved_presets_json),
     [tplDesignData?.saved_presets_json],
@@ -783,11 +793,31 @@ export function PurchaseBillEditorPage() {
 
   return (
     <section aria-label="Purchase bill editor" className="space-y-4">
+      <PageActions backTo="/purchases">
+          <Button
+            type="submit" form="purchases-document-editor" variant="outline"
+            disabled={
+              isSubmitting || createDraft.isPending || updateDraft.isPending
+            }
+            className="min-h-9"
+          >
+            <Save aria-hidden="true" className="size-4" />
+            Save draft
+          </Button>
+          <Button
+            type="button"
+            disabled={isSubmitting || postBill.isPending}
+            onClick={() => {
+              void handleSubmit(() => setPostConfirmOpen(true))();
+            }}
+            className="min-h-9"
+          >
+            <Send aria-hidden="true" className="size-4" />
+            Post purchase bill
+          </Button>
+      </PageActions>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <Link to="/purchases" className="text-sm text-primary underline">
-            ← Back to purchases
-          </Link>
           <h1 className="mt-1 mb-0">
             {savedDraftId ? "Edit purchase draft" : "Record purchase bill"}
           </h1>
@@ -816,6 +846,7 @@ export function PurchaseBillEditorPage() {
       )}
 
       <form
+        id="purchases-document-editor"
         onSubmit={(e) => {
           void handleSubmit(onSaveDraft)(e);
         }}
@@ -885,11 +916,11 @@ export function PurchaseBillEditorPage() {
             >
               Vendor invoice date *
             </label>
-            <input
+            <FormDatePickerInput
               id="vendor_invoice_date"
-              type="date"
-              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
-              {...register("vendor_invoice_date")}
+              className="mt-1 w-full"
+              control={control}
+              name="vendor_invoice_date"
             />
             {errors.vendor_invoice_date && (
               <p role="alert" className="mt-1 text-sm text-destructive">
@@ -902,11 +933,11 @@ export function PurchaseBillEditorPage() {
             <label htmlFor="bill_date" className="block text-sm font-medium">
               Posting / bill date *
             </label>
-            <input
+            <FormDatePickerInput
               id="bill_date"
-              type="date"
-              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
-              {...register("bill_date")}
+              className="mt-1 w-full"
+              control={control}
+              name="bill_date"
             />
             {errors.bill_date && (
               <p role="alert" className="mt-1 text-sm text-destructive">
@@ -983,11 +1014,11 @@ export function PurchaseBillEditorPage() {
             <label htmlFor="due_date" className="block text-sm font-medium">
               Due date
             </label>
-            <input
+            <FormDatePickerInput
               id="due_date"
-              type="date"
-              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
-              {...register("due_date")}
+              className="mt-1 w-full"
+              control={control}
+              name="due_date"
             />
             {errors.due_date && (
               <p role="alert" className="mt-1 text-sm text-destructive">
@@ -1218,8 +1249,8 @@ export function PurchaseBillEditorPage() {
             tplDesignData?.accent_color,
             "#3B0764",
           )}
-          defaultLogoUrl={settingsQuery.data?.profile.logo_data_url ?? null}
-          defaultSignatureUrl={tplDesignData?.signature_data_url ?? null}
+          defaultLogoUrl={defaultBranding.logoUrl}
+          defaultSignatureUrl={defaultBranding.signatureUrl}
           onChange={setTemplateDraft}
           onEncodeImage={async (file) => {
             const buf = Array.from(new Uint8Array(await file.arrayBuffer()));
@@ -1227,27 +1258,6 @@ export function PurchaseBillEditorPage() {
           }}
         />
 
-        <div className="flex flex-wrap justify-end gap-3">
-          <button
-            type="submit"
-            disabled={
-              isSubmitting || createDraft.isPending || updateDraft.isPending
-            }
-            className="min-h-11 min-w-11"
-          >
-            Save draft
-          </button>
-          <button
-            type="button"
-            disabled={isSubmitting || postBill.isPending}
-            onClick={() => {
-              void handleSubmit(() => setPostConfirmOpen(true))();
-            }}
-            className="min-h-11 min-w-11 bg-primary text-primary-foreground"
-          >
-            Post purchase bill
-          </button>
-        </div>
       </form>
 
       <Dialog

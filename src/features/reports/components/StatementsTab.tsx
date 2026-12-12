@@ -1,12 +1,93 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import type { ReactNode } from "react";
+import {
+  TableSelectAll,
+  TableSelectRow,
+  useTableSelection,
+} from "@/components/common/TableSelection";
+import type { StatementAccountRowDto } from "@/types/generated/bindings";
+import { SortableTableHeading } from "@/components/ui/sortable-table-heading";
+import { exactReportDecimal, useReportSort } from "../hooks/use-report-sort";
 import { formatINR } from "@/lib/format";
 import {
   useBalanceSheet,
   useProfitAndLoss,
 } from "@/features/reports/api/reports-api";
 import type { PeriodProps } from "@/features/reports/components/TrialBalanceTab";
+
+type StatementSortKey = "code" | "name" | "amount";
+
+function StatementTable({
+  title,
+  rows,
+  emptyMessage,
+  total,
+  children,
+}: {
+  title: string;
+  rows: StatementAccountRowDto[];
+  emptyMessage?: string;
+  total: string;
+  children?: ReactNode;
+}) {
+  const sort = useReportSort<StatementSortKey>();
+  const selection = useTableSelection(rows, (row) => row.account_id);
+  const sortedRows = sort.rows(rows, (row, key) =>
+    key === "amount" ? exactReportDecimal(row[key]) : row[key],
+  );
+
+  return (
+    <div>
+      <h3 className="m-0 mb-1 text-xs font-semibold text-muted-foreground uppercase">
+        {title}
+      </h3>
+      <div tabIndex={0} className="table-scroll overflow-x-auto rounded-md border border-border">
+        <table className="w-full border-collapse text-xs sm:text-sm" aria-label={title}>
+          <thead className="border-b border-border bg-muted">
+            <tr>
+              <TableSelectAll selection={selection} className="border border-border" />
+              <SortableTableHeading className="border border-border" {...sort.header("code")}>Code</SortableTableHeading>
+              <SortableTableHeading className="border border-border" {...sort.header("name")}>Account</SortableTableHeading>
+              <SortableTableHeading className="border border-border text-right" {...sort.header("amount")}>
+                Amount
+              </SortableTableHeading>
+            </tr>
+          </thead>
+          <tbody>
+            {sortedRows.map((row) => (
+              <tr key={row.account_id} className="border-b border-border">
+                <TableSelectRow
+                  selection={selection}
+                  rowId={row.account_id}
+                  className="border border-border"
+                  label={`${row.code} ${row.name}`}
+                />
+                <td className="border border-border px-2 py-1 font-mono">{row.code}</td>
+                <td className="border border-border px-2 py-1">{row.name}</td>
+                <td className="border border-border px-2 py-1 text-right font-mono">{formatINR(row.amount)}</td>
+              </tr>
+            ))}
+            {rows.length === 0 && emptyMessage && (
+              <tr>
+                <td colSpan={4} className="border border-border px-2 py-1 text-muted-foreground">{emptyMessage}</td>
+              </tr>
+            )}
+            {children}
+          </tbody>
+          <tfoot className="border-t border-border">
+            <tr className="font-semibold">
+              <td className="border border-border" />
+              <th scope="row" colSpan={2} className="border border-border px-2 py-1.5 text-left">Total {title}</th>
+              <td className="border border-border px-2 py-1.5 text-right font-mono">{formatINR(total)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  );
+}
 
 export function StatementsTab({
   scope,
@@ -46,10 +127,9 @@ export function StatementsTab({
 
   const pnl = pnlQuery.data;
   const bs = bsQuery.data;
-
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <section aria-label="Profit and Loss" className="diagnostic space-y-3">
+      <section aria-label="Profit and Loss" className="diagnostic min-w-0 space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="m-0 text-base font-semibold">Profit &amp; Loss</h2>
           <span
@@ -64,78 +144,21 @@ export function StatementsTab({
           </span>
         </div>
 
-        <div>
-          <h3 className="m-0 mb-1 text-xs font-semibold uppercase text-muted-foreground">
-            Income
-          </h3>
-          <table className="w-full text-xs sm:text-sm">
-            <tbody>
-              {pnl.income_rows.length === 0 ? (
-                <tr>
-                  <td className="py-1 text-muted-foreground">
-                    No income posted.
-                  </td>
-                </tr>
-              ) : (
-                pnl.income_rows.map((r) => (
-                  <tr key={r.account_id} className="border-b">
-                    <td className="py-1 pr-2 font-mono">{r.code}</td>
-                    <td className="py-1 pr-2">{r.name}</td>
-                    <td className="py-1 text-right font-mono">
-                      {formatINR(r.amount)}
-                    </td>
-                  </tr>
-                ))
-              )}
-              <tr className="font-semibold">
-                <td colSpan={2} className="py-1.5">
-                  Total Income
-                </td>
-                <td className="py-1.5 text-right font-mono">
-                  {formatINR(pnl.total_income)}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div>
-          <h3 className="m-0 mb-1 text-xs font-semibold uppercase text-muted-foreground">
-            Expenses
-          </h3>
-          <table className="w-full text-xs sm:text-sm">
-            <tbody>
-              {pnl.expense_rows.length === 0 ? (
-                <tr>
-                  <td className="py-1 text-muted-foreground">
-                    No expenses posted.
-                  </td>
-                </tr>
-              ) : (
-                pnl.expense_rows.map((r) => (
-                  <tr key={r.account_id} className="border-b">
-                    <td className="py-1 pr-2 font-mono">{r.code}</td>
-                    <td className="py-1 pr-2">{r.name}</td>
-                    <td className="py-1 text-right font-mono">
-                      {formatINR(r.amount)}
-                    </td>
-                  </tr>
-                ))
-              )}
-              <tr className="font-semibold">
-                <td colSpan={2} className="py-1.5">
-                  Total Expenses
-                </td>
-                <td className="py-1.5 text-right font-mono">
-                  {formatINR(pnl.total_expenses)}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <StatementTable
+          title="Income"
+          rows={pnl.income_rows}
+          emptyMessage="No income posted."
+          total={pnl.total_income}
+        />
+        <StatementTable
+          title="Expenses"
+          rows={pnl.expense_rows}
+          emptyMessage="No expenses posted."
+          total={pnl.total_expenses}
+        />
       </section>
 
-      <section aria-label="Balance Sheet" className="diagnostic space-y-3">
+      <section aria-label="Balance Sheet" className="diagnostic min-w-0 space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="m-0 text-base font-semibold">Balance Sheet</h2>
           <span
@@ -149,83 +172,26 @@ export function StatementsTab({
           </span>
         </div>
 
-        <div>
-          <h3 className="m-0 mb-1 text-xs font-semibold uppercase text-muted-foreground">
-            Assets
-          </h3>
-          <table className="w-full text-xs sm:text-sm">
-            <tbody>
-              {bs.asset_rows.length === 0 ? (
-                <tr>
-                  <td className="py-1 text-muted-foreground">
-                    No asset balances.
-                  </td>
-                </tr>
-              ) : (
-                bs.asset_rows.map((r) => (
-                  <tr key={r.account_id} className="border-b">
-                    <td className="py-1 pr-2 font-mono">{r.code}</td>
-                    <td className="py-1 pr-2">{r.name}</td>
-                    <td className="py-1 text-right font-mono">
-                      {formatINR(r.amount)}
-                    </td>
-                  </tr>
-                ))
-              )}
-              <tr className="font-semibold">
-                <td colSpan={2} className="py-1.5">
-                  Total Assets
-                </td>
-                <td className="py-1.5 text-right font-mono">
-                  {formatINR(bs.total_assets)}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div>
-          <h3 className="m-0 mb-1 text-xs font-semibold uppercase text-muted-foreground">
-            Liabilities &amp; Equity
-          </h3>
-          <table className="w-full text-xs sm:text-sm">
-            <tbody>
-              {bs.liability_rows.map((r) => (
-                <tr key={r.account_id} className="border-b">
-                  <td className="py-1 pr-2 font-mono">{r.code}</td>
-                  <td className="py-1 pr-2">{r.name}</td>
-                  <td className="py-1 text-right font-mono">
-                    {formatINR(r.amount)}
-                  </td>
-                </tr>
-              ))}
-              {bs.equity_rows.map((r) => (
-                <tr key={r.account_id} className="border-b">
-                  <td className="py-1 pr-2 font-mono">{r.code}</td>
-                  <td className="py-1 pr-2">{r.name}</td>
-                  <td className="py-1 text-right font-mono">
-                    {formatINR(r.amount)}
-                  </td>
-                </tr>
-              ))}
-              <tr className="border-b">
-                <td className="py-1 pr-2 font-mono">—</td>
-                <td className="py-1 pr-2">Current Period Net Profit / Loss</td>
-                <td className="py-1 text-right font-mono">
-                  {formatINR(bs.current_period_net_profit)}
-                </td>
-              </tr>
-              <tr className="font-semibold">
-                <td colSpan={2} className="py-1.5">
-                  Total Liabilities &amp; Equity
-                </td>
-                <td className="py-1.5 text-right font-mono">
-                  {formatINR(bs.total_liabilities_and_equity)}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <StatementTable
+          title="Assets"
+          rows={bs.asset_rows}
+          emptyMessage="No asset balances."
+          total={bs.total_assets}
+        />
+        <StatementTable
+          title="Liabilities & Equity"
+          rows={[...bs.liability_rows, ...bs.equity_rows]}
+          total={bs.total_liabilities_and_equity}
+        >
+          <tr className="border-b border-border">
+            <td className="border border-border" />
+            <td className="border border-border px-2 py-1 font-mono">—</td>
+            <td className="border border-border px-2 py-1">Current Period Net Profit / Loss</td>
+            <td className="border border-border px-2 py-1 text-right font-mono">
+              {formatINR(bs.current_period_net_profit)}
+            </td>
+          </tr>
+        </StatementTable>
       </section>
     </div>
   );

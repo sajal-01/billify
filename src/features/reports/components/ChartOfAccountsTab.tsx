@@ -1,6 +1,16 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import {
+  TableSelectAll,
+  TableSelectRow,
+  useTableSelection,
+} from "@/components/common/TableSelection";
+import { Plus } from "lucide-react";
+import { PageActions } from "@/components/common/PageActions";
+import { Button } from "@/components/ui/button";
+import { SortableTableHeading } from "@/components/ui/sortable-table-heading";
+import { useReportSort } from "../hooks/use-report-sort";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -16,7 +26,16 @@ import {
 import type { QueryScope } from "@/lib/ipc/query-keys";
 import { IpcError } from "@/lib/ipc";
 
+const sortableColumns = [
+  ["code", "Code"],
+  ["name", "Name"],
+  ["account_type", "Type"],
+  ["is_system", "Origin"],
+  ["is_active", "Status"],
+] as const;
+
 export function ChartOfAccountsTab({ scope }: { scope: QueryScope | null }) {
+  const sort = useReportSort<(typeof sortableColumns)[number][0]>();
   const accountsQuery = useAccountsList(scope, false);
   const createMut = useCreateAccount(scope);
   const toggleMut = useSetAccountActive(scope);
@@ -42,6 +61,12 @@ export function ChartOfAccountsTab({ scope }: { scope: QueryScope | null }) {
 
   const selectedType = useWatch({ control, name: "account_type" });
   const accounts = accountsQuery.data ?? [];
+  const sortedAccounts = sort.rows(accounts, (row, key) => {
+    if (key === "is_system") return row.is_system ? "System" : "Custom";
+    if (key === "is_active") return row.is_active ? "Active" : "Inactive";
+    return row[key];
+  });
+  const selection = useTableSelection(sortedAccounts, (account) => account.id);
   const matchingParents = accounts.filter(
     (a) => a.is_active && a.account_type === selectedType,
   );
@@ -88,16 +113,19 @@ export function ChartOfAccountsTab({ scope }: { scope: QueryScope | null }) {
             accounts cannot be deactivated.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setSubmitError(null);
-            setDialogOpen(true);
-          }}
-          className="min-h-11 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
-        >
-          + Add custom account
-        </button>
+        <PageActions>
+          <Button
+            type="button"
+            className="min-h-11"
+            onClick={() => {
+              setSubmitError(null);
+              setDialogOpen(true);
+            }}
+          >
+            <Plus aria-hidden="true" className="size-4" />
+            Add custom account
+          </Button>
+        </PageActions>
       </div>
 
       {dialogOpen && (
@@ -205,7 +233,7 @@ export function ChartOfAccountsTab({ scope }: { scope: QueryScope | null }) {
               </select>
             </div>
 
-            <div className="sm:col-span-2 lg:col-span-4 flex justify-end gap-2">
+            <div className="flex justify-end gap-2 sm:col-span-2 lg:col-span-4">
               <button
                 type="button"
                 onClick={() => setDialogOpen(false)}
@@ -240,24 +268,30 @@ export function ChartOfAccountsTab({ scope }: { scope: QueryScope | null }) {
           </button>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-md border border-border">
+        <div tabIndex={0} className="table-scroll overflow-x-auto rounded-md border border-border">
           <table className="w-full text-left text-xs sm:text-sm">
             <thead className="border-b bg-muted">
               <tr>
-                <th className="p-2">Code</th>
-                <th className="p-2">Name</th>
-                <th className="p-2">Type</th>
-                <th className="p-2">Origin</th>
-                <th className="p-2">Status</th>
+                <TableSelectAll selection={selection} />
+                {sortableColumns.map(([key, label]) => (
+                  <SortableTableHeading key={key} {...sort.header(key)}>
+                    {label}
+                  </SortableTableHeading>
+                ))}
                 <th className="p-2 text-right">Action</th>
               </tr>
             </thead>
             <tbody>
-              {accounts.map((acct) => (
+              {sortedAccounts.map((acct) => (
                 <tr key={acct.id} className="border-b">
+                  <TableSelectRow
+                    selection={selection}
+                    rowId={acct.id}
+                    label={`${acct.code} ${acct.name}`}
+                  />
                   <td className="p-2 font-mono">{acct.code}</td>
                   <td className="p-2 font-medium">{acct.name}</td>
-                  <td className="p-2 capitalize text-muted-foreground">
+                  <td className="p-2 text-muted-foreground capitalize">
                     {acct.account_type}
                   </td>
                   <td className="p-2 text-xs">

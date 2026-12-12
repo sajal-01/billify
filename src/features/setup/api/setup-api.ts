@@ -179,8 +179,12 @@ export function useSetInvoiceTemplatePreference(scope: QueryScope | null) {
   return useMutation({
     mutationFn: (templateId: InvoiceDesignTemplate) =>
       unwrapCommand(commands.setInvoiceTemplatePreference(templateId)),
-    onSuccess: () => {
+    onSuccess: (preference) => {
       if (scope) {
+        queryClient.setQueryData(
+          settingsKeys.detail(scope, "invoice-template"),
+          preference,
+        );
         void queryClient.invalidateQueries({
           queryKey: settingsKeys.scope(scope),
         });

@@ -1771,6 +1771,8 @@ pub fn list_purchase_bills(
         Some("vendor_invoice_no") => "vendor_invoice_no",
         Some("vendor_name") => "vendor_name_snapshot",
         Some("grand_total") => "grand_total_paise",
+        Some("eligible_itc") => "eligible_itc_paise",
+        Some("vendor_payable") => "vendor_payable_paise",
         Some("status") => "status",
         _ => "bill_date",
     };
@@ -1789,7 +1791,7 @@ pub fn list_purchase_bills(
                 eligible_itc_paise, blocked_itc_17_5_paise, is_reverse_charge, status
          FROM purchase_bills
          {where_clause}
-         ORDER BY {order_col} {order_dir}, created_at {order_dir}
+         ORDER BY {order_col} {order_dir}, created_at {order_dir}, id {order_dir}
          LIMIT ? OFFSET ?"
     );
     let mut qvals = values;

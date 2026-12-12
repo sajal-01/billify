@@ -1,10 +1,13 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import { Save } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Link, useNavigate, useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
+import { PageActions } from "@/components/common/PageActions";
 import { ItemPicker } from "@/components/common/ItemPicker";
 import { IpcError } from "@/lib/ipc";
 import { useUIStore } from "@/stores/ui-store";
@@ -151,21 +154,34 @@ export function BomEditorPage() {
 
   return (
     <section aria-label="BOM Editor" className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Link to="/production" className="text-sm text-primary underline">
-            ← Back to Production
-          </Link>
-          <h1 className="mt-1 mb-0">
-            {isEditing
-              ? `Edit BOM ${bomQuery.data ? `(v${bomQuery.data.version})` : ""}`
-              : "New Bill of Materials"}
-          </h1>
-          <p className="m-0 text-sm text-muted-foreground">
-            Single-level BOM mapping a finished item to raw components and
-            scrap percentages.
-          </p>
-        </div>
+      <PageActions backTo="/production">
+        {(!isEditing || (!bomQuery.isPending && !bomQuery.isError)) && (
+          <Button
+              type="submit" form="bom-editor"
+              disabled={
+                isSubmitting || createBom.isPending || updateBom.isPending
+              }
+              className="min-h-9"
+            >
+              <Save aria-hidden="true" className="size-4" />
+            {createBom.isPending || updateBom.isPending
+                ? "Saving…"
+                : isEditing
+                  ? "Save BOM"
+                  : "Create BOM"}
+            </Button>
+        )}
+      </PageActions>
+      <div>
+        <h1 className="m-0">
+          {isEditing
+            ? `Edit BOM ${bomQuery.data ? `(v${bomQuery.data.version})` : ""}`
+            : "New Bill of Materials"}
+        </h1>
+        <p className="m-0 text-sm text-muted-foreground">
+          Single-level BOM mapping a finished item to raw components and
+          scrap percentages.
+        </p>
       </div>
 
       {isEditing && bomQuery.data?.is_used && (
@@ -203,7 +219,7 @@ export function BomEditorPage() {
           </button>
         </div>
       ) : (
-        <form
+        <form id="bom-editor"
           noValidate
           onSubmit={(e) => {
             void handleSubmit(onSubmit)(e);
@@ -422,27 +438,7 @@ export function BomEditorPage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap justify-end gap-2">
-            <Link
-              to="/production"
-              className="inline-flex min-h-11 min-w-11 items-center rounded-md border border-border px-4 text-sm"
-            >
-              Cancel
-            </Link>
-            <button
-              type="submit"
-              disabled={
-                isSubmitting || createBom.isPending || updateBom.isPending
-              }
-              className="min-h-11 min-w-11 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
-            >
-              {createBom.isPending || updateBom.isPending
-                ? "Saving…"
-                : isEditing
-                  ? "Save BOM"
-                  : "Create BOM"}
-            </button>
-          </div>
+          
         </form>
       )}
     </section>

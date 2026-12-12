@@ -1,13 +1,32 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import {
+  TableSelectAll,
+  TableSelectRow,
+  useTableSelection,
+} from "@/components/common/TableSelection";
+import { Banknote, Printer, Receipt } from "lucide-react";
+import { PageActions } from "@/components/common/PageActions";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { Link } from "react-router";
 import { formatDate, formatINR } from "@/lib/format";
 import type { QueryScope } from "@/lib/ipc/query-keys";
+import { SortableTableHeading } from "@/components/ui/sortable-table-heading";
+import { exactPaymentAmount, usePaymentTableSort } from "@/features/payments/hooks/use-payment-table-sort";
 import { usePartyLedger } from "@/features/payments/api/payments-api";
 import { LedgerStatementPrintDialog } from "@/features/payments/components/LedgerStatementPrintDialog";
 import { RecordReceiptDialog } from "@/features/payments/components/RecordReceiptDialog";
+
+const ledgerColumns = [
+  ["date", "Date"],
+  ["doc_number", "Doc No."],
+  ["description", "Particulars"],
+  ["debit", "Debit", true],
+  ["credit", "Credit", true],
+] as const;
 
 interface PartyLedgerPanelProps {
   partyId: string;
@@ -15,6 +34,7 @@ interface PartyLedgerPanelProps {
 }
 
 export function PartyLedgerPanel({ partyId, scope }: PartyLedgerPanelProps) {
+  const sort = usePaymentTableSort<(typeof ledgerColumns)[number][0]>("date");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [receiptOpen, setReceiptOpen] = useState(false);
@@ -29,6 +49,8 @@ export function PartyLedgerPanel({ partyId, scope }: PartyLedgerPanelProps) {
     to_date: toDate.trim() || null,
   });
 
+  const selection = useTableSelection(ledgerQuery.data?.lines ?? [], (line) => line.id);
+
   if (ledgerQuery.isPending) {
     return <p role="status">Loading party ledger…</p>;
   }
@@ -41,67 +63,47 @@ export function PartyLedgerPanel({ partyId, scope }: PartyLedgerPanelProps) {
   }
 
   const ledger = ledgerQuery.data;
+  const lines = sort.rows(ledger.lines, (line, key) =>
+    key === "debit" || key === "credit" ? exactPaymentAmount(line[key]) : line[key],
+  );
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-wrap gap-3">
-          <div>
-            <label htmlFor="ledger_from" className="block text-xs font-medium">
-              From date
-            </label>
-            <input
-              id="ledger_from"
-              type="date"
-              value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
-              className="mt-1 min-h-11 rounded-md border border-input bg-background px-3 py-2 text-sm"
-            />
-          </div>
-          <div>
-            <label htmlFor="ledger_to" className="block text-xs font-medium">
-              To date
-            </label>
-            <input
-              id="ledger_to"
-              type="date"
-              value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
-              className="mt-1 min-h-11 rounded-md border border-input bg-background px-3 py-2 text-sm"
-            />
-          </div>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setDialogPaymentType("receipt");
-              setReceiptOpen(true);
-            }}
-            className="min-h-11 min-w-11 bg-primary text-primary-foreground"
-          >
-            Record receipt
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setDialogPaymentType("payment");
-              setReceiptOpen(true);
-            }}
-            className="min-h-11 min-w-11"
-          >
-            Record vendor payment
-          </button>
-          <button
-            type="button"
-            onClick={() => setPrintOpen(true)}
-            className="min-h-11 min-w-11"
-          >
-            Print / PDF statement
-          </button>
-        </div>
-      </div>
+      <PageActions>
+        <Button
+          type="button"
+          onClick={() => {
+            setDialogPaymentType("receipt");
+            setReceiptOpen(true);
+          }}
+          variant="success"
+          className="min-h-11 min-w-11"
+        >
+          <Receipt aria-hidden="true" className="size-4" />
+          Record receipt
+        </Button>
+        <Button
+          type="button"
+          onClick={() => {
+            setDialogPaymentType("payment");
+            setReceiptOpen(true);
+          }}
+          variant="success"
+          className="min-h-11 min-w-11"
+        >
+          <Banknote aria-hidden="true" className="size-4" />
+          Record vendor payment
+        </Button>
+        <Button
+          type="button"
+          onClick={() => setPrintOpen(true)}
+          variant="outline"
+          className="min-h-11 min-w-11"
+        >
+          <Printer aria-hidden="true" className="size-4" />
+          Print / PDF statement
+        </Button>
+      </PageActions>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <div className="diagnostic m-0">
@@ -154,20 +156,36 @@ export function PartyLedgerPanel({ partyId, scope }: PartyLedgerPanelProps) {
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-border">
+      <DateRangePicker
+        from={fromDate}
+        to={toDate}
+        fromLabel="From date"
+        toLabel="To date"
+        onChange={(from, to) => {
+          setFromDate(from);
+          setToDate(to);
+        }}
+      />
+
+      <div tabIndex={0} className="table-scroll overflow-x-auto rounded-lg border border-border">
         <table className="w-full text-left text-sm">
+          <caption className="caption-bottom p-2 text-xs text-muted-foreground">
+            Running balances reflect chronological posting order.
+          </caption>
           <thead className="border-b bg-muted">
             <tr>
-              <th className="p-2">Date</th>
-              <th className="p-2">Doc No.</th>
-              <th className="p-2">Particulars</th>
-              <th className="p-2 text-right">Debit</th>
-              <th className="p-2 text-right">Credit</th>
+              <TableSelectAll selection={selection} />
+              {ledgerColumns.map(([key, label, numeric]) => (
+                <SortableTableHeading key={key} className={numeric ? "text-right" : undefined} {...sort.header(key)}>
+                  {label}
+                </SortableTableHeading>
+              ))}
               <th className="p-2 text-right">Running Balance</th>
             </tr>
           </thead>
           <tbody>
             <tr className="border-b font-medium">
+              <td />
               <td className="p-2">
                 {ledger.from_date ? formatDate(ledger.from_date) : "Opening"}
               </td>
@@ -180,7 +198,7 @@ export function PartyLedgerPanel({ partyId, scope }: PartyLedgerPanelProps) {
                 {ledger.period_opening_balance_type.toUpperCase()}
               </td>
             </tr>
-            {ledger.lines.map((line) => {
+            {lines.map((line) => {
               const isInvoiceLink =
                 line.entry_kind === "sales_invoice" ||
                 line.entry_kind === "credit_note" ||
@@ -190,6 +208,11 @@ export function PartyLedgerPanel({ partyId, scope }: PartyLedgerPanelProps) {
                 line.entry_kind === "purchase_return";
               return (
                 <tr key={line.id} className="border-b">
+                  <TableSelectRow
+                    selection={selection}
+                    rowId={line.id}
+                    label={line.doc_number || line.description}
+                  />
                   <td className="p-2">{formatDate(line.date)}</td>
                   <td className="p-2 font-mono">
                     {isInvoiceLink ? (

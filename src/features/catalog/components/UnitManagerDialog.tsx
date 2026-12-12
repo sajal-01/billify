@@ -1,6 +1,11 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import {
+  TableSelectAll,
+  TableSelectRow,
+  useTableSelection,
+} from "@/components/common/TableSelection";
 import { useState } from "react";
 import {
   Dialog,
@@ -9,6 +14,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  SortableTableHeading,
+  type SortDirection,
+} from "@/components/ui/sortable-table-heading";
 import { IpcError } from "@/lib/ipc";
 import {
   useCreateUnit,
@@ -36,6 +45,15 @@ export function UnitManagerDialog({
   const [code, setCode] = useState("");
   const [description, setDescription] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [codeSort, setCodeSort] = useState<SortDirection>();
+  const units = unitsQuery.data ?? [];
+  const selection = useTableSelection(units, (row) => row.code);
+  const sortedUnits = codeSort
+    ? [...units].sort((a, b) => {
+        const order = a.code.localeCompare(b.code);
+        return codeSort === "asc" ? order : -order;
+      })
+    : units;
 
   async function handleAddUnit() {
     setErrorMsg(null);
@@ -99,18 +117,31 @@ export function UnitManagerDialog({
             </button>
           </div>
 
-          <div className="max-h-64 overflow-auto rounded border border-border">
+          <div tabIndex={0} className="table-scroll max-h-64 overflow-auto rounded border border-border">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b bg-muted">
-                  <th className="p-2">Code</th>
+                  <TableSelectAll selection={selection} />
+                  <SortableTableHeading
+                    direction={codeSort}
+                    onSort={() =>
+                      setCodeSort((dir) => (dir === "asc" ? "desc" : "asc"))
+                    }
+                  >
+                    Code
+                  </SortableTableHeading>
                   <th className="p-2">Description</th>
                   <th className="p-2">Status</th>
                 </tr>
               </thead>
               <tbody>
-                {(unitsQuery.data ?? []).map((u) => (
+                {sortedUnits.map((u) => (
                   <tr key={u.code} className="border-b">
+                    <TableSelectRow
+                      selection={selection}
+                      rowId={u.code}
+                      label={u.code}
+                    />
                     <td className="p-2 font-mono font-semibold">{u.code}</td>
                     <td className="p-2">{u.description}</td>
                     <td className="p-2">

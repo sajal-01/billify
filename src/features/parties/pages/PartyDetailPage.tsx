@@ -1,8 +1,9 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import { Pencil, UserMinus, UserPlus } from "lucide-react";
 import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
   Dialog,
@@ -11,6 +12,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { PageActions } from "@/components/common/PageActions";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatINR } from "@/lib/format";
 import { IpcError } from "@/lib/ipc";
@@ -46,7 +49,7 @@ export function PartyDetailPage() {
     return (
       <div role="alert" className="diagnostic space-y-3">
         <p>Unable to load party details.</p>
-        <Link to="/parties">Back to parties</Link>
+        <PageActions backTo="/parties" />
       </div>
     );
   }
@@ -73,48 +76,41 @@ export function PartyDetailPage() {
 
   return (
     <section aria-label={party.name} className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <Link to="/parties" className="text-sm text-primary underline">
-            ← Back to parties
-          </Link>
-          <h1 className="mt-1 mb-1">{party.name}</h1>
-          <div className="flex flex-wrap gap-2 text-xs font-medium">
-            <span className="rounded border border-border bg-muted px-2 py-1 uppercase">
-              {party.party_type}
-            </span>
-            <span
-              className={`rounded border px-2 py-1 ${
-                party.is_active
-                  ? "border-success text-success"
-                  : "border-warning text-foreground"
-              }`}
-            >
-              {party.is_active ? "Active" : "Inactive"}
-            </span>
-          </div>
-        </div>
+      <PageActions backTo="/parties">
+        <Button
+          type="button"
+          variant={party.is_active ? "destructive" : "outline"}
+          disabled={deactivateMutation.isPending || restoreMutation.isPending}
+          onClick={() => void handleToggleActive()}
+        >
+          {party.is_active ? (
+            <UserMinus className="size-4" aria-hidden="true" />
+          ) : (
+            <UserPlus className="size-4" aria-hidden="true" />
+          )}
+          {party.is_active ? "Deactivate" : "Restore"}
+        </Button>
+        <Button type="button" onClick={() => setEditOpen(true)}>
+          <Pencil className="size-4" aria-hidden="true" />
+          {t("parties.editParty")}
+        </Button>
+      </PageActions>
 
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => setEditOpen(true)}
-            className="min-h-11 min-w-11 bg-primary text-primary-foreground"
+      <div>
+        <h1 className="mt-0 mb-1">{party.name}</h1>
+        <div className="flex flex-wrap gap-2 text-xs font-medium">
+          <span className="rounded border border-border bg-muted px-2 py-1 uppercase">
+            {party.party_type}
+          </span>
+          <span
+            className={`rounded border px-2 py-1 ${
+              party.is_active
+                ? "border-success text-success"
+                : "border-warning text-foreground"
+            }`}
           >
-            {t("parties.editParty")}
-          </button>
-          <button
-            type="button"
-            disabled={
-              deactivateMutation.isPending || restoreMutation.isPending
-            }
-            onClick={() => {
-              void handleToggleActive();
-            }}
-            className="min-h-11 min-w-11"
-          >
-            {party.is_active ? "Deactivate" : "Restore"}
-          </button>
+            {party.is_active ? "Active" : "Inactive"}
+          </span>
         </div>
       </div>
 

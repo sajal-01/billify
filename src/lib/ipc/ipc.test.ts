@@ -50,6 +50,11 @@ describe("typed IPC", () => {
       version: "0.1.0",
       schema_version: 1,
       device_id: "device-id",
+      platform: "windows",
+      architecture: "x86_64",
+      sqlite_version: "3.46.0",
+      database_size_bytes: "4096",
+      app_binary_size_bytes: "1048576",
     };
     vi.mocked(commands.appInfo).mockResolvedValue({ status: "ok", data: info });
     vi.mocked(commands.dbHealth).mockResolvedValue({

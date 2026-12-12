@@ -12,12 +12,13 @@
 //! SQLite payload); it is neither a database-only digest nor an export digest.
 //! These files contain unencrypted business data, even for encrypted backups.
 
-use std::fs::{File, OpenOptions};
-use std::io::{self, BufWriter, Write};
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, BufWriter, Seek, Write};
 use std::path::Path;
 
 use rusqlite::{Connection, types::ValueRef};
 use serde::Serialize;
+use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use super::{AppError, backup_bundle::SnapshotMetadata};
 
@@ -112,6 +113,38 @@ pub(super) fn write_export(
     let mut output = create_output(output_directory, "manifest.json").map_err(write_error)?;
     serde_json::to_writer_pretty(&mut output, &manifest).map_err(json_error)?;
     output.write_all(b"\n").map_err(write_error)?;
+    output.flush().map_err(write_error)
+}
+
+/// Package only the generated export files, not the source database or backup.
+pub(super) fn write_zip(staging: &Path, output: impl Write + Seek) -> Result<(), AppError> {
+    let mut files = fs::read_dir(staging)
+        .and_then(|entries| {
+            entries
+                .map(|entry| entry.map(|entry| entry.path()))
+                .collect::<io::Result<Vec<_>>>()
+        })
+        .map_err(write_error)?;
+    files.sort_unstable();
+    let mut zip = ZipWriter::new(BufWriter::new(output));
+    for path in files {
+        let name = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .ok_or_else(|| AppError::internal("full_export_zip_entry"))?;
+        let mut file = File::open(&path).map_err(write_error)?;
+        let len = file.metadata().map_err(write_error)?.len();
+        let options = SimpleFileOptions::default()
+            .compression_method(CompressionMethod::Deflated)
+            // Allow ZIP64 for large entries, even if deflate expands the input.
+            .large_file(len >= u64::from(u32::MAX) / 2);
+        zip.start_file(name, options)
+            .map_err(|_| AppError::internal("full_export_zip_entry"))?;
+        io::copy(&mut file, &mut zip).map_err(write_error)?;
+    }
+    let mut output = zip
+        .finish()
+        .map_err(|_| AppError::internal("full_export_zip_finish"))?;
     output.flush().map_err(write_error)
 }
 

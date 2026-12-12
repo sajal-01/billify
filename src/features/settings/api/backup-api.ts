@@ -13,7 +13,7 @@ export const backupCommands = {
     unwrapCommand(commands.createManualBackup(password)),
   restore: (password: string | null) =>
     unwrapCommand(commands.restoreBackup(password)),
-  exportAll: () => unwrapCommand(commands.exportAllData()),
+  saveExport: () => unwrapCommand(commands.exportAllData()),
 };
 
 export const backupStatusKey = ["application", "backup-status"] as const;

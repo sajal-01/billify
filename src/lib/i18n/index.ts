@@ -15,16 +15,16 @@ void i18n.use(initReactI18next).init({
     en: {
       translation: {
         navigation: {
-          sales: "Sales",
-          parties: "Parties",
+          sales: "Sales Invoices",
+          parties: "Party Details",
           dashboard: "Dashboard",
-          purchases: "Purchases",
-          items: "Items",
+          purchases: "Purchase Orders",
+          items: "Items & Catalog",
           catalog: "Items",
           inventory: "Inventory",
           production: "Production",
           payments: "Payments",
-          reports: "Reports",
+          reports: "Accounting Reports",
           settings: "Settings",
           dataBackup: "Data & Backup",
         },
@@ -56,7 +56,7 @@ void i18n.use(initReactI18next).init({
           restoreFolder:
             "If a file picker is unavailable, place the backup in Billify’s restore folder before continuing.",
           exportLocation:
-            "Full data exports are saved in Billify’s exports folder. An export is not a restorable backup.",
+            "Choose where to save an unencrypted ZIP of your data. You can’t restore Billify from this export.",
           create: "Create manual backup",
           restore: "Restore backup",
           export: "Export all data",
@@ -79,6 +79,10 @@ void i18n.use(initReactI18next).init({
           createError: "Unable to create the backup.",
           restoreError: "Unable to restore the backup.",
           exportError: "Unable to export your data.",
+          exportExists:
+            "Choose a new filename. Existing files are not overwritten.",
+          exportInvalidDestination:
+            "Choose a .zip filename in an existing folder.",
           passwordRequired:
             "This backup requires a password. Enter it and select the file again.",
           decryptError: "The password is incorrect or the backup is damaged.",
@@ -127,7 +131,7 @@ void i18n.use(initReactI18next).init({
         sales: {
           title: "Sales Invoices",
           subtitle: "Create GST invoices, credit notes, and debit notes.",
-          newInvoice: "New invoice",
+          newInvoice: "Sales Invoice",
           searchPlaceholder: "Search by invoice number or party name…",
           empty: "No sales documents match your current filters.",
           loading: "Loading sales documents…",
@@ -210,16 +214,16 @@ void i18n.use(initReactI18next).init({
     hi: {
       translation: {
         navigation: {
-          sales: "बिक्री",
-          parties: "पक्ष",
+          sales: "बिक्री चालान",
+          parties: "पार्टी विवरण",
           dashboard: "डैशबोर्ड",
-          purchases: "खरीद",
-          items: "वस्तुएँ",
+          purchases: "खरीद आदेश",
+          items: "आइटम और कैटलॉग",
           catalog: "वस्तुएँ",
           inventory: "भंडार",
           production: "उत्पादन",
           payments: "भुगतान",
-          reports: "रिपोर्ट",
+          reports: "लेखा रिपोर्ट",
           settings: "सेटिंग्स",
           dataBackup: "डेटा और बैकअप",
         },
@@ -251,7 +255,7 @@ void i18n.use(initReactI18next).init({
           restoreFolder:
             "अगर फ़ाइल चुनने का विकल्प उपलब्ध नहीं है, तो आगे बढ़ने से पहले बैकअप को Billify के डेटा बहाली फ़ोल्डर में रखें।",
           exportLocation:
-            "पूरा डेटा Billify के निर्यात फ़ोल्डर में सहेजा जाता है। निर्यात से डेटाबेस बहाल नहीं किया जा सकता।",
+            "अपने डेटा की बिना एन्क्रिप्शन वाली ZIP फ़ाइल सहेजने की जगह चुनें। इस निर्यात से Billify का डेटा बहाल नहीं किया जा सकता।",
           create: "मैन्युअल बैकअप बनाएँ",
           restore: "बैकअप से बहाल करें",
           export: "पूरा डेटा निर्यात करें",
@@ -272,6 +276,8 @@ void i18n.use(initReactI18next).init({
           createError: "बैकअप नहीं बनाया जा सका।",
           restoreError: "बैकअप से डेटा बहाल नहीं किया जा सका।",
           exportError: "डेटा निर्यात नहीं हो सका।",
+          exportExists: "नया फ़ाइल नाम चुनें। मौजूदा फ़ाइलें बदली नहीं जातीं।",
+          exportInvalidDestination: "किसी मौजूदा फ़ोल्डर में .zip फ़ाइल का नाम चुनें।",
           passwordRequired:
             "इस बैकअप के लिए पासवर्ड चाहिए। पासवर्ड दर्ज करें और फ़ाइल फिर से चुनें।",
           decryptError: "पासवर्ड गलत है या बैकअप फ़ाइल खराब है।",

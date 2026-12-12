@@ -1,9 +1,23 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import {
+  TableSelectAll,
+  TableSelectRow,
+  useTableSelection,
+} from "@/components/common/TableSelection";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Plus } from "lucide-react";
 import { Link } from "react-router";
+import { PageHeader } from "@/components/common/PageHeader";
+import { TablePagination } from "@/components/common/TablePagination";
+import { SearchInput } from "@/components/ui/search-input";
+import { buttonVariants } from "@/components/ui/button";
+import {
+  SortableTableHeading,
+  type SortDirection,
+} from "@/components/ui/sortable-table-heading";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useReveal } from "@/lib/animation";
 import { formatDate, formatINR } from "@/lib/format";
@@ -16,6 +30,16 @@ import {
   type ProductionOrderListFilters,
 } from "@/features/production/api/production-api";
 import { FeasibilityCalculatorPanel } from "@/features/production/components/FeasibilityCalculatorPanel";
+
+const PAGE_SIZE = 100;
+
+const orderSortColumns = [
+  { key: "doc_number", label: "Order #" },
+  { key: "start_date", label: "Start Date" },
+  { key: "finished_item_name", label: "Finished Item" },
+] as const;
+
+type OrderSortKey = (typeof orderSortColumns)[number]["key"];
 
 function statusChipClass(status: string): string {
   switch (status) {
@@ -46,11 +70,23 @@ export function ProductionPage() {
   const [statusFilter, setStatusFilter] =
     useState<ProductionOrderListFilters["status"]>("all");
   const [activeBomsOnly, setActiveBomsOnly] = useState(true);
+  const [orderOffset, setOrderOffset] = useState(0);
+  const [bomOffset, setBomOffset] = useState(0);
+  const [orderSort, setOrderSort] = useState<{
+    key: OrderSortKey;
+    direction: SortDirection;
+  }>({ key: "start_date", direction: "desc" });
+  const [bomSortDirection, setBomSortDirection] = useState<SortDirection>("asc");
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedSearch(searchInput), 200);
+    if (searchInput === debouncedSearch) return;
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchInput);
+      setOrderOffset(0);
+      setBomOffset(0);
+    }, 200);
     return () => window.clearTimeout(timer);
-  }, [searchInput]);
+  }, [searchInput, debouncedSearch]);
 
   const orderFilters: ProductionOrderListFilters = useMemo(
     () => ({
@@ -59,10 +95,10 @@ export function ProductionPage() {
       dateFrom: "",
       dateTo: "",
       search: debouncedSearch,
-      limit: 100,
-      offset: 0,
+      limit: PAGE_SIZE,
+      offset: orderOffset,
     }),
-    [statusFilter, debouncedSearch],
+    [statusFilter, debouncedSearch, orderOffset],
   );
 
   const bomFilters: BomListFilters = useMemo(
@@ -70,50 +106,122 @@ export function ProductionPage() {
       search: debouncedSearch,
       activeOnly: activeBomsOnly,
       finishedItemId: "",
-      limit: 100,
-      offset: 0,
+      limit: PAGE_SIZE,
+      offset: bomOffset,
     }),
-    [debouncedSearch, activeBomsOnly],
+    [debouncedSearch, activeBomsOnly, bomOffset],
   );
 
   const ordersQuery = useProductionOrdersList(scope, orderFilters);
   const bomsQuery = useBomsList(scope, bomFilters);
   const setBomActive = useSetBomActive(scope);
+  const orders = ordersQuery.data?.items ?? [];
+  const orderSelection = useTableSelection(orders, (row) => row.id);
+  const sortedOrders = [...orders].sort((a, b) => {
+    const left = a[orderSort.key];
+    const right = b[orderSort.key];
+    if (left == null) return right == null ? 0 : 1;
+    if (right == null) return -1;
+    const order = left.localeCompare(right, undefined, { numeric: true });
+    return orderSort.direction === "asc" ? order : -order;
+  });
+  const boms = bomsQuery.data?.items ?? [];
+  const bomSelection = useTableSelection(boms, (row) => row.id);
+  const sortedBoms = [...boms].sort((a, b) => {
+    const order = a.finished_item_name.localeCompare(b.finished_item_name);
+    return bomSortDirection === "asc" ? order : -order;
+  });
 
   return (
     <section
       ref={pageRef}
       aria-label={t("navigation.production")}
-      className="production-reveal space-y-4"
+      className="production-reveal min-w-0 space-y-2"
     >
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="m-0">{t("navigation.production")}</h1>
-          <p className="m-0 text-sm text-muted-foreground">
-            Single-level Bills of Materials, shortage checks, and production
-            orders with atomic stock consumption.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
+      <PageHeader
+        title={t("navigation.production")}
+        description="Single-level Bills of Materials, shortage checks, and production orders with atomic stock consumption."
+        actions={
+          <>
           <Link
             to="/production/boms/new"
-            className="inline-flex min-h-11 min-w-11 items-center rounded-lg border border-border px-4 text-sm font-medium"
+            className={buttonVariants({ variant: "outline" })}
           >
-            + New BOM
+            <Plus className="size-4" aria-hidden="true" />
+            New BOM
           </Link>
-          <Link
-            to="/production/orders/new"
-            className="inline-flex min-h-11 min-w-11 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground"
-          >
-            + New production order
+          <Link to="/production/orders/new" className={buttonVariants()}>
+            <Plus className="size-4" aria-hidden="true" />
+            New production order
           </Link>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       <Tabs
+        className="gap-1"
         value={tab}
         onValueChange={(v) => setTab(v as "orders" | "boms" | "calculator")}
       >
+        {tab === "orders" && (
+          <div className="flex flex-wrap items-center gap-2">
+            <SearchInput
+              aria-label="Search production orders"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search order # or finished item…"
+              className="min-h-11"
+              wrapperClassName="min-w-0 flex-[1_1_13rem]"
+            />
+            <div className="min-w-0">
+              <label htmlFor="po_status_filter" className="sr-only">
+                Status
+              </label>
+              <select
+                id="po_status_filter"
+                value={statusFilter}
+                onChange={(e) => {
+                  setStatusFilter(
+                    e.target.value as ProductionOrderListFilters["status"],
+                  );
+                  setOrderOffset(0);
+                }}
+                className="min-h-11 max-w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              >
+                <option value="all">All statuses</option>
+                <option value="draft">Draft</option>
+                <option value="in_progress">In Progress</option>
+                <option value="completed">Completed</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
+            </div>
+          </div>
+        )}
+
+        {tab === "boms" && (
+          <div className="space-y-1">
+            <SearchInput
+              aria-label="Search BOMs"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search finished item or SKU…"
+              className="min-h-11"
+            />
+            <label className="flex min-h-8 items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={activeBomsOnly}
+                onChange={(e) => {
+                  setActiveBomsOnly(e.target.checked);
+                  setBomOffset(0);
+                }}
+                className="size-4 shrink-0"
+              />
+              Active BOMs only
+            </label>
+          </div>
+        )}
+
         <TabsList>
           <TabsTrigger value="orders">
             Production Orders
@@ -126,44 +234,7 @@ export function ProductionPage() {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="orders" className="mt-3 space-y-3">
-          <div className="diagnostic flex flex-wrap items-center gap-3">
-            <div className="min-w-[200px] flex-1">
-              <label htmlFor="po_search" className="sr-only">
-                Search production orders
-              </label>
-              <input
-                id="po_search"
-                type="search"
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Search order # or finished item…"
-                className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              />
-            </div>
-            <div>
-              <label htmlFor="po_status_filter" className="sr-only">
-                Status
-              </label>
-              <select
-                id="po_status_filter"
-                value={statusFilter}
-                onChange={(e) =>
-                  setStatusFilter(
-                    e.target.value as ProductionOrderListFilters["status"],
-                  )
-                }
-                className="min-h-11 rounded-md border border-input bg-background px-3 py-2 text-sm"
-              >
-                <option value="all">All statuses</option>
-                <option value="draft">Draft</option>
-                <option value="in_progress">In Progress</option>
-                <option value="completed">Completed</option>
-                <option value="cancelled">Cancelled</option>
-              </select>
-            </div>
-          </div>
-
+        <TabsContent value="orders" className="space-y-2">
           {ordersQuery.isPending ? (
             <p role="status">Loading production orders…</p>
           ) : ordersQuery.isError ? (
@@ -178,20 +249,42 @@ export function ProductionPage() {
                 Retry
               </button>
             </div>
-          ) : (ordersQuery.data?.items.length ?? 0) === 0 ? (
+          ) : orders.length === 0 ? (
             <div className="diagnostic">
               <p className="m-0 text-muted-foreground">
                 No production orders match your filters.
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-border">
+            <div tabIndex={0} className="table-scroll overflow-x-auto rounded-lg border border-border">
               <table className="w-full text-left text-sm">
+                {ordersQuery.data && ordersQuery.data.total > PAGE_SIZE && (
+                  <caption className="p-2 text-left text-muted-foreground">
+                    Sorting applies only to the current page.
+                  </caption>
+                )}
                 <thead className="border-b bg-muted">
                   <tr>
-                    <th className="p-2">Order #</th>
-                    <th className="p-2">Start Date</th>
-                    <th className="p-2">Finished Item</th>
+                    <TableSelectAll selection={orderSelection} />
+                    {orderSortColumns.map(({ key, label }) => (
+                      <SortableTableHeading
+                        key={key}
+                        direction={
+                          orderSort.key === key ? orderSort.direction : undefined
+                        }
+                        onSort={() =>
+                          setOrderSort((current) => ({
+                            key,
+                            direction:
+                              current.key === key && current.direction === "asc"
+                                ? "desc"
+                                : "asc",
+                          }))
+                        }
+                      >
+                        {label}
+                      </SortableTableHeading>
+                    ))}
                     <th className="p-2 text-right">Planned / Produced</th>
                     <th className="p-2 text-right">Total Cost</th>
                     <th className="p-2 text-right">Unit Cost</th>
@@ -200,8 +293,13 @@ export function ProductionPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {(ordersQuery.data?.items ?? []).map((po) => (
+                  {sortedOrders.map((po) => (
                     <tr key={po.id} className="border-b">
+                      <TableSelectRow
+                        selection={orderSelection}
+                        rowId={po.id}
+                        label={po.doc_number ?? `Draft: ${po.finished_item_name}`}
+                      />
                       <td className="p-2 font-mono font-medium">
                         <Link
                           to={`/production/orders/${po.id}`}
@@ -254,48 +352,47 @@ export function ProductionPage() {
               </table>
             </div>
           )}
+          {ordersQuery.data && (
+            <TablePagination
+              total={ordersQuery.data.total}
+              offset={orderOffset}
+              pageSize={PAGE_SIZE}
+              onPageChange={setOrderOffset}
+              disabled={ordersQuery.isPlaceholderData}
+            />
+          )}
         </TabsContent>
 
-        <TabsContent value="boms" className="mt-3 space-y-3">
-          <div className="diagnostic flex flex-wrap items-center gap-3">
-            <div className="min-w-[200px] flex-1">
-              <label htmlFor="bom_search" className="sr-only">
-                Search BOMs
-              </label>
-              <input
-                id="bom_search"
-                type="search"
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Search finished item or SKU…"
-                className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              />
-            </div>
-            <label className="flex min-h-11 items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={activeBomsOnly}
-                onChange={(e) => setActiveBomsOnly(e.target.checked)}
-                className="h-5 w-5"
-              />
-              Active BOMs only
-            </label>
-          </div>
-
+        <TabsContent value="boms" className="space-y-2">
           {bomsQuery.isPending ? (
             <p role="status">Loading BOMs…</p>
-          ) : (bomsQuery.data?.items.length ?? 0) === 0 ? (
+          ) : boms.length === 0 ? (
             <div className="diagnostic">
               <p className="m-0 text-muted-foreground">
                 No Bills of Materials defined yet.
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-border">
+            <div tabIndex={0} className="table-scroll overflow-x-auto rounded-lg border border-border">
               <table className="w-full text-left text-sm">
+                {bomsQuery.data && bomsQuery.data.total > PAGE_SIZE && (
+                  <caption className="p-2 text-left text-muted-foreground">
+                    Sorting applies only to the current page.
+                  </caption>
+                )}
                 <thead className="border-b bg-muted">
                   <tr>
-                    <th className="p-2">Finished Item</th>
+                    <TableSelectAll selection={bomSelection} />
+                    <SortableTableHeading
+                      direction={bomSortDirection}
+                      onSort={() =>
+                        setBomSortDirection((dir) =>
+                          dir === "asc" ? "desc" : "asc",
+                        )
+                      }
+                    >
+                      Finished Item
+                    </SortableTableHeading>
                     <th className="p-2">Version</th>
                     <th className="p-2">Components</th>
                     <th className="p-2">Status</th>
@@ -303,8 +400,13 @@ export function ProductionPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {(bomsQuery.data?.items ?? []).map((bom) => (
+                  {sortedBoms.map((bom) => (
                     <tr key={bom.id} className="border-b">
+                      <TableSelectRow
+                        selection={bomSelection}
+                        rowId={bom.id}
+                        label={`${bom.finished_item_name} · v${bom.version}`}
+                      />
                       <td className="p-2 font-medium">
                         {bom.finished_item_name} ({bom.finished_unit_code})
                         {bom.is_used && (
@@ -327,12 +429,6 @@ export function ProductionPage() {
                       </td>
                       <td className="p-2 text-right">
                         <div className="flex justify-end gap-2">
-                          <Link
-                            to={`/production/boms/${bom.id}/edit`}
-                            className="inline-flex min-h-11 items-center rounded-md border border-border px-3 text-xs font-medium"
-                          >
-                            {bom.is_used ? "New version" : "Edit"}
-                          </Link>
                           <button
                             type="button"
                             disabled={setBomActive.isPending}
@@ -346,6 +442,12 @@ export function ProductionPage() {
                           >
                             {bom.is_active ? "Deactivate" : "Activate"}
                           </button>
+                          <Link
+                            to={`/production/boms/${bom.id}/edit`}
+                            className="inline-flex min-h-11 items-center rounded-md border border-border px-3 text-xs font-medium"
+                          >
+                            {bom.is_used ? "New version" : "Edit"}
+                          </Link>
                         </div>
                       </td>
                     </tr>
@@ -354,9 +456,18 @@ export function ProductionPage() {
               </table>
             </div>
           )}
+          {bomsQuery.data && (
+            <TablePagination
+              total={bomsQuery.data.total}
+              offset={bomOffset}
+              pageSize={PAGE_SIZE}
+              onPageChange={setBomOffset}
+              disabled={bomsQuery.isPlaceholderData}
+            />
+          )}
         </TabsContent>
 
-        <TabsContent value="calculator" className="mt-3">
+        <TabsContent value="calculator">
           <FeasibilityCalculatorPanel />
         </TabsContent>
       </Tabs>

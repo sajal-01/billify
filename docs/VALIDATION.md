@@ -1,65 +1,38 @@
-# Scaffolding validation — 2026-11-30
+# Validation and release checks
 
-## Automated checks
+## Latest recorded checkout review
 
-Passed locally on Windows:
+On 2026-12-11, the offline desktop working tree was reviewed at version `0.1.0` on Windows. The following failures are tracked by the [desktop baseline milestone](../plan-docs/ROADMAP.md#m0--stabilize-the-desktop-baseline).
 
-- Clean `npm ci`.
-- `npm run typecheck`, `npm run lint`, `npm run test` (61 tests), `npm run build`.
-- In `src-tauri`: `cargo fmt --all --check`,
-  `cargo clippy --workspace --all-targets --locked -- -D warnings`,
-  `cargo test --workspace --locked` (13 tests).
-- `npm run tauri build -- --no-bundle` produced the optimized Windows executable.
-  The first cold build timed out at 200 seconds; retry with a longer limit passed.
+| Check               | Result                                                                                                                               |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm run typecheck` | Failed on unused imports in the sales UI and `PageActions` and a test using `String.replaceAll` beyond its configured library target |
+| `npm run lint`      | Failed with 15 errors, including unused imports and React hook rules                                                                 |
+| `npm test`          | 185 passed, 18 failed across 203 tests                                                                                               |
 
-Windows GitHub Actions runs frontend and workspace checks. The workflow itself
-has not yet run on GitHub; local checks do not prove hosted runner execution.
+A 2026-11-30 scaffolding run launched a Windows executable and confirmed startup, IPC, SQLite checks and device identity across restart. It also compiled the Android target. Installed-app acceptance on the current checkout, Windows installer and upgrade verification, and Android runtime and device checks remain open.
 
-## Native Windows smoke
+## Routine checks
 
-Bounded process harnesses launched `npm run tauri dev` twice and the release
-`src-tauri/target/release/my-app.exe` once. Native UI Automation verified dashboard
-application/version, schema version `1`, device identity, and
-`Database quick_check passed`. Independent read-only SQLite inspection verified
-`PRAGMA quick_check = ok`, schema version `1`, and only `app_meta`/`device_info`.
-
-The database was created at the OS application-data path:
-
-```text
-C:\Users\sajal\AppData\Roaming\com.example.billing.todo\billing.sqlite
-```
-
-The device ID matched across both full dev process restarts and the release
-launch. No business records were created or read. Harness-owned processes were
-terminated after each test; temporary harnesses were not committed.
-
-The release dashboard worked while the Vite server was unreachable, proving
-packaged assets and diagnostics IPC work with the configured production CSP.
-Development served the page, Vite client and route module over localhost with
-HTTP 200. Live edit-to-WebView HMR and exhaustive CSP enforcement are not tested.
-
-The first dev launch emitted a missing-log-directory diagnostic, without blocking
-startup or diagnostics; it did not recur on the second launch or release launch.
-
-## Android compilation — VERIFIED
-
-SDK/NDK were present. Installed the `aarch64-linux-android` Rust target (first
-download timed out; retry succeeded). Workspace compilation passed with NDK
-30.0.16248370, API-24 clang and explicit compiler/archive/linker paths.
-
-Successful command from `src-tauri`, with this machine's literal paths:
+The [CI workflow](../.github/workflows/ci.yml) runs the frontend and Rust checks on Windows. To verify a release candidate, run:
 
 ```sh
-env ANDROID_HOME=C:/Users/sajal/AppData/Local/Android/Sdk ANDROID_NDK_HOME=C:/Users/sajal/AppData/Local/Android/Sdk/ndk/30.0.16248370 CC_aarch64_linux_android=C:/Users/sajal/AppData/Local/Android/Sdk/ndk/30.0.16248370/toolchains/llvm/prebuilt/windows-x86_64/bin/aarch64-linux-android24-clang.cmd AR_aarch64_linux_android=C:/Users/sajal/AppData/Local/Android/Sdk/ndk/30.0.16248370/toolchains/llvm/prebuilt/windows-x86_64/bin/llvm-ar.exe CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=C:/Users/sajal/AppData/Local/Android/Sdk/ndk/30.0.16248370/toolchains/llvm/prebuilt/windows-x86_64/bin/aarch64-linux-android24-clang.cmd cargo check --workspace --target aarch64-linux-android
+npm run typecheck
+npm run lint
+npm test
+npm run build
+cd src-tauri
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
 ```
 
-## Not verified / release work
+The Rust workspace includes tests for exact GST amounts, migration and recovery, document issue and reversal, concurrent stock writes, allocation, ledger reconciliation and portal JSON formatting. The binding export test regenerates the frontend IPC contracts. [Rust tests](../src-tauri/tests) · [Generated bindings](../src/types/generated/bindings.ts)
 
-- Android APK packaging, device runtime and mobile UI behavior.
-- Windows installer generation/install/upgrade, signing and uninstall behavior.
-- Single-instance focus behavior, native resize limits and manual accessibility.
-- Live HMR, exhaustive CSP negative tests and hosted GitHub Actions execution.
-- Disaster recovery UI, encryption and user-facing backup retention (out of scope).
+## Installed-app checklist
 
-Product name, identifier and brand colours still require owner decisions. Settle
-identifier before real data: changing it changes the OS app-data location.
+1. Build the desktop bundle using `npm run tauri build`. Install, upgrade and uninstall on a clean Windows test machine or profile. Check app-data retention and the window and single-instance behavior against the supported platform.
+2. Create a local owner and business. Exercise restart and login, buy → stock → sell → part pay → return, and compare stock, party balances, GST and journal totals.
+3. Verify permissions, failure messages and production CSP in the installed build. Test native pickers and Unicode and multi-page PDFs, a physical print and a UPI QR scan on supported devices.
+4. Restore an encrypted backup into a separate test profile. Reopen and compare business records, inventory, settlements and reports. Exercise a bad passphrase and an interrupted restore. [Data & Backup](DATA_SAFETY.md)
+5. Run launch hardware, mobile behavior, representative dataset performance, and the pilot acceptance scenarios when their milestones land. [Pilot and release](../plan-docs/ROADMAP.md#m8--pass-the-pilot-and-release)

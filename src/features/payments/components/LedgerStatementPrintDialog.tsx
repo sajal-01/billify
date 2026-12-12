@@ -1,7 +1,10 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import { FileDown, Printer } from "lucide-react";
 import { useMemo, useState } from "react";
+import { PageActions } from "@/components/common/PageActions";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -83,25 +86,29 @@ export function LedgerStatementPrintDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="no-print flex flex-wrap justify-end gap-2 border-b border-border pb-3">
-          <button
+        <PageActions className="no-print border-b border-border pb-3">
+          <Button
             type="button"
+            variant="outline"
             onClick={() => window.print()}
             className="min-h-11 min-w-11"
           >
+            <Printer aria-hidden="true" className="size-4" />
             Print statement
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="outline"
             disabled={!business || exportMutation.isPending}
             onClick={() => {
               void handleSavePdf();
             }}
-            className="min-h-11 min-w-11 bg-primary text-primary-foreground"
+            className="min-h-11 min-w-11"
           >
+            <FileDown aria-hidden="true" className="size-4" />
             {exportMutation.isPending ? "Generating PDF…" : "Save Ledger PDF"}
-          </button>
-        </div>
+          </Button>
+        </PageActions>
 
         {savedInfo && (
           <p role="status" className="no-print rounded border border-success p-2 text-xs text-success">

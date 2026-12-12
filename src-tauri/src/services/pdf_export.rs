@@ -3,9 +3,9 @@
 
 //! App-controlled PDF export service.
 //!
-//! Writes validated `%PDF-` bytes produced by the frontend `pdfmake` renderer into
-//! `<app_data_dir>/exports/` using server-derived sanitized filenames so no arbitrary
-//! filesystem path crosses IPC.
+//! Writes validated `%PDF-` bytes produced by the frontend `pdfmake` renderer to a
+//! selected destination or, where native save dialogs are unavailable, to the app's
+//! exports directory. Paths are supplied only by the native dialog.
 
 use crate::{
     db::Database,
@@ -95,6 +95,7 @@ fn write_and_audit_pdf(
     file_name: String,
     audit_meta: serde_json::Value,
     pdf_bytes: &[u8],
+    selected_path: Option<&Path>,
 ) -> Result<ExportedPdfResult, AppError> {
     let dev_id: String = conn
         .query_row(
@@ -104,11 +105,29 @@ fn write_and_audit_pdf(
         )
         .map_err(|_| AppError::internal("device_identity"))?;
 
-    let relative_path = format!("exports/{file_name}");
-    let exports_dir = data_dir.join("exports");
-    std::fs::create_dir_all(&exports_dir).map_err(|_| AppError::internal("pdf_export_mkdir"))?;
-    let target_path = exports_dir.join(&file_name);
+    let target_path = if let Some(path) = selected_path {
+        path.to_path_buf()
+    } else {
+        let exports_dir = data_dir.join("exports");
+        std::fs::create_dir_all(&exports_dir)
+            .map_err(|_| AppError::internal("pdf_export_mkdir"))?;
+        exports_dir.join(&file_name)
+    };
+    let file_name = target_path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .map(str::to_owned)
+        .unwrap_or(file_name);
+    let relative_path = target_path
+        .strip_prefix(data_dir)
+        .map(|path| path.to_string_lossy().replace('\\', "/"))
+        .unwrap_or_else(|_| file_name.clone());
     std::fs::write(&target_path, pdf_bytes).map_err(|_| AppError::internal("pdf_export_write"))?;
+
+    let mut audit_meta = audit_meta;
+    if let serde_json::Value::Object(fields) = &mut audit_meta {
+        fields.insert("file_name".into(), file_name.clone().into());
+    }
 
     let tx = conn
         .transaction()
@@ -139,6 +158,7 @@ pub fn export_sales_invoice_pdf(
     db: &Database,
     data_dir: &Path,
     input: ExportSalesInvoicePdfInput,
+    selected_path: Option<&Path>,
 ) -> Result<ExportedPdfResult, AppError> {
     if !matches!(input.template.as_str(), "a4" | "a5" | "thermal80") {
         return Err(AppError {
@@ -200,6 +220,7 @@ pub fn export_sales_invoice_pdf(
         file_name,
         audit_meta,
         &input.pdf_bytes,
+        selected_path,
     )
 }
 
@@ -207,6 +228,7 @@ pub fn export_purchase_pdf(
     db: &Database,
     data_dir: &Path,
     input: ExportPurchasePdfInput,
+    selected_path: Option<&Path>,
 ) -> Result<ExportedPdfResult, AppError> {
     if !matches!(input.template.as_str(), "a4" | "a5" | "thermal80") {
         return Err(AppError {
@@ -268,6 +290,7 @@ pub fn export_purchase_pdf(
         file_name,
         audit_meta,
         &input.pdf_bytes,
+        selected_path,
     )
 }
 
@@ -309,6 +332,7 @@ pub fn export_party_ledger_pdf(
         file_name,
         audit_meta,
         &input.pdf_bytes,
+        None,
     )
 }
 
@@ -469,6 +493,7 @@ mod tests {
                 copy_label: "original".into(),
                 pdf_bytes: b"NOT_A_PDF".to_vec(),
             },
+            None,
         )
         .unwrap_err();
         assert_eq!(bad_payload.code, "VALIDATION_ERROR");
@@ -477,11 +502,12 @@ mod tests {
             &database,
             dir.path(),
             ExportSalesInvoicePdfInput {
-                invoice_id: issued.id,
+                invoice_id: issued.id.clone(),
                 template: "a4".into(),
                 copy_label: "original".into(),
                 pdf_bytes: b"%PDF-1.3\n%mock\n%%EOF".to_vec(),
             },
+            None,
         )
         .unwrap();
 
@@ -492,5 +518,26 @@ mod tests {
                 .join(&exported.file_name)
                 .exists()
         );
+
+        let picked_path = dir.path().join("picked/invoice.pdf");
+        std::fs::create_dir_all(picked_path.parent().unwrap()).unwrap();
+        let picked = export_sales_invoice_pdf(
+            &database,
+            dir.path(),
+            ExportSalesInvoicePdfInput {
+                invoice_id: issued.id,
+                template: "a4".into(),
+                copy_label: "original".into(),
+                pdf_bytes: b"%PDF-1.3\n%mock\n%%EOF".to_vec(),
+            },
+            Some(&picked_path),
+        )
+        .unwrap();
+        assert_eq!(
+            picked.export_path,
+            picked_path.to_string_lossy().into_owned()
+        );
+        assert_eq!(picked.file_name, "invoice.pdf");
+        assert!(picked_path.exists());
     }
 }

@@ -9,7 +9,7 @@ export const commands = {
 	authLogin: (input: AuthCredentials, rememberMe: boolean | null, options?: InvokeOptions) => typedError<AuthSession_Serialize, AppError_Serialize>(__TAURI_INVOKE("auth_login", { input, rememberMe }, options)),
 	authSignup: (input: AuthCredentials, options?: InvokeOptions) => typedError<AuthSession_Serialize, AppError_Serialize>(__TAURI_INVOKE("auth_signup", { input }, options)),
 	authLogout: (options?: InvokeOptions) => typedError<AuthSession_Serialize, AppError_Serialize>(__TAURI_INVOKE("auth_logout", undefined, options)),
-	appInfo: (options?: InvokeOptions) => typedError<AppInfo, AppError_Serialize>(__TAURI_INVOKE("app_info", undefined, options)),
+	appInfo: (options?: InvokeOptions) => typedError<AppInfo_Serialize, AppError_Serialize>(__TAURI_INVOKE("app_info", undefined, options)),
 	dbHealth: (options?: InvokeOptions) => typedError<DbHealth, AppError_Serialize>(__TAURI_INVOKE("db_health", undefined, options)),
 	calcInvoicePreview: (input: InvoicePreviewInput, options?: InvokeOptions) => typedError<InvoicePreviewResult, AppError_Serialize>(__TAURI_INVOKE("calc_invoice_preview", { input }, options)),
 	getSetupStatus: (options?: InvokeOptions) => typedError<SetupStatus_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_setup_status", undefined, options)),
@@ -123,7 +123,7 @@ export const commands = {
 	setBackupSettings: (settings: BackupSettings, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("set_backup_settings", { settings }, options)),
 	createManualBackup: (password: string | null, options?: InvokeOptions) => typedError<BackupAction | null, AppError_Serialize>(__TAURI_INVOKE("create_manual_backup", { password }, options)),
 	restoreBackup: (password: string | null, options?: InvokeOptions) => typedError<BackupAction | null, AppError_Serialize>(__TAURI_INVOKE("restore_backup", { password }, options)),
-	exportAllData: (options?: InvokeOptions) => typedError<BackupAction, AppError_Serialize>(__TAURI_INVOKE("export_all_data", undefined, options)),
+	exportAllData: (options?: InvokeOptions) => typedError<BackupAction | null, AppError_Serialize>(__TAURI_INVOKE("export_all_data", undefined, options)),
 };
 
 /* Types */
@@ -316,11 +316,30 @@ export type AppError_Serialize = {
 	fields?: { [key in string]: string },
 };
 
-export type AppInfo = {
+export type AppInfo = AppInfo_Serialize | AppInfo_Deserialize;
+
+export type AppInfo_Deserialize = {
 	name: string,
 	version: string,
 	schema_version: number,
 	device_id: string,
+	platform: string,
+	architecture: string,
+	sqlite_version: string,
+	database_size_bytes: string,
+	app_binary_size_bytes?: string | null,
+};
+
+export type AppInfo_Serialize = {
+	name: string,
+	version: string,
+	schema_version: number,
+	device_id: string,
+	platform: string,
+	architecture: string,
+	sqlite_version: string,
+	database_size_bytes: string,
+	app_binary_size_bytes: string | null,
 };
 
 export type AuthCredentials = {

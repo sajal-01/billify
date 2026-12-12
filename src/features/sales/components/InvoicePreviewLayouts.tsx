@@ -68,6 +68,7 @@ export function ThermalReceiptPreview({
   copyBadge,
   safeLogo,
   qrImgSrc,
+  safeSignature,
 }: InvoicePreviewLayoutProps) {
   const businessAddress = formatBusinessAddress(business);
   const posText = formatStateWithCode(
@@ -246,6 +247,13 @@ export function ThermalReceiptPreview({
         </div>
       )}
       <div className="pt-1 text-center text-[10px] font-medium">
+        {safeSignature && (
+          <img
+            src={safeSignature}
+            alt="Authorized signature"
+            className="mx-auto mb-1 max-h-8 max-w-24 object-contain"
+          />
+        )}
         For {payeeName} — Authorized Signatory
       </div>
       {business.invoice_footer && (
@@ -660,6 +668,14 @@ export function ModernBlueInvoicePreview({
   copyBadge,
   safeLogo,
   qrImgSrc,
+  safeSignature = null,
+  logoMode = "default",
+  signatureMode = "default",
+  editMode = false,
+  onLogoFileChange,
+  onLogoModeChange,
+  onSignatureFileChange,
+  onSignatureModeChange,
 }: InvoicePreviewLayoutProps) {
   const businessAddress = formatBusinessAddress(business);
   const posText = formatStateWithCode(
@@ -672,14 +688,25 @@ export function ModernBlueInvoicePreview({
       <div className="bg-[#0B74E5] p-5 text-white">
         <div className="grid gap-4 sm:grid-cols-12">
           <div className="flex items-start gap-3 sm:col-span-7">
-            {safeLogo && (
-              <div className="shrink-0 rounded bg-white p-1.5">
-                <img
-                  src={safeLogo}
-                  alt={`${payeeName} logo`}
-                  className="h-12 w-12 object-contain"
-                />
-              </div>
+            {editMode ? (
+              <LogoSlot
+                safeLogo={safeLogo}
+                logoMode={logoMode}
+                issuerName={payeeName}
+                editMode={editMode}
+                onFileChange={onLogoFileChange}
+                onModeChange={onLogoModeChange}
+              />
+            ) : (
+              safeLogo && (
+                <div className="shrink-0 rounded bg-white p-1.5">
+                  <img
+                    src={safeLogo}
+                    alt={`${payeeName} logo`}
+                    className="h-12 w-12 object-contain"
+                  />
+                </div>
+              )
             )}
             <div className="space-y-0.5 text-xs">
               <div className="text-[11px] font-semibold tracking-wide text-blue-100 uppercase">
@@ -925,9 +952,28 @@ export function ModernBlueInvoicePreview({
               <div className="font-semibold">{invoice.amount_in_words}</div>
             </div>
 
-            <div className="pt-4 text-right text-slate-600">
-              For {payeeName} — Authorized Signatory
-            </div>
+            {editMode ? (
+              <SignatureSlot
+                safeSignature={safeSignature}
+                signatureMode={signatureMode}
+                issuerName={payeeName}
+                label="Authorized Signatory"
+                editMode={editMode}
+                onFileChange={onSignatureFileChange}
+                onModeChange={onSignatureModeChange}
+              />
+            ) : (
+              <div className="pt-4 text-right text-slate-600">
+                {safeSignature && (
+                  <img
+                    src={safeSignature}
+                    alt="Authorized signature"
+                    className="mb-1 ml-auto max-h-12 max-w-40 object-contain"
+                  />
+                )}
+                For {payeeName} — Authorized Signatory
+              </div>
+            )}
           </div>
         </div>
 

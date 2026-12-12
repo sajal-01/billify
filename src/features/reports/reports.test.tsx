@@ -1,9 +1,9 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { invoke } from "@tauri-apps/api/core";
 import { routes } from "@/app/router/routes";
@@ -234,11 +234,32 @@ const sampleBs: BalanceSheetDto = {
   is_balanced: true,
 };
 
+const journalLines = [
+  { account_code: "4100", account_name: "Inventory", debit: "100.00", credit: "0.00" },
+  { account_code: "1510", account_name: "Input tax", debit: "9.00", credit: "0.00" },
+  { account_code: "2300", account_name: "Accounts payable", debit: "0.00", credit: "109.00" },
+];
+
 const sampleDayBook: DayBookDto = {
-  total: 0,
-  total_debits: "0.00",
-  total_credits: "0.00",
-  entries: [],
+  total: 2,
+  total_debits: "218.00",
+  total_credits: "218.00",
+  entries: ["2026-05-03", "2026-04-28"].map((entry_date, index) => ({
+    id: `entry-${index}`,
+    entry_date,
+    source_doc_type: "purchase_bill",
+    source_doc_id: `bill-${index}`,
+    narration: index === 0 ? "Newer bill" : "Older bill",
+    status: "posted",
+    total_amount: "109.00",
+    created_at: `${entry_date}T00:00:00Z`,
+    lines: journalLines.map((line, i) => ({
+      ...line,
+      line_id: `line-${index}-${i}`,
+      line_no: i + 1,
+      account_id: `acct-${line.account_code}`,
+    })),
+  })),
 };
 
 const sampleLedger: AccountLedgerDto = {
@@ -345,23 +366,72 @@ describe("Operational reports", () => {
       .mockResolvedValue({ status: "ok", data: "exports/sales.xlsx" });
   });
 
-  it("opens the native calendar when clicking either date input", async () => {
+  it("sorts dates and exact money within the loaded operational page", async () => {
+    const user = userEvent.setup();
+    operational.get.mockResolvedValueOnce({
+      status: "ok",
+      data: {
+        columns: [
+          { label: "Document", money: false },
+          { label: "Date", money: false },
+          { label: "Total", money: true },
+        ],
+        rows: [
+          ["Larger", "2026-05-03", "9007199254740993.02"],
+          ["Smaller", "2026-04-28", "9007199254740993.01"],
+        ],
+        has_more: true,
+      },
+    });
+    mountReports();
+    await user.click(await screen.findByRole("tab", { name: "Operational reports" }));
+    const table = await screen.findByRole("table", { name: "Sales register" });
+    const rows = within(table);
+    const first = () => rows.getAllByRole("row")[1];
+    expect(table).toHaveTextContent("Sorting applies to this page only");
+
+    const date = rows.getByRole("button", { name: "Date" });
+    await user.click(date);
+    expect(rows.getByRole("columnheader", { name: "Date" })).toHaveAttribute("aria-sort", "ascending");
+    expect(first()).toHaveTextContent("Smaller");
+    await user.click(date);
+    expect(first()).toHaveTextContent("Larger");
+
+    const total = rows.getByRole("button", { name: "Total" });
+    await user.click(total);
+    expect(rows.getByRole("columnheader", { name: "Date" })).not.toHaveAttribute("aria-sort");
+    expect(first()).toHaveTextContent("Smaller");
+    await user.click(total);
+    expect(first()).toHaveTextContent("Larger");
+    expect(operational.get).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens either calendar from the combined date-range control", async () => {
     const user = userEvent.setup();
     mountReports();
-    const from = await screen.findByLabelText("From");
-    const to = screen.getByLabelText("To / As of");
-    const showFrom = vi.fn();
-    const showTo = vi.fn();
-    Object.defineProperty(from, "showPicker", { value: showFrom });
-    Object.defineProperty(to, "showPicker", { value: showTo });
+    await user.click(await screen.findByRole("button", { name: "Date range" }));
+    const range = within(await screen.findByRole("dialog", { name: "Date range" }));
+    const from = range.getByRole("button", { name: "From" });
+    const to = range.getByRole("button", { name: "To / As of" });
 
     await user.click(from);
+    expect(
+      await screen.findByRole("dialog", { name: "Choose date" }),
+    ).toBeVisible();
+    expect(from).toHaveAttribute("aria-expanded", "true");
+    await user.keyboard("{Escape}");
     await user.click(to);
-    expect(showFrom).toHaveBeenCalledOnce();
-    expect(showTo).toHaveBeenCalledOnce();
+    expect(
+      await screen.findByRole("dialog", { name: "Choose date" }),
+    ).toBeVisible();
+    expect(to).toHaveAttribute("aria-expanded", "true");
   });
 
   it("shares period filters, resets pagination, and exports the filtered report", async () => {
+    vi.setSystemTime(new Date(2026, 3, 15, 12));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const user = userEvent.setup();
     mountReports();
     expect(
@@ -397,9 +467,12 @@ describe("Operational reports", () => {
       },
       true,
     );
-    fireEvent.change(screen.getByLabelText("From"), {
-      target: { value: "2026-04-10" },
-    });
+    await user.click(screen.getByRole("button", { name: "Date range" }));
+    const range = within(await screen.findByRole("dialog", { name: "Date range" }));
+    await user.click(range.getByRole("button", { name: "From" }));
+    await user.click(
+      await screen.findByRole("button", { name: /April 10th, 2026/ }),
+    );
     await user.click(screen.getByRole("checkbox", { name: "Active FY only" }));
     await waitFor(() =>
       expect(operational.get).toHaveBeenLastCalledWith({
@@ -500,6 +573,49 @@ describe("ReportsPage Accounting UI", () => {
     ).toBeInTheDocument();
   });
 
+  it("sorts journal lines per entry without changing the Day Book totals or dates", async () => {
+    const user = userEvent.setup();
+    mountReports();
+    await user.click(await screen.findByRole("tab", { name: "Day Book" }));
+
+    const newer = within(await screen.findByRole("table", { name: "Journal lines: Newer bill" }));
+    const older = within(screen.getByRole("table", { name: "Journal lines: Older bill" }));
+    const orderedLines = (table: typeof newer) =>
+      table.getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell")[1]?.textContent);
+    expect(orderedLines(newer)).toEqual(["1", "2", "3"]);
+
+    const rowCheckboxes = (table: typeof newer) =>
+      table.getAllByRole("row").slice(1).map((row) => within(row).getByRole("checkbox"));
+    const selectAll = within(newer.getAllByRole("row")[0]).getByRole("checkbox");
+    await user.click(selectAll);
+    rowCheckboxes(newer).forEach((checkbox) => expect(checkbox).toBeChecked());
+    rowCheckboxes(older).forEach((checkbox) => expect(checkbox).not.toBeChecked());
+    await user.click(selectAll);
+    await user.click(rowCheckboxes(newer)[0]);
+
+    const debit = newer.getByRole("button", { name: "Debit" });
+    await user.click(debit);
+    expect(newer.getByRole("columnheader", { name: "Debit" })).toHaveAttribute("aria-sort", "ascending");
+    expect(orderedLines(newer)).toEqual(["3", "2", "1"]);
+    expect(rowCheckboxes(newer)[0]).not.toBeChecked();
+    expect(rowCheckboxes(newer)[2]).toBeChecked();
+    expect(newer.getAllByRole("row")[1]).toHaveTextContent("Cr ₹109.00");
+    await user.click(debit);
+    expect(orderedLines(newer)).toEqual(["1", "2", "3"]);
+    await user.click(newer.getByRole("button", { name: "Credit" }));
+    await user.click(newer.getByRole("button", { name: "Credit" }));
+    expect(orderedLines(newer)).toEqual(["3", "1", "2"]);
+    expect(orderedLines(older)).toEqual(["1", "2", "3"]);
+
+    await user.click(screen.getByRole("button", { name: /Date\s*:\s*newest first/ }));
+    expect(screen.getAllByRole("table")[0]).toHaveAccessibleName("Journal lines: Older bill");
+    expect(orderedLines(newer)).toEqual(["3", "1", "2"]);
+    await user.click(newer.getByRole("button", { name: "Line" }));
+    expect(orderedLines(newer)).toEqual(["1", "2", "3"]);
+    expect(screen.getByText("₹218.00")).toBeVisible();
+    expect(vi.mocked(invoke).mock.calls.filter(([command]) => command === "get_day_book")).toHaveLength(1);
+  });
+
   it("lists Chart of Accounts, adds a custom account, and deactivates custom accounts", async () => {
     const user = userEvent.setup();
     mountReports();
@@ -513,7 +629,7 @@ describe("ReportsPage Accounting UI", () => {
     expect(screen.getByText("Factory Power")).toBeInTheDocument();
 
     await user.click(
-      screen.getByRole("button", { name: "+ Add custom account" }),
+      screen.getByRole("button", { name: "Add custom account" }),
     );
     await user.type(screen.getByLabelText("Code *"), "5250");
     await user.type(screen.getByLabelText("Account Name *"), "Factory Rent");

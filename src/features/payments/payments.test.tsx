@@ -1,7 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { invoke } from "@tauri-apps/api/core";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -323,12 +323,46 @@ describe("PaymentsPage, RecordReceiptDialog, and PartyLedgerPanel", () => {
     return router;
   }
 
+  it("sends payment header sorts to the backend and renders the returned order", async () => {
+    const user = userEvent.setup();
+    const older = { ...samplePaymentSummary, id: "pay-older", doc_number: "RCPT-OLDER", payment_date: "2026-04-01" };
+    mockCommands((command, args) => {
+      if (command !== "list_payments") return undefined;
+      const { input } = args as { input: { sort_by: string; sort_dir: string } };
+      expect(input.sort_by).toBe("payment_date");
+      return {
+        items: input.sort_dir === "asc" ? [older, samplePaymentSummary] : [samplePaymentSummary, older],
+        total: 2,
+      };
+    });
+    mount("/payments");
+
+    const date = await screen.findByRole("button", { name: "Date" });
+    const heading = screen.getByRole("columnheader", { name: "Date" });
+    const firstPayment = () => screen.getAllByRole("row")[1];
+    expect(firstPayment()).toHaveTextContent("RCPT-0001");
+    await user.click(date);
+    expect(heading).toHaveAttribute("aria-sort", "ascending");
+    await waitFor(() => expect(firstPayment()).toHaveTextContent("RCPT-OLDER"));
+    await user.click(date);
+    expect(heading).toHaveAttribute("aria-sort", "descending");
+    await waitFor(() => expect(firstPayment()).toHaveTextContent("RCPT-0001"));
+  });
+
   it("renders PaymentsPage list & ageing tab, records receipt with invoice allocation, and reverses payment", async () => {
     const user = userEvent.setup();
     const recorded: unknown[] = [];
     const reversed: unknown[] = [];
 
     mockCommands((cmd, args) => {
+      if (cmd === "list_party_open_invoices") {
+        return [sampleOpenInvoice, {
+          ...sampleOpenInvoice,
+          id: "inv-earlier",
+          doc_number: "INV-EARLIER",
+          doc_date: "2026-06-10",
+        }];
+      }
       if (cmd === "record_payment") {
         recorded.push(args);
         return {
@@ -367,15 +401,44 @@ describe("PaymentsPage, RecordReceiptDialog, and PartyLedgerPanel", () => {
     ).toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText("Party *"), "party-1");
-    await user.type(
-      screen.getByLabelText("Amount received / paid (₹) *"),
-      "236.00",
-    );
-    const applyBox = await screen.findByLabelText("Apply INV-0001");
-    await user.click(applyBox);
+    const amount = screen.getByLabelText("Amount received / paid (₹) *");
+    await user.type(amount, "300.00");
+    const apply = await screen.findByLabelText("Apply INV-0001");
+    const table = within(within(screen.getByRole("dialog")).getByRole("table"));
+    const selectAll = within(table.getAllByRole("row")[0]).getByRole("checkbox");
+    const cash = table.getByLabelText("Cash for INV-0001");
+    const cashBeforeSelection = (cash as HTMLInputElement).value;
+    await user.click(selectAll);
+    expect(apply).not.toBeChecked();
+    expect(cash).toHaveValue(cashBeforeSelection);
+    expect(amount).toHaveValue("300.00");
+    await user.click(apply);
+    await user.click(screen.getByLabelText("Apply INV-EARLIER"));
+    const date = table.getByRole("button", { name: "Date" });
+    const first = () => table.getAllByRole("row")[1];
+    await user.click(date);
+    expect(first()).toHaveTextContent("INV-EARLIER");
+    await user.click(date);
+    expect(first()).toHaveTextContent("INV-0001");
+    await user.click(date);
+    expect(table.getByLabelText("Cash for INV-0001")).toHaveValue("236.00");
+    expect(table.getByLabelText("Cash for INV-EARLIER")).toHaveValue("64.00");
+
+    // Changing the amount still allocates in form order, not displayed date order.
+    await user.clear(amount);
+    await user.type(amount, "250.00");
+    expect(first()).toHaveTextContent("INV-EARLIER");
+    expect(table.getByLabelText("Cash for INV-0001")).toHaveValue("236.00");
+    expect(table.getByLabelText("Cash for INV-EARLIER")).toHaveValue("14.00");
     await user.click(screen.getByRole("button", { name: "Save payment" }));
 
     await waitFor(() => expect(recorded).toHaveLength(1));
+    expect(recorded[0]).toMatchObject({
+      input: { allocations: [
+        { invoice_id: "inv-1", cash_amount: "236.00" },
+        { invoice_id: "inv-earlier", cash_amount: "14.00" },
+      ] },
+    });
 
     // Switch back to list tab & trigger Reverse dialog
     await user.click(screen.getByRole("tab", { name: "Payments & Receipts" }));

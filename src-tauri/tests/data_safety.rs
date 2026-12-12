@@ -7,6 +7,7 @@ mod operational_fixture;
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs::{self, File},
+    io::Read,
     path::{Path, PathBuf},
 };
 
@@ -580,17 +581,17 @@ fn portable_export_lists_every_table_and_writes_both_formats() {
     let f = Fixture::new();
     seed_business(&f);
     let expected = row_counts(&f.db);
-    export_all_data(&f.db, f.dir.path()).unwrap();
+    let destination = tempfile::tempdir().unwrap();
+    let target = destination
+        .path()
+        .join("2026-12-02_15-30-00 billify-data.zip");
+    export_all_data(&f.db, f.dir.path(), &target).unwrap();
+    assert_eq!(fs::read_dir(destination.path()).unwrap().count(), 1);
+    assert!(!f.dir.path().join("exports").exists());
 
-    let manifests: Vec<_> = files_under(f.dir.path())
-        .into_iter()
-        .filter(|path| path.file_name().unwrap() == "manifest.json")
-        .collect();
-    let [manifest_path] = manifests.as_slice() else {
-        panic!("expected one portable export manifest, found {manifests:?}");
-    };
-    let directory = manifest_path.parent().unwrap();
-    let manifest: Value = serde_json::from_reader(File::open(manifest_path).unwrap()).unwrap();
+    let mut zip = zip::ZipArchive::new(File::open(&target).unwrap()).unwrap();
+    let manifest: Value = serde_json::from_reader(zip.by_name("manifest.json").unwrap()).unwrap();
+    let mut entries = BTreeSet::from(["manifest.json"]);
     assert_eq!(manifest["format_version"].as_u64(), Some(1));
     let mut exported = BTreeSet::new();
     for table in manifest["tables"].as_array().unwrap() {
@@ -602,16 +603,77 @@ fn portable_export_lists_every_table_and_writes_both_formats() {
         } else if name == "audit_log" {
             assert!(count >= expected[name]);
         }
-        let json_path = directory.join(table["json_file"].as_str().unwrap());
-        let json: Value = serde_json::from_reader(File::open(json_path).unwrap()).unwrap();
+        let json_name = table["json_file"].as_str().unwrap();
+        assert!(entries.insert(json_name));
+        let json: Value = serde_json::from_reader(zip.by_name(json_name).unwrap()).unwrap();
         assert_eq!(json["columns"], table["columns"], "{name}");
         assert_eq!(
             json["rows"].as_array().unwrap().len() as u64,
             count,
             "{name}"
         );
-        let csv_path = directory.join(table["csv_file"].as_str().unwrap());
-        assert!(csv_path.metadata().unwrap().len() > 0, "{name}");
+        let csv_name = table["csv_file"].as_str().unwrap();
+        assert!(entries.insert(csv_name));
+        let mut csv = String::new();
+        zip.by_name(csv_name)
+            .unwrap()
+            .read_to_string(&mut csv)
+            .unwrap();
+        assert!(!csv.is_empty(), "{name}");
     }
     assert_eq!(exported, expected.keys().map(String::as_str).collect());
+    assert_eq!(zip.len(), entries.len());
+
+    assert!(stage_restore(&f.db, f.dir.path(), File::open(target).unwrap(), None).is_err());
+    let conn = f.db.0.lock().unwrap();
+    let audit: String = conn
+        .query_row(
+            "SELECT after_json FROM audit_log WHERE entity = 'data_export' AND action = 'create'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(
+        serde_json::from_str::<Value>(&audit).unwrap(),
+        manifest["source_snapshot"]
+    );
+}
+
+#[test]
+fn portable_export_rejects_invalid_or_existing_destinations() {
+    let f = Fixture::new();
+    let destination = tempfile::tempdir().unwrap();
+    let original = destination.path().join("existing.zip");
+    fs::write(&original, b"keep me").unwrap();
+    assert_eq!(
+        export_all_data(&f.db, f.dir.path(), &original)
+            .unwrap_err()
+            .code,
+        "DESTINATION_EXISTS"
+    );
+    assert_eq!(fs::read(&original).unwrap(), b"keep me");
+    for target in [
+        PathBuf::from("relative.zip"),
+        destination.path().join("wrong.billify"),
+        destination.path().join("missing").join("export.zip"),
+        destination.path().join("stream:export.zip"),
+    ] {
+        assert_eq!(
+            export_all_data(&f.db, f.dir.path(), &target)
+                .unwrap_err()
+                .code,
+            "INVALID_DESTINATION"
+        );
+        assert!(!target.exists());
+    }
+    assert_eq!(fs::read_dir(destination.path()).unwrap().count(), 1);
+    let conn = f.db.0.lock().unwrap();
+    let exports: i64 = conn
+        .query_row(
+            "SELECT count(*) FROM audit_log WHERE entity = 'data_export'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(exports, 0);
 }

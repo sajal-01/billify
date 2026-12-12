@@ -1,6 +1,12 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import {
+  TableSelectAll,
+  TableSelectRow,
+  useTableSelection,
+} from "@/components/common/TableSelection";
+import { Download, Plus, Ruler, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -16,6 +22,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { PageHeader } from "@/components/common/PageHeader";
+import { TablePagination } from "@/components/common/TablePagination";
+import { SearchInput } from "@/components/ui/search-input";
+import { Button } from "@/components/ui/button";
+import { SortableTableHeading } from "@/components/ui/sortable-table-heading";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatINR } from "@/lib/format";
 import { IpcError } from "@/lib/ipc";
@@ -63,12 +74,13 @@ export function CatalogPage() {
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
   useEffect(() => {
+    if (searchInput === debouncedSearch) return;
     const timer = setTimeout(() => {
       setDebouncedSearch(searchInput);
       setOffset(0);
     }, 250);
     return () => clearTimeout(timer);
-  }, [searchInput]);
+  }, [searchInput, debouncedSearch]);
 
   const filters: ItemListFilters = useMemo(
     () => ({
@@ -100,6 +112,7 @@ export function CatalogPage() {
     () => itemsQuery.data?.items ?? [],
     [itemsQuery.data?.items],
   );
+  const selection = useTableSelection(items, (row) => row.id);
   const total = itemsQuery.data?.total ?? 0;
 
   const columns = useMemo(
@@ -187,6 +200,7 @@ export function CatalogPage() {
     idx: number,
     item: ItemDto,
   ) {
+    if (event.target !== event.currentTarget) return;
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       setEditingItem(item);
@@ -246,47 +260,43 @@ export function CatalogPage() {
     };
 
   return (
-    <section aria-label={t("navigation.catalog")} className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="m-0">{t("catalog.title")}</h1>
-          <p className="m-0 text-sm text-muted-foreground">
-            {t("catalog.subtitle")}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
+    <section aria-label={t("navigation.catalog")} className="min-w-0 space-y-2">
+      <PageHeader
+        title={t("catalog.title")}
+        description={t("catalog.subtitle")}
+        actions={
+          <>
+          <Button
             type="button"
+            variant="outline"
             onClick={() => setUnitsOpen(true)}
-            className="min-h-11 min-w-11"
           >
+            <Ruler className="size-4" aria-hidden="true" />
             {t("catalog.manageUnits")}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="outline"
             onClick={() => setImportOpen(true)}
-            className="min-h-11 min-w-11"
           >
+            <Upload className="size-4" aria-hidden="true" />
             {t("catalog.importCsv")}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            onClick={() => {
-              void handleExportCsv();
-            }}
-            className="min-h-11 min-w-11"
+            variant="outline"
+            onClick={() => void handleExportCsv()}
           >
+            <Download className="size-4" aria-hidden="true" />
             {t("catalog.exportCsv")}
-          </button>
-          <button
-            type="button"
-            onClick={() => setCreateOpen(true)}
-            className="min-h-11 min-w-11 bg-primary text-primary-foreground"
-          >
+          </Button>
+          <Button type="button" onClick={() => setCreateOpen(true)}>
+            <Plus className="size-4" aria-hidden="true" />
             {t("catalog.addItem")}
-          </button>
-        </div>
-      </div>
+          </Button>
+          </>
+        }
+      />
 
       {banner && (
         <p role="status" className="rounded border border-success p-2 text-sm text-success">
@@ -299,36 +309,15 @@ export function CatalogPage() {
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="min-w-55 flex-1">
-          <label htmlFor="items_search" className="sr-only">
-            Search items
-          </label>
-          <input
-            id="items_search"
-            type="search"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder={t("catalog.searchPlaceholder")}
-            className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
-          />
-        </div>
-
-        <Tabs
-          value={itemType}
-          onValueChange={(val) => {
-            setItemType(val as ItemListFilters["itemType"]);
-            setOffset(0);
-          }}
-        >
-          <TabsList aria-label="Filter by item type">
-            <TabsTrigger value="all">All</TabsTrigger>
-            <TabsTrigger value="goods">Goods</TabsTrigger>
-            <TabsTrigger value="services">Services</TabsTrigger>
-          </TabsList>
-          <TabsContent value={itemType} className="hidden" />
-        </Tabs>
-
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchInput
+          aria-label="Search items"
+          value={searchInput}
+          onChange={(e) => setSearchInput(e.target.value)}
+          placeholder={t("catalog.searchPlaceholder")}
+          className="min-h-11"
+          wrapperClassName="min-w-0 flex-[1_1_13rem]"
+        />
         <select
           aria-label="Filter by item status"
           value={activeFilter}
@@ -336,25 +325,41 @@ export function CatalogPage() {
             setActiveFilter(e.target.value as ItemListFilters["activeFilter"]);
             setOffset(0);
           }}
-          className="min-h-11 rounded-md border border-input bg-background px-3 py-2"
+          className="min-h-11 max-w-full rounded-md border border-input bg-background px-3 py-2"
         >
           <option value="active">Active only</option>
           <option value="inactive">Inactive only</option>
           <option value="all">All statuses</option>
         </select>
+      </div>
 
-        <label className="flex min-h-11 items-center gap-2 text-sm">
-          <input
+      <label className="flex min-h-8 items-center justify-start gap-2 text-sm">
+        <input
             type="checkbox"
+            className="size-4 shrink-0"
             checked={lowStockOnly}
             onChange={(e) => {
               setLowStockOnly(e.target.checked);
               setOffset(0);
             }}
           />
-          Low stock (reorder configured)
-        </label>
-      </div>
+        Low stock (reorder configured)
+      </label>
+
+      <Tabs
+        value={itemType}
+        onValueChange={(val) => {
+          setItemType(val as ItemListFilters["itemType"]);
+          setOffset(0);
+        }}
+      >
+        <TabsList aria-label="Filter by item type">
+          <TabsTrigger value="all">All</TabsTrigger>
+          <TabsTrigger value="goods">Goods</TabsTrigger>
+          <TabsTrigger value="services">Services</TabsTrigger>
+        </TabsList>
+        <TabsContent value={itemType} className="hidden" />
+      </Tabs>
 
       {itemsQuery.isPending ? (
         <p role="status">{t("catalog.loading")}</p>
@@ -383,41 +388,36 @@ export function CatalogPage() {
         </div>
       ) : (
         <>
-          <div
+          <div tabIndex={0}
             ref={scrollRef}
-            className="max-h-135 overflow-auto rounded-lg border border-border"
+            className="table-scroll max-h-135 overflow-auto rounded-lg border border-border"
           >
             <table className="w-full text-left text-sm">
               <thead className="sticky top-0 z-10 border-b bg-muted">
                 {table.getHeaderGroups().map((hg) => (
                   <tr key={hg.id}>
+                    <TableSelectAll selection={selection} />
                     {hg.headers.map((header) => {
                       const sortKey = sortableHeaders[header.column.id];
-                      const isSorted = sortKey !== undefined && sortBy === sortKey;
-                      return (
-                        <th
+                      return sortKey ? (
+                        <SortableTableHeading
                           key={header.id}
-                          aria-sort={
-                            isSorted
-                              ? sortDir === "asc"
-                                ? "ascending"
-                                : "descending"
+                          direction={
+                            sortBy === sortKey && !itemsQuery.isPlaceholderData
+                              ? sortDir
                               : undefined
                           }
+                          onSort={() => toggleSort(sortKey)}
+                        >
+                          <table.FlexRender header={header} />
+                        </SortableTableHeading>
+                      ) : (
+                        <th
+                          key={header.id}
+                          scope="col"
                           className="p-2 font-semibold"
                         >
-                          {sortKey ? (
-                            <button
-                              type="button"
-                              onClick={() => toggleSort(sortKey)}
-                              className="min-h-11 border-0 bg-transparent px-1 font-semibold"
-                            >
-                              <table.FlexRender header={header} />
-                              {isSorted ? (sortDir === "asc" ? " ↑" : " ↓") : ""}
-                            </button>
-                          ) : (
-                            <table.FlexRender header={header} />
-                          )}
+                          <table.FlexRender header={header} />
                         </th>
                       );
                     })}
@@ -427,7 +427,10 @@ export function CatalogPage() {
               <tbody>
                 {paddingTop > 0 && (
                   <tr aria-hidden="true">
-                    <td style={{ height: `${paddingTop}px` }} colSpan={7} />
+                    <td
+                      style={{ height: `${paddingTop}px` }}
+                      colSpan={columns.length + 1}
+                    />
                   </tr>
                 )}
                 {visibleItems.map((vRow) => {
@@ -441,11 +444,25 @@ export function CatalogPage() {
                         rowRefs.current[vRow.index] = el;
                       }}
                       tabIndex={0}
-                      onClick={() => setEditingItem(item)}
+                      onClick={(event) => {
+                        if (
+                          event.currentTarget.cells[0]?.contains(
+                            event.target as Node,
+                          )
+                        ) {
+                          return;
+                        }
+                        setEditingItem(item);
+                      }}
                       onKeyDown={(e) => handleRowKeyDown(e, vRow.index, item)}
                       className="cursor-pointer border-b hover:bg-muted/60 focus-visible:bg-accent/15 focus-visible:outline-2 focus-visible:outline-accent"
                       style={{ height: `${ROW_HEIGHT}px` }}
                     >
+                      <TableSelectRow
+                        selection={selection}
+                        rowId={item.id}
+                        label={item.name}
+                      />
                       {row.getAllCells().map((cell) => (
                         <td key={cell.id} className="px-3 py-2">
                           <table.FlexRender cell={cell} />
@@ -456,35 +473,23 @@ export function CatalogPage() {
                 })}
                 {paddingBottom > 0 && (
                   <tr aria-hidden="true">
-                    <td style={{ height: `${paddingBottom}px` }} colSpan={7} />
+                    <td
+                      style={{ height: `${paddingBottom}px` }}
+                      colSpan={columns.length + 1}
+                    />
                   </tr>
                 )}
               </tbody>
             </table>
           </div>
 
-          <div className="flex items-center justify-between text-sm text-muted-foreground">
-            <span>
-              Showing {offset + 1}–{Math.min(offset + rows.length, total)} of{" "}
-              {total}
-            </span>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                disabled={offset === 0}
-                onClick={() => setOffset((o) => Math.max(0, o - PAGE_SIZE))}
-              >
-                Previous
-              </button>
-              <button
-                type="button"
-                disabled={offset + PAGE_SIZE >= total}
-                onClick={() => setOffset((o) => o + PAGE_SIZE)}
-              >
-                Next
-              </button>
-            </div>
-          </div>
+          <TablePagination
+            total={total}
+            offset={offset}
+            pageSize={PAGE_SIZE}
+            onPageChange={setOffset}
+            disabled={itemsQuery.isPlaceholderData}
+          />
         </>
       )}
 

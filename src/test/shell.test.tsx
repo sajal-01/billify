@@ -60,6 +60,13 @@ beforeEach(() => {
           party: "Test Party",
           total: "100.01",
         },
+        {
+          id: "invoice-2",
+          number: "INV-002",
+          date: "2026-03-30",
+          party: "Another Party",
+          total: "20.00",
+        },
       ],
     },
   });
@@ -79,11 +86,17 @@ beforeEach(() => {
       case "get_business_settings":
         return {
           profile: {
+            id: "biz-test",
+            legal_name: "Test Business Limited",
             trade_name: "Test Business",
+            registration_type: "regular",
             logo_data_url: "data:image/png;base64,AA==",
           },
           active_financial_year: { label: "2026–27" },
+          document_series: [],
         };
+      case "list_states":
+        return [];
       case "get_backup_status":
         return backupStatus;
       case "set_backup_settings":
@@ -128,6 +141,11 @@ beforeEach(() => {
         version: "0.1.0",
         schema_version: 3,
         device_id: "device-test",
+        platform: "windows",
+        architecture: "x86_64",
+        sqlite_version: "3.46.0",
+        database_size_bytes: "4096",
+        app_binary_size_bytes: "1048576",
       };
     }
     if (command === "get_setup_status") {
@@ -165,6 +183,20 @@ it("shows scoped KPIs, a readable trend, and recent invoice links", async () => 
     "/sales/invoice-1",
   );
 });
+it("toggles dates within the dashboard's recent invoice list", async () => {
+  const user = userEvent.setup();
+  mount();
+  const recent = within(
+    await screen.findByRole("region", { name: "Recent invoices" }),
+  );
+  const first = () => recent.getAllByRole("link")[0];
+  expect(first()).toHaveTextContent("INV-001");
+  await user.click(recent.getByRole("button", { name: /Date: newest first/ }));
+  expect(first()).toHaveTextContent("INV-002");
+  await user.click(recent.getByRole("button", { name: /Date: oldest first/ }));
+  expect(first()).toHaveTextContent("INV-001");
+  expect(getDashboard).toHaveBeenCalledTimes(1);
+});
 it("updates dashboard backup status after a confirmed manual backup", async () => {
   const user = userEvent.setup();
   const router = mount();
@@ -176,7 +208,8 @@ it("updates dashboard backup status after a confirmed manual backup", async () =
   expect(await screen.findByText(/No backup yet/)).toBeInTheDocument();
   expect(screen.getByText(/Your backups are overdue/)).toBeInTheDocument();
   await user.click(screen.getByRole("link", { name: "Data & Backup" }));
-  expect(router.state.location.pathname).toBe("/settings/data-backup");
+  expect(router.state.location.pathname).toBe("/settings");
+  expect(router.state.location.search).toBe("?section=data-backup");
   const create = await screen.findByRole("button", {
     name: "Create manual backup",
   });
@@ -248,7 +281,7 @@ it("updates dashboard backup status after a confirmed manual backup", async () =
   await user.click(await screen.findByRole("menuitemradio", { name: "हिन्दी" }));
   await user.click(await screen.findByRole("link", { name: "डेटा और बैकअप" }));
   expect(
-    screen.getByRole("heading", { name: "डेटा और बैकअप", level: 1 }),
+    screen.getByRole("heading", { name: "डेटा और बैकअप", level: 2 }),
   ).toBeInTheDocument();
   expect(
     screen.queryByText(/Your backups are overdue/),
@@ -393,6 +426,40 @@ it("shows actual IPC metadata and Rust health", async () => {
   expect(
     await screen.findByText("Database quick_check passed"),
   ).toBeInTheDocument();
+  const healthHistory = screen.getByRole("group", {
+    name: /Database health by day/,
+  });
+  expect(healthHistory).toBeInTheDocument();
+  expect(
+    within(healthHistory).getAllByLabelText("Future day, not reached yet"),
+  ).toHaveLength(109);
+  const examplePoint =
+    within(healthHistory).getAllByLabelText(/Example check/)[0];
+  await userEvent.hover(examplePoint);
+  expect(await screen.findByRole("tooltip")).toHaveTextContent(
+    "Memory: 96 MB (example)",
+  );
+  expect(screen.getByRole("tooltip")).toHaveTextContent(
+    "Illustrative values, not measured telemetry.",
+  );
+  const livePoints = within(healthHistory).getAllByLabelText(/Live check/);
+  const livePoint = livePoints[livePoints.length - 1];
+  if (!livePoint) throw new Error("Expected a live database health point");
+  await userEvent.hover(livePoint);
+  expect(await screen.findByRole("tooltip")).toHaveTextContent(
+    "Memory: Not collected",
+  );
+  expect(
+    screen.getByText(/example history and representative metrics/i),
+  ).toBeInTheDocument();
+  expect(screen.getByText("windows · x86_64")).toBeInTheDocument();
+  expect(screen.getByText("4.0 KB")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /Refresh/ })).toBeInTheDocument();
+  expect(
+    within(
+      screen.getByRole("region", { name: "Recent backup activity" }),
+    ).getAllByRole("listitem"),
+  ).toHaveLength(4);
   expect(invoke).toHaveBeenCalledWith("db_health", undefined, undefined);
 });
 it("recovers from IPC errors with explicit retry", async () => {
@@ -411,6 +478,11 @@ it("recovers from IPC errors with explicit retry", async () => {
         version: "0.1.0",
         schema_version: 3,
         device_id: "device-test",
+        platform: "windows",
+        architecture: "x86_64",
+        sqlite_version: "3.46.0",
+        database_size_bytes: "4096",
+        app_binary_size_bytes: "1048576",
       };
     }
     throw { code: "DB_ERROR", message: "Safe failure" };
@@ -440,18 +512,22 @@ it("recovers from IPC errors with explicit retry", async () => {
 it("navigates and changes theme and language through the keyboard palette", async () => {
   const user = userEvent.setup();
   const router = mount();
-  const search = await screen.findByRole("combobox", {
-    name: "Command palette",
-  });
   await user.keyboard("{Control>}k{/Control}");
+  const search = await screen.findByRole("combobox", {
+    name: "Search Billify",
+  });
   expect(search).toHaveFocus();
   await user.type(search, "sales");
   await user.keyboard("{Enter}");
   await waitFor(() => expect(router.state.location.pathname).toBe("/sales"));
-  expect(screen.getByRole("heading", { name: "Sales" })).toBeInTheDocument();
+  expect(
+    within(screen.getByRole("main")).getByRole("heading", {
+      name: "Sales Invoices",
+    }),
+  ).toBeInTheDocument();
   await user.keyboard("{Control>}k{/Control}");
   await user.type(
-    screen.getByRole("combobox", { name: "Command palette" }),
+    screen.getByRole("combobox", { name: "Search Billify" }),
     "Theme: dark",
   );
   await user.keyboard("{Enter}");
@@ -466,7 +542,9 @@ it("navigates and changes theme and language through the keyboard palette", asyn
   );
   await user.click(screen.getByRole("menuitemradio", { name: "हिन्दी" }));
   expect(
-    await screen.findByRole("heading", { name: "बिक्री" }),
+    await within(await screen.findByRole("main")).findByRole("heading", {
+      name: "बिक्री चालान",
+    }),
   ).toBeInTheDocument();
   act(() => useUIStore.getState().setPreferences({ theme: "system" }));
   await waitFor(() => expect(document.documentElement).not.toHaveClass("dark"));
@@ -485,79 +563,166 @@ it("returns the page scroll area to the top when navigating", async () => {
   expect(page.scrollTop).toBe(0);
 });
 
-it("opens mobile navigation, supports Escape, and closes after following a link", async () => {
+it("keeps the compact rail and dismisses the secondary pane on Escape or destination click", async () => {
   const original = window.matchMedia;
   const media = vi.spyOn(window, "matchMedia").mockImplementation((query) => ({
     ...original(query),
-    matches: query === "(width < 64rem)",
+    matches: [
+      "(max-width:768px)",
+      "(width<=768px)",
+      "(max-width:48rem)",
+      "(width<=48rem)",
+    ].includes(query.replaceAll(" ", "")),
   }));
   try {
     const user = userEvent.setup();
-    const router = mount();
-    const toggle = await screen.findByRole("button", {
-      name: "Open navigation",
+    const router = mount("/");
+    const header = within(await screen.findByRole("banner"));
+    const toggle = header.getByRole("button", {
+      name: /expand submenu sidebar/i,
     });
-    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
-
+    const rail = screen.getByRole("complementary", {
+      name: "Primary navigation",
+    });
+    const pane = document.getElementById(toggle.getAttribute("aria-controls")!);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(pane).toHaveAttribute("inert");
     await user.click(toggle);
-    expect(screen.getByRole("dialog", { name: "Billify" })).toBeInTheDocument();
+    expect(pane).not.toHaveAttribute("inert");
     await user.keyboard("{Escape}");
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
-    );
-    expect(toggle).toHaveFocus();
-
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(pane).toHaveAttribute("inert");
     await user.click(toggle);
-    await user.click(screen.getByRole("link", { name: "Reports" }));
-    expect(router.state.location.pathname).toBe("/reports");
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
-    );
-    expect(useUIStore.getState().sidebarOpen).toBe(true);
+    await user.click(within(pane!).getByRole("link", { name: "Overview" }));
+    expect(router.state.location.pathname).toBe("/");
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(pane).toHaveAttribute("inert");
+    expect(rail).toBeVisible();
   } finally {
     media.mockRestore();
   }
 });
 
-it("collapses and expands the desktop sidebar without moving the control into the header", async () => {
+it("shows application menus and navigates history from the header", async () => {
   const user = userEvent.setup();
-  mount();
-  const sidebar = within(await screen.findByRole("complementary"));
-  const toggle = sidebar.getByRole("button", { name: "Collapse sidebar" });
-  expect(toggle).toHaveAttribute("aria-expanded", "true");
-  expect(
-    within(screen.getByRole("banner")).queryByRole("button", {
-      name: /sidebar/,
-    }),
-  ).not.toBeInTheDocument();
-
-  await user.click(toggle);
-  expect(sidebar.getByRole("button", { name: "Expand sidebar" })).toBe(toggle);
-  expect(toggle).toHaveFocus();
-  expect(toggle).toHaveAttribute("aria-expanded", "false");
-  expect(sidebar.queryByRole("navigation")).not.toBeInTheDocument();
-
-  await user.keyboard("{Enter}");
-  expect(toggle).toHaveAttribute("aria-expanded", "true");
-  expect(sidebar.getByRole("navigation")).toBeInTheDocument();
+  const router = mount();
+  const header = within(await screen.findByRole("banner"));
+  for (const name of ["File", "Edit", "View", "Help"]) {
+    expect(header.getByText(name, { exact: true })).toBeVisible();
+  }
+  await act(() => router.navigate("/reports"));
+  await user.click(header.getByRole("button", { name: /back/i }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+  await user.click(header.getByRole("button", { name: /forward/i }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/reports"));
 });
 
-it("shows the business branding and changes the theme from the header menu", async () => {
+it("collapses and expands the secondary sidebar from the topbar", async () => {
   const user = userEvent.setup();
   mount();
   const header = within(await screen.findByRole("banner"));
-  expect(await header.findByText("Test Business")).toBeInTheDocument();
-  expect(header.getByText("FY: 2026–27")).toBeInTheDocument();
-  expect(header.getByRole("img", { name: "Business logo" })).toHaveAttribute(
+  const toggle = header.getByRole("button", {
+    name: "Collapse submenu sidebar",
+  });
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  expect(
+    screen.getByRole("complementary", { name: "Primary navigation" }),
+  ).toBeInTheDocument();
+  const pane = screen.getByRole("complementary", {
+    name: "Workspace navigation",
+  });
+  expect(pane).not.toHaveAttribute("inert");
+  expect(
+    screen.getByRole("navigation", { name: "Dashboard menu" }),
+  ).toBeInTheDocument();
+
+  await user.click(toggle);
+  expect(header.getByRole("button", { name: "Expand submenu sidebar" })).toBe(
+    toggle,
+  );
+  expect(toggle).toHaveFocus();
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect(pane).toBeInTheDocument();
+  expect(pane).toHaveAttribute("inert");
+  expect(document.querySelector(".app-shell")).toHaveAttribute(
+    "data-sidebar-open",
+    "false",
+  );
+  expect(
+    screen.getByRole("complementary", { name: "Primary navigation" }),
+  ).toBeInTheDocument();
+
+  await user.keyboard("{Enter}");
+  expect(
+    screen.getByRole("complementary", { name: "Workspace navigation" }),
+  ).toBe(pane);
+  expect(pane).not.toHaveAttribute("inert");
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  expect(
+    screen.getByRole("navigation", { name: "Dashboard menu" }),
+  ).toBeInTheDocument();
+});
+
+it("shows business branding in the secondary sidebar and cycles and saves the theme from the topbar", async () => {
+  const user = userEvent.setup();
+  mount();
+  const header = within(await screen.findByRole("banner"));
+  const sidebar = within(
+    screen.getByRole("complementary", { name: "Workspace navigation" }),
+  );
+  expect(await sidebar.findByText("Test Business")).toBeInTheDocument();
+  expect(sidebar.getByText("2026–27")).toBeInTheDocument();
+  expect(sidebar.getByRole("img", { name: "Business logo" })).toHaveAttribute(
     "src",
     "data:image/png;base64,AA==",
   );
+  const toggle = header.getByRole("button", { name: /Theme: System/ });
   expect(
-    screen.getByRole("complementary").querySelector(".brand img"),
-  ).toBeInTheDocument();
-  await user.click(header.getByRole("button", { name: /Theme: system/ }));
-  await user.click(await screen.findByRole("menuitemradio", { name: "Dark" }));
+    screen.getByRole("button", { name: /You.*account menu/ }),
+  ).toHaveTextContent("OW");
+
+  await user.click(toggle);
+  expect(toggle).toHaveAccessibleName(/Theme: Dark/);
+  expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   expect(document.documentElement).toHaveClass("dark");
+  const storedPreferences = localStorage.getItem("billing-ui-preferences");
+  expect(JSON.parse(storedPreferences ?? "null")).toMatchObject({
+    state: { theme: "dark" },
+  });
+
+  await user.click(toggle);
+  expect(toggle).toHaveAccessibleName(/Theme: Light/);
+  expect(document.documentElement).not.toHaveClass("dark");
+  await user.click(toggle);
+  expect(toggle).toHaveAccessibleName(/Theme: System/);
+});
+
+it("opens notifications from the topbar and the business profile from the sidebar", async () => {
+  const user = userEvent.setup();
+  const router = mount();
+  await user.click(
+    await screen.findByRole("button", { name: /Notifications \(/ }),
+  );
+  await user.click(
+    screen.getByRole("link", { name: "View all notifications" }),
+  );
+  expect(router.state.location.pathname).toBe("/notifications");
+  expect(
+    await screen.findByRole("heading", { name: "Notifications" }),
+  ).toBeVisible();
+
+  await user.click(
+    screen.getByRole("button", { name: /Test Business.*switch business/i }),
+  );
+  expect(screen.getByRole("button", { name: "New Business" })).toBeDisabled();
+  await user.click(screen.getByRole("link", { name: "Business Settings" }));
+  expect(router.state.location.pathname).toBe("/settings");
+  expect(router.state.location.search).toBe("?section=business-profile");
+  expect(
+    await screen.findByRole("heading", {
+      name: "Business profile & invoice defaults",
+    }),
+  ).toBeVisible();
 });
 
 it("requires sign-in, preserves an existing workspace, and signs out from the account menu", async () => {
@@ -633,14 +798,12 @@ it("requires sign-in, preserves an existing workspace, and signs out from the ac
   ).toBeInTheDocument();
   expect(router.state.location.pathname).toBe("/");
 
-  await user.click(screen.getByRole("button", { name: "Account menu" }));
-  for (const name of ["Profile", "Help & Support", "Request Feature"]) {
-    expect(await screen.findByRole("menuitem", { name })).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
-  }
-  await user.click(screen.getByRole("menuitem", { name: "Logout" }));
+  await user.click(screen.getByRole("button", { name: /You.*account menu/ }));
+  expect(
+    await screen.findByRole("menuitem", { name: "Settings" }),
+  ).toBeEnabled();
+  expect(screen.getByRole("menuitem", { name: "Notifications" })).toBeEnabled();
+  await user.click(screen.getByRole("menuitem", { name: "Log out" }));
   expect(
     await screen.findByRole("heading", { name: "Sign in to Billify" }),
   ).toBeInTheDocument();
@@ -661,7 +824,9 @@ it("keeps reports route and 404 inside the shell", async () => {
   expect(
     screen.getByRole("heading", { name: "Page not found" }),
   ).toBeInTheDocument();
-  expect(screen.getByRole("navigation")).toBeInTheDocument();
+  expect(
+    screen.getByRole("navigation", { name: "App sections" }),
+  ).toBeInTheDocument();
 });
 it("tracks OS theme changes only while system is selected", async () => {
   const original = window.matchMedia;

@@ -1,9 +1,41 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import {
+  TableSelectAll,
+  TableSelectRow,
+  useTableSelection,
+} from "@/components/common/TableSelection";
+import { PageHeader } from "@/components/common/PageHeader";
+import { TablePagination } from "@/components/common/TablePagination";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
+import { SearchInput } from "@/components/ui/search-input";
+import { SortableTableHeading } from "@/components/ui/sortable-table-heading";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import { Link, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
+import {
+    BookOpen,
+  BookOpenText,
+  ClipboardList,
+  Eye,
+  FilePlus,
+  FileText,
+  HardHat,
+  Layers2,
+  ScanSearch,
+  SquareArrowUpRightExitIcon,
+  SquarePen,
+  TableOfContentsIcon,
+  Truck,
+} from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   createColumnHelper,
   tableFeatures,
@@ -17,15 +49,21 @@ import { IpcError } from "@/lib/ipc";
 import { useUIStore } from "@/stores/ui-store";
 import {
   useDuplicateSalesInvoice,
+  useSalesInvoiceDetail,
   useSalesInvoicesList,
   type SalesListFilters,
 } from "@/features/sales/api/sales-api";
+import { InvoicePrintPreviewDialog } from "@/features/sales/components/InvoicePrintPreviewDialog";
 import type { SalesInvoiceSummaryDto } from "@/types/generated/bindings";
 
 const features = tableFeatures({});
-const columnHelper = createColumnHelper<typeof features, SalesInvoiceSummaryDto>();
+const columnHelper = createColumnHelper<
+  typeof features,
+  SalesInvoiceSummaryDto
+>();
 const PAGE_SIZE = 100;
 const ROW_HEIGHT = 52;
+const getInvoiceId = (row: SalesInvoiceSummaryDto) => row.id;
 
 function statusChipClass(status: string): string {
   switch (status) {
@@ -59,8 +97,7 @@ export function SalesPage() {
 
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [docType, setDocType] =
-    useState<SalesListFilters["docType"]>("all");
+  const [docType, setDocType] = useState<SalesListFilters["docType"]>("all");
   const [status, setStatus] = useState<SalesListFilters["status"]>("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -68,14 +105,19 @@ export function SalesPage() {
   const [sortDir, setSortDir] = useState<SalesListFilters["sortDir"]>("desc");
   const [offset, setOffset] = useState(0);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [previewInvoiceId, setPreviewInvoiceId] = useState<
+    string | undefined
+  >();
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   useEffect(() => {
+    if (searchInput === debouncedSearch) return;
     const timer = setTimeout(() => {
       setDebouncedSearch(searchInput);
       setOffset(0);
     }, 250);
     return () => clearTimeout(timer);
-  }, [searchInput]);
+  }, [searchInput, debouncedSearch]);
 
   const filters: SalesListFilters = useMemo(
     () => ({
@@ -90,11 +132,26 @@ export function SalesPage() {
       limit: PAGE_SIZE,
       offset,
     }),
-    [docType, status, dateFrom, dateTo, debouncedSearch, sortBy, sortDir, offset],
+    [
+      docType,
+      status,
+      dateFrom,
+      dateTo,
+      debouncedSearch,
+      sortBy,
+      sortDir,
+      offset,
+    ],
   );
 
   const listQuery = useSalesInvoicesList(scope, filters);
+  const previewInvoiceQuery = useSalesInvoiceDetail(scope, previewInvoiceId);
   const duplicateMutation = useDuplicateSalesInvoice(scope);
+  useEffect(() => {
+    if (previewInvoiceQuery.data?.id === previewInvoiceId && previewInvoiceId) {
+      setPreviewOpen(true);
+    }
+  }, [previewInvoiceId, previewInvoiceQuery.data]);
   const items = useMemo(
     () => listQuery.data?.items ?? [],
     [listQuery.data?.items],
@@ -127,10 +184,25 @@ export function SalesPage() {
             const row = info.row.original;
             return (
               <div>
-                <div className="font-medium">
-                  {info.getValue() ?? "Draft"}
+                <div className="flex items-start gap-2 font-medium">
+                  <span>{info.getValue() ?? "Draft"}</span>
+                  <div
+                    className="rounded cursor-pointer flex border-dashed pl-2 border-foreground items-center gap-x-1 py-0!  text-xs text-foreground"
+                    aria-label={`Preview invoice ${info.getValue() ?? "draft"}`}
+                    title="Show Preview"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setPreviewInvoiceId(row.id);
+                    }}
+                  >
+                    <ScanSearch
+                      aria-hidden="true"
+                      size={20}
+                      className="text-red-400 "
+                    />
+                  </div>
                 </div>
-                <div className="text-xs text-muted-foreground">
+                <div className="text-[9px] mt-1 capitalize text-muted-foreground">
                   {row.doc_type.replace(/_/g, " ")}
                 </div>
               </div>
@@ -168,11 +240,9 @@ export function SalesPage() {
           cell: (info) => {
             const row = info.row.original;
             return (
-              <div
-                className="flex gap-1"
-                onClick={(e) => e.stopPropagation()}
-              >
+              <div className="flex gap-2 " onClick={(e) => e.stopPropagation()}>
                 <button
+                  title={row.status === "draft" ? "Edit Invoice" : "View Invoice"}
                   type="button"
                   onClick={() =>
                     void navigate(
@@ -181,19 +251,21 @@ export function SalesPage() {
                         : `/sales/${row.id}`,
                     )
                   }
-                  className="min-h-11 min-w-11 text-xs"
+                  className="border-none"
                 >
-                  {row.status === "draft" ? "Edit" : "View"}
+                  {row.status === "draft" ? <SquarePen size={25} /> : <BookOpenText size={25} />}
                 </button>
                 <button
+                  title="Duplicate Invoice"
                   type="button"
                   onClick={() => {
                     void handleQuickDuplicate(row.id);
                   }}
-                  className="min-h-11 min-w-11 text-xs"
+                  className=" border-none"
                 >
-                  Duplicate
+                  <Layers2 size={25} />
                 </button>
+                
               </div>
             );
           },
@@ -210,6 +282,7 @@ export function SalesPage() {
   });
 
   const rows = table.getRowModel().rows;
+  const selection = useTableSelection(items, getInvoiceId);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const rowRefs = useRef<(HTMLTableRowElement | null)[]>([]);
 
@@ -227,7 +300,8 @@ export function SalesPage() {
     virtualItems.length > 0
       ? virtualItems.map((v) => ({ index: v.index }))
       : rows.slice(0, 50).map((_, index) => ({ index }));
-  const paddingTop = virtualItems.length > 0 ? (virtualItems[0]?.start ?? 0) : 0;
+  const paddingTop =
+    virtualItems.length > 0 ? (virtualItems[0]?.start ?? 0) : 0;
   const paddingBottom =
     virtualItems.length > 0
       ? virtualizer.getTotalSize() -
@@ -242,6 +316,7 @@ export function SalesPage() {
       setSortDir("asc");
     }
     setOffset(0);
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
   }
 
   function handleRowKeyDown(
@@ -249,6 +324,7 @@ export function SalesPage() {
     idx: number,
     row: SalesInvoiceSummaryDto,
   ) {
+    if (event.target !== event.currentTarget) return;
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       void navigate(
@@ -263,103 +339,87 @@ export function SalesPage() {
     }
   }
 
-  const sortableHeaders: Record<string, SalesListFilters["sortBy"] | undefined> =
-    {
-      doc_number: "doc_number",
-      doc_date: "doc_date",
-      party_name_snapshot: "party_name",
-      status: "status",
-      grand_total: "grand_total",
-    };
+  const sortableHeaders: Record<
+    string,
+    SalesListFilters["sortBy"] | undefined
+  > = {
+    doc_number: "doc_number",
+    doc_date: "doc_date",
+    party_name_snapshot: "party_name",
+    status: "status",
+    grand_total: "grand_total",
+  };
 
   return (
     <section
       ref={pageRef}
       aria-label={t("navigation.sales")}
-      className="sales-page-reveal space-y-4"
+      className="sales-page-reveal min-w-0 space-y-2"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="m-0">{t("navigation.sales")}</h1>
-          <p className="m-0 text-sm text-muted-foreground">
-            {t("sales.subtitle")}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link
-            to="/sales/new"
-            className="inline-flex min-h-11 min-w-11 items-center rounded-lg border border-border bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-          >
-            {t("sales.newInvoice")}
-          </Link>
-          <Link
-            to="/sales/new?template=construction_work"
-            className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-muted"
-          >
-            + Work Invoice
-          </Link>
-          <Link
-            to="/sales/new?docType=proforma_invoice"
-            className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-muted"
-          >
-            + Proforma
-          </Link>
-          <Link
-            to="/sales/new?docType=quotation"
-            className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-muted"
-          >
-            + Quotation
-          </Link>
-          <Link
-            to="/sales/new?docType=delivery_challan"
-            className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-muted"
-          >
-            + Delivery Challan
-          </Link>
-        </div>
-      </div>
+      <PageHeader
+        title={t("navigation.sales")}
+        description={t("sales.subtitle")}
+        actions={
+          <div className="flex flex-wrap gap-2 lg:flex-nowrap">
+            <Link to="/sales/new" className={buttonVariants()}>
+              <FilePlus className="size-4" aria-hidden="true" />
+              {t("sales.newInvoice")}
+            </Link>
+            <Link
+              to="/sales/new?template=construction_work"
+              className={buttonVariants({ variant: "outline" })}
+            >
+              <HardHat className="size-4" aria-hidden="true" /> Work Invoice
+            </Link>
+            <Link
+              to="/sales/new?docType=proforma_invoice"
+              className={buttonVariants({ variant: "outline" })}
+            >
+              <FileText className="size-4" aria-hidden="true" /> Proforma
+            </Link>
+            <Link
+              to="/sales/new?docType=quotation"
+              className={buttonVariants({ variant: "outline" })}
+            >
+              <ClipboardList className="size-4" aria-hidden="true" /> Quotation
+            </Link>
+            <Link
+              to="/sales/new?docType=delivery_challan"
+              className={buttonVariants({ variant: "outline" })}
+            >
+              <Truck className="size-4" aria-hidden="true" /> E-Way Bill
+            </Link>
+          </div>
+        }
+      />
 
       {actionError && (
-        <p role="alert" className="rounded border border-destructive p-2 text-sm text-destructive">
+        <p
+          role="alert"
+          className="rounded border border-destructive p-2 text-sm text-destructive"
+        >
           {actionError}
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="min-w-55 flex-1">
-          <label htmlFor="sales_search" className="sr-only">
-            Search sales documents
-          </label>
-          <input
-            id="sales_search"
-            type="search"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder={t("sales.searchPlaceholder")}
-            className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
-          />
-        </div>
-
-        <Tabs
-          value={docType}
-          onValueChange={(val) => {
-            setDocType(val as SalesListFilters["docType"]);
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchInput
+          aria-label="Search sales documents"
+          value={searchInput}
+          onChange={(e) => setSearchInput(e.target.value)}
+          placeholder={t("sales.searchPlaceholder")}
+          className="min-h-11"
+          wrapperClassName="min-w-0 flex-[1_1_100%] sm:max-w-md sm:basis-64"
+        />
+        <DateRangePicker
+          from={dateFrom}
+          to={dateTo}
+          onChange={(from, to) => {
+            setDateFrom(from);
+            setDateTo(to);
             setOffset(0);
           }}
-          className="max-w-full"
-        >
-          <TabsList aria-label="Filter by document type">
-            <TabsTrigger value="all">All</TabsTrigger>
-            <TabsTrigger value="sales_invoice">Invoices</TabsTrigger>
-            <TabsTrigger value="proforma_invoice">Proforma</TabsTrigger>
-            <TabsTrigger value="quotation">Quotations</TabsTrigger>
-            <TabsTrigger value="delivery_challan">Challans</TabsTrigger>
-            <TabsTrigger value="credit_note">Credit Notes</TabsTrigger>
-            <TabsTrigger value="debit_note">Debit Notes</TabsTrigger>
-          </TabsList>
-          <TabsContent value={docType} className="hidden" />
-        </Tabs>
-
+        />
         <select
           aria-label="Filter by status"
           value={status}
@@ -367,35 +427,34 @@ export function SalesPage() {
             setStatus(e.target.value as SalesListFilters["status"]);
             setOffset(0);
           }}
-          className="min-h-11 rounded-md border border-input bg-background px-3 py-2"
+          className="min-h-11 shrink-0 rounded-md border border-input bg-background px-3 py-2"
         >
           <option value="all">All statuses</option>
           <option value="draft">Draft</option>
           <option value="issued">Issued</option>
           <option value="cancelled">Cancelled</option>
         </select>
-
-        <input
-          type="date"
-          aria-label="Date from"
-          value={dateFrom}
-          onChange={(e) => {
-            setDateFrom(e.target.value);
-            setOffset(0);
-          }}
-          className="min-h-11 rounded-md border border-input bg-background px-3 py-2 text-sm"
-        />
-        <input
-          type="date"
-          aria-label="Date to"
-          value={dateTo}
-          onChange={(e) => {
-            setDateTo(e.target.value);
-            setOffset(0);
-          }}
-          className="min-h-11 rounded-md border border-input bg-background px-3 py-2 text-sm"
-        />
       </div>
+
+      <Tabs
+        value={docType}
+        onValueChange={(val) => {
+          setDocType(val as SalesListFilters["docType"]);
+          setOffset(0);
+        }}
+        className="max-w-full"
+      >
+        <TabsList aria-label="Filter by document type">
+          <TabsTrigger value="all">All</TabsTrigger>
+          <TabsTrigger value="sales_invoice">Invoices</TabsTrigger>
+          <TabsTrigger value="proforma_invoice">Proforma</TabsTrigger>
+          <TabsTrigger value="quotation">Quotations</TabsTrigger>
+          <TabsTrigger value="delivery_challan">Challans</TabsTrigger>
+          <TabsTrigger value="credit_note">Credit Notes</TabsTrigger>
+          <TabsTrigger value="debit_note">Debit Notes</TabsTrigger>
+        </TabsList>
+        <TabsContent value={docType} className="hidden" />
+      </Tabs>
 
       {listQuery.isPending ? (
         <p role="status">{t("sales.loading")}</p>
@@ -412,52 +471,53 @@ export function SalesPage() {
           </button>
         </div>
       ) : rows.length === 0 ? (
-        <div className="diagnostic text-center">
-          <p>{t("sales.empty")}</p>
-          <Link
-            to="/sales/new"
-            className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-          >
-            {t("sales.newInvoice")}
-          </Link>
+        <div className="space-y-2">
+          <div className="diagnostic text-center">
+            <p>{t("sales.empty")}</p>
+            <Link
+              to="/sales/new"
+              className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+            >
+              {t("sales.newInvoice")}
+            </Link>
+          </div>
+          <TablePagination
+            total={total}
+            offset={offset}
+            pageSize={PAGE_SIZE}
+            onPageChange={setOffset}
+          />
         </div>
       ) : (
         <>
           <div
+            tabIndex={0}
             ref={scrollRef}
-            className="max-h-135 overflow-auto rounded-lg border border-border"
+            className="table-scroll max-h-135 overflow-auto rounded-lg border border-border"
           >
-            <table className="w-full text-left text-sm">
+            <table className="w-full min-w-[42rem] text-left text-sm">
               <thead className="sticky top-0 z-10 border-b bg-muted">
                 {table.getHeaderGroups().map((hg) => (
                   <tr key={hg.id}>
+                    <TableSelectAll selection={selection} />
                     {hg.headers.map((header) => {
                       const sortKey = sortableHeaders[header.column.id];
-                      const isSorted = sortKey !== undefined && sortBy === sortKey;
-                      return (
+                      return sortKey ? (
+                        <SortableTableHeading
+                          key={header.id}
+                          direction={sortBy === sortKey ? sortDir : undefined}
+                          onSort={() => toggleSort(sortKey)}
+                          className="font-semibold"
+                        >
+                          <table.FlexRender header={header} />
+                        </SortableTableHeading>
+                      ) : (
                         <th
                           key={header.id}
-                          aria-sort={
-                            isSorted
-                              ? sortDir === "asc"
-                                ? "ascending"
-                                : "descending"
-                              : undefined
-                          }
+                          scope="col"
                           className="p-2 font-semibold"
                         >
-                          {sortKey ? (
-                            <button
-                              type="button"
-                              onClick={() => toggleSort(sortKey)}
-                              className="min-h-11 border-0 bg-transparent px-1 font-semibold"
-                            >
-                              <table.FlexRender header={header} />
-                              {isSorted ? (sortDir === "asc" ? " ↑" : " ↓") : ""}
-                            </button>
-                          ) : (
-                            <table.FlexRender header={header} />
-                          )}
+                          <table.FlexRender header={header} />
                         </th>
                       );
                     })}
@@ -467,7 +527,10 @@ export function SalesPage() {
               <tbody>
                 {paddingTop > 0 && (
                   <tr aria-hidden="true">
-                    <td style={{ height: `${paddingTop}px` }} colSpan={6} />
+                    <td
+                      style={{ height: `${paddingTop}px` }}
+                      colSpan={columns.length + 1}
+                    />
                   </tr>
                 )}
                 {visibleItems.map((vRow) => {
@@ -476,12 +539,19 @@ export function SalesPage() {
                   const item = row.original;
                   return (
                     <tr
-                      key={row.id}
+                      key={item.id}
                       ref={(el) => {
                         rowRefs.current[vRow.index] = el;
                       }}
                       tabIndex={0}
-                      onClick={() => {
+                      onClick={(event) => {
+                        if (
+                          event.target instanceof Element &&
+                          event.target.closest(
+                            ".register-selection-cell, .invoice-preview-trigger",
+                          )
+                        )
+                          return;
                         void navigate(
                           item.status === "draft"
                             ? `/sales/${item.id}/edit`
@@ -492,8 +562,14 @@ export function SalesPage() {
                       className="cursor-pointer border-b hover:bg-muted/60 focus-visible:bg-accent/15 focus-visible:outline-2 focus-visible:outline-accent"
                       style={{ height: `${ROW_HEIGHT}px` }}
                     >
+                      <TableSelectRow
+                        selection={selection}
+                        rowId={item.id}
+                        label={`Select ${item.doc_number ?? `draft for ${item.party_name_snapshot}`}`}
+                        className="register-selection-cell"
+                      />
                       {row.getAllCells().map((cell) => (
-                        <td key={cell.id} className="px-3 py-2">
+                        <td key={cell.id} className="px-3 py-1">
                           <table.FlexRender cell={cell} />
                         </td>
                       ))}
@@ -502,37 +578,37 @@ export function SalesPage() {
                 })}
                 {paddingBottom > 0 && (
                   <tr aria-hidden="true">
-                    <td style={{ height: `${paddingBottom}px` }} colSpan={6} />
+                    <td
+                      style={{ height: `${paddingBottom}px` }}
+                      colSpan={columns.length + 1}
+                    />
                   </tr>
                 )}
               </tbody>
             </table>
           </div>
 
-          <div className="flex items-center justify-between text-sm text-muted-foreground">
-            <span>
-              Showing {offset + 1}–{Math.min(offset + rows.length, total)} of{" "}
-              {total}
-            </span>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                disabled={offset === 0}
-                onClick={() => setOffset((o) => Math.max(0, o - PAGE_SIZE))}
-              >
-                Previous
-              </button>
-              <button
-                type="button"
-                disabled={offset + PAGE_SIZE >= total}
-                onClick={() => setOffset((o) => o + PAGE_SIZE)}
-              >
-                Next
-              </button>
-            </div>
-          </div>
+          <TablePagination
+            total={total}
+            offset={offset}
+            pageSize={PAGE_SIZE}
+            onPageChange={setOffset}
+          />
         </>
       )}
+      {previewInvoiceId &&
+        previewInvoiceQuery.data?.id === previewInvoiceId && (
+          <InvoicePrintPreviewDialog
+            open={previewOpen}
+            onOpenChange={(nextOpen) => {
+              setPreviewOpen(nextOpen);
+              if (!nextOpen) setPreviewInvoiceId(undefined);
+            }}
+            invoice={previewInvoiceQuery.data}
+            scope={scope}
+            sidebarMode
+          />
+        )}
     </section>
   );
 }

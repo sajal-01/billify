@@ -1,9 +1,9 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { invoke } from "@tauri-apps/api/core";
 import { AppProviders } from "@/app/providers/AppProviders";
@@ -282,16 +282,17 @@ describe("SalesPage, SalesInvoiceEditorPage, and SalesInvoiceDetailPage", () => 
     vi.mocked(invoke).mockReset();
   });
 
-  function mockSalesCommands(
-    custom?: (cmd: string, args: unknown) => unknown,
-  ) {
+  function mockSalesCommands(custom?: (cmd: string, args: unknown) => unknown) {
     vi.mocked(invoke).mockImplementation(async (command, args) => {
       if (custom) {
         const res = custom(command, args);
         if (res !== undefined) return res;
       }
       if (command === "get_auth_session") {
-        return { user: { id: "user-test", username: "owner" }, can_signup: false };
+        return {
+          user: { id: "user-test", username: "owner" },
+          can_signup: false,
+        };
       }
       if (command === "get_setup_status") {
         return {
@@ -436,6 +437,200 @@ describe("SalesPage, SalesInvoiceEditorPage, and SalesInvoiceDetailPage", () => 
     );
   });
 
+  it("opens invoice preview in a right-side sheet", async () => {
+    const user = userEvent.setup();
+    mockSalesCommands();
+    mount("/sales");
+
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Preview invoice INV-0001",
+      }),
+    );
+    const preview = await screen.findByRole("dialog", {
+      name: "Invoice preview",
+    });
+    expect(preview).toHaveAttribute("data-slot", "sheet-content");
+    expect(preview).toHaveAttribute("data-side", "right");
+    expect(
+      within(preview).getByRole("group", { name: "Invoice preview controls" }),
+    ).toBeInTheDocument();
+  });
+
+  it("scopes register selection to the filtered rows without opening a document", async () => {
+    const user = userEvent.setup();
+    const second = { ...sampleSummary, id: "inv-2", doc_number: "INV-0002" };
+    const credit = {
+      ...sampleSummary,
+      id: "credit-1",
+      doc_number: "CN-0001",
+      doc_type: "credit_note",
+    };
+    mockSalesCommands((command, args) => {
+      if (command !== "list_sales_invoices") return undefined;
+      const { input } = args as { input: { doc_type: string | null } };
+      return input.doc_type === "credit_note"
+        ? { items: [credit], total: 1 }
+        : { items: [sampleSummary, second], total: 2 };
+    });
+    const router = mount();
+
+    const first = await screen.findByRole("checkbox", { name: /INV-0001/ });
+    const other = screen.getByRole("checkbox", { name: /INV-0002/ });
+    const selectAll = within(
+      screen.getByRole("table").querySelector("thead")!,
+    ).getByRole("checkbox");
+    await user.click(first);
+    expect(first).toBeChecked();
+    expect(selectAll).toBePartiallyChecked();
+    other.focus();
+    await user.keyboard("[Space]");
+    expect(other).toBeChecked();
+    expect(selectAll).toBeChecked();
+    expect(router.state.location.pathname).toBe("/sales");
+
+    await user.click(screen.getByRole("tab", { name: "Credit Notes" }));
+    const creditCheckbox = await screen.findByRole("checkbox", {
+      name: /CN-0001/,
+    });
+    expect(creditCheckbox).not.toBeChecked();
+    await user.click(
+      within(screen.getByRole("table").querySelector("thead")!).getByRole(
+        "checkbox",
+      ),
+    );
+    expect(creditCheckbox).toBeChecked();
+    expect(
+      screen.queryByRole("checkbox", { name: /INV-0001/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("toggles the sales date header and sends the sort to the register query", async () => {
+    const user = userEvent.setup();
+    mockSalesCommands();
+    mount("/sales");
+
+    const date = await screen.findByRole("button", { name: "Date" });
+    const heading = screen.getByRole("columnheader", { name: "Date" });
+    expect(heading).toHaveAttribute("aria-sort", "descending");
+    expect(date.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    for (const [direction, aria] of [
+      ["asc", "ascending"],
+      ["desc", "descending"],
+    ] as const) {
+      await user.click(date);
+      expect(heading).toHaveAttribute("aria-sort", aria);
+      await waitFor(() =>
+        expect(invoke).toHaveBeenLastCalledWith(
+          "list_sales_invoices",
+          expect.objectContaining({
+            input: expect.objectContaining({
+              sort_by: "doc_date",
+              sort_dir: direction,
+              offset: 0,
+            }),
+          }),
+          undefined,
+        ),
+      );
+    }
+  });
+
+  it("selects or clears all invoice lines without following their stock links", async () => {
+    const user = userEvent.setup();
+    const additionalLine = {
+      ...sampleDetail.lines[0]!,
+      id: "line-2",
+      line_no: 2,
+      item_name_snapshot: "Router Y",
+    };
+    mockSalesCommands((command) =>
+      command === "get_sales_invoice"
+        ? {
+            ...sampleDetail,
+            lines: [...sampleDetail.lines, additionalLine],
+          }
+        : undefined,
+    );
+    const router = mount("/sales/inv-1");
+
+    const item = await screen.findByRole("link", { name: "Router X" });
+    expect(item).toHaveAttribute("href", "/inventory/item-1");
+    expect(item).toHaveClass("underline");
+    const parent = screen.getByRole("checkbox", {
+      name: "Select all line items",
+    });
+    const line = screen.getByRole("checkbox", {
+      name: "Select line 1: Router X",
+    });
+    const second = screen.getByRole("checkbox", {
+      name: "Select line 2: Router Y",
+    });
+    await user.click(line);
+    expect(line).toBeChecked();
+    expect(parent).toBePartiallyChecked();
+    await user.click(parent);
+    expect(parent).toBeChecked();
+    expect(second).toBeChecked();
+    await user.click(parent);
+    expect(parent).not.toBeChecked();
+    expect(line).not.toBeChecked();
+    expect(second).not.toBeChecked();
+    expect(router.state.location.pathname).toBe("/sales/inv-1");
+    await user.click(item);
+    expect(router.state.location.pathname).toBe("/inventory/item-1");
+  });
+
+  it("filters and clears both dates from a single date-range control", async () => {
+    vi.setSystemTime(new Date(2026, 3, 15, 12));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const user = userEvent.setup();
+    mockSalesCommands();
+    mount();
+    expect(
+      await screen.findByRole("searchbox", { name: "Search sales documents" }),
+    ).toBeVisible();
+    expect(screen.queryByLabelText("Date from")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Date range" }));
+    const picker = within(
+      await screen.findByRole("dialog", { name: "Date range" }),
+    );
+    await user.click(picker.getByRole("button", { name: "Date from" }));
+    await user.click(
+      await screen.findByRole("button", { name: /April 2nd, 2026/ }),
+    );
+    await user.click(picker.getByRole("button", { name: "Date to" }));
+    expect(
+      await screen.findByRole("button", { name: /April 1st, 2026/ }),
+    ).toHaveAttribute("aria-disabled", "true");
+    await user.click(screen.getByRole("button", { name: /April 30th, 2026/ }));
+    const expectDates = (date_from: string | null, date_to: string | null) =>
+      expect(invoke).toHaveBeenCalledWith(
+        "list_sales_invoices",
+        expect.objectContaining({
+          input: expect.objectContaining({ date_from, date_to }),
+        }),
+        undefined,
+      );
+    await waitFor(() => expectDates("2026-04-02", "2026-04-30"));
+
+    vi.mocked(invoke).mockClear();
+    await user.click(picker.getByRole("button", { name: "Clear" }));
+    expect(picker.getByRole("button", { name: "Date from" })).toHaveTextContent(
+      "Pick a date",
+    );
+    expect(picker.getByRole("button", { name: "Date to" })).toHaveTextContent(
+      "Pick a date",
+    );
+    await waitFor(() => expectDates(null, null));
+    await user.click(picker.getByRole("button", { name: "Done" }));
+    expect(
+      screen.queryByRole("dialog", { name: "Date range" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("validates editor, adds/deletes lines, previews via Rust, and issues with confirmation", async () => {
     const user = userEvent.setup();
     mockSalesCommands((cmd) => {
@@ -457,13 +652,14 @@ describe("SalesPage, SalesInvoiceEditorPage, and SalesInvoiceDetailPage", () => 
     expect(screen.getByText("Select an item.")).toBeInTheDocument();
 
     // Select party -> auto-fills PoS to 29
-    await user.selectOptions(screen.getByLabelText("Party (Customer) *"), "party-1");
+    await user.selectOptions(
+      screen.getByLabelText("Party (Customer) *"),
+      "party-1",
+    );
     expect(screen.getByLabelText("Place of supply *")).toHaveValue("29");
 
     // Add and remove a second line
-    await user.click(
-      screen.getByRole("button", { name: /\+ Add line/ }),
-    );
+    await user.click(screen.getByRole("button", { name: /\+ Add line/ }));
     expect(screen.getByLabelText("Remove line 2")).toBeInTheDocument();
     await user.click(screen.getByLabelText("Remove line 2"));
 
@@ -725,7 +921,11 @@ describe("SalesPage, SalesInvoiceEditorPage, and SalesInvoiceDetailPage", () => 
       }
       if (cmd === "get_sales_invoice") {
         return cancelled
-          ? { ...sampleDetail, status: "cancelled", cancel_reason: "Wrong price" }
+          ? {
+              ...sampleDetail,
+              status: "cancelled",
+              cancel_reason: "Wrong price",
+            }
           : sampleDetail;
       }
       return undefined;
@@ -736,7 +936,7 @@ describe("SalesPage, SalesInvoiceEditorPage, and SalesInvoiceDetailPage", () => 
 
     // Credit note navigation
     await user.click(
-      screen.getByRole("button", { name: "Create credit note" }),
+      screen.getByRole("button", { name: /^create credit note$/i }),
     );
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/sales/new"),
@@ -747,7 +947,11 @@ describe("SalesPage, SalesInvoiceEditorPage, and SalesInvoiceDetailPage", () => 
     // Navigate back to detail and test cancel dialog validation
     const router2 = mount("/sales/inv-1");
     await screen.findByRole("heading", { name: "INV-0001" });
-    await user.click(screen.getByRole("button", { name: "Cancel invoice" }));
+    const cancelButton = screen.getByRole("button", {
+      name: /^cancel invoice$/i,
+    });
+    expect(cancelButton.parentElement?.firstElementChild).toBe(cancelButton);
+    await user.click(cancelButton);
     await user.click(screen.getByRole("button", { name: "Confirm cancel" }));
     expect(
       await screen.findByText("Cancellation reason is required."),
@@ -793,10 +997,11 @@ describe("SalesPage, SalesInvoiceEditorPage, and SalesInvoiceDetailPage", () => 
     await waitFor(() => expect(linkedSelect.value).toBe("inv-1"));
     expect(linkedSelect.selectedOptions[0]?.textContent).toContain("INV-0001");
     expect(
-      (screen.getByLabelText("Document date *") as HTMLInputElement).type,
-    ).toBe("date");
-    expect(
-      (screen.getByLabelText("Due date") as HTMLInputElement).type,
-    ).toBe("date");
+      screen.getByRole("button", { name: "Document date *" }),
+    ).toHaveAttribute("aria-haspopup", "dialog");
+    expect(screen.getByRole("button", { name: "Due date" })).toHaveAttribute(
+      "aria-haspopup",
+      "dialog",
+    );
   });
 });

@@ -1,6 +1,13 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import {
+  TableSelectAll,
+  TableSelectRow,
+  useTableSelection,
+} from "@/components/common/TableSelection";
+import { SortableTableHeading } from "@/components/ui/sortable-table-heading";
+import { exactReportDecimal, useReportSort } from "../hooks/use-report-sort";
 import { formatINR } from "@/lib/format";
 import type { QueryScope } from "@/lib/ipc/query-keys";
 import { useTrialBalance } from "@/features/reports/api/reports-api";
@@ -12,17 +19,34 @@ export type PeriodProps = {
   dateTo: string;
 };
 
+const sortableColumns = [
+  ["code", "Code"],
+  ["name", "Account"],
+  ["account_type", "Type"],
+  ["total_debit", "Total Debit", true],
+  ["total_credit", "Total Credit", true],
+  ["net_debit", "Net Debit", true],
+  ["net_credit", "Net Credit", true],
+] as const;
+
 export function TrialBalanceTab({
   scope,
   financialYearId,
   dateFrom,
   dateTo,
 }: PeriodProps) {
+  const sort = useReportSort<(typeof sortableColumns)[number][0]>();
   const query = useTrialBalance(scope, {
     financial_year_id: financialYearId,
     date_from: dateFrom.trim() || null,
     date_to: dateTo.trim() || null,
   });
+
+  const data = query.data;
+  const selection = useTableSelection(
+    Array.isArray(data?.rows) ? data.rows : [],
+    (row) => row.account_id,
+  );
 
   if (query.isPending) {
     return <p role="status">Loading trial balance…</p>;
@@ -43,7 +67,6 @@ export function TrialBalanceTab({
     );
   }
 
-  const data = query.data;
   if (!data || !Array.isArray(data.rows)) {
     return (
       <p role="status" className="diagnostic text-sm text-muted-foreground">
@@ -51,6 +74,12 @@ export function TrialBalanceTab({
       </p>
     );
   }
+
+  const rows = sort.rows(data.rows, (row, key) =>
+    key === "code" || key === "name" || key === "account_type"
+      ? row[key]
+      : exactReportDecimal(row[key]),
+  );
 
   return (
     <div className="space-y-3">
@@ -67,51 +96,67 @@ export function TrialBalanceTab({
         </span>
       </div>
 
-      <div className="overflow-x-auto rounded-md border border-border">
+      <div tabIndex={0} className="table-scroll overflow-x-auto rounded-md border border-border">
         <table className="w-full text-left text-xs sm:text-sm">
           <thead className="border-b bg-muted">
             <tr>
-              <th className="p-2">Code</th>
-              <th className="p-2">Account</th>
-              <th className="p-2">Type</th>
-              <th className="p-2 text-right">Total Debit</th>
-              <th className="p-2 text-right">Total Credit</th>
-              <th className="p-2 text-right">Net Debit</th>
-              <th className="p-2 text-right">Net Credit</th>
+              <TableSelectAll selection={selection} />
+              {sortableColumns.map(([key, label, numeric]) => (
+                <SortableTableHeading
+                  key={key}
+                  className={numeric ? "text-right" : undefined}
+                  {...sort.header(key)}
+                >
+                  {label}
+                </SortableTableHeading>
+              ))}
             </tr>
           </thead>
           <tbody>
-            {data.rows.map((row) => (
+            {rows.map((row) => (
               <tr key={row.account_id} className="border-b">
+                <TableSelectRow
+                  selection={selection}
+                  rowId={row.account_id}
+                  label={`${row.code} ${row.name}`}
+                />
                 <td className="p-2 font-mono">{row.code}</td>
                 <td className="p-2 font-medium">{row.name}</td>
-                <td className="p-2 capitalize text-muted-foreground">
+                <td className="p-2 text-muted-foreground capitalize">
                   {row.account_type}
                 </td>
                 <td
                   className={`p-2 text-right font-mono ${
-                    row.total_debit === "0.00" ? "text-muted-foreground" : "text-destructive"
+                    row.total_debit === "0.00"
+                      ? "text-muted-foreground"
+                      : "text-destructive"
                   }`}
                 >
                   {formatINR(row.total_debit)}
                 </td>
                 <td
                   className={`p-2 text-right font-mono ${
-                    row.total_credit === "0.00" ? "text-muted-foreground" : "text-success"
+                    row.total_credit === "0.00"
+                      ? "text-muted-foreground"
+                      : "text-success"
                   }`}
                 >
                   {formatINR(row.total_credit)}
                 </td>
                 <td
                   className={`p-2 text-right font-mono ${
-                    row.net_debit === "0.00" ? "text-muted-foreground" : "font-medium text-destructive"
+                    row.net_debit === "0.00"
+                      ? "text-muted-foreground"
+                      : "font-medium text-destructive"
                   }`}
                 >
                   {row.net_debit === "0.00" ? "—" : formatINR(row.net_debit)}
                 </td>
                 <td
                   className={`p-2 text-right font-mono ${
-                    row.net_credit === "0.00" ? "text-muted-foreground" : "font-medium text-success"
+                    row.net_credit === "0.00"
+                      ? "text-muted-foreground"
+                      : "font-medium text-success"
                   }`}
                 >
                   {row.net_credit === "0.00" ? "—" : formatINR(row.net_credit)}
@@ -121,6 +166,7 @@ export function TrialBalanceTab({
           </tbody>
           <tfoot className="bg-muted font-semibold">
             <tr>
+              <td />
               <td colSpan={3} className="p-2">
                 Totals
               </td>

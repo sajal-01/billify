@@ -112,6 +112,8 @@ export function LogoSlot({
   onFileChange,
   onModeChange,
 }: LogoSlotProps) {
+  if (!safeLogo && !editMode) return null;
+
   const triggerUpload = (file: File | undefined) => {
     if (file && onFileChange) onFileChange(file);
   };

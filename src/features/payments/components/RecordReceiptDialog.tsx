@@ -1,6 +1,12 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import {
+  TableSelectAll,
+  TableSelectRow,
+  useTableSelection,
+} from "@/components/common/TableSelection";
+import { FormDatePickerInput } from "@/components/ui/date-picker-input";
 import { useEffect, useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
@@ -11,6 +17,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { SortableTableHeading } from "@/components/ui/sortable-table-heading";
+import { exactPaymentAmount, usePaymentTableSort } from "@/features/payments/hooks/use-payment-table-sort";
 import { formatDate, formatINR } from "@/lib/format";
 import { IpcError } from "@/lib/ipc";
 import type { QueryScope } from "@/lib/ipc/query-keys";
@@ -92,6 +100,7 @@ export function RecordReceiptDialog({
     },
   });
 
+  const allocationSort = usePaymentTableSort<"doc_number" | "doc_date" | "outstanding_amount">();
   const { fields, replace } = useFieldArray({
     control: form.control,
     name: "allocations",
@@ -147,6 +156,15 @@ export function RecordReceiptDialog({
       return { sessionKey: manualSessionKey, ids: next };
     });
   }
+
+  // Keep field-array indices tied to the form, not the visual order.
+  const displayFields = allocationSort.rows(
+    fields.map((field, index) => ({ field, index })),
+    ({ field }, key) => key === "outstanding_amount" ? exactPaymentAmount(field[key]) : field[key],
+  );
+
+  // Table selection is independent from the form's Apply checkboxes.
+  const rowSelection = useTableSelection(displayFields, ({ field }) => field.id);
 
   // Reset form defaults when dialog opens
   useEffect(() => {
@@ -390,11 +408,11 @@ export function RecordReceiptDialog({
               >
                 Date *
               </label>
-              <input
+              <FormDatePickerInput
                 id="pay_date"
-                type="date"
-                {...form.register("payment_date")}
-                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                control={form.control}
+                name="payment_date"
+                className="mt-1 w-full"
               />
               {form.formState.errors.payment_date && (
                 <p role="alert" className="mt-1 text-xs text-destructive">
@@ -503,11 +521,11 @@ export function RecordReceiptDialog({
                   >
                     Cheque date
                   </label>
-                  <input
+                  <FormDatePickerInput
                     id="pay_cheque_date"
-                    type="date"
-                    {...form.register("cheque_date")}
-                    className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                    control={form.control}
+                    name="cheque_date"
+                    className="mt-1 w-full"
                   />
                 </div>
               </>
@@ -540,25 +558,32 @@ export function RecordReceiptDialog({
                   as unallocated advance.
                 </p>
               ) : (
-                <div className="overflow-x-auto">
+                <div tabIndex={0} className="table-scroll overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead className="border-b bg-muted">
                       <tr>
+                        <TableSelectAll selection={rowSelection} />
                         <th className="p-2">Apply</th>
-                        <th className="p-2">Invoice</th>
-                        <th className="p-2">Due</th>
+                        <SortableTableHeading {...allocationSort.header("doc_number")}>Invoice</SortableTableHeading>
+                        <SortableTableHeading {...allocationSort.header("doc_date")}>Date</SortableTableHeading>
+                        <SortableTableHeading className="text-right" {...allocationSort.header("outstanding_amount")}>Due</SortableTableHeading>
                         <th className="p-2">Cash/Bank (₹)</th>
                         <th className="p-2">TDS (₹)</th>
                         <th className="p-2">Disc. Allowed (₹)</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {fields.map((field, index) => {
+                      {displayFields.map(({ field, index }) => {
                         const cashField = form.register(
                           `allocations.${index}.cash_amount`,
                         );
                         return (
                         <tr key={field.id} className="border-b">
+                          <TableSelectRow
+                            selection={rowSelection}
+                            rowId={field.id}
+                            label={`Allocation row ${field.doc_number}`}
+                          />
                           <td className="p-2">
                             <input
                               type="checkbox"
@@ -633,13 +658,9 @@ export function RecordReceiptDialog({
                               className="h-5 w-5"
                             />
                           </td>
-                          <td className="p-2">
-                            <div className="font-medium">{field.doc_number}</div>
-                            <div className="text-muted-foreground">
-                              {formatDate(field.doc_date)}
-                            </div>
-                          </td>
-                          <td className="p-2 font-mono">
+                          <td className="p-2 font-medium">{field.doc_number}</td>
+                          <td className="p-2 text-muted-foreground">{formatDate(field.doc_date)}</td>
+                          <td className="p-2 text-right font-mono">
                             {formatINR(field.outstanding_amount)}
                           </td>
                           <td className="p-2">
@@ -737,6 +758,7 @@ export function EditPaymentAllocationsDialog({
   scope,
   payment,
 }: EditPaymentAllocationsDialogProps) {
+  const allocationSort = usePaymentTableSort<"doc_number" | "doc_date" | "outstanding_amount">();
   const [error, setError] = useState<string | null>(null);
   const [editsState, setEditsState] = useState<{
     sessionKey: string;
@@ -809,6 +831,12 @@ export function EditPaymentAllocationsDialog({
     return merged;
   }, [open, payment, openDocsData, activeOverrides]);
 
+  const displayRows = allocationSort.rows(rows, (row, key) =>
+    key === "outstanding_amount" ? exactPaymentAmount(row[key]) : row[key],
+  );
+
+  const rowSelection = useTableSelection(open ? displayRows : [], (row) => row.invoice_id);
+
   function updateRowOverride(
     invoiceId: string,
     patch: Partial<PaymentAllocationRowValues>,
@@ -879,74 +907,84 @@ export function EditPaymentAllocationsDialog({
               No eligible invoices available for allocation.
             </p>
           ) : (
-            <table className="w-full text-left text-xs">
-              <thead className="border-b bg-muted">
-                <tr>
-                  <th className="p-2">Apply</th>
-                  <th className="p-2">Invoice</th>
-                  <th className="p-2">Available Due</th>
-                  <th className="p-2">Cash (₹)</th>
-                  <th className="p-2">TDS (₹)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.invoice_id} className="border-b">
-                    <td className="p-2">
-                      <input
-                        type="checkbox"
-                        checked={r.selected}
-                        aria-label={`Select ${r.doc_number}`}
-                        onChange={(e) => {
-                          const checked = e.target.checked;
-                          updateRowOverride(r.invoice_id, {
-                            selected: checked,
-                            cash_amount:
-                              checked &&
-                              (!r.cash_amount || r.cash_amount === "0.00")
-                                ? r.outstanding_amount
-                                : r.cash_amount,
-                          });
-                        }}
-                        className="h-5 w-5"
-                      />
-                    </td>
-                    <td className="p-2 font-medium">{r.doc_number}</td>
-                    <td className="p-2">{formatINR(r.outstanding_amount)}</td>
-                    <td className="p-2">
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        placeholder="0.00"
-                        aria-label={`Allocated cash for ${r.doc_number}`}
-                        value={r.cash_amount}
-                        onChange={(e) => {
-                          updateRowOverride(r.invoice_id, {
-                            cash_amount: e.target.value,
-                          });
-                        }}
-                        className="min-h-11 w-24 rounded border border-input px-2 py-1"
-                      />
-                    </td>
-                    <td className="p-2">
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        placeholder="0.00"
-                        aria-label={`Allocated TDS for ${r.doc_number}`}
-                        value={r.tds_amount}
-                        onChange={(e) => {
-                          updateRowOverride(r.invoice_id, {
-                            tds_amount: e.target.value,
-                          });
-                        }}
-                        className="min-h-11 w-20 rounded border border-input px-2 py-1"
-                      />
-                    </td>
+            <div tabIndex={0} className="table-scroll overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b bg-muted">
+                  <tr>
+                    <TableSelectAll selection={rowSelection} />
+                    <th className="p-2">Apply</th>
+                    <SortableTableHeading {...allocationSort.header("doc_number")}>Invoice</SortableTableHeading>
+                    <SortableTableHeading {...allocationSort.header("doc_date")}>Date</SortableTableHeading>
+                    <SortableTableHeading className="text-right" {...allocationSort.header("outstanding_amount")}>Available Due</SortableTableHeading>
+                    <th className="p-2">Cash (₹)</th>
+                    <th className="p-2">TDS (₹)</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {displayRows.map((r) => (
+                    <tr key={r.invoice_id} className="border-b">
+                      <TableSelectRow
+                        selection={rowSelection}
+                        rowId={r.invoice_id}
+                        label={`Allocation row ${r.doc_number}`}
+                      />
+                      <td className="p-2">
+                        <input
+                          type="checkbox"
+                          checked={r.selected}
+                          aria-label={`Select ${r.doc_number}`}
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            updateRowOverride(r.invoice_id, {
+                              selected: checked,
+                              cash_amount:
+                                checked &&
+                                (!r.cash_amount || r.cash_amount === "0.00")
+                                  ? r.outstanding_amount
+                                  : r.cash_amount,
+                            });
+                          }}
+                          className="h-5 w-5"
+                        />
+                      </td>
+                      <td className="p-2 font-medium">{r.doc_number}</td>
+                      <td className="p-2 text-muted-foreground">{formatDate(r.doc_date)}</td>
+                      <td className="p-2 text-right">{formatINR(r.outstanding_amount)}</td>
+                      <td className="p-2">
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          placeholder="0.00"
+                          aria-label={`Allocated cash for ${r.doc_number}`}
+                          value={r.cash_amount}
+                          onChange={(e) => {
+                            updateRowOverride(r.invoice_id, {
+                              cash_amount: e.target.value,
+                            });
+                          }}
+                          className="min-h-11 w-24 rounded border border-input px-2 py-1"
+                        />
+                      </td>
+                      <td className="p-2">
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          placeholder="0.00"
+                          aria-label={`Allocated TDS for ${r.doc_number}`}
+                          value={r.tds_amount}
+                          onChange={(e) => {
+                            updateRowOverride(r.invoice_id, {
+                              tds_amount: e.target.value,
+                            });
+                          }}
+                          className="min-h-11 w-20 rounded border border-input px-2 py-1"
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
 
           <div className="flex justify-end gap-2">

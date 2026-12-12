@@ -1,10 +1,14 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import { Save } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { FormDatePickerInput } from "@/components/ui/date-picker-input";
 import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Link, useNavigate, useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
+import { PageActions } from "@/components/common/PageActions";
 import { IpcError } from "@/lib/ipc";
 import { useUIStore } from "@/stores/ui-store";
 import {
@@ -137,18 +141,32 @@ export function ProductionOrderEditorPage() {
 
   return (
     <section aria-label="Production Order Editor" className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Link to="/production" className="text-sm text-primary underline">
-            ← Back to Production
-          </Link>
-          <h1 className="mt-1 mb-0">
-            {isEditing ? "Edit Production Order Draft" : "New Production Order"}
-          </h1>
-          <p className="m-0 text-sm text-muted-foreground">
-            Plan finished goods manufacturing using an active single-level BOM.
-          </p>
-        </div>
+      <PageActions backTo="/production">
+        {(!isEditing || !orderQuery.isPending) && (
+          <Button
+                type="submit" form="production-order-editor"
+                disabled={
+                  isSubmitting ||
+                  createDraft.isPending ||
+                  updateDraft.isPending ||
+                  !selectedFinishedId
+                }
+                className="min-h-9"
+              >
+                <Save aria-hidden="true" className="size-4" />
+            {createDraft.isPending || updateDraft.isPending
+                  ? "Saving…"
+                  : "Save draft order"}
+              </Button>
+        )}
+      </PageActions>
+      <div>
+        <h1 className="m-0">
+          {isEditing ? "Edit Production Order Draft" : "New Production Order"}
+        </h1>
+        <p className="m-0 text-sm text-muted-foreground">
+          Plan finished goods manufacturing using an active single-level BOM.
+        </p>
       </div>
 
       {submitError && (
@@ -164,7 +182,7 @@ export function ProductionOrderEditorPage() {
         <p role="status">Loading order…</p>
       ) : (
         <div className="grid gap-4 xl:grid-cols-12">
-          <form
+          <form id="production-order-editor"
             noValidate
             onSubmit={(e) => {
               void handleSubmit(onSubmit)(e);
@@ -241,11 +259,11 @@ export function ProductionOrderEditorPage() {
                 >
                   Start date *
                 </label>
-                <input
+                <FormDatePickerInput
                   id="po_start_date"
-                  type="date"
-                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
-                  {...register("start_date")}
+                  className="mt-1 w-full"
+                  control={control}
+                  name="start_date"
                 />
                 {errors.start_date && (
                   <p role="alert" className="mt-1 text-sm text-destructive">
@@ -313,28 +331,7 @@ export function ProductionOrderEditorPage() {
               />
             </div>
 
-            <div className="flex flex-wrap justify-end gap-2">
-              <Link
-                to="/production"
-                className="inline-flex min-h-11 min-w-11 items-center rounded-md border border-border px-4 text-sm"
-              >
-                Cancel
-              </Link>
-              <button
-                type="submit"
-                disabled={
-                  isSubmitting ||
-                  createDraft.isPending ||
-                  updateDraft.isPending ||
-                  !selectedFinishedId
-                }
-                className="min-h-11 min-w-11 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
-              >
-                {createDraft.isPending || updateDraft.isPending
-                  ? "Saving…"
-                  : "Save draft order"}
-              </button>
-            </div>
+            
           </form>
 
           <div className="min-w-0 xl:col-span-7">

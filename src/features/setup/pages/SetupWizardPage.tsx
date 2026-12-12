@@ -1,6 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -605,8 +606,9 @@ export function SetupWizardPage() {
             type="button"
             onClick={handleBack}
             disabled={step === 0 || isSubmitting}
-            className="min-h-11 min-w-11"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2"
           >
+            <ArrowLeft aria-hidden="true" className="size-4" />
             Back
           </button>
           {step < STEPS.length - 1 ? (
@@ -615,16 +617,18 @@ export function SetupWizardPage() {
               onClick={() => {
                 void handleNext();
               }}
-              className="min-h-11 min-w-11 bg-primary text-primary-foreground"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 bg-primary text-primary-foreground"
             >
               Next
+              <ArrowRight aria-hidden="true" className="size-4" />
             </button>
           ) : (
             <button
               type="submit"
               disabled={isSubmitting || completeSetup.isPending}
-              className="min-h-11 min-w-11 bg-primary text-primary-foreground"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 bg-primary text-primary-foreground"
             >
+              <Check aria-hidden="true" className="size-4" />
               {isSubmitting || completeSetup.isPending
                 ? "Completing setup…"
                 : "Complete setup"}

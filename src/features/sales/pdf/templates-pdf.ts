@@ -537,12 +537,8 @@ function buildTaxInvoiceFormatPdf(
             safeLogo
               ? { image: safeLogo, fit: [80, 42], alignment: "center", fillColor: headerBg }
               : {
-                  text: "LOGO",
-                  bold: true,
-                  fontSize: 15,
-                  alignment: "center",
+                  text: "",
                   fillColor: headerBg,
-                  margin: [0, 12, 0, 12],
                 },
           ],
         ],

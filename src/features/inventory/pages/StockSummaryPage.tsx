@@ -1,9 +1,21 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import {
+  TableSelectAll,
+  TableSelectRow,
+  useTableSelection,
+} from "@/components/common/TableSelection";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
+import { PageHeader } from "@/components/common/PageHeader";
+import { TablePagination } from "@/components/common/TablePagination";
+import { SearchInput } from "@/components/ui/search-input";
+import {
+  SortableTableHeading,
+  type SortDirection,
+} from "@/components/ui/sortable-table-heading";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useReveal } from "@/lib/animation";
 import { formatDate, formatINR } from "@/lib/format";
@@ -24,6 +36,22 @@ import type {
 
 const PAGE_SIZE = 100;
 
+const stockSortColumns = [
+  { key: "item_name", label: "Item / SKU" },
+  { key: "hsn_sac_code", label: "HSN" },
+  { key: "current_stock", label: "On Hand", numeric: true },
+  { key: "reorder_level", label: "Reorder Lvl", numeric: true },
+  { key: "wac_cost", label: "WAC Rate", numeric: true },
+  { key: "stock_value", label: "Stock Value", numeric: true },
+  { key: "last_movement_date", label: "Last Moved" },
+] as const satisfies ReadonlyArray<{
+  key: keyof StockSummaryItemDto;
+  label: string;
+  numeric?: boolean;
+}>;
+
+type StockSortColumn = (typeof stockSortColumns)[number];
+
 export function StockSummaryPage() {
   const { t } = useTranslation();
   const pageRef = useRef<HTMLElement | null>(null);
@@ -42,6 +70,10 @@ export function StockSummaryPage() {
   const [warehouseId, setWarehouseId] = useState("");
   const [includeUntracked, setIncludeUntracked] = useState(false);
   const [offset, setOffset] = useState(0);
+  const [sort, setSort] = useState<{
+    column: StockSortColumn;
+    direction: SortDirection;
+  } | null>(null);
 
   const [dialogState, setDialogState] = useState<{
     open: boolean;
@@ -53,12 +85,13 @@ export function StockSummaryPage() {
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
   useEffect(() => {
+    if (searchInput === debouncedSearch) return;
     const timer = window.setTimeout(() => {
       setDebouncedSearch(searchInput);
       setOffset(0);
     }, 200);
     return () => window.clearTimeout(timer);
-  }, [searchInput]);
+  }, [searchInput, debouncedSearch]);
 
   const filters: StockSummaryFilters = useMemo(
     () => ({
@@ -77,7 +110,22 @@ export function StockSummaryPage() {
   const policyQuery = useNegativeStockPolicy(scope);
   const setPolicyMutation = useSetNegativeStockPolicy(scope);
 
+  const warehouses = warehousesQuery.data ?? [];
+  const warehouseSelection = useTableSelection(warehouses, (row) => row.id);
   const items = summaryQuery.data?.items ?? [];
+  const stockSelection = useTableSelection(items, (row) => row.item_id);
+  const sortedItems = sort
+    ? [...items].sort((a, b) => {
+        const left = a[sort.column.key];
+        const right = b[sort.column.key];
+        if (left == null) return right == null ? 0 : 1;
+        if (right == null) return -1;
+        const order = "numeric" in sort.column
+          ? Number(left) - Number(right)
+          : String(left).localeCompare(String(right));
+        return sort.direction === "asc" ? order : -order;
+      })
+    : items;
   const total = summaryQuery.data?.total ?? 0;
   const totalValue = summaryQuery.data?.total_stock_value ?? "0.00";
   const lowStockCount = summaryQuery.data?.low_stock_count ?? 0;
@@ -109,17 +157,13 @@ export function StockSummaryPage() {
     <section
       ref={pageRef}
       aria-label={t("navigation.inventory")}
-      className="inventory-reveal space-y-4"
+      className="inventory-reveal min-w-0 space-y-3"
     >
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="m-0">{t("navigation.inventory")}</h1>
-          <p className="m-0 text-sm text-muted-foreground">
-            Append-only stock ledger, weighted average cost valuation, opening
-            stock, adjustments, and low-stock alerts.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <PageHeader
+        title={t("navigation.inventory")}
+        description="Append-only stock ledger, weighted average cost valuation, opening stock, adjustments, and low-stock alerts."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
           <label
             htmlFor="neg_stock_policy_select"
             className="text-sm font-medium"
@@ -133,14 +177,15 @@ export function StockSummaryPage() {
             onChange={(e) => {
               void handlePolicyChange(e.target.value);
             }}
-            className="min-h-11 rounded-md border border-input bg-background px-3 py-2 text-sm"
+            className="h-8 max-w-full rounded-md border border-input bg-background px-2.5 text-sm"
           >
             <option value="block">Block (strict)</option>
             <option value="warn">Warn (allow with alert)</option>
             <option value="allow">Allow (silent)</option>
           </select>
-        </div>
-      </div>
+          </div>
+        }
+      />
 
       {banner && (
         <p
@@ -195,12 +240,68 @@ export function StockSummaryPage() {
       </div>
 
       <Tabs
+        className="gap-1"
         value={activeTab}
         onValueChange={(v) => {
           setActiveTab(v as "all" | "low-stock" | "warehouses");
           setOffset(0);
         }}
       >
+        {activeTab !== "warehouses" && (
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <SearchInput
+                aria-label="Search inventory items"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Search item name, SKU, or HSN…"
+                className="min-h-11"
+                wrapperClassName="min-w-0 flex-[1_1_13rem]"
+              />
+
+            {warehouses.length > 1 && (
+              <div className="min-w-0">
+                <label htmlFor="wh_filter" className="sr-only">
+                  Warehouse
+                </label>
+                <select
+                  id="wh_filter"
+                  value={warehouseId}
+                  onChange={(e) => {
+                    setWarehouseId(e.target.value);
+                    setOffset(0);
+                  }}
+                  className="min-h-11 max-w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                >
+                  <option value="">Default Warehouse</option>
+                  {warehouses.map((wh) => (
+                    <option key={wh.id} value={wh.id}>
+                      {wh.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            </div>
+
+            {activeTab === "all" && (
+              <label className="flex min-h-8 items-center justify-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={includeUntracked}
+                  onChange={(e) => {
+                    setIncludeUntracked(e.target.checked);
+                    setOffset(0);
+                  }}
+                  className="size-4 shrink-0"
+                />
+                Include untracked goods
+              </label>
+            )}
+          </div>
+        )}
+
         <TabsList>
           <TabsTrigger value="all" className="min-h-11">
             Stock Summary
@@ -213,14 +314,15 @@ export function StockSummaryPage() {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="warehouses" className="mt-3 space-y-3">
+        <TabsContent value="warehouses">
           {warehousesQuery.isPending ? (
             <p role="status">Loading warehouses…</p>
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-border">
+            <div tabIndex={0} className="table-scroll overflow-x-auto rounded-lg border border-border">
               <table className="w-full text-left text-sm">
                 <thead className="border-b bg-muted">
                   <tr>
+                    <TableSelectAll selection={warehouseSelection} />
                     <th className="p-2">Code</th>
                     <th className="p-2">Warehouse Name</th>
                     <th className="p-2">Default</th>
@@ -228,8 +330,13 @@ export function StockSummaryPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {(warehousesQuery.data ?? []).map((wh) => (
+                  {warehouses.map((wh) => (
                     <tr key={wh.id} className="border-b">
+                      <TableSelectRow
+                        selection={warehouseSelection}
+                        rowId={wh.id}
+                        label={wh.name}
+                      />
                       <td className="p-2 font-mono font-medium">{wh.code}</td>
                       <td className="p-2">{wh.name}</td>
                       <td className="p-2">
@@ -247,62 +354,7 @@ export function StockSummaryPage() {
         </TabsContent>
 
         {activeTab !== "warehouses" && (
-          <TabsContent value={activeTab} className="mt-3 space-y-3">
-            <div className="diagnostic flex flex-wrap items-center gap-3">
-              <div className="min-w-55 flex-1">
-                <label htmlFor="stock_search" className="sr-only">
-                  Search inventory items
-                </label>
-                <input
-                  id="stock_search"
-                  type="search"
-                  value={searchInput}
-                  onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder="Search item name, SKU, or HSN…"
-                  className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                />
-              </div>
-
-              {(warehousesQuery.data?.length ?? 0) > 1 && (
-                <div>
-                  <label htmlFor="wh_filter" className="sr-only">
-                    Warehouse
-                  </label>
-                  <select
-                    id="wh_filter"
-                    value={warehouseId}
-                    onChange={(e) => {
-                      setWarehouseId(e.target.value);
-                      setOffset(0);
-                    }}
-                    className="min-h-11 rounded-md border border-input bg-background px-3 py-2 text-sm"
-                  >
-                    <option value="">Default Warehouse</option>
-                    {(warehousesQuery.data ?? []).map((wh) => (
-                      <option key={wh.id} value={wh.id}>
-                        {wh.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              {activeTab === "all" && (
-                <label className="flex min-h-11 items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={includeUntracked}
-                    onChange={(e) => {
-                      setIncludeUntracked(e.target.checked);
-                      setOffset(0);
-                    }}
-                    className="h-5 w-5"
-                  />
-                  Include untracked goods
-                </label>
-              )}
-            </div>
-
+          <TabsContent value={activeTab} className="space-y-2">
             {summaryQuery.isPending ? (
               <p role="status">Loading inventory summary…</p>
             ) : summaryQuery.isError ? (
@@ -326,23 +378,52 @@ export function StockSummaryPage() {
                 </p>
               </div>
             ) : (
-              <div className="overflow-x-auto rounded-lg border border-border">
+              <div tabIndex={0} className="table-scroll overflow-x-auto rounded-lg border border-border">
                 <table className="w-full text-left text-sm">
+                  {total > PAGE_SIZE && (
+                    <caption className="p-2 text-left text-muted-foreground">
+                      Sorting applies only to the current page.
+                    </caption>
+                  )}
                   <thead className="border-b bg-muted">
                     <tr>
-                      <th className="p-2">Item / SKU</th>
-                      <th className="p-2">HSN</th>
-                      <th className="p-2 text-right">On Hand</th>
-                      <th className="p-2 text-right">Reorder Lvl</th>
-                      <th className="p-2 text-right">WAC Rate</th>
-                      <th className="p-2 text-right">Stock Value</th>
-                      <th className="p-2">Last Moved</th>
+                      <TableSelectAll selection={stockSelection} />
+                      {stockSortColumns.map((column) => (
+                        <SortableTableHeading
+                          key={column.key}
+                          className={
+                            "numeric" in column ? "text-right" : undefined
+                          }
+                          direction={
+                            sort?.column.key === column.key
+                              ? sort.direction
+                              : undefined
+                          }
+                          onSort={() =>
+                            setSort((current) => ({
+                              column,
+                              direction:
+                                current?.column.key === column.key &&
+                                current.direction === "asc"
+                                  ? "desc"
+                                  : "asc",
+                            }))
+                          }
+                        >
+                          {column.label}
+                        </SortableTableHeading>
+                      ))}
                       <th className="p-2 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {items.map((item) => (
+                    {sortedItems.map((item) => (
                       <tr key={item.item_id} className="border-b">
+                        <TableSelectRow
+                          selection={stockSelection}
+                          rowId={item.item_id}
+                          label={item.item_name}
+                        />
                         <td className="p-2">
                           <Link
                             to={`/inventory/${item.item_id}`}
@@ -440,31 +521,14 @@ export function StockSummaryPage() {
               </div>
             )}
 
-            {total > PAGE_SIZE && (
-              <div className="flex items-center justify-between text-sm">
-                <span>
-                  Showing {offset + 1}–{Math.min(offset + PAGE_SIZE, total)} of{" "}
-                  {total}
-                </span>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    disabled={offset === 0}
-                    onClick={() => setOffset((o) => Math.max(0, o - PAGE_SIZE))}
-                    className="min-h-11 min-w-11"
-                  >
-                    Previous
-                  </button>
-                  <button
-                    type="button"
-                    disabled={offset + PAGE_SIZE >= total}
-                    onClick={() => setOffset((o) => o + PAGE_SIZE)}
-                    className="min-h-11 min-w-11"
-                  >
-                    Next
-                  </button>
-                </div>
-              </div>
+            {summaryQuery.data && (
+              <TablePagination
+                total={total}
+                offset={offset}
+                pageSize={PAGE_SIZE}
+                onPageChange={setOffset}
+                disabled={summaryQuery.isPlaceholderData}
+              />
             )}
           </TabsContent>
         )}

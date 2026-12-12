@@ -31,6 +31,8 @@ export type PurchaseListFilters = {
     | "vendor_invoice_no"
     | "vendor_name"
     | "grand_total"
+    | "eligible_itc"
+    | "vendor_payable"
     | "status";
   sortDir: "asc" | "desc";
   limit: number;

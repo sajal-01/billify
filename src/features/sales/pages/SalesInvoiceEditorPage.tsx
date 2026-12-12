@@ -1,6 +1,11 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import { Save, Send } from "lucide-react";
+import { PageActions } from "@/components/common/PageActions";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
+import { FormDatePickerInput } from "@/components/ui/date-picker-input";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -34,6 +39,10 @@ import {
 import { formatINR } from "@/lib/format";
 import { IpcError } from "@/lib/ipc";
 import { useUIStore } from "@/stores/ui-store";
+import {
+  resolveDocumentMedia,
+  useInvoiceBranding,
+} from "@/features/sales/hooks/use-invoice-branding";
 import {
   useBusinessSettings,
   useDocumentTemplateConfig,
@@ -363,6 +372,11 @@ export function SalesInvoiceEditorPage() {
 
   const watched = useWatch({ control });
   const tplDesignData = templateDesignQuery.data;
+  const defaultBranding = useInvoiceBranding(
+    businessId,
+    settingsQuery.data?.profile.logo_data_url,
+    tplDesignData?.signature_data_url,
+  );
   const presetsMap = useMemo(
     () => parseSavedPresets(tplDesignData?.saved_presets_json),
     [tplDesignData?.saved_presets_json],
@@ -912,11 +926,29 @@ export function SalesInvoiceEditorPage() {
       aria-label="Sales invoice editor"
       className="space-y-4"
     >
+      <PageActions backTo="/sales">
+          <Button
+            type="submit" form="sales-document-editor" variant="outline"
+            disabled={isSubmitting || createDraft.isPending || updateDraft.isPending}
+            className="min-h-9"
+          >
+            <Save aria-hidden="true" className="size-4" />
+            Save draft
+          </Button>
+          <Button
+            type="button"
+            disabled={isSubmitting || issueInvoice.isPending}
+            onClick={() => {
+              void handleSubmit(() => setIssueConfirmOpen(true))();
+            }}
+            className="min-h-9"
+          >
+            <Send aria-hidden="true" className="size-4" />
+            Issue invoice
+          </Button>
+      </PageActions>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <Link to="/sales" className="text-sm text-primary underline">
-            ← Back to sales
-          </Link>
           <h1 className="mt-1 mb-0">
             {savedDraftId ? "Edit draft" : "New sales document"}
           </h1>
@@ -927,26 +959,14 @@ export function SalesInvoiceEditorPage() {
               {autosaveStatus}
             </span>
           )}
-          <div className="flex rounded-lg border border-border bg-muted p-0.5 text-xs">
-            <button
-              type="button"
-              onClick={() => setEditorMode("form")}
-              className={`min-h-9 rounded-md px-3 font-medium ${
-                editorMode === "form" ? "bg-background shadow-sm" : ""
-              }`}
-            >
-              Form Editor
-            </button>
-            <button
-              type="button"
-              onClick={() => setEditorMode("template")}
-              className={`min-h-9 rounded-md px-3 font-medium ${
-                editorMode === "template" ? "bg-background shadow-sm" : ""
-              }`}
-            >
-              Live Template Preview &amp; Edit
-            </button>
-          </div>
+          <Tabs value={editorMode} onValueChange={(value) => {
+            if (value === "form" || value === "template") setEditorMode(value);
+          }}>
+            <TabsList aria-label="Editor view">
+              <TabsTrigger value="form">Form Editor</TabsTrigger>
+              <TabsTrigger value="template">Live Template Preview &amp; Edit</TabsTrigger>
+            </TabsList>
+          </Tabs>
         </div>
       </div>
 
@@ -967,6 +987,7 @@ export function SalesInvoiceEditorPage() {
       )}
 
       <form
+        id="sales-document-editor"
         onSubmit={(e) => {
           void handleSubmit(onSaveDraft)(e);
         }}
@@ -1001,7 +1022,7 @@ export function SalesInvoiceEditorPage() {
               <option value="sales_invoice">Tax Sales Invoice</option>
               <option value="proforma_invoice">Proforma Invoice</option>
               <option value="quotation">Quotation / Estimate</option>
-              <option value="delivery_challan">Delivery Challan</option>
+              <option value="delivery_challan">E-Way Bill</option>
               <option value="credit_note">Credit Note</option>
               <option value="debit_note">Debit Note</option>
             </select>
@@ -1011,11 +1032,11 @@ export function SalesInvoiceEditorPage() {
             <label htmlFor="doc_date" className="block text-sm font-medium">
               Document date *
             </label>
-            <input
+            <FormDatePickerInput
               id="doc_date"
-              type="date"
-              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
-              {...register("doc_date")}
+              className="mt-1 w-full"
+              control={control}
+              name="doc_date"
             />
             {errors.doc_date && (
               <p role="alert" className="mt-1 text-sm text-destructive">
@@ -1028,11 +1049,11 @@ export function SalesInvoiceEditorPage() {
             <label htmlFor="due_date" className="block text-sm font-medium">
               Due date
             </label>
-            <input
+            <FormDatePickerInput
               id="due_date"
-              type="date"
-              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
-              {...register("due_date")}
+              className="mt-1 w-full"
+              control={control}
+              name="due_date"
             />
             {errors.due_date && (
               <p role="alert" className="mt-1 text-sm text-destructive">
@@ -1271,8 +1292,8 @@ export function SalesInvoiceEditorPage() {
             tplDesignData?.accent_color,
             "#1D4ED8",
           )}
-          defaultLogoUrl={settingsQuery.data?.profile.logo_data_url ?? null}
-          defaultSignatureUrl={tplDesignData?.signature_data_url ?? null}
+          defaultLogoUrl={defaultBranding.logoUrl}
+          defaultSignatureUrl={defaultBranding.signatureUrl}
           onChange={setTemplateDraft}
           onEncodeImage={async (file) => {
             const buf = Array.from(new Uint8Array(await file.arrayBuffer()));
@@ -1303,20 +1324,16 @@ export function SalesInvoiceEditorPage() {
                   templateDraft.accentColorOverride || tplDesignData?.accent_color,
                   "#1D4ED8",
                 )}
-                safeLogo={
-                  templateDraft.logoMode === "hidden"
-                    ? null
-                    : templateDraft.logoMode === "custom"
-                      ? templateDraft.logoDataUrl
-                      : settingsQuery.data.profile.logo_data_url
-                }
-                safeSignature={
-                  templateDraft.signatureMode === "hidden"
-                    ? null
-                    : templateDraft.signatureMode === "custom"
-                      ? templateDraft.signatureDataUrl
-                      : tplDesignData?.signature_data_url ?? null
-                }
+                safeLogo={resolveDocumentMedia(
+                  templateDraft.logoMode,
+                  templateDraft.logoDataUrl,
+                  defaultBranding.logoUrl,
+                )}
+                safeSignature={resolveDocumentMedia(
+                  templateDraft.signatureMode,
+                  templateDraft.signatureDataUrl,
+                  defaultBranding.signatureUrl,
+                )}
                 logoMode={templateDraft.logoMode}
                 signatureMode={templateDraft.signatureMode}
                 qrImgSrc={null}
@@ -1376,25 +1393,6 @@ export function SalesInvoiceEditorPage() {
             </div>
           )}
 
-        <div className="flex flex-wrap justify-end gap-3">
-          <button
-            type="submit"
-            disabled={isSubmitting || createDraft.isPending || updateDraft.isPending}
-            className="min-h-11 min-w-11"
-          >
-            Save draft
-          </button>
-          <button
-            type="button"
-            disabled={isSubmitting || issueInvoice.isPending}
-            onClick={() => {
-              void handleSubmit(() => setIssueConfirmOpen(true))();
-            }}
-            className="min-h-11 min-w-11 bg-primary text-primary-foreground"
-          >
-            Issue invoice
-          </button>
-        </div>
       </form>
 
       <Dialog

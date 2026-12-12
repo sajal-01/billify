@@ -404,6 +404,27 @@ fn purchase_bills_itc_uniqueness_returns_rcm_and_vendor_payments() {
     )
     .unwrap();
     assert_eq!(list.total, 3);
+
+    for (direction, offset, expected) in [("asc", 1, "1000.00"), ("desc", 0, "1770.00")] {
+        let page = list_purchase_bills(
+            &database,
+            billify_lib::services::purchases::ListPurchaseBillsInput {
+                financial_year_id: None,
+                doc_type: None,
+                status: None,
+                vendor_id: None,
+                date_from: None,
+                date_to: None,
+                search: None,
+                sort_by: Some("vendor_payable".into()),
+                sort_dir: Some(direction.into()),
+                limit: Some(1),
+                offset: Some(offset),
+            },
+        )
+        .unwrap();
+        assert_eq!(page.items[0].vendor_payable, expected);
+    }
 }
 
 #[test]

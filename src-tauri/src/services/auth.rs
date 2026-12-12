@@ -551,7 +551,7 @@ mod tests {
     fn existing_business_can_be_claimed_and_business_data_excludes_auth() {
         use crate::services::{data_safety, setup};
         use serde_json::json;
-        use std::fs;
+        use std::{fs::File, io::Read};
 
         let dir = tempfile::tempdir().unwrap();
         let business_db = crate::db::open(&dir.path().join("billing.sqlite")).unwrap();
@@ -587,11 +587,17 @@ mod tests {
         let mut backup = Vec::new();
         data_safety::backup_to_writer(&business_db, dir.path(), &mut backup, None).unwrap();
         assert!(!contains_owner(&backup));
-        data_safety::export_all_data(&business_db, dir.path()).unwrap();
-        for entry in fs::read_dir(dir.path().join("exports")).unwrap() {
-            for file in fs::read_dir(entry.unwrap().path()).unwrap() {
-                assert!(!contains_owner(&fs::read(file.unwrap().path()).unwrap()));
-            }
+        let export = dir.path().join("data.zip");
+        data_safety::export_all_data(&business_db, dir.path(), &export).unwrap();
+        let mut archive = zip::ZipArchive::new(File::open(export).unwrap()).unwrap();
+        for index in 0..archive.len() {
+            let mut bytes = Vec::new();
+            archive
+                .by_index(index)
+                .unwrap()
+                .read_to_end(&mut bytes)
+                .unwrap();
+            assert!(!contains_owner(&bytes));
         }
         data_safety::stage_restore(&business_db, dir.path(), backup.as_slice(), None).unwrap();
         assert!(data_safety::apply_pending_restore(&business_db, dir.path()).unwrap());

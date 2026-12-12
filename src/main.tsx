@@ -5,15 +5,20 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import { AppProviders } from "./app/providers/AppProviders";
+import { WindowFrame } from "./app/layout/WindowFrame";
 import "./styles/index.css";
 import { ErrorBoundary } from "./components/common/ErrorBoundary";
 
+document.addEventListener("contextmenu", (event) => event.preventDefault());
+
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
-    <ErrorBoundary>
-      <AppProviders>
-        <App />
-      </AppProviders>
-    </ErrorBoundary>
+    <WindowFrame>
+      <ErrorBoundary>
+        <AppProviders>
+          <App />
+        </AppProviders>
+      </ErrorBoundary>
+    </WindowFrame>
   </React.StrictMode>,
 );

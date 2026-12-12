@@ -1,0 +1,129 @@
+import { useContext, useEffect, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { useNavigate } from "react-router";
+import {
+  ArrowLeft,
+  ArrowRight,
+  PanelLeftClose,
+  PanelLeftOpen,
+} from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { hint, HintHost } from "@/lib/common/hint";
+import { AppChromeHeaderContext } from "./AppChromeHeaderContext";
+import "./AppChromeHeader.css";
+
+const menus = {
+  File: ["New window", "Open…"],
+  Edit: ["Undo", "Redo", "Cut", "Copy", "Paste"],
+  View: ["Zoom in", "Zoom out", "Actual size"],
+  Help: ["Help topics", "About Billify"],
+};
+
+export function AppChromeHeader({
+  sidebarOpen,
+  onToggle,
+  children,
+}: {
+  sidebarOpen: boolean;
+  onToggle: () => void;
+  children?: ReactNode;
+}) {
+  const slot = useContext(AppChromeHeaderContext);
+  const navigate = useNavigate();
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (
+        e.defaultPrevented ||
+        e.repeat ||
+        e.isComposing ||
+        e.shiftKey ||
+        (e.target instanceof Element &&
+          e.target.closest(
+            'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="dialog"], [role="menu"]',
+          ))
+      )
+        return;
+      if (
+        !e.altKey &&
+        (e.ctrlKey || e.metaKey) &&
+        e.key.toLowerCase() === "b"
+      ) {
+        e.preventDefault();
+        onToggle();
+      } else if (
+        e.altKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        (e.key === "ArrowLeft" || e.key === "ArrowRight")
+      ) {
+        e.preventDefault();
+        void navigate(e.key === "ArrowLeft" ? -1 : 1);
+      }
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [navigate, onToggle]);
+  const ToggleIcon = sidebarOpen ? PanelLeftClose : PanelLeftOpen;
+  const toggleLabel = sidebarOpen
+    ? "Collapse submenu sidebar"
+    : "Expand submenu sidebar";
+  const header = (
+    <header className="app-chrome-header no-print">
+      <button
+        type="button"
+        aria-label={toggleLabel}
+        aria-expanded={sidebarOpen}
+        aria-controls="workspace-secondary-sidebar"
+        {...hint(toggleLabel, "Mod+B")}
+        onClick={onToggle}
+      >
+        <ToggleIcon size={16} />
+      </button>
+      <button
+        type="button"
+        aria-label="Back"
+        {...hint("Back", "Alt+Left")}
+        onClick={() => void navigate(-1)}
+      >
+        <ArrowLeft size={16} />
+      </button>
+      <button
+        type="button"
+        aria-label="Forward"
+        {...hint("Forward", "Alt+Right")}
+        onClick={() => void navigate(1)}
+      >
+        <ArrowRight size={16} />
+      </button>
+      <div className="app-chrome-menus">
+        {Object.entries(menus).map(([label, items]) => (
+          <DropdownMenu key={label}>
+            <DropdownMenuTrigger {...hint(`${label} menu`)}>
+              {label}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="app-chrome-menu">
+              {items.map((item) => (
+                <DropdownMenuItem key={item} disabled>
+                  {item}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ))}
+      </div>
+      <div className="app-chrome-spacer" data-tauri-drag-region />
+      {children}
+    </header>
+  );
+  return (
+    <>
+      {slot === undefined ? header : slot && createPortal(header, slot)}
+      <HintHost />
+    </>
+  );
+}

@@ -321,6 +321,72 @@ fn receipts_allocations_advances_tds_edits_and_triggers() {
 }
 
 #[test]
+fn sorts_payment_register_by_unallocated_amount_before_pagination() {
+    let temp = tempfile::tempdir().unwrap();
+    let database = db::open(&temp.path().join("billing.sqlite")).unwrap();
+    let (fy_id, party_id, inv1_id, _) = seed_party_and_invoices(&database);
+    let record = |amount: &str, allocations| {
+        record_payment(
+            &database,
+            RecordPaymentInput {
+                payment_type: "receipt".into(),
+                party_id: party_id.clone(),
+                financial_year_id: fy_id.clone(),
+                series_id: None,
+                payment_date: "2026-06-20".into(),
+                mode: "cash".into(),
+                reference: None,
+                bank_account: None,
+                cheque_number: None,
+                cheque_date: None,
+                amount: amount.into(),
+                notes: None,
+                idempotency_key: None,
+                allocations,
+            },
+        )
+        .unwrap()
+    };
+    let advance = record("50.00", vec![]);
+    let allocated = record(
+        "100.00",
+        vec![PaymentAllocationInput {
+            invoice_id: inv1_id,
+            cash_amount: "100.00".into(),
+            tds_amount: None,
+            discount_allowed: None,
+        }],
+    );
+    for (direction, offset, expected_id) in [
+        ("asc", 0, &allocated.id),
+        ("asc", 1, &advance.id),
+        ("desc", 0, &advance.id),
+    ] {
+        let page = list_payments(
+            &database,
+            ListPaymentsInput {
+                financial_year_id: Some(fy_id.clone()),
+                party_id: Some(party_id.clone()),
+                payment_type: None,
+                mode: None,
+                status: None,
+                date_from: None,
+                date_to: None,
+                unallocated_only: None,
+                search: None,
+                sort_by: Some("unallocated_amount".into()),
+                sort_dir: Some(direction.into()),
+                limit: Some(1),
+                offset: Some(offset),
+            },
+        )
+        .unwrap();
+        assert_eq!(page.total, 2);
+        assert_eq!(&page.items[0].id, expected_id);
+    }
+}
+
+#[test]
 fn reversals_cheques_historical_ageing_and_ledger_slices() {
     let temp = tempfile::tempdir().unwrap();
     let database = db::open(&temp.path().join("billing.sqlite")).unwrap();

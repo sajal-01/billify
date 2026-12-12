@@ -5,7 +5,7 @@ use super::{
     AppError,
     audit::record_audit,
     backup_bundle::{SnapshotMetadata, read_bundle, write_bundle},
-    data_export::write_export,
+    data_export::{write_export, write_zip},
 };
 use crate::db::{self, Database};
 use age::secrecy::SecretString;
@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::{
     fs::{self, File},
-    io::{self, BufReader, BufWriter, Read, Write},
+    io::{self, BufReader, BufWriter, Read, Seek, Write},
     path::Path,
     time::Duration,
 };
@@ -624,7 +624,11 @@ pub(crate) fn discard_failed_restore(dir: &Path) {
     let _ = fs::write(dir.join(RESTORE_FAILED), b"restore rejected\n");
 }
 
-pub fn export_all_data(db: &Database, dir: &Path) -> Result<BackupAction, AppError> {
+fn prepare_export(
+    db: &Database,
+    dir: &Path,
+    output: impl Write + Seek,
+) -> Result<SnapshotMetadata, AppError> {
     let work = workspace(dir)?;
     let path = work.path().join("export.sqlite");
     let info = {
@@ -635,16 +639,16 @@ pub fn export_all_data(db: &Database, dir: &Path) -> Result<BackupAction, AppErr
     };
     let info = write_bundle(&path, io::sink(), info, None)?;
     let snapshot = open_readonly(&path).map_err(internal("export_snapshot_read"))?;
-    let output = dir.join("exports");
-    fs::create_dir_all(&output).map_err(internal("full_export_dir"))?;
-    let staging = workspace(&output)?;
+    let staging = workspace(work.path())?;
     write_export(&snapshot, staging.path(), &info)?;
-    let target = output.join(format!("data-{}", info.snapshot_id));
-    let conn = db.0.lock().map_err(internal("database_lock"))?;
-    fs::rename(staging.path(), &target).map_err(internal("full_export_publish"))?;
-    let audit = serde_json::to_string(&info).map_err(internal("full_export_metadata"))?;
-    if let Err(error) = record_audit(
-        &conn,
+    write_zip(staging.path(), output)?;
+    Ok(info)
+}
+
+fn audit_export(conn: &Connection, info: &SnapshotMetadata) -> Result<(), AppError> {
+    let audit = serde_json::to_string(info).map_err(internal("full_export_metadata"))?;
+    record_audit(
+        conn,
         "data_export",
         &info.snapshot_id,
         "create",
@@ -652,14 +656,89 @@ pub fn export_all_data(db: &Database, dir: &Path) -> Result<BackupAction, AppErr
         None,
         Some(&audit),
         &info.device_id,
-    ) {
-        let _ = fs::remove_dir_all(&target);
-        return Err(internal("full_export_audit")(error));
+    )
+    .map_err(internal("full_export_audit"))
+}
+
+fn export_exists() -> AppError {
+    problem(
+        "DESTINATION_EXISTS",
+        "Choose a new filename; existing files are not overwritten.",
+    )
+}
+
+pub fn export_all_data(db: &Database, dir: &Path, target: &Path) -> Result<(), AppError> {
+    let invalid = || {
+        problem(
+            "INVALID_DESTINATION",
+            "Choose a .zip filename in an existing folder.",
+        )
+    };
+    let name = target
+        .file_name()
+        .and_then(|name| name.to_str())
+        .filter(|name| !name.contains([':', '\\']) && !name.chars().any(char::is_control))
+        .ok_or_else(invalid)?;
+    if !target.is_absolute()
+        || !target
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("zip"))
+    {
+        return Err(invalid());
     }
-    Ok(BackupAction {
-        message: format!("Exported to {}", target.display()),
-        restart_required: false,
-    })
+    let parent = target
+        .parent()
+        .and_then(|parent| parent.canonicalize().ok())
+        .filter(|parent| parent.is_dir())
+        .ok_or_else(invalid)?;
+    let target = parent.join(name);
+    match fs::symlink_metadata(&target) {
+        Ok(_) => return Err(export_exists()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(_) => return Err(invalid()),
+    }
+
+    let mut temporary = NamedTempFile::new_in(&parent).map_err(internal("full_export_temp"))?;
+    let info = prepare_export(db, dir, temporary.as_file_mut())?;
+    temporary
+        .as_file()
+        .sync_all()
+        .map_err(internal("full_export_sync"))?;
+    let conn = db.0.lock().map_err(internal("database_lock"))?;
+    let published = temporary.persist_noclobber(&target).map_err(|error| {
+        if error.error.kind() == io::ErrorKind::AlreadyExists {
+            export_exists()
+        } else {
+            AppError::internal("full_export_publish")
+        }
+    })?;
+    if let Err(error) = audit_export(&conn, &info) {
+        drop(published);
+        let _ = fs::remove_file(&target);
+        return Err(error);
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "android")]
+pub(crate) fn export_to_document(
+    db: &Database,
+    dir: &Path,
+    open: impl FnOnce() -> Result<File, AppError>,
+) -> Result<(), AppError> {
+    // Finish the ZIP before opening the document provider's destination for writing.
+    let mut archive = tempfile::tempfile_in(dir).map_err(internal("full_export_temp"))?;
+    let info = prepare_export(db, dir, &mut archive)?;
+    archive.rewind().map_err(internal("full_export_rewind"))?;
+    let mut conn = db.0.lock().map_err(internal("database_lock"))?;
+    let tx = conn
+        .transaction()
+        .map_err(internal("full_export_audit_tx"))?;
+    audit_export(&tx, &info)?;
+    let mut output = open()?;
+    io::copy(&mut archive, &mut output).map_err(internal("full_export_write"))?;
+    output.flush().map_err(internal("full_export_flush"))?;
+    tx.commit().map_err(internal("full_export_audit_commit"))
 }
 
 #[cfg(test)]

@@ -1,7 +1,9 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-import { useRef, useState, type MouseEvent } from "react";
+import { PageHeader } from "@/components/common/PageHeader";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useReveal } from "@/lib/animation";
@@ -22,17 +24,6 @@ type ReportsTabValue =
   | "reconciliation"
   | "coa"
   | "operational";
-
-function openDatePicker(event: MouseEvent<HTMLInputElement>) {
-  const input = event.currentTarget;
-  if (typeof input.showPicker !== "function") return;
-  try {
-    input.showPicker();
-    event.preventDefault();
-  } catch {
-    // Preserve the browser's native interaction if it disallows showPicker().
-  }
-}
 
 export function ReportsPage() {
   const { t } = useTranslation();
@@ -62,53 +53,27 @@ export function ReportsPage() {
       aria-label={t("reports.title")}
       className="reports-reveal space-y-4"
     >
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="m-0">{t("reports.title")}</h1>
-          <p className="m-0 text-sm text-muted-foreground">
-            {t("reports.subtitle")}
-          </p>
-        </div>
+      <PageHeader title={t("reports.title")} description={t("reports.subtitle")} />
 
-        <div className="flex flex-wrap items-end gap-2">
-          <label className="flex min-h-11 items-center gap-2 text-xs font-medium">
-            <input
-              type="checkbox"
-              checked={scopeToFy}
-              onChange={(e) => setScopeToFy(e.target.checked)}
-            />
-            {t("reports.filters.activeFyOnly")}
-          </label>
-          <div>
-            <label
-              htmlFor="rep_date_from"
-              className="block text-xs font-medium"
-            >
-              {t("reports.filters.from")}
-            </label>
-            <input
-              id="rep_date_from"
-              type="date"
-              value={dateFrom}
-              onClick={openDatePicker}
-              onChange={(e) => setDateFrom(e.target.value)}
-              className="mt-0.5 min-h-11 rounded-md border border-input bg-background px-2 py-1 text-xs"
-            />
-          </div>
-          <div>
-            <label htmlFor="rep_date_to" className="block text-xs font-medium">
-              {t("reports.filters.to")}
-            </label>
-            <input
-              id="rep_date_to"
-              type="date"
-              value={dateTo}
-              onClick={openDatePicker}
-              onChange={(e) => setDateTo(e.target.value)}
-              className="mt-0.5 min-h-11 rounded-md border border-input bg-background px-2 py-1 text-xs"
-            />
-          </div>
-        </div>
+      <div className="flex flex-wrap items-center justify-start gap-x-3 gap-y-2">
+        <label className="flex min-h-11 items-center justify-start gap-2 text-xs font-medium">
+          <input
+            type="checkbox"
+            checked={scopeToFy}
+            onChange={(e) => setScopeToFy(e.target.checked)}
+          />
+          {t("reports.filters.activeFyOnly")}
+        </label>
+        <DateRangePicker
+          from={dateFrom}
+          to={dateTo}
+          fromLabel={t("reports.filters.from")}
+          toLabel={t("reports.filters.to")}
+          onChange={(from, to) => {
+            setDateFrom(from);
+            setDateTo(to);
+          }}
+        />
       </div>
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as ReportsTabValue)}>

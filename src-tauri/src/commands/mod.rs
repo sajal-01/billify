@@ -767,6 +767,39 @@ pub async fn list_sales_invoices(
         .map_err(|_| AppError::internal("database_worker"))?
 }
 
+#[cfg(desktop)]
+fn pdf_save_path(
+    app: &tauri::AppHandle,
+    title: &str,
+    file_name: &str,
+) -> Result<PathBuf, AppError> {
+    let Some(target) = app
+        .dialog()
+        .file()
+        .add_filter("PDF document", &["pdf"])
+        .set_title(title)
+        .set_file_name(file_name)
+        .blocking_save_file()
+    else {
+        return Err(AppError {
+            code: "DIALOG_CANCELLED".into(),
+            message: "PDF save was cancelled.".into(),
+            fields: None,
+        });
+    };
+    let mut path = target
+        .into_path()
+        .map_err(|_| AppError::internal("pdf_save_target"))?;
+    if !path
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("pdf"))
+    {
+        path.set_extension("pdf");
+    }
+    Ok(path)
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn export_sales_invoice_pdf(
@@ -780,7 +813,16 @@ pub async fn export_sales_invoice_pdf(
         .app_data_dir()
         .map_err(|_| AppError::internal("app_data_dir"))?;
     tauri::async_runtime::spawn_blocking(move || {
-        services::pdf_export::export_sales_invoice_pdf(&db, &data_dir, input)
+        #[cfg(desktop)]
+        let target_path = Some(pdf_save_path(&app, "Save invoice PDF", "Invoice.pdf")?);
+        #[cfg(not(desktop))]
+        let target_path: Option<PathBuf> = None;
+        services::pdf_export::export_sales_invoice_pdf(
+            &db,
+            &data_dir,
+            input,
+            target_path.as_deref(),
+        )
     })
     .await
     .map_err(|_| AppError::internal("database_worker"))?
@@ -1116,7 +1158,11 @@ pub async fn export_purchase_pdf(
         .app_data_dir()
         .map_err(|_| AppError::internal("app_data_dir"))?;
     tauri::async_runtime::spawn_blocking(move || {
-        services::pdf_export::export_purchase_pdf(&db, &data_dir, input)
+        #[cfg(desktop)]
+        let target_path = Some(pdf_save_path(&app, "Save purchase PDF", "Purchase.pdf")?);
+        #[cfg(not(desktop))]
+        let target_path: Option<PathBuf> = None;
+        services::pdf_export::export_purchase_pdf(&db, &data_dir, input, target_path.as_deref())
     })
     .await
     .map_err(|_| AppError::internal("database_worker"))?
@@ -1799,15 +1845,49 @@ pub async fn restore_backup(
     }))
 }
 
+#[cfg(any(desktop, target_os = "android"))]
 #[tauri::command]
 #[specta::specta]
 pub async fn export_all_data(
     app: tauri::AppHandle,
     db: tauri::State<'_, Arc<Database>>,
-) -> Result<BackupAction, AppError> {
+) -> Result<Option<BackupAction>, AppError> {
     let db = Arc::clone(&db);
-    let data_dir = backup_data_dir(&app)?;
-    tauri::async_runtime::spawn_blocking(move || data_safety::export_all_data(&db, &data_dir))
-        .await
-        .map_err(|_| AppError::internal("backup_worker"))?
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(target) = app
+            .dialog()
+            .file()
+            .set_title("Save Billify data export")
+            .add_filter("ZIP archive", &["zip"])
+            .set_file_name(format!(
+                "{} billify-data.zip",
+                chrono::Local::now().format("%Y-%m-%d_%H-%M-%S")
+            ))
+            .blocking_save_file()
+        else {
+            return Ok(None);
+        };
+
+        let data_dir = backup_data_dir(&app)?;
+        #[cfg(desktop)]
+        {
+            let path = target
+                .into_path()
+                .map_err(|_| AppError::internal("full_export_target"))?;
+            data_safety::export_all_data(&db, &data_dir, &path)?;
+        }
+        #[cfg(target_os = "android")]
+        data_safety::export_to_document(&db, &data_dir, || {
+            let mut options = OpenOptions::new();
+            options.read(false).write(true).truncate(true);
+            open_picked_document(&app, target, options)
+        })?;
+
+        Ok(Some(BackupAction {
+            message: "Data export saved.".into(),
+            restart_required: false,
+        }))
+    })
+    .await
+    .map_err(|_| AppError::internal("full_export_worker"))?
 }

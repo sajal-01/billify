@@ -301,11 +301,91 @@ describe("production Zod schemas and scrap conversions", () => {
 });
 
 describe("Production UI workflows", () => {
+  it("sorts loaded orders by start date and updates the active column", async () => {
+    const user = userEvent.setup();
+    const mock = vi.mocked(invoke).getMockImplementation()!;
+    vi.mocked(invoke).mockImplementation(async (command, ...args) => {
+      if (command !== "list_production_orders") return mock(command, ...args);
+      return {
+        items: [
+          { ...sampleDraftOrder, doc_number: "PROD-10" },
+          {
+            ...sampleDraftOrder,
+            id: "po-2",
+            doc_number: "PROD-2",
+            start_date: "2026-05-30",
+          },
+        ],
+        total: 101,
+      };
+    });
+    mountRoute("/production");
+
+    const dateHeading = await screen.findByRole("columnheader", {
+      name: "Start Date",
+    });
+    const firstOrder = () => screen.getAllByRole("row")[1];
+    expect(dateHeading).toHaveAttribute("aria-sort", "descending");
+    expect(firstOrder()).toHaveTextContent("PROD-10");
+    expect(
+      screen.getByText("Sorting applies only to the 2 loaded orders."),
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Start Date" }));
+    expect(dateHeading).toHaveAttribute("aria-sort", "ascending");
+    expect(firstOrder()).toHaveTextContent("PROD-2");
+    await user.click(screen.getByRole("button", { name: "Start Date" }));
+    expect(dateHeading).toHaveAttribute("aria-sort", "descending");
+    expect(firstOrder()).toHaveTextContent("PROD-10");
+    await user.click(screen.getByRole("button", { name: "Order #" }));
+    expect(dateHeading).not.toHaveAttribute("aria-sort");
+    expect(screen.getByRole("columnheader", { name: "Order #" })).toHaveAttribute(
+      "aria-sort",
+      "ascending",
+    );
+    expect(firstOrder()).toHaveTextContent("PROD-2");
+  });
+  it("sorts the BOM list by finished item independently of orders", async () => {
+    const user = userEvent.setup();
+    const mock = vi.mocked(invoke).getMockImplementation()!;
+    vi.mocked(invoke).mockImplementation(async (command, ...args) => {
+      if (command !== "list_boms") return mock(command, ...args);
+      return {
+        items: [
+          sampleBom,
+          { ...sampleBom, id: "bom-2", finished_item_name: "Enclosure" },
+        ],
+        total: 2,
+      };
+    });
+    mountRoute("/production");
+
+    await user.click(
+      await screen.findByRole("tab", { name: /Bills of Materials/ }),
+    );
+    const heading = await screen.findByRole("columnheader", {
+      name: "Finished Item",
+    });
+    expect(heading).toHaveAttribute("aria-sort", "ascending");
+    expect(screen.getAllByRole("row")[1]).toHaveTextContent("Control Panel");
+    await user.click(screen.getByRole("button", { name: "Finished Item" }));
+    expect(heading).toHaveAttribute("aria-sort", "descending");
+    expect(screen.getAllByRole("row")[1]).toHaveTextContent("Enclosure");
+    await user.click(screen.getByRole("tab", { name: "Production Orders" }));
+    expect(screen.getByRole("columnheader", { name: "Start Date" })).toHaveAttribute(
+      "aria-sort",
+      "descending",
+    );
+  });
+
   it("creates a BOM with ItemPicker and converts scrap % to basis points", async () => {
     const user = userEvent.setup();
     mountRoute("/production/boms/new");
 
     await screen.findByRole("heading", { name: "New Bill of Materials" });
+    expect(screen.getByRole("link", { name: "Go Back" })).toHaveAttribute(
+      "href",
+      "/production",
+    );
     await user.click(screen.getAllByRole("button", { name: "Select item…" })[0]!);
     await user.click(await screen.findByText(/Control Panel \(FG-PNL\)/));
 
@@ -338,8 +418,26 @@ describe("Production UI workflows", () => {
     });
   });
 
-  it("renders shortage calculator shortfall and cost-estimated badge", async () => {
+  it("renders shortage details and sorts numeric shortfall", async () => {
     const user = userEvent.setup();
+    const mock = vi.mocked(invoke).getMockImplementation()!;
+    const component = sampleFeasibility.components[0]!;
+    vi.mocked(invoke).mockImplementation(async (command, ...args) => {
+      if (command !== "check_production_feasibility") return mock(command, ...args);
+      return {
+        ...sampleFeasibility,
+        components: [
+          { ...component, required_qty: "15", shortfall_qty: "12" },
+          {
+            ...component,
+            component_item_id: "rm-2",
+            component_item_name: "Copper Strip",
+            required_qty: "5",
+            shortfall_qty: "2",
+          },
+        ],
+      };
+    });
     mountRoute("/production");
 
     const calcTab = await screen.findByRole("tab", {
@@ -349,8 +447,56 @@ describe("Production UI workflows", () => {
     expect(
       await screen.findByText(/Can I produce N units\?/i),
     ).toBeInTheDocument();
-    expect(await screen.findByText("1.2 KGS")).toBeInTheDocument();
-    expect(screen.getByText("Est. cost")).toBeInTheDocument();
+    expect(await screen.findByText("12 KGS")).toBeInTheDocument();
+    expect(screen.getAllByText("Est. cost")).not.toHaveLength(0);
+    const heading = screen.getByRole("columnheader", { name: "Shortfall" });
+    const button = screen.getByRole("button", { name: "Shortfall" });
+    const firstComponent = () => screen.getAllByRole("row")[1];
+    await user.click(button);
+    expect(heading).toHaveAttribute("aria-sort", "ascending");
+    expect(firstComponent()).toHaveTextContent("Copper Strip");
+    await user.click(button);
+    expect(heading).toHaveAttribute("aria-sort", "descending");
+    expect(firstComponent()).toHaveTextContent("Steel Sheet");
+  });
+
+  it("sorts actual component rows by numeric line cost", async () => {
+    const user = userEvent.setup();
+    const mock = vi.mocked(invoke).getMockImplementation()!;
+    const component = sampleDraftOrder.components[0]!;
+    vi.mocked(invoke).mockImplementation(async (command, ...args) => {
+      if (command !== "get_production_order") return mock(command, ...args);
+      return {
+        ...sampleDraftOrder,
+        status: "completed",
+        components: [
+          component,
+          {
+            ...component,
+            id: "actual-2",
+            line_no: 2,
+            component_item_id: "rm-2",
+            item_name_snapshot: "Copper Strip",
+            consumed_qty: "1",
+            line_cost: "90.00",
+          },
+        ],
+      };
+    });
+    mountRoute("/production/orders/po-1");
+
+    const button = await screen.findByRole("button", { name: "Line Cost" });
+    const heading = screen.getByRole("columnheader", { name: "Line Cost" });
+    const firstComponent = () => screen.getAllByRole("row")[1];
+    expect(screen.getByRole("columnheader", { name: "Consumed" })).toBeVisible();
+    expect(firstComponent()).toHaveTextContent("Steel Sheet");
+    await user.click(button);
+    expect(heading).toHaveAttribute("aria-sort", "ascending");
+    expect(firstComponent()).toHaveTextContent("Copper Strip");
+    expect(firstComponent()).toHaveTextContent("1 KGS");
+    await user.click(button);
+    expect(heading).toHaveAttribute("aria-sort", "descending");
+    expect(firstComponent()).toHaveTextContent("Steel Sheet");
   });
 
   it("requires shortage warning confirmation dialog before starting under warn policy", async () => {
@@ -361,6 +507,14 @@ describe("Production UI workflows", () => {
       await screen.findByText("Cost estimated (fallback)"),
     ).toBeInTheDocument();
 
+    expect(screen.getByRole("link", { name: "Go Back" })).toHaveAttribute(
+      "href",
+      "/production",
+    );
+    expect(screen.getByRole("link", { name: "Edit draft" })).toHaveAttribute(
+      "href",
+      "/production/orders/po-1/edit",
+    );
     await user.click(
       screen.getByRole("button", { name: "Start production" }),
     );

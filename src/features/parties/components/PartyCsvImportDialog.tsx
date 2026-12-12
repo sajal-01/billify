@@ -1,6 +1,11 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import {
+  TableSelectAll,
+  TableSelectRow,
+  useTableSelection,
+} from "@/components/common/TableSelection";
 import { useState, type ChangeEvent } from "react";
 import {
   Dialog,
@@ -39,6 +44,9 @@ export function PartyCsvImportDialog({
   const [fileBytes, setFileBytes] = useState<number[] | null>(null);
   const [preview, setPreview] = useState<PartyCsvPreviewResult | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const selection = useTableSelection(preview?.rows ?? [], (row) =>
+    String(row.row_number),
+  );
 
   async function onFileSelected(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -85,7 +93,7 @@ export function PartyCsvImportDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <div>
             <label htmlFor="parties_csv_file" className="block text-sm font-medium">
               CSV file
@@ -97,7 +105,7 @@ export function PartyCsvImportDialog({
               onChange={(e) => {
                 void onFileSelected(e);
               }}
-              className="mt-1 min-h-11"
+              className="mt-1 min-h-11 max-w-full"
             />
           </div>
 
@@ -117,10 +125,14 @@ export function PartyCsvImportDialog({
                 {preview.total_rows} rows checked: {preview.valid_rows} valid,{" "}
                 {preview.error_rows} with errors.
               </p>
-              <div className="max-h-60 overflow-auto rounded border border-border">
+              <p className="text-xs text-muted-foreground">
+                Selection is for review only. Committing imports the entire file.
+              </p>
+              <div tabIndex={0} className="table-scroll max-h-60 overflow-auto rounded border border-border">
                 <table className="w-full text-left text-xs">
                   <thead>
                     <tr className="border-b bg-muted">
+                      <TableSelectAll selection={selection} />
                       <th className="p-2">Row</th>
                       <th className="p-2">Name</th>
                       <th className="p-2">GSTIN</th>
@@ -130,6 +142,11 @@ export function PartyCsvImportDialog({
                   <tbody>
                     {preview.rows.map((row) => (
                       <tr key={row.row_number} className="border-b">
+                        <TableSelectRow
+                          selection={selection}
+                          rowId={String(row.row_number)}
+                          label={`CSV row ${row.row_number}`}
+                        />
                         <td className="p-2">{row.row_number}</td>
                         <td className="p-2">{row.name || "—"}</td>
                         <td className="p-2">{row.gstin ?? "—"}</td>

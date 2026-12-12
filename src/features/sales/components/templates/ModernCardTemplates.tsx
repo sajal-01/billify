@@ -1066,7 +1066,7 @@ export function ProformaInvoiceTemplate(props: TemplateLayoutProps) {
                 Bank &amp; Payment Details
               </div>
               <div className="flex flex-wrap items-start gap-4">
-                <div className="grid min-w-[200px] flex-1 grid-cols-2 gap-y-1 text-[11px]">
+                <div className="grid min-w-50 flex-1 grid-cols-2 gap-y-1 text-[11px]">
                   <span className="text-slate-500">Account Holder Name</span>
                   <span className="font-semibold">{accountHolder}</span>
                   <span className="text-slate-500">Account Number</span>

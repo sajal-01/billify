@@ -19,10 +19,7 @@ import {
   mapSalesDtoToPrintable,
   type InvoiceDesignTemplate,
 } from "@/features/sales/pdf/template-model";
-import {
-  formatBpsRate,
-  richPdfText,
-} from "@/features/sales/pdf/indic-text";
+import { formatBpsRate, richPdfText } from "@/features/sales/pdf/indic-text";
 import {
   buildUpiPaymentUri,
   generateUpiQrSvg,
@@ -58,7 +55,8 @@ const sampleBusiness: BusinessProfileDto = {
   bank_ifsc: "HDFC0001234",
   bank_branch: "Pimpri",
   bank_upi_id: "tectune@hdfcbank",
-  invoice_terms: "1. Goods once sold will not be taken back. 2. Subject to Pune jurisdiction.",
+  invoice_terms:
+    "1. Goods once sold will not be taken back. 2. Subject to Pune jurisdiction.",
   invoice_footer: "This is a computer-generated invoice.",
 };
 
@@ -250,6 +248,50 @@ describe("Invoice PDF document definitions, UPI QR, and Indic fonts", () => {
     expect(JSON.stringify(cancelledNote)).toContain("Duplicate entry");
   });
 
+  it.each([
+    ["a4", "classic"],
+    ["a4", "modern_blue"],
+    ["a5", "tax_invoice_format"],
+    ["thermal80", "classic"],
+  ] as const)(
+    "honors logo and signature overrides for %s / %s",
+    (template, design) => {
+      const issuerLogo = "data:image/png;base64,ISSUER";
+      const customLogo = "data:image/png;base64,CUSTOM";
+      const signature = "data:image/png;base64,SIGNATURE";
+      const input = {
+        invoice: sampleInvoice,
+        business: { ...sampleBusiness, logo_data_url: issuerLogo },
+        stateNames,
+        template,
+        design,
+        copyLabel: "original" as const,
+      };
+
+      expect(JSON.stringify(buildInvoicePdfDefinition(input))).toContain(
+        issuerLogo,
+      );
+
+      const hidden = buildInvoicePdfDefinition({
+        ...input,
+        logoDataUrl: null,
+        signatureDataUrl: null,
+      });
+      expect(JSON.stringify(hidden)).not.toContain('"image":');
+
+      const custom = JSON.stringify(
+        buildInvoicePdfDefinition({
+          ...input,
+          logoDataUrl: customLogo,
+          signatureDataUrl: signature,
+        }),
+      );
+      expect(custom).toContain(customLogo);
+      expect(custom).toContain(signature);
+      expect(custom).not.toContain(issuerLogo);
+    },
+  );
+
   it("preserves authoritative round-off and Indian amount-in-words variants verbatim", () => {
     const cases: Array<{
       roundOff: string;
@@ -401,12 +443,27 @@ describe("InvoicePrintPreviewDialog UI flow", () => {
     );
 
     await screen.findByRole("heading", { name: "INV/26-27/0001" });
+    await user.click(
+      screen.getByRole("button", { name: "Preview invoice INV/26-27/0001" }),
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Invoice preview" }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Zoom in" }));
+    expect(screen.getByText("120%")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Share invoice" })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Download invoice PDF" }),
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Close" }));
     await user.click(screen.getByRole("button", { name: "Print / PDF" }));
 
     expect(
       await screen.findByRole("heading", { name: "Print & Export PDF" }),
     ).toBeInTheDocument();
-    expect(await screen.findByAltText("UPI Payment QR code")).toBeInTheDocument();
+    expect(
+      await screen.findByAltText("UPI Payment QR code"),
+    ).toBeInTheDocument();
     expect(screen.getByText("Tax Summary by HSN / SAC")).toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText("Paper template"), "a5");
@@ -423,7 +480,10 @@ describe("InvoicePrintPreviewDialog UI flow", () => {
     ).toBeInTheDocument();
 
     // Switch to Thermal 80mm receipt -> uses compact overflow-hidden receipt table without wide 8-col headers
-    await user.selectOptions(screen.getByLabelText("Paper template"), "thermal80");
+    await user.selectOptions(
+      screen.getByLabelText("Paper template"),
+      "thermal80",
+    );
     const sheet = screen.getByTestId("invoice-print-sheet");
     expect(sheet.className).toContain("overflow-hidden");
     expect(sheet.className).toContain("max-w-[320px]");
@@ -678,11 +738,14 @@ describe("InvoicePrintPreviewDialog UI flow", () => {
     await screen.findByRole("heading", { name: "INV/26-27/0001" });
     await user.click(screen.getByRole("button", { name: "Print / PDF" }));
 
-    expect(
-      await screen.findByTestId("invoice-print-sheet"),
-    ).toHaveAttribute("data-design", "tax_invoice_format");
+    expect(await screen.findByTestId("invoice-print-sheet")).toHaveAttribute(
+      "data-design",
+      "tax_invoice_format",
+    );
 
-    await user.click(screen.getByRole("button", { name: "Edit template data" }));
+    await user.click(
+      screen.getByRole("button", { name: "Edit template data" }),
+    );
     const titleInput = screen.getByLabelText("Tax invoice title");
     await user.clear(titleInput);
     await user.type(titleInput, "ORIGINAL TAX BILL");
@@ -695,9 +758,7 @@ describe("InvoicePrintPreviewDialog UI flow", () => {
     );
 
     await waitFor(() => expect(savedConfigs).toHaveLength(1));
-    expect(
-      JSON.stringify(savedConfigs[0]),
-    ).toContain("ORIGINAL TAX BILL");
+    expect(JSON.stringify(savedConfigs[0])).toContain("ORIGINAL TAX BILL");
     expect(JSON.stringify(savedConfigs[0])).toContain("Mumbai Port");
   });
 });

@@ -1,0 +1,86 @@
+.window-titlebar:has(.app-chrome-header),
+.app-chrome-header {
+  background: var(--chrome-bg, var(--background));
+  color: var(--chrome-fg, var(--foreground));
+}
+/* Portaled menus (including HeaderActions) stack at z-50. */
+.window-titlebar:has(.app-chrome-header) {
+  z-index: 49;
+}
+.window-titlebar:has(.app-chrome-header)::before {
+  display: none;
+}
+.app-chrome-slot:not(:empty) {
+  flex: 1;
+  min-width: 0;
+}
+.app-chrome-slot:not(:empty) + .window-drag-area {
+  flex: 0 0 1.5rem;
+}
+.app-chrome-header {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  min-height: 2rem;
+  height: 100%;
+  padding-inline: 0.35rem;
+}
+.app-chrome-header:not(.app-chrome-slot > *) {
+  height: auto;
+  flex: none;
+}
+.app-chrome-menus {
+  display: flex;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.app-chrome-header > button,
+.app-chrome-menus > button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 1.6rem;
+  padding-inline: 0.35rem;
+  border: 0;
+  border-radius: 0.25rem;
+  background: transparent;
+  font-size: 0.8rem;
+}
+.app-chrome-header :is(.app-chrome-menus, .topbar-actions) > button:focus-visible,
+.app-chrome-header > button:focus-visible {
+  outline: 2px solid var(--chrome-fg);
+  outline-offset: -2px;
+}
+.app-chrome-header > button:hover,
+.app-chrome-menus > button:hover,
+.app-chrome-header .topbar-actions > button:hover {
+  background: var(--chrome-hover, var(--muted));
+}
+.app-chrome-header button[aria-expanded="true"] {
+  background: var(--chrome-selected, var(--accent));
+}
+.app-chrome-spacer {
+  align-self: stretch;
+  flex: 1;
+}
+.app-chrome-header .topbar-actions {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+@media (max-width: 30rem) {
+  /* Keep actions on the first row; give every menu trigger a visible target. */
+  .app-chrome-header:not(.app-chrome-slot > *) {
+    flex-wrap: wrap;
+  }
+  .app-chrome-header:not(.app-chrome-slot > *) .app-chrome-menus {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+.app-chrome-menu {
+  background: var(--chrome-menu, var(--popover));
+  color: var(--chrome-fg, var(--popover-foreground));
+}

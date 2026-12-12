@@ -187,6 +187,11 @@ describe("SetupWizardPage and SetupGuard", () => {
           version: "0.1.0",
           schema_version: 3,
           device_id: "dev-1",
+          platform: "windows",
+          architecture: "x86_64",
+          sqlite_version: "3.46.0",
+          database_size_bytes: "4096",
+          app_binary_size_bytes: "1048576",
         };
       }
       return { healthy: true };
@@ -203,6 +208,12 @@ describe("SetupWizardPage and SetupGuard", () => {
       undefined,
     );
     await user.click(signupLink);
+    const backLink = await screen.findByRole("link", { name: "Go Back" });
+    expect(backLink).toHaveAttribute("href", "/login");
+    await user.click(backLink);
+    await user.click(
+      await screen.findByRole("link", { name: "Create a local account" }),
+    );
     const confirmPassword = await screen.findByLabelText("Confirm password");
     await user.type(screen.getByLabelText("Username"), "owner");
     await user.type(screen.getByLabelText("Password"), "example-password");
@@ -221,7 +232,9 @@ describe("SetupWizardPage and SetupGuard", () => {
 
     // Step 1 validation error when legal_name is empty
     await user.click(screen.getByRole("button", { name: "Next" }));
-    expect(await screen.findByText("Legal name is required.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Legal name is required."),
+    ).toBeInTheDocument();
 
     // Fill Step 1
     await user.type(screen.getByLabelText("Legal name *"), "Tectune Pvt Ltd");
@@ -238,7 +251,9 @@ describe("SetupWizardPage and SetupGuard", () => {
     await user.click(screen.getByRole("button", { name: "Next" }));
 
     // Step 4: Financial year & numbering
-    expect(await screen.findByLabelText("Financial year *")).toBeInTheDocument();
+    expect(
+      await screen.findByLabelText("Financial year *"),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Next" }));
 
     // Step 5: Review & Submit
@@ -259,7 +274,11 @@ describe("SetupWizardPage and SetupGuard", () => {
     vi.mocked(invoke).mockImplementation(async (command) => {
       if (command === "get_auth_session") return signedInSession;
       if (command === "get_setup_status") {
-        return { is_complete: false, business_id: null, financial_year_id: null };
+        return {
+          is_complete: false,
+          business_id: null,
+          financial_year_id: null,
+        };
       }
       if (command === "list_states") {
         return [{ code: "27", name: "Maharashtra", is_ut: false }];
@@ -366,16 +385,16 @@ describe("SetupWizardPage and SetupGuard", () => {
     mount("/settings");
     expect(
       await screen.findByRole("heading", {
-        name: "Default sales invoice template",
+        name: "Available Invoice Templates",
       }),
     ).toBeInTheDocument();
 
-    const classicRadio = screen.getByLabelText(
-      /Classic Clean GST \(Default\)/i,
-    ) as HTMLInputElement;
-    const modernRadio = screen.getByLabelText(
-      /Modern Blue Banner/i,
-    ) as HTMLInputElement;
+    const classicRadio = await screen.findByRole("radio", {
+      name: /use classic clean gst/i,
+    });
+    const modernRadio = screen.getByRole("radio", {
+      name: /use modern blue banner/i,
+    });
     expect(classicRadio).toBeChecked();
 
     await user.click(modernRadio);
@@ -391,6 +410,11 @@ describe("SetupWizardPage and SetupGuard", () => {
         /Default sales invoice template set to Modern Blue Banner/i,
       ),
     ).toBeInTheDocument();
+    expect(modernRadio).toBeChecked();
+    expect(classicRadio).not.toBeChecked();
+    expect(screen.getAllByRole("radio", { name: /^use /i })[0]).toBe(
+      modernRadio,
+    );
   });
 
   it("persists dynamic accent color via ColorWheelPicker, saved template design settings, and default signature upload/removal", async () => {
@@ -531,9 +555,7 @@ describe("SetupWizardPage and SetupGuard", () => {
       ),
     );
 
-    await user.click(
-      screen.getByRole("button", { name: "Remove default logo" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Remove" }));
     await waitFor(() =>
       expect(invoke).toHaveBeenCalledWith(
         "remove_business_logo",
@@ -542,9 +564,13 @@ describe("SetupWizardPage and SetupGuard", () => {
       ),
     );
 
-    const pngFile = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "sig.png", {
-      type: "image/png",
-    });
+    const pngFile = new File(
+      [new Uint8Array([0x89, 0x50, 0x4e, 0x47])],
+      "sig.png",
+      {
+        type: "image/png",
+      },
+    );
     const sigInput = screen.getByLabelText(/Upload signature image/i);
     await user.upload(sigInput, pngFile);
     await waitFor(() =>
@@ -556,7 +582,7 @@ describe("SetupWizardPage and SetupGuard", () => {
     );
 
     const removeSigBtn = await screen.findByRole("button", {
-      name: "Remove default signature",
+      name: "Remove signature",
     });
     await user.click(removeSigBtn);
     await waitFor(() =>
