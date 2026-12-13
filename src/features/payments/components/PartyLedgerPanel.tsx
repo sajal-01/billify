@@ -17,6 +17,7 @@ import type { QueryScope } from "@/lib/ipc/query-keys";
 import { SortableTableHeading } from "@/components/ui/sortable-table-heading";
 import { exactPaymentAmount, usePaymentTableSort } from "@/features/payments/hooks/use-payment-table-sort";
 import { usePartyLedger } from "@/features/payments/api/payments-api";
+import { useProjects } from "@/features/sales/api/sales-api";
 import { LedgerStatementPrintDialog } from "@/features/payments/components/LedgerStatementPrintDialog";
 import { RecordReceiptDialog } from "@/features/payments/components/RecordReceiptDialog";
 
@@ -37,6 +38,7 @@ export function PartyLedgerPanel({ partyId, scope }: PartyLedgerPanelProps) {
   const sort = usePaymentTableSort<(typeof ledgerColumns)[number][0]>("date");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
+  const [projectId, setProjectId] = useState("");
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [dialogPaymentType, setDialogPaymentType] = useState<
     "receipt" | "payment"
@@ -47,7 +49,9 @@ export function PartyLedgerPanel({ partyId, scope }: PartyLedgerPanelProps) {
     party_id: partyId,
     from_date: fromDate.trim() || null,
     to_date: toDate.trim() || null,
+    project_id: projectId.trim() || null,
   });
+  const projectsQuery = useProjects(scope, partyId);
 
   const selection = useTableSelection(ledgerQuery.data?.lines ?? [], (line) => line.id);
 
@@ -166,6 +170,32 @@ export function PartyLedgerPanel({ partyId, scope }: PartyLedgerPanelProps) {
           setToDate(to);
         }}
       />
+
+      <div>
+        <label htmlFor="ledger_project_filter" className="block text-sm font-medium">
+          Project
+        </label>
+        <select
+          id="ledger_project_filter"
+          value={projectId}
+          onChange={(event) => setProjectId(event.target.value)}
+          className="mt-1 min-h-11 rounded-md border border-input bg-background px-3 py-2"
+        >
+          <option value="">All projects</option>
+          {(Array.isArray(projectsQuery.data) ? projectsQuery.data : []).map((project) => (
+            <option key={project.id} value={project.id}>
+              {project.name}
+            </option>
+          ))}
+        </select>
+        {projectId && (
+          <p className="mt-1 text-xs text-muted-foreground">
+            Project view filters invoices tagged to the project and receipts
+            allocated to them. The opening balance remains the party&apos;s
+            overall opening balance.
+          </p>
+        )}
+      </div>
 
       <div tabIndex={0} className="table-scroll overflow-x-auto rounded-lg border border-border">
         <table className="w-full text-left text-sm">

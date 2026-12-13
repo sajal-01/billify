@@ -296,7 +296,8 @@ export function SalesInvoiceDetailPage() {
               <h1 className="m-0 wrap-break-words">
                 {doc.doc_number ?? "Draft Document"}
               </h1>
-              <div
+              <button
+                type="button"
                 className="rounded cursor-pointer flex border-dashed  border-foreground items-center gap-x-1 py-0!  text-base text-foreground"
                 aria-label={`Preview invoice ${doc.doc_number ?? "draft"}`}
                 title="Preview invoice"
@@ -308,7 +309,7 @@ export function SalesInvoiceDetailPage() {
                   className="text-red-600 dark:text-red-400"
                 />
                 <span>Preview</span>
-              </div>
+              </button>
             </div>
             <div className="flex flex-wrap gap-2 text-xs font-medium">
               <span className="rounded border border-border bg-muted px-2 py-1 uppercase">

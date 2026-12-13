@@ -39,6 +39,7 @@ export default function TaxGstBillTemplate({
   onSignatureModeChange,
 }: TemplateLayoutProps) {
   const posText = formatStateWithCode(doc.placeOfSupplyStateCode, stateNames);
+  const billOfSupply = doc.documentKind !== "tax_invoice";
   const borderCol = palette.accent;
   const effectiveGstRate =
     doc.lines.length > 0 ? (doc.lines[0]?.gst_rate_bps ?? 0) : 0;
@@ -211,6 +212,13 @@ export default function TaxGstBillTemplate({
           <div className="mt-1 text-[11px] font-medium text-slate-600">
             State: {posText}
           </div>
+          {(doc.customerPoNo || doc.challanRef || doc.paymentMode) && (
+            <div className="mt-1 text-[10px] text-slate-600">
+              {doc.customerPoNo ? `PO: ${doc.customerPoNo} ` : ""}
+              {doc.challanRef ? `· Challan: ${doc.challanRef} ` : ""}
+              {doc.paymentMode ? `· Payment: ${doc.paymentMode}` : ""}
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-2 md:col-span-3">
@@ -405,7 +413,18 @@ export default function TaxGstBillTemplate({
                 {numFixed(doc.totalTaxable)}
               </td>
             </tr>
-            {doc.isInterState ? (
+            {billOfSupply ? (
+              <tr style={{ borderTop: `1px solid ${borderCol}` }}>
+                <td
+                  colSpan={5}
+                  className="border-r px-2.5 py-1.5 font-semibold"
+                  style={{ borderColor: borderCol }}
+                >
+                  Tax not applicable — Bill of Supply
+                </td>
+                <td className="px-2.5 py-1.5 text-right">0.00</td>
+              </tr>
+            ) : doc.isInterState ? (
               <tr style={{ borderTop: `1px solid ${borderCol}` }}>
                 <td
                   className="border-r px-2.5 py-1.5 font-semibold"
@@ -470,7 +489,7 @@ export default function TaxGstBillTemplate({
                 </tr>
               </>
             )}
-            {doc.totalCess !== "0.00" && (
+            {!billOfSupply && doc.totalCess !== "0.00" && (
               <tr>
                 <td
                   className="border-r px-2.5 py-1 font-semibold"
@@ -555,14 +574,19 @@ export default function TaxGstBillTemplate({
               editMode={editMode}
               ariaLabel="Cheque or remittance note"
               placeholder={`Please make cheques in favor of "${doc.issuerName}"`}
-              value={meta.cheque_favor_note}
+              value={doc.chequeNote || meta.cheque_favor_note}
               onChange={(v) => onMetaChange?.({ cheque_favor_note: v })}
               fallback={`Please make cheques in favor of "${doc.issuerName}"`}
             />
           </div>
-          {(meta.terms_text || business.invoice_terms) && (
+          {(doc.jurisdictionText || meta.terms_text || business.invoice_terms) && (
             <div className="text-[11px] text-slate-600">
-              {meta.terms_text || business.invoice_terms}
+              {doc.jurisdictionText || meta.terms_text || business.invoice_terms}
+            </div>
+          )}
+          {(doc.declarationText || meta.declaration_text) && (
+            <div className="text-[11px] text-slate-600">
+              {doc.declarationText || meta.declaration_text}
             </div>
           )}
         </div>

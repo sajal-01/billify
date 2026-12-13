@@ -202,6 +202,9 @@ pub struct PartyLedgerInput {
     pub party_id: String,
     pub from_date: Option<String>,
     pub to_date: Option<String>,
+    /// Optional construction project filter. When set, only invoices tagged to
+    /// the project and payments allocated to them are shown.
+    pub project_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Type)]
@@ -730,6 +733,144 @@ fn query_payment_by_id(conn: &Connection, id: &str) -> Result<PaymentDto, AppErr
     }
 
     Ok(header)
+}
+
+/// Creates the optional receipt raised in the same transaction as issuing a
+/// sales invoice. Returns the new payment id. The invoice must already be
+/// `issued` and its grand total persisted.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn record_receipt_for_invoice_tx(
+    tx: &Connection,
+    invoice_id: &str,
+    invoice_number: &str,
+    party_id: &str,
+    financial_year_id: &str,
+    payment_date: &str,
+    amount_paise: i64,
+    payment_mode: &str,
+    dev_id: &str,
+    now: &str,
+) -> Result<String, AppError> {
+    if amount_paise <= 0 {
+        return Err(field_err(
+            "received_now",
+            "Received amount must be greater than zero.",
+        ));
+    }
+    let mode = match payment_mode.trim() {
+        "cash" => "cash",
+        "upi" => "upi",
+        "cheque" => "cheque",
+        "neft_rtgs" => "bank",
+        "credit" => {
+            return Err(field_err(
+                "payment_mode",
+                "A credit sale cannot record an amount received now.",
+            ));
+        }
+        _ => return Err(field_err("payment_mode", "Select a valid payment mode.")),
+    };
+
+    let (business_id, grand_total_paise): (String, i64) = tx
+        .query_row(
+            "SELECT business_id, grand_total_paise FROM sales_invoices
+             WHERE id = ?1 AND status = 'issued' AND doc_type = 'sales_invoice'",
+            [invoice_id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .map_err(|_| AppError::internal("receipt_invoice_lookup"))?;
+    if amount_paise > grand_total_paise {
+        return Err(field_err(
+            "received_now",
+            "Received amount cannot exceed the invoice grand total.",
+        ));
+    }
+
+    let payment_id = uuid::Uuid::now_v7().to_string();
+    let (series_id, doc_number) =
+        allocate_payment_number_tx(tx, None, financial_year_id, "receipt", now)?;
+    let cheque_status = if mode == "cheque" {
+        Some("pending")
+    } else {
+        None
+    };
+
+    tx.execute(
+        "INSERT INTO payments (
+            id, business_id, financial_year_id, party_id, series_id, doc_number,
+            payment_type, payment_date, mode, reference, bank_account,
+            cheque_number, cheque_date, cheque_status,
+            amount_paise, tds_paise, discount_allowed_paise, notes,
+            status, is_reversal, reversed_payment_id, reversal_reason,
+            idempotency_key, device_id, created_at, updated_at
+         ) VALUES (
+            ?1, ?2, ?3, ?4, ?5, ?6,
+            'receipt', ?7, ?8, ?9, NULL,
+            NULL, NULL, ?10,
+            ?11, 0, 0, ?12,
+            'posted', 0, NULL, NULL,
+            NULL, ?13, ?14, ?14
+         )",
+        params![
+            payment_id,
+            business_id,
+            financial_year_id,
+            party_id,
+            series_id,
+            doc_number,
+            payment_date,
+            mode,
+            format!("Received on issue of {invoice_number}"),
+            cheque_status,
+            amount_paise,
+            format!("Receipt on issue of {invoice_number}"),
+            dev_id,
+            now,
+        ],
+    )
+    .map_err(|_| AppError::internal("insert_issue_receipt"))?;
+
+    validate_and_insert_allocations_tx(
+        tx,
+        &AllocTxContext {
+            payment_id: &payment_id,
+            payment_type: "receipt",
+            party_id,
+            payment_amount_paise: amount_paise,
+            dev_id,
+            now,
+        },
+        &[PaymentAllocationInput {
+            invoice_id: invoice_id.to_owned(),
+            cash_amount: money_string(amount_paise),
+            tds_amount: None,
+            discount_allowed: None,
+        }],
+    )?;
+
+    record_audit(
+        tx,
+        "payments",
+        &payment_id,
+        "create",
+        Some(dev_id),
+        None,
+        Some(
+            &serde_json::json!({
+                "doc_number": doc_number,
+                "payment_type": "receipt",
+                "amount_paise": amount_paise,
+                "allocations": 1,
+                "source_invoice_id": invoice_id,
+            })
+            .to_string(),
+        ),
+        dev_id,
+    )
+    .map_err(|_| AppError::internal("audit_issue_receipt"))?;
+
+    crate::services::accounting::post_payment_journal_tx(tx, &payment_id, dev_id, now, false)?;
+    Ok(payment_id)
 }
 
 pub fn record_payment(db: &Database, input: RecordPaymentInput) -> Result<PaymentDto, AppError> {
@@ -1718,6 +1859,7 @@ pub fn get_party_ledger(
     };
 
     let mut source_entries: Vec<LedgerSourceEntry> = Vec::new();
+    let project_filter = opt_trimmed(input.project_id);
 
     // 1. Issued sales invoices, debit notes, and credit notes
     let mut inv_stmt = conn
@@ -1725,11 +1867,15 @@ pub fn get_party_ledger(
             "SELECT id, doc_type, COALESCE(doc_number, id), doc_date, grand_total_paise, note_reason
              FROM sales_invoices
              WHERE party_id = ?1 AND status = 'issued'
-               AND doc_type IN ('sales_invoice', 'credit_note', 'debit_note')",
+               AND doc_type IN ('sales_invoice', 'credit_note', 'debit_note')
+               AND (?2 IS NULL OR EXISTS (
+                   SELECT 1 FROM construction_invoice_details cid
+                   WHERE cid.invoice_id = sales_invoices.id AND cid.project_id = ?2
+               ))",
         )
         .map_err(|_| AppError::internal("ledger_invoices"))?;
     let inv_rows = inv_stmt
-        .query_map([&input.party_id], |r| {
+        .query_map(params![&input.party_id, project_filter.clone()], |r| {
             Ok((
                 r.get::<_, String>(0)?,
                 r.get::<_, String>(1)?,
@@ -1771,11 +1917,12 @@ pub fn get_party_ledger(
             "SELECT id, doc_type, COALESCE(doc_number, vendor_invoice_no), bill_date, vendor_payable_paise, vendor_invoice_no, return_reason
              FROM purchase_bills
              WHERE vendor_id = ?1 AND status = 'posted'
-               AND doc_type IN ('purchase_bill', 'purchase_return')",
+               AND doc_type IN ('purchase_bill', 'purchase_return')
+               AND ?2 IS NULL",
         )
         .map_err(|_| AppError::internal("ledger_purchase_bills"))?;
     let pb_rows = pb_stmt
-        .query_map([&input.party_id], |r| {
+        .query_map(params![&input.party_id, project_filter.clone()], |r| {
             Ok((
                 r.get::<_, String>(0)?,
                 r.get::<_, String>(1)?,
@@ -1818,11 +1965,17 @@ pub fn get_party_ledger(
             "SELECT id, doc_number, payment_type, payment_date, mode, reference,
                     amount_paise, tds_paise, discount_allowed_paise, is_reversal, reversal_reason
              FROM payments
-             WHERE party_id = ?1 AND status IN ('posted', 'reversed')",
+             WHERE party_id = ?1 AND status IN ('posted', 'reversed')
+               AND (?2 IS NULL OR EXISTS (
+                   SELECT 1 FROM payment_allocations pa
+                   JOIN construction_invoice_details cid ON cid.invoice_id = pa.invoice_id
+                   WHERE pa.payment_id = payments.id AND pa.is_active = 1
+                     AND cid.project_id = ?2
+               ))",
         )
         .map_err(|_| AppError::internal("ledger_payments"))?;
     let pay_rows = pay_stmt
-        .query_map([&input.party_id], |r| {
+        .query_map(params![&input.party_id, project_filter], |r| {
             Ok((
                 r.get::<_, String>(0)?,
                 r.get::<_, String>(1)?,

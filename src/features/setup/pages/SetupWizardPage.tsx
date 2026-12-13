@@ -95,6 +95,7 @@ export function SetupWizardPage() {
       bank_upi_id: "",
       invoice_terms: "",
       invoice_footer: "",
+      einvoice_applicable: false,
       fy_label: "2026-27",
       fy_start_date: "2026-04-01",
       fy_end_date: "2027-03-31",

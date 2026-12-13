@@ -14,7 +14,8 @@ use billify_lib::{
             update_cheque_status,
         },
         sales::{
-            SalesInvoiceInput, SalesInvoiceLineInput, create_sales_draft, issue_sales_invoice,
+            SalesInvoiceInput, SalesInvoiceLineInput, create_sales_draft, get_sales_invoice,
+            issue_sales_invoice,
         },
         setup::{CompleteSetupInput, complete_setup},
     },
@@ -129,6 +130,17 @@ fn seed_party_and_invoices(db: &Database) -> (String, String, String, String) {
                 financial_year_id: fy_id.clone(),
                 party_id: party.id.clone(),
                 buyer_type: Some("registered".into()),
+                supply_type: None,
+                place_of_supply_reason: None,
+                customer_po_no: None,
+                customer_po_date: None,
+                challan_ref: None,
+                payment_mode: None,
+                declaration_text: None,
+                jurisdiction_text: None,
+                cheque_note: None,
+                received_now: None,
+                transport: None,
                 place_of_supply_state_code: Some("27".into()),
                 is_reverse_charge: false,
                 round_off_enabled: true,
@@ -223,6 +235,14 @@ fn receipts_allocations_advances_tds_edits_and_triggers() {
     assert_eq!(p1.tds_amount, "30.00");
     assert_eq!(p1.discount_allowed, "10.00");
 
+    // The invoice DTO exposes settled cash + TDS + discount and the remainder.
+    let inv1_after_receipt = get_sales_invoice(&database, inv1_id.clone()).unwrap();
+    assert_eq!(inv1_after_receipt.settled_amount, "590.00");
+    assert_eq!(inv1_after_receipt.balance_due, "0.00");
+    let inv2_before_advance = get_sales_invoice(&database, inv2_id.clone()).unwrap();
+    assert_eq!(inv2_before_advance.settled_amount, "0.00");
+    assert_eq!(inv2_before_advance.balance_due, "1180.00");
+
     // Idempotency returns same payment without duplicate numbering
     let p1_dup = record_payment(
         &database,
@@ -264,7 +284,7 @@ fn receipts_allocations_advances_tds_edits_and_triggers() {
                 discount_allowed: Some("10.00".into()),
             },
             PaymentAllocationInput {
-                invoice_id: inv2_id,
+                invoice_id: inv2_id.clone(),
                 cash_amount: "450.00".into(),
                 tds_amount: None,
                 discount_allowed: None,
@@ -274,6 +294,10 @@ fn receipts_allocations_advances_tds_edits_and_triggers() {
     .unwrap();
     assert_eq!(edited.allocated_amount, "1000.00");
     assert_eq!(edited.unallocated_amount, "0.00");
+
+    let inv2_after_advance = get_sales_invoice(&database, inv2_id.clone()).unwrap();
+    assert_eq!(inv2_after_advance.settled_amount, "450.00");
+    assert_eq!(inv2_after_advance.balance_due, "730.00");
 
     let open_after = list_party_open_invoices(&database, party_id.clone(), None).unwrap();
     assert_eq!(open_after[0].outstanding_amount, "730.00");
@@ -308,6 +332,7 @@ fn receipts_allocations_advances_tds_edits_and_triggers() {
             party_id,
             from_date: None,
             to_date: None,
+            project_id: None,
         },
     )
     .unwrap();
@@ -495,6 +520,7 @@ fn reversals_cheques_historical_ageing_and_ledger_slices() {
             party_id,
             from_date: Some("2026-06-01".into()),
             to_date: Some("2026-07-31".into()),
+            project_id: None,
         },
     )
     .unwrap();

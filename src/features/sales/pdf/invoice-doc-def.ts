@@ -20,6 +20,7 @@ import {
   type PrintableTemplateMeta,
 } from "@/features/sales/pdf/template-model";
 import { buildCustomTemplatePdfDefinition } from "@/features/sales/pdf/templates-pdf";
+import { pickReadableTextColor } from "@/components/common/ColorWheelPicker";
 import { formatDate, formatINR, formatQuantity } from "@/lib/format";
 import { formatBpsRate, richPdfText } from "./indic-text";
 
@@ -88,6 +89,35 @@ export function resolveCopyBadge(
       ? "DUPLICATE FOR SUPPLIER"
       : "DUPLICATE FOR TRANSPORTER";
   }
+  return "TRIPLICATE FOR SUPPLIER";
+}
+
+export const INVOICE_COPY_LABELS = [
+  "original",
+  "duplicate",
+  "triplicate",
+] as const satisfies readonly PdfCopyLabel[];
+
+/**
+ * Goods invoices default to the statutory three copies; service-only invoices
+ * default to the two-copy service set.
+ */
+export function defaultInvoiceCopies(
+  invoice: SalesInvoiceDto,
+): PdfCopyLabel[] {
+  const servicesOnly =
+    invoice.lines.length > 0 &&
+    invoice.lines.every((l) => l.is_service_snapshot);
+  return servicesOnly ? ["original", "duplicate"] : [...INVOICE_COPY_LABELS];
+}
+
+export function copyLabelText(
+  copyLabel: PdfCopyLabel,
+  invoice?: SalesInvoiceDto | null,
+): string {
+  if (invoice) return resolveCopyBadge(copyLabel, invoice);
+  if (copyLabel === "original") return "ORIGINAL FOR RECIPIENT";
+  if (copyLabel === "duplicate") return "DUPLICATE";
   return "TRIPLICATE FOR SUPPLIER";
 }
 
@@ -776,6 +806,8 @@ function buildModernBlueStandardDocDefinition(
   const { invoice, business, stateNames, copyLabel, upiQrSvg } = input;
   const safeLogo = resolveInvoiceLogo(input);
   const safeSignature = resolveSafeLogoDataUrl(input.signatureDataUrl);
+  const accentColor = input.accentColor ?? "#0B74E5";
+  const textOnAccent = pickReadableTextColor(accentColor);
   const title = resolveDocumentTitle(invoice);
   const copyBadge = resolveCopyBadge(copyLabel, invoice);
   const supplierName = business.trade_name?.trim() || business.legal_name;
@@ -804,21 +836,21 @@ function buildModernBlueStandardDocDefinition(
         text: `${title} · ${copyBadge}`,
         fontSize: smallFontSize,
         bold: true,
-        color: "#DBEAFE",
+        color: textOnAccent,
         margin: [0, 0, 0, 2],
       },
       {
         text: richPdfText(supplierName),
         bold: true,
         fontSize: isA5 ? 12 : 14,
-        color: "#FFFFFF",
+        color: textOnAccent,
       },
       ...(supplierAddr
         ? [
             {
               text: richPdfText(supplierAddr),
               fontSize: smallFontSize,
-              color: "#EFF6FF",
+              color: textOnAccent,
               margin: [0, 2, 0, 0] as [number, number, number, number],
             },
           ]
@@ -826,7 +858,7 @@ function buildModernBlueStandardDocDefinition(
       {
         text: `GSTIN  ${invoice.supplier_gstin ?? business.gstin ?? "Unregistered"}${business.pan ? `   PAN  ${business.pan}` : ""}`,
         fontSize: smallFontSize,
-        color: "#FFFFFF",
+        color: textOnAccent,
         bold: true,
         margin: [0, 2, 0, 0],
       },
@@ -840,7 +872,7 @@ function buildModernBlueStandardDocDefinition(
                 .filter(Boolean)
                 .join("  |  "),
               fontSize: smallFontSize,
-              color: "#DBEAFE",
+              color: textOnAccent,
             },
           ]
         : []),
@@ -852,21 +884,21 @@ function buildModernBlueStandardDocDefinition(
       text: "BILLED TO",
       fontSize: smallFontSize,
       bold: true,
-      color: "#DBEAFE",
+      color: textOnAccent,
       margin: [0, 0, 0, 2],
     },
     {
       text: richPdfText(invoice.party_name_snapshot),
       bold: true,
       fontSize: isA5 ? 9 : 10.5,
-      color: "#FFFFFF",
+      color: textOnAccent,
     },
     ...(invoice.party_billing_address_snapshot
       ? [
           {
             text: richPdfText(invoice.party_billing_address_snapshot),
             fontSize: smallFontSize,
-            color: "#EFF6FF",
+            color: textOnAccent,
             margin: [0, 1, 0, 0] as [number, number, number, number],
           },
         ]
@@ -874,13 +906,13 @@ function buildModernBlueStandardDocDefinition(
     {
       text: `GSTIN  ${invoice.party_gstin_snapshot ?? "Unregistered"}`,
       fontSize: smallFontSize,
-      color: "#FFFFFF",
+      color: textOnAccent,
       margin: [0, 2, 0, 0],
     },
     {
       text: `Place of Supply: ${posText}`,
       fontSize: smallFontSize,
-      color: "#DBEAFE",
+      color: textOnAccent,
     },
   ];
 
@@ -890,7 +922,7 @@ function buildModernBlueStandardDocDefinition(
       body: [
         [
           {
-            fillColor: "#0B74E5",
+            fillColor: accentColor,
             margin: isA5 ? [10, 10, 10, 10] : [14, 14, 14, 12],
             stack: [
               {
@@ -916,12 +948,12 @@ function buildModernBlueStandardDocDefinition(
                       {
                         text: "Invoice #",
                         fontSize: smallFontSize,
-                        color: "#DBEAFE",
+                        color: textOnAccent,
                       },
                       {
                         text: invoice.doc_number ?? "DRAFT",
                         bold: true,
-                        color: "#FFFFFF",
+                        color: textOnAccent,
                       },
                     ],
                   },
@@ -931,12 +963,12 @@ function buildModernBlueStandardDocDefinition(
                       {
                         text: "Invoice Date",
                         fontSize: smallFontSize,
-                        color: "#DBEAFE",
+                        color: textOnAccent,
                       },
                       {
                         text: formatDate(invoice.doc_date),
                         bold: true,
-                        color: "#FFFFFF",
+                        color: textOnAccent,
                       },
                     ],
                   },
@@ -946,14 +978,14 @@ function buildModernBlueStandardDocDefinition(
                       {
                         text: "Due Date",
                         fontSize: smallFontSize,
-                        color: "#DBEAFE",
+                        color: textOnAccent,
                       },
                       {
                         text: invoice.due_date
                           ? formatDate(invoice.due_date)
                           : "—",
                         bold: true,
-                        color: "#FFFFFF",
+                        color: textOnAccent,
                       },
                     ],
                   },
@@ -961,14 +993,14 @@ function buildModernBlueStandardDocDefinition(
                     width: "*",
                     stack: [
                       {
-                        text: "Due Amount",
+                        text: "Place of Supply",
                         fontSize: smallFontSize,
-                        color: "#DBEAFE",
+                        color: textOnAccent,
                       },
                       {
-                        text: formatINR(invoice.grand_total),
+                        text: posText,
                         bold: true,
-                        color: "#FFFFFF",
+                        color: textOnAccent,
                       },
                     ],
                   },
@@ -1086,7 +1118,7 @@ function buildModernBlueStandardDocDefinition(
       text: "BANK AND UPI DETAILS",
       bold: true,
       fontSize: smallFontSize,
-      color: "#0B74E5",
+      color: accentColor,
       margin: [0, 0, 0, 3],
     },
   ];
@@ -1155,7 +1187,7 @@ function buildModernBlueStandardDocDefinition(
       text: "TERMS AND CONDITIONS",
       bold: true,
       fontSize: smallFontSize,
-      color: "#0B74E5",
+      color: accentColor,
       margin: [0, 2, 0, 2],
     });
     bankAndTermsLeft.push({
@@ -1170,7 +1202,7 @@ function buildModernBlueStandardDocDefinition(
       text: "ADDITIONAL NOTES",
       bold: true,
       fontSize: smallFontSize,
-      color: "#0B74E5",
+      color: accentColor,
       margin: [0, 2, 0, 2],
     });
     bankAndTermsLeft.push({
@@ -1221,6 +1253,18 @@ function buildModernBlueStandardDocDefinition(
       { text: "Round-off", color: "#475569" },
       { text: formatINR(invoice.round_off), alignment: "right" },
     ],
+    [
+      { text: "Grand Total", color: "#475569", bold: true },
+      { text: formatINR(invoice.grand_total), alignment: "right", bold: true },
+    ],
+    ...(invoice.settled_amount !== "0.00"
+      ? [
+          [
+            { text: "Received / Adjusted", color: "#475569" },
+            { text: formatINR(invoice.settled_amount), alignment: "right" as const },
+          ],
+        ]
+      : []),
   ];
 
   const rightSummaryStack: Content[] = [
@@ -1238,18 +1282,18 @@ function buildModernBlueStandardDocDefinition(
         body: [
           [
             {
-              text: "Total Due Amount",
+              text: "Balance Due",
               bold: true,
-              color: "#FFFFFF",
-              fillColor: "#0B74E5",
+              color: textOnAccent,
+              fillColor: accentColor,
               margin: [6, 6, 4, 6],
             },
             {
-              text: formatINR(invoice.grand_total),
+              text: formatINR(invoice.balance_due),
               bold: true,
               fontSize: isA5 ? 10 : 12,
-              color: "#FFFFFF",
-              fillColor: "#0B74E5",
+              color: textOnAccent,
+              fillColor: accentColor,
               alignment: "right",
               margin: [4, 6, 6, 6],
             },
@@ -1596,6 +1640,34 @@ export function buildInvoicePdfDefinition(
   });
 }
 
+function asContentArray(content: Content | Content[]): Content[] {
+  return Array.isArray(content) ? content : [content];
+}
+
+/**
+ * Combines one full document definition per requested copy into a single PDF
+ * with a page break before every copy after the first.
+ */
+export function buildInvoicePdfCopiesDefinition(
+  input: BuildInvoicePdfInput & { copyLabels: readonly PdfCopyLabel[] },
+): TDocumentDefinitions {
+  const labels: readonly PdfCopyLabel[] =
+    input.copyLabels.length > 0 ? input.copyLabels : ["original"];
+  const [first, ...rest] = labels.map((copyLabel) =>
+    buildInvoicePdfDefinition({ ...input, copyLabel }),
+  );
+  if (!first) return buildInvoicePdfDefinition(input);
+  if (rest.length === 0) return first;
+  const content: Content[] = asContentArray(first.content);
+  for (const definition of rest) {
+    content.push(
+      { text: "", pageBreak: "before" } as Content,
+      ...asContentArray(definition.content),
+    );
+  }
+  return { ...first, content };
+}
+
 export function buildPrintablePdfDefinition(params: {
   doc: PrintableDocumentModel;
   business: BusinessProfileDto;
@@ -1614,4 +1686,37 @@ export function buildPrintablePdfDefinition(params: {
     ...params,
     isA5: params.template === "a5",
   });
+}
+
+export function buildPrintablePdfCopiesDefinition(
+  params: {
+    doc: PrintableDocumentModel;
+    business: BusinessProfileDto;
+    stateNames: Record<string, string>;
+    design: InvoiceDesignTemplate;
+    template: "a4" | "a5";
+    copyLabel: PdfCopyLabel;
+    accentColor: string;
+    docTitle: string;
+    logoDataUrl: string | null;
+    signatureDataUrl: string | null;
+    upiQrSvg: string | null;
+    meta: PrintableTemplateMeta;
+  } & { copyLabels: readonly PdfCopyLabel[] },
+): TDocumentDefinitions {
+  const labels: readonly PdfCopyLabel[] =
+    params.copyLabels.length > 0 ? params.copyLabels : ["original"];
+  const [first, ...rest] = labels.map((copyLabel) =>
+    buildPrintablePdfDefinition({ ...params, copyLabel }),
+  );
+  if (!first) return buildPrintablePdfDefinition(params);
+  if (rest.length === 0) return first;
+  const content: Content[] = asContentArray(first.content);
+  for (const definition of rest) {
+    content.push(
+      { text: "", pageBreak: "before" } as Content,
+      ...asContentArray(definition.content),
+    );
+  }
+  return { ...first, content };
 }

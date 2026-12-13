@@ -44,6 +44,13 @@ function pdfNum(raw: string): string {
   return formatINR(raw).replace(/^₹\s*/, "");
 }
 
+function parseMoneyPaise(raw: string): bigint {
+  const value = raw.trim();
+  if (!/^\d+(\.\d{1,2})?$/.test(value)) return 0n;
+  const [whole = "0", frac = ""] = value.split(".");
+  return BigInt(whole) * 100n + BigInt(frac.padEnd(2, "0").slice(0, 2));
+}
+
 function watermarkForDoc(
   status: string,
 ): TDocumentDefinitions["watermark"] | undefined {
@@ -117,6 +124,7 @@ function buildTaxGstBillPdf(
   const halfRate = doc.isInterState
     ? formatBpsRate(avgGst)
     : formatBpsRate(Math.floor(avgGst / 2));
+  const billOfSupply = doc.documentKind !== "tax_invoice";
 
   const itemBody: TableCell[][] = [
     [
@@ -173,7 +181,16 @@ function buildTaxGstBillPdf(
     { text: pdfNum(doc.totalTaxable), bold: true, alignment: "right" },
   ]);
 
-  if (doc.isInterState) {
+  if (billOfSupply) {
+    itemBody.push([
+      { text: "Tax not applicable — Bill of Supply", bold: true },
+      "",
+      "",
+      "",
+      "",
+      { text: "0.00", alignment: "right" },
+    ]);
+  } else if (doc.isInterState) {
     itemBody.push([
       { text: `ADD IGST ${halfRate}`, bold: true },
       "",
@@ -200,7 +217,7 @@ function buildTaxGstBillPdf(
       { text: pdfNum(doc.totalSgst), alignment: "right" },
     ]);
   }
-  if (doc.totalCess !== "0.00") {
+  if (!billOfSupply && doc.totalCess !== "0.00") {
     itemBody.push([
       "ADD CESS",
       "",
@@ -220,9 +237,12 @@ function buildTaxGstBillPdf(
   ]);
 
   const chequeNote =
+    doc.chequeNote ||
     meta.cheque_favor_note ||
     `Please make cheques in favor of "${doc.issuerName}"`;
   const terms = meta.terms_text || business.invoice_terms || "";
+  const declaration = doc.declarationText || meta.declaration_text;
+  const jurisdiction = doc.jurisdictionText || "";
 
   const content: Content[] = [
     {
@@ -403,6 +423,12 @@ function buildTaxGstBillPdf(
                 ...(terms
                   ? [{ text: richPdfText(terms), fontSize: fs - 1, color: "#475569", margin: [0, 3, 0, 0] as [number, number, number, number] }]
                   : []),
+                ...(jurisdiction
+                  ? [{ text: richPdfText(jurisdiction), fontSize: fs - 1, color: "#475569", margin: [0, 3, 0, 0] as [number, number, number, number] }]
+                  : []),
+                ...(declaration
+                  ? [{ text: richPdfText(declaration), fontSize: fs - 1, color: "#475569", margin: [0, 3, 0, 0] as [number, number, number, number] }]
+                  : []),
               ],
               margin: [4, 4, 4, 4],
             },
@@ -432,6 +458,25 @@ function buildTaxGstBillPdf(
     pageMargins: isA5 ? [18, 18, 18, 22] : [26, 26, 26, 28],
     defaultStyle: { font: "NotoSans", fontSize: fs, color: "#0F172A" },
     watermark: watermarkForDoc(doc.status),
+    footer: (currentPage: number, pageCount: number) => ({
+      margin: [26, 4, 26, 0] as [number, number, number, number],
+      columns: [
+        {
+          text:
+            currentPage > 1
+              ? `Continued from previous page · ${doc.docNumber ?? "DRAFT"}`
+              : `${doc.docNumber ?? "DRAFT"}`,
+          fontSize: fs - 1,
+          color: "#475569",
+        },
+        {
+          text: `Total ${formatINR(doc.grandTotal)} · Page ${currentPage} of ${pageCount}`,
+          alignment: "right",
+          fontSize: fs - 1,
+          color: "#475569",
+        },
+      ],
+    }),
     content,
   };
 }
@@ -852,8 +897,101 @@ function buildModernStyledPdf(
       { text: formatINR(l.unit_price), alignment: "right" },
       { text: formatINR(l.line_total), alignment: "right", bold: true },
     ]);
+  } else if (isWork) {
+    const construction = doc.construction;
+    const detailByLine = new Map(
+      (construction?.lines ?? []).map((detail) => [detail.line_no, detail]),
+    );
+    widths = ["*", 52, 44, 44, 44, 44, 58, 68];
+    tableHeader = [
+      { text: "#", bold: true, fillColor: accentColor, color: textOnAccent },
+      { text: "Item / BOQ", bold: true, fillColor: accentColor, color: textOnAccent },
+      { text: "Contract", bold: true, alignment: "center", fillColor: accentColor, color: textOnAccent },
+      { text: "Previous", bold: true, alignment: "center", fillColor: accentColor, color: textOnAccent },
+      { text: "This bill", bold: true, alignment: "center", fillColor: accentColor, color: textOnAccent },
+      { text: "Cumulative", bold: true, alignment: "center", fillColor: accentColor, color: textOnAccent },
+      { text: "Rate", bold: true, alignment: "right", fillColor: accentColor, color: textOnAccent },
+      { text: "Amount", bold: true, alignment: "right", fillColor: accentColor, color: textOnAccent },
+    ];
+    const groupLabelRow = (label: string): TableCell[] => [
+      {
+        text: label,
+        colSpan: 8,
+        bold: true,
+        color: accentColor,
+        fillColor: softBg,
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+    ];
+    const lineRow = (line: (typeof doc.lines)[number]): TableCell[] => {
+      const detail = detailByLine.get(line.line_no);
+      return [
+        String(line.line_no).padStart(2, "0"),
+        richPdfText(
+          `${line.name}${detail?.boq_item_no ? ` (BOQ ${detail.boq_item_no})` : ""}`,
+        ),
+        { text: detail?.contract_qty ? formatQuantity(detail.contract_qty) : "—", alignment: "center" },
+        { text: detail?.previous_qty ? formatQuantity(detail.previous_qty) : "—", alignment: "center" },
+        {
+          text: formatQuantity(detail?.this_bill_qty ?? line.quantity),
+          alignment: "center",
+        },
+        { text: detail?.cumulative_qty ? formatQuantity(detail.cumulative_qty) : "—", alignment: "center" },
+        { text: formatINR(line.unit_price), alignment: "right" },
+        { text: formatINR(line.line_total), alignment: "right", bold: true },
+      ];
+    };
+    const sumLineTotals = (rows: Array<(typeof doc.lines)[number]>) => {
+      const total = rows.reduce((acc, line) => acc + parseMoneyPaise(line.line_total), 0n);
+      return `${total / 100n}.${(total % 100n).toString().padStart(2, "0")}`;
+    };
+    const body: TableCell[][] = [];
+    const grouped = new Set<string>();
+    for (const group of construction?.groups ?? []) {
+      const groupLines = doc.lines.filter(
+        (line) => detailByLine.get(line.line_no)?.group_id === group.id,
+      );
+      if (groupLines.length === 0) continue;
+      grouped.add(group.id);
+      body.push(groupLabelRow(group.label));
+      for (const line of groupLines) body.push(lineRow(line));
+      body.push([
+        {
+          text: `${group.label} subtotal`,
+          colSpan: 7,
+          alignment: "right",
+          bold: true,
+        },
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {
+          text: formatINR(sumLineTotals(groupLines)),
+          alignment: "right",
+          bold: true,
+        },
+      ]);
+    }
+    const ungrouped = doc.lines.filter((line) => {
+      const groupId = detailByLine.get(line.line_no)?.group_id;
+      return !groupId || !grouped.has(groupId);
+    });
+    if (ungrouped.length > 0) {
+      body.push(groupLabelRow("Ungrouped"));
+      for (const line of ungrouped) body.push(lineRow(line));
+    }
+    tableRows = body;
   } else {
-    // construction_work / purchase_order
+    // purchase_order
     widths = [26, "*", 42, 66, 48, 76];
     tableHeader = [
       { text: "#", bold: true, fillColor: accentColor, color: textOnAccent },
@@ -880,6 +1018,111 @@ function buildModernStyledPdf(
     : null;
 
   const leftFooter: Content[] = [];
+  if (isWork && doc.construction) {
+    const construction = doc.construction;
+    leftFooter.push({
+      table: {
+        widths: ["*", "auto"],
+        body: [
+          [
+            {
+              text: "Running bill summary",
+              bold: true,
+              color: accentColor,
+              colSpan: 2,
+              fillColor: softBg,
+            },
+            {},
+          ],
+          [
+            {
+              text: `${construction.project_name} · WO ${construction.work_order_no}${construction.ra_no ? ` · RA Bill No. ${construction.ra_no}` : ""}`,
+            },
+            { text: construction.bill_type.replace(/_/g, " "), alignment: "right" },
+          ],
+          ["Contract value", { text: formatINR(construction.contract_value), alignment: "right" }],
+          [
+            "Approved variations",
+            { text: formatINR(construction.approved_variations), alignment: "right" },
+          ],
+          ["Billed to date", { text: formatINR(construction.billed_to_date), alignment: "right" }],
+          ["This bill", { text: formatINR(doc.grandTotal), alignment: "right" }],
+          ["Balance to bill", { text: formatINR(construction.balance_to_bill), alignment: "right" }],
+        ],
+      },
+      layout: "lightHorizontalLines",
+      margin: [0, 0, 0, 6],
+    });
+    leftFooter.push({
+      table: {
+        widths: ["*", "auto"],
+        body: [
+          [
+            {
+              text: "Deductions (after tax)",
+              bold: true,
+              color: accentColor,
+              colSpan: 2,
+              fillColor: softBg,
+            },
+            {},
+          ],
+          [
+            `Retention (${construction.deductions.retention_percent}%)`,
+            { text: formatINR(construction.deductions.retention_amount), alignment: "right" },
+          ],
+          [
+            "Advance recovery",
+            { text: formatINR(construction.deductions.advance_recovery_amount), alignment: "right" },
+          ],
+          [
+            "Other deduction",
+            { text: formatINR(construction.deductions.other_deduction_amount), alignment: "right" },
+          ],
+          [
+            `Labour cess (${construction.deductions.labour_cess_percent}%)`,
+            { text: formatINR(construction.deductions.labour_cess_amount), alignment: "right" },
+          ],
+          [
+            { text: "Total deductions", bold: true },
+            {
+              text: formatINR(construction.deductions.total_deductions),
+              bold: true,
+              alignment: "right",
+            },
+          ],
+          [
+            { text: "Net payable", bold: true, fontSize: fs + 1 },
+            {
+              text: formatINR(construction.deductions.net_payable),
+              bold: true,
+              fontSize: fs + 1,
+              alignment: "right",
+            },
+          ],
+          [
+            { text: "TDS (information only)", fontSize: fs - 1, color: "#64748B" },
+            {
+              text: formatINR(construction.deductions.tds_info_amount),
+              fontSize: fs - 1,
+              alignment: "right",
+            },
+          ],
+          [
+            {
+              text: richPdfText(construction.deductions.net_payable_in_words),
+              italics: true,
+              colSpan: 2,
+              fontSize: fs - 1,
+            },
+            {},
+          ],
+        ],
+      },
+      layout: "lightHorizontalLines",
+      margin: [0, 0, 0, 6],
+    });
+  }
   if (!isQuote && !meta.hide_bank_details) {
     leftFooter.push({
       table: {

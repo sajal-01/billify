@@ -32,6 +32,7 @@ struct ExtraProfileMeta {
     bank_account_type: Option<String>,
     country_of_supply: Option<String>,
     default_declaration: Option<String>,
+    default_jurisdiction_text: Option<String>,
     default_cheque_note: Option<String>,
 }
 
@@ -45,6 +46,7 @@ pub struct TemplateDesignSettingsDto {
     pub bank_account_type: Option<String>,
     pub country_of_supply: String,
     pub default_declaration: String,
+    pub default_jurisdiction_text: String,
     pub default_cheque_note: String,
     pub saved_presets_json: String,
 }
@@ -58,6 +60,7 @@ pub struct SaveTemplateDesignSettingsInput {
     pub bank_account_type: Option<String>,
     pub country_of_supply: Option<String>,
     pub default_declaration: Option<String>,
+    pub default_jurisdiction_text: Option<String>,
     pub default_cheque_note: Option<String>,
     pub saved_presets_json: Option<String>,
 }
@@ -336,6 +339,7 @@ pub fn get_template_design_settings(db: &Database) -> Result<TemplateDesignSetti
             .default_declaration
             .filter(|s| !s.trim().is_empty())
             .unwrap_or_else(|| DEFAULT_DECLARATION.to_owned()),
+        default_jurisdiction_text: extra.default_jurisdiction_text.unwrap_or_default(),
         default_cheque_note: extra.default_cheque_note.unwrap_or_default(),
         saved_presets_json,
     })
@@ -377,6 +381,7 @@ pub fn save_template_design_settings(
         bank_account_type: opt_trimmed(input.bank_account_type),
         country_of_supply: opt_trimmed(input.country_of_supply).or_else(|| Some("India".into())),
         default_declaration: opt_trimmed(input.default_declaration),
+        default_jurisdiction_text: opt_trimmed(input.default_jurisdiction_text),
         default_cheque_note: opt_trimmed(input.default_cheque_note),
     };
     let extra_json =
@@ -688,6 +693,7 @@ mod tests {
                 bank_account_type: None,
                 country_of_supply: None,
                 default_declaration: None,
+                default_jurisdiction_text: None,
                 default_cheque_note: None,
                 saved_presets_json: None,
             },
@@ -704,6 +710,7 @@ mod tests {
                 bank_account_type: Some("Current".into()),
                 country_of_supply: Some("India".into()),
                 default_declaration: Some("Custom declaration".into()),
+                default_jurisdiction_text: Some("Subject to Pune jurisdiction".into()),
                 default_cheque_note: Some("Favor Tectune".into()),
                 saved_presets_json: Some(r#"{"quotation":{"title":"Estimate Quote"}}"#.into()),
             },

@@ -141,7 +141,7 @@ export function useWallyConversationPages(limit = 20) {
     queryKey: wallyKeys.conversationPages(limit),
     queryFn: ({ pageParam }) => getWallyConversationPage(pageParam, limit),
     initialPageParam: 0,
-    getNextPageParam: (page) => page.next_offset ?? undefined,
+    getNextPageParam: (page) => page?.next_offset ?? undefined,
     staleTime: 10_000,
   });
 }

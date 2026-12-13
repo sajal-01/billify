@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Download, Printer, Share2, ZoomIn, ZoomOut } from "lucide-react";
+import { Download, Printer, Share2, X, ZoomIn, ZoomOut } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -38,10 +38,13 @@ import {
   ThermalReceiptPreview,
 } from "@/features/sales/components/InvoicePreviewLayouts";
 import {
-  resolveCopyBadge,
+  copyLabelText,
+  defaultInvoiceCopies,
+  INVOICE_COPY_LABELS,
   type PdfCopyLabel,
   type PdfTemplateKind,
 } from "@/features/sales/pdf/invoice-doc-def";
+import { useEditorLayout } from "@/features/documents/editor-layout";
 import {
   generatePrintableDocumentPdfBytes,
   generateSalesInvoicePdfBytes,
@@ -92,7 +95,10 @@ export function InvoicePrintPreviewDialog({
     invoice?.doc_type ?? purchaseBill?.doc_type ?? "sales_invoice";
 
   const [paper, setPaper] = useState<PdfTemplateKind>("a4");
-  const [copyLabel, setCopyLabel] = useState<PdfCopyLabel>("original");
+  const [copySelection, setCopySelection] = useState<{
+    sessionKey: string;
+    labels: PdfCopyLabel[];
+  } | null>(null);
   const [qrState, setQrState] = useState<{ uri: string; svg: string } | null>(
     null,
   );
@@ -130,15 +136,32 @@ export function InvoicePrintPreviewDialog({
     tplDesignData?.signature_data_url,
   );
 
-  const baseDefaultTemplate = resolveDefaultTemplateForDocType(
-    rawDocType,
-    templatePrefQuery.data?.template_id ??
-      tplDesignData?.default_sales_template,
-  );
   const activePresets = useMemo(
     () => parseSavedPresets(tplDesignData?.saved_presets_json),
     [tplDesignData?.saved_presets_json],
   );
+
+  // P01 precedence: the document snapshot wins, then party default, then
+  // business default. Later switches stay transient until the user saves.
+  const layoutDocument = invoice
+    ? ({ sales: invoice.id } as const)
+    : purchaseBill
+      ? ({ purchase: purchaseBill.id } as const)
+      : null;
+  const snapshotTemplate = useEditorLayout(
+    layoutDocument,
+    invoice?.business_id ?? purchaseBill?.business_id ?? business?.id ?? null,
+    invoice?.party_id ?? purchaseBill?.vendor_id,
+    rawDocType,
+  );
+
+  const baseDefaultTemplate =
+    snapshotTemplate ??
+    resolveDefaultTemplateForDocType(
+      rawDocType,
+      templatePrefQuery.data?.template_id ??
+        tplDesignData?.default_sales_template,
+    );
 
   // Editable design state hydrated from DB docConfig -> saved presets -> Settings without effect cascades
   interface PreviewDesignDraftState {
@@ -158,9 +181,11 @@ export function InvoicePrintPreviewDialog({
   const baseDesignDraft = useMemo<
     Omit<PreviewDesignDraftState, "sessionKey">
   >(() => {
-    const chosenTpl = docConfig?.template_id
-      ? normalizeInvoiceDesignTemplate(docConfig.template_id)
-      : baseDefaultTemplate;
+    const chosenTpl =
+      snapshotTemplate ??
+      (docConfig?.template_id
+        ? normalizeInvoiceDesignTemplate(docConfig.template_id)
+        : baseDefaultTemplate);
     const preset = activePresets[chosenTpl];
     const defaultAccent = normalizeHexColor(
       docConfig?.accent_color ??
@@ -218,6 +243,7 @@ export function InvoicePrintPreviewDialog({
     };
   }, [
     docConfig,
+    snapshotTemplate,
     baseDefaultTemplate,
     activePresets,
     tplDesignData,
@@ -285,6 +311,41 @@ export function InvoicePrintPreviewDialog({
       metaDraft:
         typeof updater === "function" ? updater(prev.metaDraft) : updater,
     }));
+
+  // The print options dialog defaults goods to three copies and services to
+  // two. The quick sidebar preview has no copy selector, so it stays single.
+  const defaultCopies: PdfCopyLabel[] =
+    invoice && !sidebarMode ? defaultInvoiceCopies(invoice) : ["original"];
+  const selectedCopies =
+    copySelection?.sessionKey === sessionKey
+      ? copySelection.labels
+      : defaultCopies;
+
+  function toggleCopy(label: PdfCopyLabel) {
+    setCopySelection((prev) => {
+      const base =
+        prev?.sessionKey === sessionKey ? prev.labels : defaultCopies;
+      const next = base.includes(label)
+        ? base.filter((item) => item !== label)
+        : INVOICE_COPY_LABELS.filter(
+            (item) => item === label || base.includes(item),
+          );
+      return { sessionKey, labels: [...next] };
+    });
+  }
+
+  function changeDesignDraft(raw: string) {
+    const next = normalizeInvoiceDesignTemplate(raw);
+    setDesignDraft(next);
+    setTitleDraft(
+      activePresets[next]?.document_title ||
+        resolveDefaultTitleForDoc(
+          rawDocType,
+          invoice?.document_kind ?? "tax_invoice",
+          next,
+        ),
+    );
+  }
 
   const stateNames = useMemo(() => {
     const map: Record<string, string> = {};
@@ -422,6 +483,12 @@ export function InvoicePrintPreviewDialog({
 
   async function handleSavePdf() {
     if (!business || !printableDoc || isBrandingLoading) return;
+    if (selectedCopies.length === 0) return;
+    // Thermal receipts are single-copy; A4/A5 honour the selected copy set.
+    const copies: PdfCopyLabel[] =
+      paper === "thermal80" ? [selectedCopies[0]!] : selectedCopies;
+    const primaryCopy = copies[0] ?? "original";
+    const exportCopyLabel = copies.length === 1 ? primaryCopy : "multi";
     setSavedInfo(null);
     setExportError(null);
     try {
@@ -431,7 +498,8 @@ export function InvoicePrintPreviewDialog({
           business,
           stateNames,
           template: paper,
-          copyLabel,
+          copyLabel: primaryCopy,
+          copyLabels: copies,
           design: designDraft,
           accentColor: accentDraft,
           documentTitle: titleDraft,
@@ -442,7 +510,7 @@ export function InvoicePrintPreviewDialog({
         const result = await exportSalesMutation.mutateAsync({
           invoice_id: invoice.id,
           template: paper,
-          copy_label: copyLabel,
+          copy_label: exportCopyLabel,
           pdf_bytes: Array.from(bytes),
         });
         setSavedInfo(
@@ -455,7 +523,8 @@ export function InvoicePrintPreviewDialog({
           stateNames,
           design: designDraft,
           template: paper === "a5" ? "a5" : "a4",
-          copyLabel,
+          copyLabel: primaryCopy,
+          copyLabels: copies,
           accentColor: accentDraft,
           docTitle: titleDraft,
           logoDataUrl: effectiveLogoUrl,
@@ -465,7 +534,7 @@ export function InvoicePrintPreviewDialog({
         const result = await exportPurchaseMutation.mutateAsync({
           bill_id: purchaseBill.id,
           template: paper === "a5" ? "a5" : "a4",
-          copy_label: copyLabel,
+          copy_label: exportCopyLabel,
           pdf_bytes: Array.from(bytes),
         });
         setSavedInfo(
@@ -482,13 +551,8 @@ export function InvoicePrintPreviewDialog({
     }
   }
 
-  const copyBadge = invoice
-    ? resolveCopyBadge(copyLabel, invoice)
-    : copyLabel === "original"
-      ? "ORIGINAL FOR RECIPIENT"
-      : copyLabel === "duplicate"
-        ? "DUPLICATE"
-        : "TRIPLICATE FOR SUPPLIER";
+  const activeCopyLabel = selectedCopies[0] ?? "original";
+  const copyBadge = copyLabelText(activeCopyLabel, invoice);
 
   const qrImgSrc = upiQrSvg
     ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(upiQrSvg)}`
@@ -726,6 +790,23 @@ export function InvoicePrintPreviewDialog({
             aria-label="Invoice preview controls"
             className="absolute bottom-8 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full border border-border bg-popover/95 px-2 py-1.5 text-popover-foreground shadow-2xl backdrop-blur-md"
           >
+            <label className="sr-only" htmlFor="sidebar_preview_layout">
+              Preview layout
+            </label>
+            <select
+              id="sidebar_preview_layout"
+              aria-label="Preview layout"
+              value={designDraft}
+              onChange={(e) => changeDesignDraft(e.target.value)}
+              className="h-9 max-w-[9.5rem] rounded-full border border-border bg-transparent px-2 text-xs font-semibold"
+            >
+              {TEMPLATE_CATALOG.map((tpl) => (
+                <option key={tpl.id} value={tpl.id}>
+                  {tpl.shortLabel}
+                </option>
+              ))}
+            </select>
+            <span aria-hidden="true" className="mx-1 h-6 w-px bg-border" />
             <button
               type="button"
               className="flex size-10 items-center justify-center rounded-full transition hover:bg-primary/10 disabled:opacity-40"
@@ -748,6 +829,15 @@ export function InvoicePrintPreviewDialog({
               onClick={() => changePreviewZoom(0.2)}
             >
               <ZoomIn aria-hidden="true" className="size-5" />
+            </button>
+            <button
+              type="button"
+              className="flex size-10 items-center justify-center rounded-full transition hover:bg-primary/10 disabled:opacity-40"
+              aria-label="Close"
+              title="Close"
+              onClick={() => onOpenChange(false)}
+            >
+              <X aria-hidden="true" className="size-5" />
             </button>
             <span aria-hidden="true" className="mx-1 h-6 w-px bg-border" />
             <button
@@ -807,18 +897,7 @@ export function InvoicePrintPreviewDialog({
                 <select
                   id="pdf_design_template"
                   value={designDraft}
-                  onChange={(e) => {
-                    const next = normalizeInvoiceDesignTemplate(e.target.value);
-                    setDesignDraft(next);
-                    setTitleDraft(
-                      activePresets[next]?.document_title ||
-                        resolveDefaultTitleForDoc(
-                          rawDocType,
-                          invoice?.document_kind ?? "tax_invoice",
-                          next,
-                        ),
-                    );
-                  }}
+                  onChange={(e) => changeDesignDraft(e.target.value)}
                   className="mt-1 min-h-11 rounded-md border border-input bg-background px-2.5 py-2 text-sm"
                 >
                   {TEMPLATE_CATALOG.map((tpl) => (
@@ -850,21 +929,26 @@ export function InvoicePrintPreviewDialog({
                 </select>
               </div>
 
-              <div>
-                <label htmlFor="pdf_copy" className="block text-xs font-medium">
-                  Copy label (Rule 48)
-                </label>
-                <select
-                  id="pdf_copy"
-                  value={copyLabel}
-                  onChange={(e) => setCopyLabel(e.target.value as PdfCopyLabel)}
-                  className="mt-1 min-h-11 rounded-md border border-input bg-background px-2.5 py-2 text-sm"
-                >
-                  <option value="original">Original for Recipient</option>
-                  <option value="duplicate">Duplicate</option>
-                  <option value="triplicate">Triplicate for Supplier</option>
-                </select>
-              </div>
+              <fieldset>
+                <legend className="block text-xs font-medium">
+                  Copies (Rule 48)
+                </legend>
+                <div className="mt-1 flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1">
+                  {INVOICE_COPY_LABELS.map((label) => (
+                    <label
+                      key={label}
+                      className="flex items-center gap-1.5 text-sm"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedCopies.includes(label)}
+                        onChange={() => toggleCopy(label)}
+                      />
+                      {copyLabelText(label, invoice)}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
 
               {editMode && (
                 <div>
@@ -922,7 +1006,12 @@ export function InvoicePrintPreviewDialog({
               </button>
               <button
                 type="button"
-                disabled={!printableDoc || isBrandingLoading || isExporting}
+                disabled={
+                  !printableDoc ||
+                  isBrandingLoading ||
+                  isExporting ||
+                  selectedCopies.length === 0
+                }
                 onClick={() => {
                   void handleSavePdf();
                 }}
@@ -932,6 +1021,12 @@ export function InvoicePrintPreviewDialog({
               </button>
             </div>
           </div>
+
+          {selectedCopies.length === 0 && (
+            <p role="status" className="no-print text-xs text-destructive">
+              Select at least one copy to export a PDF.
+            </p>
+          )}
 
           {savedInfo && (
             <p

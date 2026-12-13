@@ -22,6 +22,7 @@ function validInput(): SetupWizardValues {
     legal_name: "Tectune Industries Pvt Ltd",
     trade_name: "Tectune",
     registration_type: "regular",
+    einvoice_applicable: false,
     gstin: "27AAPFU0939F1ZV",
     pan: "AAPFU0939F",
     address_line1: "Plot 42, MIDC",
@@ -208,7 +209,7 @@ describe("SetupWizardPage and SetupGuard", () => {
       undefined,
     );
     await user.click(signupLink);
-    const backLink = await screen.findByRole("link", { name: "Go Back" });
+    const backLink = await screen.findByRole("link", { name: "Back" });
     expect(backLink).toHaveAttribute("href", "/login");
     await user.click(backLink);
     await user.click(
@@ -555,7 +556,9 @@ describe("SetupWizardPage and SetupGuard", () => {
       ),
     );
 
-    await user.click(screen.getByRole("button", { name: "Remove" }));
+    await user.click(
+      screen.getByRole("button", { name: "Remove business logo" }),
+    );
     await waitFor(() =>
       expect(invoke).toHaveBeenCalledWith(
         "remove_business_logo",

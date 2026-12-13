@@ -8,8 +8,9 @@ use billify_lib::{
         gst_preview::PreviewDiscount,
         parties::{PartyInput, create_party, update_party},
         sales::{
-            ListSalesInvoicesInput, SalesInvoiceInput, SalesInvoiceLineInput, cancel_sales_invoice,
-            create_sales_draft, duplicate_sales_document_as_type, duplicate_sales_invoice_as_draft,
+            InvoiceTransport, ListSalesInvoicesInput, SalesInvoiceInput, SalesInvoiceLineInput,
+            cancel_sales_invoice, create_sales_draft, duplicate_sales_document_as_type,
+            duplicate_sales_invoice_as_draft, get_last_sale_rates, get_sales_invoice,
             issue_sales_invoice, list_sales_invoices, update_sales_draft,
         },
         setup::{CompleteSetupInput, complete_setup},
@@ -126,6 +127,17 @@ fn draft_input(fy_id: &str, party_id: &str, item_id: &str) -> SalesInvoiceInput 
         financial_year_id: fy_id.to_owned(),
         party_id: party_id.to_owned(),
         buyer_type: None,
+        supply_type: None,
+        place_of_supply_reason: None,
+        customer_po_no: None,
+        customer_po_date: None,
+        challan_ref: None,
+        payment_mode: None,
+        declaration_text: None,
+        jurisdiction_text: None,
+        cheque_note: None,
+        received_now: None,
+        transport: None,
         place_of_supply_state_code: None,
         is_reverse_charge: false,
         round_off_enabled: true,
@@ -158,26 +170,73 @@ fn upgrade_from_v9_preserves_issued_sales_and_freezes_new_addresses() {
     )
     .unwrap();
     let old = Database(std::sync::Mutex::new(old));
-    let (fy_id, party_id, item_id, _) = seed_master_data(&old);
-    let legacy = create_sales_draft(&old, draft_input(&fy_id, &party_id, &item_id)).unwrap();
-    let pending = create_sales_draft(&old, draft_input(&fy_id, &party_id, &item_id)).unwrap();
-    // Model a v9 issuance without calling the v10 writer against a v9 schema.
+    let (fy_id, party_id, _item_id, _) = seed_master_data(&old);
+    let legacy_id = "legacy-v9";
+    // Model a v9 row directly: the current writer targets the v19 column set.
     {
         let conn = old.0.lock().unwrap();
+        let series_id: String = conn
+            .query_row(
+                "SELECT id FROM document_series WHERE doc_type = 'sales_invoice' AND financial_year_id = ?1 LIMIT 1",
+                [&fy_id],
+                |r| r.get(0),
+            )
+            .unwrap();
+        let business_id: String = conn
+            .query_row("SELECT id FROM business_profile LIMIT 1", [], |r| r.get(0))
+            .unwrap();
+        conn.execute(
+            "INSERT INTO sales_invoices (
+                id, doc_type, series_id, doc_number, doc_date, financial_year_id, business_id,
+                party_id, supplier_state_code, supplier_registration_type, party_name_snapshot,
+                place_of_supply_state_code, document_kind, tax_regime, status, issued_at,
+                total_gross_paise, total_discount_paise, total_taxable_paise, total_cgst_paise,
+                total_sgst_paise, total_tax_paise, round_off_paise, grand_total_paise,
+                device_id, created_at, updated_at
+             ) VALUES (
+                ?1, 'sales_invoice', ?2, NULL, '2026-06-15', ?3, ?4,
+                ?5, '27', 'regular', 'Buyer Corp',
+                '27', 'tax_invoice', 'intra_state_sgst', 'draft', NULL,
+                22500, 0, 22500, 2025, 2025, 4050, 50, 26600,
+                'device-v9', '2026-06-15T00:00:00Z', '2026-06-15T00:00:00Z'
+             )",
+            rusqlite::params![legacy_id, series_id, fy_id, business_id, party_id],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO sales_invoice_lines (
+                id, invoice_id, line_no, item_id, item_name_snapshot, item_sku_snapshot,
+                hsn_sac_snapshot, unit_code_snapshot, is_service_snapshot, quantity_str,
+                unit_price_paise, discount_kind, discount_value, discount_paise, gross_paise,
+                taxable_value_paise, gst_rate_bps, cess_bps, tax_inclusive, treatment,
+                cgst_paise, sgst_paise, igst_paise, cess_paise, total_tax_paise, line_total_paise,
+                device_id, created_at, updated_at
+             ) VALUES (
+                'legacy-line-v9', ?1, 1, ?2, 'Legacy service', NULL,
+                '', 'NOS', 1, '1.000',
+                22500, 'none', 0, 0, 22500,
+                22500, 1800, 0, 0, 'taxable',
+                2025, 2025, 0, 0, 4050, 26550,
+                'device-v9', '2026-06-15T00:00:00Z', '2026-06-15T00:00:00Z'
+             )",
+            rusqlite::params![legacy_id, _item_id],
+        )
+        .unwrap();
         conn.execute(
             "UPDATE sales_invoices SET status = 'issued', doc_number = 'INV-0001',
                  issued_at = '2026-06-15T00:00:00Z' WHERE id = ?1",
-            [&legacy.id],
+            [legacy_id],
         )
         .unwrap();
         conn.execute(
             "UPDATE document_series SET next_number = 2 WHERE id = ?1",
-            [&legacy.series_id],
+            [&series_id],
         )
         .unwrap();
     }
 
     let upgraded = db::open(&path).unwrap();
+    let pending = create_sales_draft(&upgraded, draft_input(&fy_id, &party_id, &_item_id)).unwrap();
     let backups: Vec<_> = std::fs::read_dir(temp.path())
         .unwrap()
         .map(|entry| entry.unwrap().path())
@@ -200,7 +259,7 @@ fn upgrade_from_v9_preserves_issued_sales_and_freezes_new_addresses() {
     let legacy_state = |conn: &Connection| {
         conn.query_row(
             "SELECT status, doc_number, grand_total_paise FROM sales_invoices WHERE id = ?1",
-            [&legacy.id],
+            [&legacy_id],
             |r| {
                 Ok((
                     r.get::<_, String>(0)?,
@@ -223,7 +282,7 @@ fn upgrade_from_v9_preserves_issued_sales_and_freezes_new_addresses() {
 
     {
         let conn = upgraded.0.lock().unwrap();
-        assert_eq!(schema(&conn), 17);
+        assert_eq!(schema(&conn), 19);
         assert_eq!(legacy_state(&conn), legacy_state(&backup));
         assert_eq!(
             conn.query_row("SELECT count(*) FROM einvoice_address_snapshots", [], |r| r
@@ -235,7 +294,7 @@ fn upgrade_from_v9_preserves_issued_sales_and_freezes_new_addresses() {
             "INSERT INTO einvoice_address_snapshots (id, invoice_id, business_id, seller_name, device_id, created_at, updated_at)
              SELECT 'backfill', id, business_id, 'Master Today', device_id, issued_at, issued_at
              FROM sales_invoices WHERE id = ?1",
-            [&legacy.id],
+            [&legacy_id],
         ).is_err());
         conn.execute(
             "UPDATE business_profile SET address_line1 = 'Issue-time seller address' WHERE id = ?1",
@@ -607,6 +666,7 @@ fn credit_debit_notes_fy_lock_backdating_and_filters() {
             min_amount: Some("200.00".into()),
             max_amount: Some("300.00".into()),
             search: Some("INV-0001".into()),
+            project_id: None,
             sort_by: None,
             sort_dir: None,
             limit: None,
@@ -668,7 +728,7 @@ fn upgrade_from_schema_v3_with_data_preserves_master_data_and_takes_backup() {
         let ver: u32 = conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(ver, 17);
+        assert_eq!(ver, 19);
         let dev: String = conn
             .query_row(
                 "SELECT device_id FROM device_info WHERE singleton=1",
@@ -767,8 +827,22 @@ fn layout_upgrade_preserves_legacy_evidence_and_snapshots_only_new_defaults() {
         .unwrap();
     let old = Database(std::sync::Mutex::new(conn));
     let (fy, party, item, _) = seed_master_data(&old);
+    let (series_id, business_id) = {
+        let conn = old.0.lock().unwrap();
+        let series_id: String = conn
+            .query_row(
+                "SELECT id FROM document_series WHERE doc_type = 'sales_invoice' AND financial_year_id = ?1 LIMIT 1",
+                [&fy],
+                |r| r.get(0),
+            )
+            .unwrap();
+        let business_id: String = conn
+            .query_row("SELECT id FROM business_profile LIMIT 1", [], |r| r.get(0))
+            .unwrap();
+        (series_id, business_id)
+    };
     let mut records = Vec::new();
-    for (template, expected) in [
+    for (idx, (template, expected)) in [
         (Some("tax_gst_bill"), Some(TaxGstBill)),
         (Some("tax_invoice_format"), Some(TaxInvoiceFormat)),
         (Some("classic"), Some(Classic)),
@@ -779,39 +853,52 @@ fn layout_upgrade_preserves_legacy_evidence_and_snapshots_only_new_defaults() {
         (Some("delivery_challan"), Some(DeliveryChallan)),
         (Some("unrecognized"), None),
         (None, None),
-    ] {
-        let doc = create_sales_draft(&old, draft_input(&fy, &party, &item)).unwrap();
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let doc_id = format!("legacy-doc-{idx}");
         let conn = old.0.lock().unwrap();
-        if let Some(template) = template {
-            conn.execute("INSERT INTO document_template_configs(id, doc_scope,doc_id,template_id,device_id,created_at,updated_at) VALUES(?1,'sales',?1,?2,'device','now','now')", [&doc.id,template]).unwrap();
-        }
         conn.execute(
-            "UPDATE sales_invoices SET status='issued' WHERE id=?1",
-            [&doc.id],
+            "INSERT INTO sales_invoices (
+                id, doc_type, series_id, doc_number, doc_date, financial_year_id, business_id,
+                party_id, supplier_state_code, supplier_registration_type, party_name_snapshot,
+                place_of_supply_state_code, document_kind, tax_regime, status,
+                device_id, created_at, updated_at
+             ) VALUES (
+                ?1, 'sales_invoice', ?2, NULL, '2026-06-15', ?3, ?4,
+                ?5, '27', 'regular', 'Buyer',
+                '27', 'tax_invoice', 'intra_state_sgst', 'issued',
+                'device', 'now', 'now'
+             )",
+            rusqlite::params![doc_id, series_id, fy, business_id, party],
         )
         .unwrap();
-        records.push((doc, template, expected));
+        if let Some(template) = template {
+            conn.execute("INSERT INTO document_template_configs(id, doc_scope,doc_id,template_id,device_id,created_at,updated_at) VALUES(?1,'sales',?1,?2,'device','now','now')", [&doc_id,template]).unwrap();
+        }
+        records.push((doc_id, template, expected));
     }
-    let first = &records[0].0;
-    old.0.lock().unwrap().execute("INSERT INTO purchase_bills(id, doc_type,series_id,vendor_invoice_no,vendor_invoice_date,bill_date,financial_year_id,business_id,vendor_id,supplier_registration_type,vendor_name_snapshot,place_of_supply_state_code,buyer_state_code,tax_regime,status,device_id,created_at,updated_at) SELECT id,'purchase_order',series_id,'po',doc_date,doc_date,financial_year_id,business_id,party_id,'regular','Vendor','27','27','no_tax','posted',device_id,created_at,updated_at FROM sales_invoices WHERE id=?1", [&first.id]).unwrap();
-    old.0.lock().unwrap().execute("INSERT INTO document_template_configs(id,doc_scope,doc_id,template_id,device_id,created_at,updated_at) VALUES('po','purchase',?1,'purchase_order','device','now','now')", [&first.id]).unwrap();
+    let first = records[0].0.clone();
+    old.0.lock().unwrap().execute("INSERT INTO purchase_bills(id, doc_type,series_id,vendor_invoice_no,vendor_invoice_date,bill_date,financial_year_id,business_id,vendor_id,supplier_registration_type,vendor_name_snapshot,place_of_supply_state_code,buyer_state_code,tax_regime,status,device_id,created_at,updated_at) SELECT id,'purchase_order',series_id,'po',doc_date,doc_date,financial_year_id,business_id,party_id,'regular','Vendor','27','27','no_tax','posted',device_id,created_at,updated_at FROM sales_invoices WHERE id=?1", [&first]).unwrap();
+    old.0.lock().unwrap().execute("INSERT INTO document_template_configs(id,doc_scope,doc_id,template_id,device_id,created_at,updated_at) VALUES('po','purchase',?1,'purchase_order','device','now','now')", [&first]).unwrap();
     drop(old);
     let db = db::open(&path).unwrap();
-    let business = Owner::Business(first.business_id.clone());
+    let business = Owner::Business(business_id);
     let buyer = Owner::Party(party.clone());
     assert_eq!(get_layout_default(&db, business.clone()).unwrap(), None);
     set_layout_default(&db, business.clone(), Some(Classic)).unwrap();
     set_layout_default(&db, buyer.clone(), Some(ModernBlue)).unwrap();
     for (doc, template, expected) in &records {
         assert_eq!(
-            get_document_layout(&db, Doc::Sales(doc.id.clone())).unwrap(),
+            get_document_layout(&db, Doc::Sales(doc.clone())).unwrap(),
             *expected
         );
         assert_eq!(
             billify_lib::services::invoice_templates::get_document_template_config(
                 &db,
                 "sales".into(),
-                doc.id.clone()
+                doc.clone()
             )
             .unwrap()
             .map(|v| v.template_id),
@@ -819,7 +906,7 @@ fn layout_upgrade_preserves_legacy_evidence_and_snapshots_only_new_defaults() {
         );
     }
     assert_eq!(
-        get_document_layout(&db, Doc::Purchase(first.id.clone())).unwrap(),
+        get_document_layout(&db, Doc::Purchase(first.clone())).unwrap(),
         Some(PurchaseOrder)
     );
     for table in ["sales_invoices", "purchase_bills"] {
@@ -828,18 +915,15 @@ fn layout_upgrade_preserves_legacy_evidence_and_snapshots_only_new_defaults() {
             "UPDATE {table} SET status='cancelled', cancel_reason='test', cancelled_at='now'"
         );
         assert!(
-            conn.execute(
-                &format!("{cancel}, layout_id=NULL WHERE id=?1"),
-                [&first.id]
-            )
-            .is_err()
+            conn.execute(&format!("{cancel}, layout_id=NULL WHERE id=?1"), [&first])
+                .is_err()
         );
-        conn.execute(&format!("{cancel} WHERE id=?1"), [&first.id])
+        conn.execute(&format!("{cancel} WHERE id=?1"), [&first])
             .unwrap();
         assert!(
             conn.execute(
                 &format!("UPDATE {table} SET layout_id=NULL WHERE id=?1"),
-                [&first.id]
+                [&first]
             )
             .is_err()
         );
@@ -860,4 +944,538 @@ fn layout_upgrade_preserves_legacy_evidence_and_snapshots_only_new_defaults() {
     assert_eq!(get_layout_default(&db, buyer).unwrap(), None);
     assert_eq!(get_document_layout(&db, create()).unwrap(), None);
     assert_eq!(get_document_layout(&db, new_doc).unwrap(), Some(ModernBlue));
+}
+
+#[test]
+fn p03_supply_type_validation_threshold_and_pos_reason() {
+    let temp = tempfile::tempdir().unwrap();
+    let database = db::open(&temp.path().join("p03-validation.sqlite")).unwrap();
+    let (fy_id, registered_party, item_id, _) = seed_master_data(&database);
+
+    let unregistered = create_party(
+        &database,
+        PartyInput {
+            name: "Walk-in buyer".into(),
+            party_type: "customer".into(),
+            gstin: None,
+            pan: None,
+            billing_address_line1: None,
+            billing_address_line2: None,
+            billing_city: None,
+            billing_state_code: Some("27".into()),
+            billing_pincode: None,
+            shipping_address_line1: None,
+            shipping_address_line2: None,
+            shipping_city: None,
+            shipping_state_code: None,
+            shipping_pincode: None,
+            phone: None,
+            email: None,
+            credit_days: 0,
+            credit_limit: "0.00".into(),
+            opening_balance: "0.00".into(),
+            opening_balance_type: "dr".into(),
+        },
+    )
+    .unwrap()
+    .party;
+
+    let without_state = create_party(
+        &database,
+        PartyInput {
+            name: "State-less buyer".into(),
+            party_type: "customer".into(),
+            gstin: None,
+            pan: None,
+            billing_address_line1: None,
+            billing_address_line2: None,
+            billing_city: None,
+            billing_state_code: None,
+            billing_pincode: None,
+            shipping_address_line1: None,
+            shipping_address_line2: None,
+            shipping_city: None,
+            shipping_state_code: None,
+            shipping_pincode: None,
+            phone: None,
+            email: None,
+            credit_days: 0,
+            credit_limit: "0.00".into(),
+            opening_balance: "0.00".into(),
+            opening_balance_type: "dr".into(),
+        },
+    )
+    .unwrap()
+    .party;
+
+    let mut b2b_missing_gstin = draft_input(&fy_id, &unregistered.id, &item_id);
+    b2b_missing_gstin.supply_type = Some("b2b".into());
+    b2b_missing_gstin.buyer_type = Some("registered".into());
+    let err = create_sales_draft(&database, b2b_missing_gstin).unwrap_err();
+    assert_eq!(err.code, "VALIDATION_ERROR");
+
+    let b2c_input = |party: &str, price: &str| {
+        let mut input = draft_input(&fy_id, party, &item_id);
+        input.supply_type = Some("b2c".into());
+        input.buyer_type = Some("unregistered".into());
+        input.place_of_supply_state_code = Some("27".into());
+        input.round_off_enabled = false;
+        input.lines[0].unit_price = Some(price.into());
+        input.lines[0].quantity = "1.000".into();
+        input.lines[0].tax_inclusive = Some(true);
+        input.lines[0].discount = PreviewDiscount::None;
+        input
+    };
+
+    // Exactly Rs 50,000 requires a buyer state; just below it does not.
+    assert!(create_sales_draft(&database, b2c_input(&without_state.id, "49999.99")).is_ok());
+    let err = create_sales_draft(&database, b2c_input(&without_state.id, "50000.00")).unwrap_err();
+    assert_eq!(err.code, "VALIDATION_ERROR");
+    assert!(create_sales_draft(&database, b2c_input(&unregistered.id, "50000.00")).is_ok());
+
+    // A POS override needs a reason when it differs from the Bill To state.
+    let mut pos_override = draft_input(&fy_id, &registered_party, &item_id);
+    pos_override.supply_type = Some("b2b".into());
+    pos_override.buyer_type = Some("registered".into());
+    pos_override.place_of_supply_state_code = Some("29".into());
+    let err = create_sales_draft(&database, pos_override.clone()).unwrap_err();
+    assert_eq!(err.code, "VALIDATION_ERROR");
+    pos_override.place_of_supply_reason = Some("Goods installed in Karnataka".into());
+    assert!(create_sales_draft(&database, pos_override).is_ok());
+}
+
+#[test]
+fn p03_receipt_on_issue_allocates_and_rolls_back_atomically() {
+    let temp = tempfile::tempdir().unwrap();
+    let database = db::open(&temp.path().join("p03-receipt.sqlite")).unwrap();
+    let (fy_id, party_id, item_id, _) = seed_master_data(&database);
+
+    let mut input = draft_input(&fy_id, &party_id, &item_id);
+    input.supply_type = Some("b2b".into());
+    input.received_now = Some("100.00".into());
+    input.payment_mode = Some("cash".into());
+    let draft = create_sales_draft(&database, input).unwrap();
+    let issued = issue_sales_invoice(&database, draft.id.clone()).unwrap();
+    assert_eq!(issued.received_now, "100.00");
+    {
+        let conn = database.0.lock().unwrap();
+        assert!(
+            conn.execute(
+                "UPDATE sales_invoices SET supply_type = 'b2c', received_now_paise = 1 WHERE id = ?1",
+                [&draft.id],
+            )
+            .is_err(),
+            "P03 fields must be immutable after issue"
+        );
+    }
+
+    {
+        let conn = database.0.lock().unwrap();
+        let (payment_type, amount): (String, i64) = conn
+            .query_row(
+                "SELECT payment_type, amount_paise FROM payments WHERE party_id = ?1",
+                [&party_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(payment_type, "receipt");
+        assert_eq!(amount, 10_000);
+        let allocated: i64 = conn
+            .query_row(
+                "SELECT amount_paise FROM payment_allocations WHERE invoice_id = ?1 AND is_active = 1",
+                [&draft.id],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(allocated, 10_000);
+    }
+
+    // Inject a failure after the invoice is marked issued but before commit.
+    {
+        let conn = database.0.lock().unwrap();
+        conn.execute_batch(
+            "CREATE TEMP TRIGGER reject_issue_receipt BEFORE INSERT ON payments
+             BEGIN SELECT RAISE(ABORT, 'injected receipt failure'); END;",
+        )
+        .unwrap();
+    }
+    let mut failing = draft_input(&fy_id, &party_id, &item_id);
+    failing.supply_type = Some("b2b".into());
+    failing.received_now = Some("50.00".into());
+    failing.payment_mode = Some("upi".into());
+    let failing_draft = create_sales_draft(&database, failing).unwrap();
+    assert!(issue_sales_invoice(&database, failing_draft.id.clone()).is_err());
+    {
+        let conn = database.0.lock().unwrap();
+        conn.execute_batch("DROP TRIGGER reject_issue_receipt")
+            .unwrap();
+        let (status, doc_number): (String, Option<String>) = conn
+            .query_row(
+                "SELECT status, doc_number FROM sales_invoices WHERE id = ?1",
+                [&failing_draft.id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(status, "draft");
+        assert!(doc_number.is_none());
+        let count: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM payments WHERE idempotency_key IS NULL AND amount_paise = 5000",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(count, 0);
+    }
+}
+
+#[test]
+fn p03_last_sale_rates_returns_latest_issued_price_per_item() {
+    let temp = tempfile::tempdir().unwrap();
+    let database = db::open(&temp.path().join("p03-rates.sqlite")).unwrap();
+    let (fy_id, party_id, item_id, _) = seed_master_data(&database);
+
+    for (date, price) in [("2026-06-01", "100.00"), ("2026-06-10", "125.00")] {
+        let mut input = draft_input(&fy_id, &party_id, &item_id);
+        input.doc_date = date.into();
+        input.supply_type = Some("b2b".into());
+        input.lines[0].unit_price = Some(price.into());
+        let draft = create_sales_draft(&database, input).unwrap();
+        issue_sales_invoice(&database, draft.id).unwrap();
+    }
+    // A draft must not win the "last rate" lookup.
+    let mut draft_input = draft_input(&fy_id, &party_id, &item_id);
+    draft_input.doc_date = "2026-07-01".into();
+    draft_input.supply_type = Some("b2b".into());
+    draft_input.lines[0].unit_price = Some("999.00".into());
+    create_sales_draft(&database, draft_input).unwrap();
+
+    let rates = get_last_sale_rates(&database, party_id, vec![item_id]).unwrap();
+    assert_eq!(rates.len(), 1);
+    assert_eq!(rates[0].unit_price, "125.00");
+    assert_eq!(rates[0].doc_date, "2026-06-10");
+}
+
+#[test]
+fn p04_transport_snapshot_is_saved_and_frozen_at_issue() {
+    let temp = tempfile::tempdir().unwrap();
+    let database = db::open(&temp.path().join("p04-transport.sqlite")).unwrap();
+    let (fy_id, party_id, item_id, _) = seed_master_data(&database);
+
+    let transport = InvoiceTransport {
+        transporter_name: Some("Sagar Transport".into()),
+        transporter_id: Some("27AAPFU0939F1ZV".into()),
+        transport_mode: Some("road".into()),
+        vehicle_no: Some("mh 12 ab 1234".into()),
+        vehicle_type: Some("regular".into()),
+        driver_name: Some("Ravi".into()),
+        driver_mobile: Some("9876543210".into()),
+        transport_doc_type: Some("lr".into()),
+        transport_doc_no: Some("LR-001".into()),
+        transport_doc_date: Some("2026-06-14".into()),
+        dispatch_from: Some("Pune".into()),
+        destination: Some("Bengaluru".into()),
+        eway_bill_no: Some("123456789012".into()),
+        eway_bill_valid_until: Some("2026-06-20".into()),
+        supplier_ref: Some("SUP-1".into()),
+        other_ref: Some("REF-1".into()),
+        distance_km: Some(840),
+    };
+    let mut input = draft_input(&fy_id, &party_id, &item_id);
+    input.supply_type = Some("b2b".into());
+    input.transport = Some(transport.clone());
+    let draft = create_sales_draft(&database, input).unwrap();
+    let saved = get_sales_invoice(&database, draft.id.clone()).unwrap();
+    let saved_transport = saved.transport.expect("transport snapshot");
+    assert_eq!(saved_transport.vehicle_no.as_deref(), Some("MH12AB1234"));
+    assert_eq!(saved_transport.distance_km, Some(840));
+    assert_eq!(
+        saved_transport.transporter_name.as_deref(),
+        Some("Sagar Transport")
+    );
+
+    let issued = issue_sales_invoice(&database, draft.id.clone()).unwrap();
+    assert_eq!(
+        issued
+            .transport
+            .expect("issued transport")
+            .destination
+            .as_deref(),
+        Some("Bengaluru")
+    );
+    {
+        let conn = database.0.lock().unwrap();
+        assert!(
+            conn.execute(
+                "UPDATE sales_invoice_transport SET vehicle_no = 'MH01AA0001' WHERE invoice_id = ?1",
+                [&draft.id],
+            )
+            .is_err(),
+            "transport must be immutable after issue"
+        );
+        assert!(
+            conn.execute(
+                "DELETE FROM sales_invoice_transport WHERE invoice_id = ?1",
+                [&draft.id],
+            )
+            .is_err(),
+            "transport snapshot must not be deleted after issue"
+        );
+    }
+}
+
+// ---------------------------------------------------------------------------
+// P06 construction work billing
+// ---------------------------------------------------------------------------
+
+use billify_lib::services::construction::{
+    ConstructionInvoiceInput, ConstructionLineInput, ProjectInput, WorkOrderInput, create_project,
+    create_work_order, get_construction_details, save_construction_details,
+};
+
+fn construction_bill(
+    project_id: &str,
+    work_order_id: &str,
+    quantity: &str,
+    contract_qty: Option<&str>,
+    is_variation: bool,
+) -> ConstructionInvoiceInput {
+    ConstructionInvoiceInput {
+        project_id: project_id.to_owned(),
+        work_order_id: work_order_id.to_owned(),
+        bill_type: "running".into(),
+        bill_period_from: Some("2026-06-01".into()),
+        bill_period_to: Some("2026-06-30".into()),
+        role_preset: Some("contractor".into()),
+        retention_percent: Some("10".into()),
+        advance_recovery_amount: Some("0.00".into()),
+        other_deduction_amount: Some("0.00".into()),
+        other_deduction_label: None,
+        labour_cess_percent: Some("0".into()),
+        tds_info_amount: Some("0.00".into()),
+        groups: vec![],
+        lines: vec![ConstructionLineInput {
+            line_no: 1,
+            group_id: None,
+            boq_item_no: Some("BOQ-1".into()),
+            contract_qty: contract_qty.map(ToOwned::to_owned),
+            this_bill_qty: Some(quantity.into()),
+            is_variation,
+        }],
+    }
+}
+
+fn sales_input_with_qty(
+    fy_id: &str,
+    party_id: &str,
+    item_id: &str,
+    quantity: &str,
+) -> SalesInvoiceInput {
+    let mut input = draft_input(fy_id, party_id, item_id);
+    input.lines[0].quantity = quantity.into();
+    input.lines[0].unit_price = Some("100.00".into());
+    input.lines[0].discount = PreviewDiscount::None;
+    input
+}
+
+fn seed_construction(db: &Database, party: &str) -> (String, String) {
+    let project = create_project(
+        db,
+        ProjectInput {
+            name: "Site A".into(),
+            party_id: party.into(),
+            site_address: Some("Plot 7, Hinjawadi".into()),
+            default_sac: Some("9954".into()),
+            is_active: Some(true),
+        },
+    )
+    .unwrap();
+    let work_order = create_work_order(
+        db,
+        WorkOrderInput {
+            project_id: project.id.clone(),
+            wo_no: "WO-001".into(),
+            wo_date: "2026-05-01".into(),
+            contract_value: Some("1000.00".into()),
+            approved_variations: Some("0.00".into()),
+            notes: None,
+        },
+    )
+    .unwrap();
+    (project.id, work_order.id)
+}
+
+#[test]
+fn construction_ra_numbering_and_previous_qty_across_three_bills() {
+    let temp = tempfile::tempdir().unwrap();
+    let database = db::open(&temp.path().join("billing.sqlite")).unwrap();
+    let (fy, party, item, _) = seed_master_data(&database);
+    let (project_id, work_order_id) = seed_construction(&database, &party);
+
+    let mut issued = Vec::new();
+    for round in 1..=3 {
+        let input = sales_input_with_qty(&fy, &party, &item, "30");
+        let draft = create_sales_draft(&database, input).unwrap();
+        save_construction_details(
+            &database,
+            draft.id.clone(),
+            construction_bill(&project_id, &work_order_id, "30", Some("100"), false),
+        )
+        .unwrap();
+        let bill = issue_sales_invoice(&database, draft.id).unwrap();
+        let construction = bill.construction.as_ref().expect("construction snapshot");
+        assert_eq!(construction.ra_no, Some(round));
+        let detail = &construction.lines[0];
+        assert_eq!(detail.previous_qty, format!("{}", (round - 1) * 30));
+        assert_eq!(detail.this_bill_qty, "30");
+        assert_eq!(detail.cumulative_qty, format!("{}", round * 30));
+        issued.push(bill);
+    }
+
+    // The second and third bills saw the earlier issued quantities.
+    let second = issued[1].construction.as_ref().unwrap();
+    assert_eq!(second.lines[0].previous_qty, "30");
+    assert_eq!(second.lines[0].cumulative_qty, "60");
+    let third = issued[2].construction.as_ref().unwrap();
+    assert_eq!(third.lines[0].previous_qty, "60");
+    assert_eq!(third.lines[0].cumulative_qty, "90");
+    assert_eq!(third.lines[0].percent_complete, "90");
+}
+
+#[test]
+fn construction_cumulative_cap_and_variation_exception() {
+    let temp = tempfile::tempdir().unwrap();
+    let database = db::open(&temp.path().join("billing.sqlite")).unwrap();
+    let (fy, party, item, _) = seed_master_data(&database);
+    let (project_id, work_order_id) = seed_construction(&database, &party);
+
+    let first_draft =
+        create_sales_draft(&database, sales_input_with_qty(&fy, &party, &item, "60")).unwrap();
+    save_construction_details(
+        &database,
+        first_draft.id.clone(),
+        construction_bill(&project_id, &work_order_id, "60", Some("100"), false),
+    )
+    .unwrap();
+    issue_sales_invoice(&database, first_draft.id).unwrap();
+
+    let second_draft =
+        create_sales_draft(&database, sales_input_with_qty(&fy, &party, &item, "50")).unwrap();
+    let blocked = save_construction_details(
+        &database,
+        second_draft.id.clone(),
+        construction_bill(&project_id, &work_order_id, "50", Some("100"), false),
+    );
+    let error = blocked.unwrap_err();
+    assert_eq!(error.code, "VALIDATION_ERROR");
+
+    // The same quantity is accepted once the line is flagged as a variation.
+    let saved = save_construction_details(
+        &database,
+        second_draft.id.clone(),
+        construction_bill(&project_id, &work_order_id, "50", Some("100"), true),
+    )
+    .unwrap();
+    assert_eq!(saved.lines[0].cumulative_qty, "110");
+    let issued = issue_sales_invoice(&database, second_draft.id).unwrap();
+    let construction = issued.construction.unwrap();
+    assert_eq!(construction.ra_no, Some(2));
+    assert!(construction.lines[0].is_variation);
+    assert_eq!(construction.lines[0].cumulative_qty, "110");
+}
+
+#[test]
+fn construction_gst_on_gross_with_deductions() {
+    let temp = tempfile::tempdir().unwrap();
+    let database = db::open(&temp.path().join("billing.sqlite")).unwrap();
+    let (fy, party, item, _) = seed_master_data(&database);
+    let (project_id, work_order_id) = seed_construction(&database, &party);
+
+    let draft =
+        create_sales_draft(&database, sales_input_with_qty(&fy, &party, &item, "10")).unwrap();
+    let mut details = construction_bill(&project_id, &work_order_id, "10", Some("100"), false);
+    details.advance_recovery_amount = Some("50.00".into());
+    details.other_deduction_amount = Some("25.00".into());
+    details.other_deduction_label = Some("Site electricity".into());
+    details.labour_cess_percent = Some("1".into());
+    details.tds_info_amount = Some("20.00".into());
+    save_construction_details(&database, draft.id.clone(), details).unwrap();
+    let issued = issue_sales_invoice(&database, draft.id).unwrap();
+
+    // GST is on the gross work value and is unaffected by deductions.
+    assert_eq!(issued.total_taxable, "1000.00");
+    assert_eq!(issued.total_tax, "180.00");
+    assert_eq!(issued.grand_total, "1180.00");
+    let deductions = &issued.construction.as_ref().unwrap().deductions;
+    assert_eq!(deductions.retention_percent, "10");
+    assert_eq!(deductions.retention_amount, "100.00");
+    assert_eq!(deductions.advance_recovery_amount, "50.00");
+    assert_eq!(deductions.other_deduction_amount, "25.00");
+    assert_eq!(deductions.labour_cess_amount, "10.00");
+    assert_eq!(deductions.tds_info_amount, "20.00");
+    assert_eq!(deductions.total_deductions, "185.00");
+    assert_eq!(deductions.net_payable, "995.00");
+    assert!(!deductions.net_payable_in_words.is_empty());
+}
+
+#[test]
+fn construction_posts_ledger_but_never_moves_stock_and_is_immutable() {
+    let temp = tempfile::tempdir().unwrap();
+    let database = db::open(&temp.path().join("billing.sqlite")).unwrap();
+    let (fy, party, item, _) = seed_master_data(&database);
+    let (project_id, work_order_id) = seed_construction(&database, &party);
+
+    let draft =
+        create_sales_draft(&database, sales_input_with_qty(&fy, &party, &item, "5")).unwrap();
+    save_construction_details(
+        &database,
+        draft.id.clone(),
+        construction_bill(&project_id, &work_order_id, "5", Some("100"), false),
+    )
+    .unwrap();
+    let issued = issue_sales_invoice(&database, draft.id.clone()).unwrap();
+
+    {
+        let conn = database.0.lock().unwrap();
+        // No stock movement for the tracked item.
+        let stock_count: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM stock_movements WHERE item_id = ?1",
+                [&item],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(stock_count, 0);
+        // Ledger posting still happens.
+        let journal_count: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM journal_entries
+                 WHERE source_doc_type = 'sales_invoice' AND source_doc_id = ?1",
+                [&draft.id],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert!(
+            journal_count > 0,
+            "construction invoice must post to the ledger"
+        );
+
+        // Issued construction detail is frozen by the migration triggers.
+        let detail_update = conn.execute(
+            "UPDATE construction_line_details SET boq_item_no = 'TAMPER' WHERE invoice_id = ?1",
+            [&draft.id],
+        );
+        assert!(detail_update.is_err());
+        let header_update = conn.execute(
+            "UPDATE construction_invoice_details SET retention_percent_bps = 0 WHERE invoice_id = ?1",
+            [&draft.id],
+        );
+        assert!(header_update.is_err());
+    }
+
+    let frozen = get_construction_details(&database, issued.id)
+        .unwrap()
+        .unwrap();
+    assert_eq!(frozen.lines[0].boq_item_no.as_deref(), Some("BOQ-1"));
+    assert_eq!(frozen.deductions.retention_percent, "10");
 }

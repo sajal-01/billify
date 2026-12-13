@@ -108,11 +108,30 @@ function relativeLuminance(hex: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-export function pickReadableTextColor(bgHex: string): "#FFFFFF" | "#0F172A" {
-  const lum = relativeLuminance(bgHex);
-  const contrastWhite = 1.05 / (lum + 0.05);
-  const contrastDark = (lum + 0.05) / 0.05;
-  return contrastWhite >= contrastDark ? "#FFFFFF" : "#0F172A";
+/** WCAG 2.x contrast ratio between two `#RRGGBB` colours. */
+export function contrastRatio(fgHex: string, bgHex: string): number {
+  const a = relativeLuminance(fgHex);
+  const b = relativeLuminance(bgHex);
+  const lighter = Math.max(a, b);
+  const darker = Math.min(a, b);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+/**
+ * Picks white, the dark slate or pure black for text on an accent surface.
+ * Guarantees WCAG AA (4.5:1) for every 24-bit background because white or black
+ * always clears the threshold at the crossover point.
+ */
+export function pickReadableTextColor(
+  bgHex: string,
+): "#FFFFFF" | "#0F172A" | "#000000" {
+  const white = contrastRatio("#FFFFFF", bgHex);
+  const slate = contrastRatio("#0F172A", bgHex);
+  if (white >= 4.5 && white >= slate) return "#FFFFFF";
+  if (slate >= 4.5) return "#0F172A";
+  const black = contrastRatio("#000000", bgHex);
+  if (black >= 4.5) return "#000000";
+  return white >= slate ? "#FFFFFF" : "#0F172A";
 }
 
 interface ColorWheelPickerProps {

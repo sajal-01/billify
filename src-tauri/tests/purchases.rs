@@ -340,6 +340,7 @@ fn purchase_bills_itc_uniqueness_returns_rcm_and_vendor_payments() {
             party_id: reg_vendor_id,
             from_date: None,
             to_date: None,
+        project_id: None,
         },
     )
     .unwrap();

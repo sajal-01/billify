@@ -23,7 +23,7 @@ pub struct ExportSalesInvoicePdfInput {
     pub invoice_id: String,
     /// `"a4"` | `"a5"` | `"thermal80"`
     pub template: String,
-    /// `"original"` | `"duplicate"` | `"triplicate"`
+    /// `"original"` | `"duplicate"` | `"triplicate"` | `"multi"`
     pub copy_label: String,
     pub pdf_bytes: Vec<u8>,
 }
@@ -33,7 +33,7 @@ pub struct ExportPurchasePdfInput {
     pub bill_id: String,
     /// `"a4"` | `"a5"` | `"thermal80"`
     pub template: String,
-    /// `"original"` | `"duplicate"` | `"triplicate"`
+    /// `"original"` | `"duplicate"` | `"triplicate"` | `"multi"`
     pub copy_label: String,
     pub pdf_bytes: Vec<u8>,
 }
@@ -87,6 +87,7 @@ fn validate_pdf_payload(pdf_bytes: &[u8]) -> Result<(), AppError> {
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn write_and_audit_pdf(
     conn: &mut rusqlite::Connection,
     data_dir: &Path,
@@ -169,7 +170,7 @@ pub fn export_sales_invoice_pdf(
     }
     if !matches!(
         input.copy_label.as_str(),
-        "original" | "duplicate" | "triplicate"
+        "original" | "duplicate" | "triplicate" | "multi"
     ) {
         return Err(AppError {
             code: "VALIDATION_ERROR".into(),
@@ -239,7 +240,7 @@ pub fn export_purchase_pdf(
     }
     if !matches!(
         input.copy_label.as_str(),
-        "original" | "duplicate" | "triplicate"
+        "original" | "duplicate" | "triplicate" | "multi"
     ) {
         return Err(AppError {
             code: "VALIDATION_ERROR".into(),
@@ -463,7 +464,18 @@ mod tests {
                 financial_year_id: fy_id,
                 party_id: party.id,
                 buyer_type: Some("registered".into()),
+                supply_type: None,
                 place_of_supply_state_code: Some("27".into()),
+                place_of_supply_reason: None,
+                customer_po_no: None,
+                customer_po_date: None,
+                challan_ref: None,
+                payment_mode: None,
+                declaration_text: None,
+                jurisdiction_text: None,
+                cheque_note: None,
+                received_now: None,
+                transport: None,
                 is_reverse_charge: false,
                 round_off_enabled: true,
                 notes: None,
@@ -518,6 +530,20 @@ mod tests {
                 .join(&exported.file_name)
                 .exists()
         );
+
+        let multi = export_sales_invoice_pdf(
+            &database,
+            dir.path(),
+            ExportSalesInvoicePdfInput {
+                invoice_id: issued.id.clone(),
+                template: "a4".into(),
+                copy_label: "multi".into(),
+                pdf_bytes: b"%PDF-1.3\n%mock\n%%EOF".to_vec(),
+            },
+            None,
+        )
+        .unwrap();
+        assert!(multi.file_name.ends_with("-a4-multi.pdf"));
 
         let picked_path = dir.path().join("picked/invoice.pdf");
         std::fs::create_dir_all(picked_path.parent().unwrap()).unwrap();

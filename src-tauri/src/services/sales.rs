@@ -23,7 +23,7 @@ use crate::{
 };
 use billing_core::{
     Decimal, amount_in_words_inr,
-    gstin::is_valid_gst_state_code,
+    gstin::{is_valid_gst_state_code, validate_gstin},
     money_string, parse_money,
     tax::{
         BuyerType, Discount, DocumentKind, InvoiceInput, LineInput, LineResult, RegistrationType,
@@ -34,6 +34,30 @@ use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params, types
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::{collections::BTreeMap, str::FromStr};
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct InvoiceTransport {
+    pub transporter_name: Option<String>,
+    pub transporter_id: Option<String>,
+    /// `"road"` | `"rail"` | `"air"` | `"ship"`
+    pub transport_mode: Option<String>,
+    pub vehicle_no: Option<String>,
+    /// `"regular"` | `"over_dimensional"`
+    pub vehicle_type: Option<String>,
+    pub driver_name: Option<String>,
+    pub driver_mobile: Option<String>,
+    /// `"lr"` | `"rr"` | `"awb"` | `"bl"`
+    pub transport_doc_type: Option<String>,
+    pub transport_doc_no: Option<String>,
+    pub transport_doc_date: Option<String>,
+    pub dispatch_from: Option<String>,
+    pub destination: Option<String>,
+    pub eway_bill_no: Option<String>,
+    pub eway_bill_valid_until: Option<String>,
+    pub supplier_ref: Option<String>,
+    pub other_ref: Option<String>,
+    pub distance_km: Option<u32>,
+}
 
 #[derive(Debug, Clone, Deserialize, Type)]
 pub struct SalesInvoiceLineInput {
@@ -63,7 +87,21 @@ pub struct SalesInvoiceInput {
     pub party_id: String,
     /// `"registered"` | `"unregistered"` | `"export_with_payment"` | `"export_without_payment"` | `"sez_with_payment"` | `"sez_without_payment"`
     pub buyer_type: Option<String>,
+    /// Optional P03 supply classification. When omitted, derived from `buyer_type`.
+    pub supply_type: Option<String>,
     pub place_of_supply_state_code: Option<String>,
+    pub place_of_supply_reason: Option<String>,
+    pub customer_po_no: Option<String>,
+    pub customer_po_date: Option<String>,
+    pub challan_ref: Option<String>,
+    /// `"cash"` | `"upi"` | `"cheque"` | `"neft_rtgs"` | `"credit"`
+    pub payment_mode: Option<String>,
+    pub declaration_text: Option<String>,
+    pub jurisdiction_text: Option<String>,
+    pub cheque_note: Option<String>,
+    /// Optional amount received at issue, as a decimal rupee string.
+    pub received_now: Option<String>,
+    pub transport: Option<InvoiceTransport>,
     pub is_reverse_charge: bool,
     pub round_off_enabled: bool,
     pub notes: Option<String>,
@@ -118,6 +156,7 @@ pub struct SalesInvoiceDto {
     pub business_id: String,
     pub party_id: String,
     pub buyer_type: String,
+    pub supply_type: String,
     pub supplier_gstin: Option<String>,
     pub supplier_state_code: String,
     pub supplier_registration_type: String,
@@ -129,10 +168,24 @@ pub struct SalesInvoiceDto {
     pub party_shipping_address_snapshot: Option<String>,
     pub party_shipping_state_code_snapshot: Option<String>,
     pub place_of_supply_state_code: String,
+    pub place_of_supply_reason: Option<String>,
     pub document_kind: String,
     pub tax_regime: String,
     pub is_reverse_charge: bool,
     pub round_off_enabled: bool,
+    pub customer_po_no: Option<String>,
+    pub customer_po_date: Option<String>,
+    pub challan_ref: Option<String>,
+    pub payment_mode: Option<String>,
+    pub declaration_text: Option<String>,
+    pub jurisdiction_text: Option<String>,
+    pub cheque_note: Option<String>,
+    pub received_now: String,
+    /// Cash, TDS and settlement discount allocated by posted, non-reversed receipts.
+    pub settled_amount: String,
+    /// `grand_total - settled_amount`, floored at zero, in integer paise.
+    pub balance_due: String,
+    pub transport: Option<InvoiceTransport>,
     pub total_gross: String,
     pub total_discount: String,
     pub total_taxable: String,
@@ -153,6 +206,8 @@ pub struct SalesInvoiceDto {
     pub created_at: String,
     pub updated_at: String,
     pub lines: Vec<SalesInvoiceLineDto>,
+    /// Present only when the invoice carries construction work billing data.
+    pub construction: Option<crate::services::construction::ConstructionInvoiceDto>,
 }
 
 #[derive(Debug, Clone, Serialize, Type)]
@@ -170,6 +225,8 @@ pub struct SalesInvoiceSummaryDto {
     pub total_tax: String,
     pub grand_total: String,
     pub status: String,
+    pub project_id: Option<String>,
+    pub project_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Type)]
@@ -185,6 +242,8 @@ pub struct ListSalesInvoicesInput {
     pub min_amount: Option<String>,
     pub max_amount: Option<String>,
     pub search: Option<String>,
+    /// Optional construction project filter.
+    pub project_id: Option<String>,
     pub sort_by: Option<String>,
     pub sort_dir: Option<String>,
     pub limit: Option<u32>,
@@ -195,6 +254,14 @@ pub struct ListSalesInvoicesInput {
 pub struct ListSalesInvoicesResult {
     pub items: Vec<SalesInvoiceSummaryDto>,
     pub total: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct LastSaleRateDto {
+    pub item_id: String,
+    pub unit_price: String,
+    pub doc_date: String,
+    pub doc_number: String,
 }
 
 fn opt_trimmed(v: Option<String>) -> Option<String> {
@@ -464,6 +531,133 @@ fn parse_buyer_type(s: &str) -> Result<BuyerType, AppError> {
     }
 }
 
+fn supply_type_for_buyer_type(buyer_type: &str) -> &'static str {
+    match buyer_type {
+        "unregistered" => "b2c",
+        "export_with_payment" | "export_without_payment" => "export",
+        "sez_with_payment" | "sez_without_payment" => "sez",
+        _ => "b2b",
+    }
+}
+
+fn default_buyer_type_for_supply(supply_type: &str, has_gstin: bool) -> &'static str {
+    match supply_type {
+        "b2c" => "unregistered",
+        "sez" => "sez_without_payment",
+        "export" => "export_without_payment",
+        "nil_rated" if !has_gstin => "unregistered",
+        _ => "registered",
+    }
+}
+
+fn buyer_type_matches_supply_type(supply_type: &str, buyer_type: &str) -> bool {
+    match supply_type {
+        "b2b" | "deemed_export" => buyer_type == "registered",
+        "b2c" => buyer_type == "unregistered",
+        "sez" => matches!(buyer_type, "sez_with_payment" | "sez_without_payment"),
+        "export" => matches!(buyer_type, "export_with_payment" | "export_without_payment"),
+        "nil_rated" => matches!(buyer_type, "registered" | "unregistered"),
+        _ => false,
+    }
+}
+
+fn normalize_transport(
+    input: Option<&InvoiceTransport>,
+) -> Result<Option<InvoiceTransport>, AppError> {
+    let Some(raw) = input else {
+        return Ok(None);
+    };
+    let transport = InvoiceTransport {
+        transporter_name: opt_trimmed(raw.transporter_name.clone()),
+        transporter_id: opt_trimmed(raw.transporter_id.clone()).map(|v| v.to_uppercase()),
+        transport_mode: opt_trimmed(raw.transport_mode.clone()).map(|v| v.to_lowercase()),
+        vehicle_no: opt_trimmed(raw.vehicle_no.clone()).map(|v| {
+            v.chars()
+                .filter(|c| !c.is_whitespace() && *c != '-')
+                .collect::<String>()
+                .to_uppercase()
+        }),
+        vehicle_type: opt_trimmed(raw.vehicle_type.clone()).map(|v| v.to_lowercase()),
+        driver_name: opt_trimmed(raw.driver_name.clone()),
+        driver_mobile: opt_trimmed(raw.driver_mobile.clone()),
+        transport_doc_type: opt_trimmed(raw.transport_doc_type.clone()).map(|v| v.to_lowercase()),
+        transport_doc_no: opt_trimmed(raw.transport_doc_no.clone()),
+        transport_doc_date: opt_trimmed(raw.transport_doc_date.clone()),
+        dispatch_from: opt_trimmed(raw.dispatch_from.clone()),
+        destination: opt_trimmed(raw.destination.clone()),
+        eway_bill_no: opt_trimmed(raw.eway_bill_no.clone()),
+        eway_bill_valid_until: opt_trimmed(raw.eway_bill_valid_until.clone()),
+        supplier_ref: opt_trimmed(raw.supplier_ref.clone()),
+        other_ref: opt_trimmed(raw.other_ref.clone()),
+        distance_km: raw.distance_km,
+    };
+
+    for (field, value) in [
+        (
+            "transport_doc_date",
+            transport.transport_doc_date.as_deref(),
+        ),
+        (
+            "eway_bill_valid_until",
+            transport.eway_bill_valid_until.as_deref(),
+        ),
+    ] {
+        if value.is_some_and(|date| !is_valid_date(date)) {
+            return Err(field_err(field, "Use YYYY-MM-DD format."));
+        }
+    }
+    if let Some(mode) = transport.transport_mode.as_deref()
+        && !matches!(mode, "road" | "rail" | "air" | "ship")
+    {
+        return Err(field_err(
+            "transport.transport_mode",
+            "Invalid transport mode.",
+        ));
+    }
+    if let Some(vehicle_type) = transport.vehicle_type.as_deref()
+        && !matches!(vehicle_type, "regular" | "over_dimensional")
+    {
+        return Err(field_err("transport.vehicle_type", "Invalid vehicle type."));
+    }
+    if let Some(doc_type) = transport.transport_doc_type.as_deref()
+        && !matches!(doc_type, "lr" | "rr" | "awb" | "bl")
+    {
+        return Err(field_err(
+            "transport.transport_doc_type",
+            "Invalid transport document type.",
+        ));
+    }
+    if let Some(distance) = transport.distance_km
+        && !(1..=4000).contains(&distance)
+    {
+        return Err(field_err(
+            "transport.distance_km",
+            "Distance must be between 1 and 4000 km.",
+        ));
+    }
+    let empty = transport.transporter_name.is_none()
+        && transport.transporter_id.is_none()
+        && transport.transport_mode.is_none()
+        && transport.vehicle_no.is_none()
+        && transport.vehicle_type.is_none()
+        && transport.driver_name.is_none()
+        && transport.driver_mobile.is_none()
+        && transport.transport_doc_type.is_none()
+        && transport.transport_doc_no.is_none()
+        && transport.transport_doc_date.is_none()
+        && transport.dispatch_from.is_none()
+        && transport.destination.is_none()
+        && transport.eway_bill_no.is_none()
+        && transport.eway_bill_valid_until.is_none()
+        && transport.supplier_ref.is_none()
+        && transport.other_ref.is_none()
+        && transport.distance_km.is_none();
+    if empty {
+        return Ok(None);
+    }
+    Ok(Some(transport))
+}
+
 fn parse_treatment(s: &str, idx: usize) -> Result<TaxTreatment, AppError> {
     match s {
         "taxable" => Ok(TaxTreatment::Taxable),
@@ -495,7 +689,18 @@ struct ComputedInvoice {
     linked_invoice_id: Option<String>,
     note_reason: Option<String>,
     buyer_type_str: String,
+    supply_type_str: String,
     pos_state_code: String,
+    pos_reason: Option<String>,
+    customer_po_no: Option<String>,
+    customer_po_date: Option<String>,
+    challan_ref: Option<String>,
+    payment_mode: Option<String>,
+    declaration_text: Option<String>,
+    jurisdiction_text: Option<String>,
+    cheque_note: Option<String>,
+    received_now_paise: i64,
+    transport: Option<InvoiceTransport>,
     document_kind_str: String,
     tax_regime_str: String,
     prepared_lines: Vec<PreparedLine>,
@@ -597,14 +802,45 @@ fn compute_authoritative_invoice(
         &input.financial_year_id,
     )?;
 
-    let buyer_type_str = opt_trimmed(input.buyer_type.clone()).unwrap_or_else(|| {
-        if party.gstin.is_some() {
-            "registered".into()
-        } else {
-            "unregistered".into()
-        }
-    });
+    let buyer_type_from_input = opt_trimmed(input.buyer_type.clone());
+    let supply_type_from_input = opt_trimmed(input.supply_type.clone());
+    let derived_supply_type = buyer_type_from_input
+        .as_deref()
+        .map(supply_type_for_buyer_type)
+        .unwrap_or("b2b");
+    let supply_type_str = supply_type_from_input.unwrap_or_else(|| derived_supply_type.into());
+    if !matches!(
+        supply_type_str.as_str(),
+        "b2b" | "b2c" | "sez" | "export" | "deemed_export" | "nil_rated"
+    ) {
+        return Err(field_err("supply_type", "Select a valid supply type."));
+    }
+
+    let buyer_type_str = match buyer_type_from_input {
+        Some(value) => value,
+        None => default_buyer_type_for_supply(&supply_type_str, party.gstin.is_some()).into(),
+    };
+    if !buyer_type_matches_supply_type(&supply_type_str, &buyer_type_str) {
+        return Err(field_err(
+            "supply_type",
+            "Supply type and buyer GST status do not match.",
+        ));
+    }
     let buyer_type = parse_buyer_type(&buyer_type_str)?;
+    if matches!(supply_type_str.as_str(), "b2b" | "deemed_export") {
+        let valid_gstin = party
+            .gstin
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .is_some_and(|value| validate_gstin(&value.to_uppercase()).is_ok());
+        if !valid_gstin {
+            return Err(field_err(
+                "party_id",
+                "A B2B or deemed-export invoice requires the buyer's valid GSTIN.",
+            ));
+        }
+    }
 
     let pos_state_code = opt_trimmed(input.place_of_supply_state_code.clone())
         .or_else(|| party.shipping_state_code.clone())
@@ -616,6 +852,85 @@ fn compute_authoritative_invoice(
             "Select a valid GST place-of-supply state code.",
         ));
     }
+    let pos_reason = opt_trimmed(input.place_of_supply_reason.clone());
+    if let Some(ref bill_to_state) = party.billing_state_code
+        && pos_state_code != *bill_to_state
+        && pos_reason.is_none()
+    {
+        return Err(field_err(
+            "place_of_supply_reason",
+            "Explain why the place of supply differs from the buyer's billing state.",
+        ));
+    }
+
+    let customer_po_no = opt_trimmed(input.customer_po_no.clone());
+    if let Some(ref po) = customer_po_no
+        && po.chars().count() > 30
+    {
+        return Err(field_err(
+            "customer_po_no",
+            "Customer PO number must be 30 characters or fewer.",
+        ));
+    }
+    let customer_po_date = opt_trimmed(input.customer_po_date.clone());
+    if let Some(ref po_date) = customer_po_date
+        && !is_valid_date(po_date)
+    {
+        return Err(field_err(
+            "customer_po_date",
+            "Use YYYY-MM-DD format for the customer PO date.",
+        ));
+    }
+    let challan_ref = opt_trimmed(input.challan_ref.clone());
+
+    let payment_mode = opt_trimmed(input.payment_mode.clone()).map(|s| s.to_lowercase());
+    if let Some(ref mode) = payment_mode
+        && !matches!(
+            mode.as_str(),
+            "cash" | "upi" | "cheque" | "neft_rtgs" | "credit"
+        )
+    {
+        return Err(field_err("payment_mode", "Select a valid payment mode."));
+    }
+
+    let declaration_text = opt_trimmed(input.declaration_text.clone());
+    let jurisdiction_text = opt_trimmed(input.jurisdiction_text.clone());
+    let cheque_note = opt_trimmed(input.cheque_note.clone());
+    for (field, value) in [
+        ("declaration_text", declaration_text.as_deref()),
+        ("jurisdiction_text", jurisdiction_text.as_deref()),
+        ("cheque_note", cheque_note.as_deref()),
+    ] {
+        if value.is_some_and(|text| text.chars().count() > 4000) {
+            return Err(field_err(
+                field,
+                "Printed text must be 4000 characters or fewer.",
+            ));
+        }
+    }
+
+    let received_now_paise = match opt_trimmed(input.received_now.clone()) {
+        Some(raw) => parse_money(&raw)
+            .map_err(|_| field_err("received_now", "Enter a valid received amount."))?,
+        None => 0,
+    };
+    if received_now_paise < 0 {
+        return Err(field_err(
+            "received_now",
+            "Received amount cannot be negative.",
+        ));
+    }
+    if received_now_paise > 0
+        && !payment_mode
+            .as_deref()
+            .is_some_and(|mode| matches!(mode, "cash" | "upi" | "cheque" | "neft_rtgs"))
+    {
+        return Err(field_err(
+            "payment_mode",
+            "Select a non-credit payment mode when an amount is received now.",
+        ));
+    }
+    let transport = normalize_transport(input.transport.as_ref())?;
 
     if require_lines && input.lines.is_empty() {
         return Err(field_err("lines", "At least one line item is required."));
@@ -703,6 +1018,27 @@ fn compute_authoritative_invoice(
         fields: None,
     })?;
 
+    if matches!(buyer_type, BuyerType::Unregistered) && calc.grand_total_paise >= 5_000_000 {
+        let buyer_state = party
+            .billing_state_code
+            .as_deref()
+            .map(str::trim)
+            .filter(|state| is_valid_gst_state_code(state));
+        if buyer_state.is_none() {
+            return Err(field_err(
+                "party_id",
+                "An unregistered-buyer invoice of ₹50,000 or more requires the buyer's state and state code.",
+            ));
+        }
+    }
+
+    if received_now_paise > calc.grand_total_paise {
+        return Err(field_err(
+            "received_now",
+            "Received amount cannot exceed the invoice grand total.",
+        ));
+    }
+
     if let Some(ref expected_str) = input.client_expected_grand_total
         && let Ok(expected_paise) = parse_money(expected_str.trim())
         && expected_paise != calc.grand_total_paise
@@ -734,12 +1070,95 @@ fn compute_authoritative_invoice(
         linked_invoice_id: linked_id,
         note_reason: opt_trimmed(input.note_reason.clone()),
         buyer_type_str,
+        supply_type_str,
         pos_state_code,
+        pos_reason,
+        customer_po_no,
+        customer_po_date,
+        challan_ref,
+        payment_mode,
+        declaration_text,
+        jurisdiction_text,
+        cheque_note,
+        received_now_paise,
+        transport,
         document_kind_str,
         tax_regime_str,
         prepared_lines,
         calc,
     })
+}
+
+fn write_transport_tx(
+    tx: &Connection,
+    invoice_id: &str,
+    transport: Option<&InvoiceTransport>,
+    dev_id: &str,
+    now: &str,
+) -> Result<(), AppError> {
+    let Some(t) = transport else {
+        tx.execute(
+            "DELETE FROM sales_invoice_transport WHERE invoice_id = ?1",
+            [invoice_id],
+        )
+        .map_err(|_| AppError::internal("delete_invoice_transport"))?;
+        return Ok(());
+    };
+    tx.execute(
+        "INSERT INTO sales_invoice_transport (
+            invoice_id, transporter_name, transporter_id, transport_mode, vehicle_no,
+            vehicle_type, driver_name, driver_mobile, transport_doc_type, transport_doc_no,
+            transport_doc_date, dispatch_from, destination, eway_bill_no,
+            eway_bill_valid_until, supplier_ref, other_ref, distance_km,
+            device_id, created_at, updated_at
+         ) VALUES (
+            ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18,
+            ?19, ?20, ?20
+         )
+         ON CONFLICT(invoice_id) DO UPDATE SET
+            transporter_name = excluded.transporter_name,
+            transporter_id = excluded.transporter_id,
+            transport_mode = excluded.transport_mode,
+            vehicle_no = excluded.vehicle_no,
+            vehicle_type = excluded.vehicle_type,
+            driver_name = excluded.driver_name,
+            driver_mobile = excluded.driver_mobile,
+            transport_doc_type = excluded.transport_doc_type,
+            transport_doc_no = excluded.transport_doc_no,
+            transport_doc_date = excluded.transport_doc_date,
+            dispatch_from = excluded.dispatch_from,
+            destination = excluded.destination,
+            eway_bill_no = excluded.eway_bill_no,
+            eway_bill_valid_until = excluded.eway_bill_valid_until,
+            supplier_ref = excluded.supplier_ref,
+            other_ref = excluded.other_ref,
+            distance_km = excluded.distance_km,
+            updated_at = excluded.updated_at",
+        params![
+            invoice_id,
+            t.transporter_name,
+            t.transporter_id,
+            t.transport_mode,
+            t.vehicle_no,
+            t.vehicle_type,
+            t.driver_name,
+            t.driver_mobile,
+            t.transport_doc_type,
+            t.transport_doc_no,
+            t.transport_doc_date,
+            t.dispatch_from,
+            t.destination,
+            t.eway_bill_no,
+            t.eway_bill_valid_until,
+            t.supplier_ref,
+            t.other_ref,
+            t.distance_km,
+            dev_id,
+            now,
+        ],
+    )
+    .map_err(|_| AppError::internal("upsert_invoice_transport"))?;
+    Ok(())
 }
 
 fn insert_lines_tx(
@@ -748,7 +1167,9 @@ fn insert_lines_tx(
     computed: &ComputedInvoice,
     dev_id: &str,
     now: &str,
-) -> Result<(), AppError> {
+    reuse_ids: Option<&[String]>,
+) -> Result<Vec<String>, AppError> {
+    let mut line_ids = Vec::with_capacity(computed.prepared_lines.len());
     for (i, (prep, res)) in computed
         .prepared_lines
         .iter()
@@ -756,6 +1177,55 @@ fn insert_lines_tx(
         .enumerate()
     {
         let line_no = i64::try_from(i + 1).unwrap_or(1);
+        let line_id = reuse_ids
+            .and_then(|ids| ids.get(i).cloned())
+            .unwrap_or_else(|| uuid::Uuid::now_v7().to_string());
+        if reuse_ids.is_some() {
+            // Issue-time recompute keeps the same line ids so construction
+            // line details (keyed by line id) stay attached.
+            tx.execute(
+                "UPDATE sales_invoice_lines SET
+                    item_id = ?1, item_name_snapshot = ?2, item_sku_snapshot = ?3,
+                    hsn_sac_snapshot = ?4, unit_code_snapshot = ?5, is_service_snapshot = ?6,
+                    quantity_str = ?7, unit_price_paise = ?8, discount_kind = ?9,
+                    discount_value = ?10, discount_paise = ?11, gross_paise = ?12,
+                    taxable_value_paise = ?13, gst_rate_bps = ?14, cess_bps = ?15,
+                    tax_inclusive = ?16, treatment = ?17, cgst_paise = ?18,
+                    sgst_paise = ?19, igst_paise = ?20, cess_paise = ?21,
+                    total_tax_paise = ?22, line_total_paise = ?23, updated_at = ?24
+                 WHERE id = ?25",
+                params![
+                    prep.item.id,
+                    prep.item.name,
+                    prep.item.sku,
+                    prep.item.hsn_sac_code,
+                    prep.item.unit_code,
+                    i64::from(prep.item.is_service),
+                    prep.quantity_str,
+                    res.unit_price_paise,
+                    prep.discount_kind,
+                    prep.discount_value,
+                    res.discount_paise,
+                    res.gross_paise,
+                    res.taxable_value_paise,
+                    res.gst_rate_bps,
+                    res.cess_bps,
+                    i64::from(prep.tax_inclusive),
+                    prep.treatment_str,
+                    res.cgst_paise,
+                    res.sgst_paise,
+                    res.igst_paise,
+                    res.cess_paise,
+                    res.total_tax_paise,
+                    res.line_total_paise,
+                    now,
+                    line_id,
+                ],
+            )
+            .map_err(|_| AppError::internal("update_sales_line"))?;
+            line_ids.push(line_id);
+            continue;
+        }
         tx.execute(
             "INSERT INTO sales_invoice_lines (
                 id, invoice_id, line_no, item_id,
@@ -773,7 +1243,7 @@ fn insert_lines_tx(
                 ?27, ?28, ?28
             )",
             params![
-                uuid::Uuid::now_v7().to_string(),
+                line_id,
                 invoice_id,
                 line_no,
                 prep.item.id,
@@ -804,8 +1274,9 @@ fn insert_lines_tx(
             ],
         )
         .map_err(|_| AppError::internal("insert_sales_line"))?;
+        line_ids.push(line_id);
     }
-    Ok(())
+    Ok(line_ids)
 }
 
 pub(super) fn query_invoice_by_id(
@@ -826,7 +1297,17 @@ pub(super) fn query_invoice_by_id(
                     si.total_gross_paise, si.total_discount_paise, si.total_taxable_paise,
                     si.total_cgst_paise, si.total_sgst_paise, si.total_igst_paise, si.total_cess_paise,
                     si.total_tax_paise, si.round_off_paise, si.grand_total_paise,
-                    si.notes, si.status, si.issued_at, si.cancelled_at, si.cancel_reason, si.created_at, si.updated_at
+                    si.notes, si.status, si.issued_at, si.cancelled_at, si.cancel_reason, si.created_at, si.updated_at,
+                    COALESCE(si.supply_type, CASE si.buyer_type
+                        WHEN 'unregistered' THEN 'b2c'
+                        WHEN 'export_with_payment' THEN 'export'
+                        WHEN 'export_without_payment' THEN 'export'
+                        WHEN 'sez_with_payment' THEN 'sez'
+                        WHEN 'sez_without_payment' THEN 'sez'
+                        ELSE 'b2b' END),
+                    si.place_of_supply_reason, si.customer_po_no, si.customer_po_date,
+                    si.challan_ref, si.payment_mode, si.declaration_text,
+                    si.jurisdiction_text, si.cheque_note, si.received_now_paise
              FROM sales_invoices si
              LEFT JOIN sales_invoices linked ON linked.id = si.linked_invoice_id
              WHERE si.id = ?1",
@@ -848,6 +1329,7 @@ pub(super) fn query_invoice_by_id(
                     business_id: r.get(11)?,
                     party_id: r.get(12)?,
                     buyer_type: r.get(13)?,
+                    supply_type: r.get(46)?,
                     supplier_gstin: r.get(14)?,
                     supplier_state_code: r.get(15)?,
                     supplier_registration_type: r.get(16)?,
@@ -859,10 +1341,22 @@ pub(super) fn query_invoice_by_id(
                     party_shipping_address_snapshot: r.get(22)?,
                     party_shipping_state_code_snapshot: r.get(23)?,
                     place_of_supply_state_code: r.get(24)?,
+                    place_of_supply_reason: r.get(47)?,
                     document_kind: r.get(25)?,
                     tax_regime: r.get(26)?,
                     is_reverse_charge: r.get::<_, i64>(27)? != 0,
                     round_off_enabled: r.get::<_, i64>(28)? != 0,
+                    customer_po_no: r.get(48)?,
+                    customer_po_date: r.get(49)?,
+                    challan_ref: r.get(50)?,
+                    payment_mode: r.get(51)?,
+                    declaration_text: r.get(52)?,
+                    jurisdiction_text: r.get(53)?,
+                    cheque_note: r.get(54)?,
+                    received_now: money_string(r.get::<_, i64>(55)?),
+                    settled_amount: "0.00".to_owned(),
+                    balance_due: money_string(grand_total_paise),
+                    transport: None,
                     total_gross: money_string(r.get::<_, i64>(29)?),
                     total_discount: money_string(r.get::<_, i64>(30)?),
                     total_taxable: money_string(r.get::<_, i64>(31)?),
@@ -883,6 +1377,7 @@ pub(super) fn query_invoice_by_id(
                     created_at: r.get(44)?,
                     updated_at: r.get(45)?,
                     lines: vec![],
+                    construction: None,
                 })
             },
         )
@@ -967,6 +1462,55 @@ pub(super) fn query_invoice_by_id(
     let mut dto = header;
     dto.hsn_summary = map_hsn_summary_rows(hsn_rows);
     dto.lines = lines;
+    dto.transport = conn
+        .query_row(
+            "SELECT transporter_name, transporter_id, transport_mode, vehicle_no,
+                    vehicle_type, driver_name, driver_mobile, transport_doc_type,
+                    transport_doc_no, transport_doc_date, dispatch_from, destination,
+                    eway_bill_no, eway_bill_valid_until, supplier_ref, other_ref, distance_km
+             FROM sales_invoice_transport WHERE invoice_id = ?1",
+            [id],
+            |r| {
+                Ok(InvoiceTransport {
+                    transporter_name: r.get(0)?,
+                    transporter_id: r.get(1)?,
+                    transport_mode: r.get(2)?,
+                    vehicle_no: r.get(3)?,
+                    vehicle_type: r.get(4)?,
+                    driver_name: r.get(5)?,
+                    driver_mobile: r.get(6)?,
+                    transport_doc_type: r.get(7)?,
+                    transport_doc_no: r.get(8)?,
+                    transport_doc_date: r.get(9)?,
+                    dispatch_from: r.get(10)?,
+                    destination: r.get(11)?,
+                    eway_bill_no: r.get(12)?,
+                    eway_bill_valid_until: r.get(13)?,
+                    supplier_ref: r.get(14)?,
+                    other_ref: r.get(15)?,
+                    distance_km: r.get(16)?,
+                })
+            },
+        )
+        .optional()
+        .map_err(|_| AppError::internal("get_invoice_transport"))?;
+
+    // Receipts and settlement adjustments reduce what the buyer still owes.
+    let settled_paise: i64 = conn
+        .query_row(
+            "SELECT COALESCE(SUM(a.amount_paise + a.tds_paise + a.discount_allowed_paise), 0)
+             FROM payment_allocations a
+             JOIN payments p ON p.id = a.payment_id
+             WHERE a.invoice_id = ?1 AND a.is_active = 1
+               AND p.status = 'posted' AND p.is_reversal = 0",
+            [id],
+            |r| r.get(0),
+        )
+        .map_err(|_| AppError::internal("get_invoice_settled"))?;
+    let grand_total_paise = parse_money(&dto.grand_total).unwrap_or(0);
+    dto.settled_amount = money_string(settled_paise);
+    dto.balance_due = money_string(grand_total_paise.saturating_sub(settled_paise).max(0));
+    dto.construction = crate::services::construction::load_construction_for_invoice(conn, id)?;
     Ok(dto)
 }
 
@@ -1015,6 +1559,9 @@ pub fn create_sales_draft(
             total_gross_paise, total_discount_paise, total_taxable_paise,
             total_cgst_paise, total_sgst_paise, total_igst_paise, total_cess_paise,
             total_tax_paise, round_off_paise, grand_total_paise,
+            supply_type, place_of_supply_reason, customer_po_no, customer_po_date,
+            challan_ref, payment_mode, declaration_text, jurisdiction_text, cheque_note,
+            received_now_paise,
             notes, status, idempotency_key, device_id, created_at, updated_at
         ) VALUES (
             ?1, ?2, ?3, ?4, ?5, NULL,
@@ -1028,7 +1575,10 @@ pub fn create_sales_draft(
             ?27, ?28, ?29,
             ?30, ?31, ?32, ?33,
             ?34, ?35, ?36,
-            ?37, 'draft', ?38, ?39, ?40, ?40
+            ?37, ?38, ?39, ?40,
+            ?41, ?42, ?43, ?44, ?45,
+            ?46,
+            ?47, 'draft', ?48, ?49, ?50, ?50
         )",
         params![
             id,
@@ -1067,6 +1617,16 @@ pub fn create_sales_draft(
             computed.calc.total_tax_paise,
             computed.calc.round_off_paise,
             computed.calc.grand_total_paise,
+            computed.supply_type_str,
+            computed.pos_reason,
+            computed.customer_po_no,
+            computed.customer_po_date,
+            computed.challan_ref,
+            computed.payment_mode,
+            computed.declaration_text,
+            computed.jurisdiction_text,
+            computed.cheque_note,
+            computed.received_now_paise,
             notes,
             idempotency,
             dev_id,
@@ -1075,7 +1635,8 @@ pub fn create_sales_draft(
     )
     .map_err(|_| AppError::internal("insert_sales_draft"))?;
 
-    insert_lines_tx(&tx, &id, &computed, &dev_id, &now)?;
+    insert_lines_tx(&tx, &id, &computed, &dev_id, &now, None)?;
+    write_transport_tx(&tx, &id, computed.transport.as_ref(), &dev_id, &now)?;
     record_audit(
         &tx,
         "sales_invoices",
@@ -1124,6 +1685,8 @@ pub fn update_sales_draft(
     let due_date = opt_trimmed(input.due_date.clone());
     let notes = opt_trimmed(input.notes.clone());
 
+    // A full draft rewrite replaces construction side tables too.
+    crate::services::construction::delete_construction_tx(&tx, &id)?;
     tx.execute(
         "DELETE FROM sales_invoice_lines WHERE invoice_id = ?1",
         [&id],
@@ -1144,8 +1707,12 @@ pub fn update_sales_draft(
             total_gross_paise = ?26, total_discount_paise = ?27, total_taxable_paise = ?28,
             total_cgst_paise = ?29, total_sgst_paise = ?30, total_igst_paise = ?31, total_cess_paise = ?32,
             total_tax_paise = ?33, round_off_paise = ?34, grand_total_paise = ?35,
-            notes = ?36, updated_at = ?37
-         WHERE id = ?38",
+            supply_type = ?36, place_of_supply_reason = ?37, customer_po_no = ?38,
+            customer_po_date = ?39, challan_ref = ?40, payment_mode = ?41,
+            declaration_text = ?42, jurisdiction_text = ?43, cheque_note = ?44,
+            received_now_paise = ?45,
+            notes = ?46, updated_at = ?47
+         WHERE id = ?48",
         params![
             computed.doc_type,
             computed.linked_invoice_id,
@@ -1182,6 +1749,16 @@ pub fn update_sales_draft(
             computed.calc.total_tax_paise,
             computed.calc.round_off_paise,
             computed.calc.grand_total_paise,
+            computed.supply_type_str,
+            computed.pos_reason,
+            computed.customer_po_no,
+            computed.customer_po_date,
+            computed.challan_ref,
+            computed.payment_mode,
+            computed.declaration_text,
+            computed.jurisdiction_text,
+            computed.cheque_note,
+            computed.received_now_paise,
             notes,
             now,
             id,
@@ -1189,7 +1766,8 @@ pub fn update_sales_draft(
     )
     .map_err(|_| AppError::internal("update_sales_draft"))?;
 
-    insert_lines_tx(&tx, &id, &computed, &dev_id, &now)?;
+    insert_lines_tx(&tx, &id, &computed, &dev_id, &now, None)?;
+    write_transport_tx(&tx, &id, computed.transport.as_ref(), &dev_id, &now)?;
     record_audit(
         &tx,
         "sales_invoices",
@@ -1253,7 +1831,18 @@ pub fn issue_sales_invoice(db: &Database, id: String) -> Result<SalesInvoiceDto,
         financial_year_id: existing.financial_year_id.clone(),
         party_id: existing.party_id.clone(),
         buyer_type: Some(existing.buyer_type.clone()),
+        supply_type: Some(existing.supply_type.clone()),
         place_of_supply_state_code: Some(existing.place_of_supply_state_code.clone()),
+        place_of_supply_reason: existing.place_of_supply_reason.clone(),
+        customer_po_no: existing.customer_po_no.clone(),
+        customer_po_date: existing.customer_po_date.clone(),
+        challan_ref: existing.challan_ref.clone(),
+        payment_mode: existing.payment_mode.clone(),
+        declaration_text: existing.declaration_text.clone(),
+        jurisdiction_text: existing.jurisdiction_text.clone(),
+        cheque_note: existing.cheque_note.clone(),
+        received_now: Some(existing.received_now.clone()),
+        transport: existing.transport.clone(),
         is_reverse_charge: existing.is_reverse_charge,
         round_off_enabled: existing.round_off_enabled,
         notes: existing.notes.clone(),
@@ -1323,15 +1912,31 @@ pub fn issue_sales_invoice(db: &Database, id: String) -> Result<SalesInvoiceDto,
     )
     .map_err(|_| AppError::internal("allocate_series_increment"))?;
 
-    tx.execute(
-        "DELETE FROM sales_invoice_lines WHERE invoice_id = ?1",
-        [&id],
-    )
-    .map_err(|_| AppError::internal("refresh_issue_lines"))?;
-    insert_lines_tx(&tx, &id, &computed, &dev_id, &now)?;
+    // Reuse the draft line ids so construction line details survive the
+    // authoritative issue-time recompute.
+    let existing_line_ids: Vec<String> = {
+        let mut stmt = tx
+            .prepare("SELECT id FROM sales_invoice_lines WHERE invoice_id = ?1 ORDER BY line_no")
+            .map_err(|_| AppError::internal("issue_line_ids_prepare"))?;
+        let rows = stmt
+            .query_map([&id], |r| r.get::<_, String>(0))
+            .map_err(|_| AppError::internal("issue_line_ids_query"))?;
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(|_| AppError::internal("issue_line_ids_collect"))?
+    };
+    if existing_line_ids.len() != computed.prepared_lines.len() {
+        return Err(AppError::internal("issue_line_count_mismatch"));
+    }
+    insert_lines_tx(&tx, &id, &computed, &dev_id, &now, Some(&existing_line_ids))?;
+
+    // Construction running bills are validated and numbered before the status
+    // flips: previous quantity is derived from already-issued bills.
+    let is_construction = crate::services::construction::prepare_issue_tx(&tx, &id)?;
 
     let posting = is_posting_sales_doc_type(&computed.doc_type);
-    if posting {
+    // P06: construction invoices post to the ledger and GST, but material
+    // lines never move stock.
+    if posting && !is_construction {
         apply_sales_stock_hook(
             &tx,
             &SalesStockEvent::Issued {
@@ -1362,11 +1967,14 @@ pub fn issue_sales_invoice(db: &Database, id: String) -> Result<SalesInvoiceDto,
             party_name_snapshot = ?6, party_gstin_snapshot = ?7, party_pan_snapshot = ?8,
             party_billing_address_snapshot = ?9, party_billing_state_code_snapshot = ?10,
             party_shipping_address_snapshot = ?11, party_shipping_state_code_snapshot = ?12,
-            document_kind = ?13, tax_regime = ?14,
-            total_gross_paise = ?15, total_discount_paise = ?16, total_taxable_paise = ?17,
-            total_cgst_paise = ?18, total_sgst_paise = ?19, total_igst_paise = ?20, total_cess_paise = ?21,
-            total_tax_paise = ?22, round_off_paise = ?23, grand_total_paise = ?24
-         WHERE id = ?25",
+            document_kind = ?13, tax_regime = ?14, buyer_type = ?15, supply_type = ?16,
+            place_of_supply_reason = ?17, customer_po_no = ?18, customer_po_date = ?19,
+            challan_ref = ?20, payment_mode = ?21, declaration_text = ?22,
+            jurisdiction_text = ?23, cheque_note = ?24, received_now_paise = ?25,
+            total_gross_paise = ?26, total_discount_paise = ?27, total_taxable_paise = ?28,
+            total_cgst_paise = ?29, total_sgst_paise = ?30, total_igst_paise = ?31, total_cess_paise = ?32,
+            total_tax_paise = ?33, round_off_paise = ?34, grand_total_paise = ?35
+         WHERE id = ?36",
         params![
             doc_number,
             now,
@@ -1382,6 +1990,17 @@ pub fn issue_sales_invoice(db: &Database, id: String) -> Result<SalesInvoiceDto,
             computed.party.shipping_state_code,
             computed.document_kind_str,
             computed.tax_regime_str,
+            computed.buyer_type_str,
+            computed.supply_type_str,
+            computed.pos_reason,
+            computed.customer_po_no,
+            computed.customer_po_date,
+            computed.challan_ref,
+            computed.payment_mode,
+            computed.declaration_text,
+            computed.jurisdiction_text,
+            computed.cheque_note,
+            computed.received_now_paise,
             computed.calc.total_gross_paise,
             computed.calc.total_discount_paise,
             computed.calc.total_taxable_paise,
@@ -1418,6 +2037,27 @@ pub fn issue_sales_invoice(db: &Database, id: String) -> Result<SalesInvoiceDto,
 
     if posting {
         crate::services::accounting::post_sales_journal_tx(&tx, &id, &dev_id, &now, false)?;
+    }
+
+    if computed.received_now_paise > 0 {
+        let payment_mode = computed.payment_mode.as_deref().ok_or_else(|| {
+            field_err(
+                "payment_mode",
+                "Select a payment mode for the amount received at issue.",
+            )
+        })?;
+        crate::services::payments::record_receipt_for_invoice_tx(
+            &tx,
+            &id,
+            &doc_number,
+            &computed.party.id,
+            &existing.financial_year_id,
+            existing.doc_date.trim(),
+            computed.received_now_paise,
+            payment_mode,
+            &dev_id,
+            &now,
+        )?;
     }
 
     tx.commit()
@@ -1462,7 +2102,8 @@ pub fn cancel_sales_invoice(
     .map_err(|_| AppError::internal("cancel_invoice_exec"))?;
 
     let posting = is_posting_sales_doc_type(&existing.doc_type);
-    if posting {
+    let is_construction = crate::services::construction::is_construction_invoice(&tx, &id)?;
+    if posting && !is_construction {
         apply_sales_stock_hook(
             &tx,
             &SalesStockEvent::Cancelled {
@@ -1551,7 +2192,18 @@ pub fn duplicate_sales_document_as_type(
         financial_year_id: target_financial_year_id,
         party_id: source.party_id,
         buyer_type: Some(source.buyer_type),
+        supply_type: Some(source.supply_type),
         place_of_supply_state_code: Some(source.place_of_supply_state_code),
+        place_of_supply_reason: source.place_of_supply_reason,
+        customer_po_no: source.customer_po_no,
+        customer_po_date: source.customer_po_date,
+        challan_ref: source.challan_ref,
+        payment_mode: source.payment_mode,
+        declaration_text: source.declaration_text,
+        jurisdiction_text: source.jurisdiction_text,
+        cheque_note: source.cheque_note,
+        received_now: Some(source.received_now),
+        transport: source.transport,
         is_reverse_charge: source.is_reverse_charge,
         round_off_enabled: source.round_off_enabled,
         notes: source.notes,
@@ -1575,6 +2227,80 @@ pub fn duplicate_sales_document_as_type(
             .collect(),
     };
     create_sales_draft(db, input)
+}
+
+pub fn get_last_sale_rates(
+    db: &Database,
+    party_id: String,
+    item_ids: Vec<String>,
+) -> Result<Vec<LastSaleRateDto>, AppError> {
+    let party_id = party_id.trim().to_owned();
+    if party_id.is_empty() {
+        return Err(field_err("party_id", "Select a customer/party."));
+    }
+    let mut item_ids: Vec<String> = item_ids
+        .into_iter()
+        .map(|id| id.trim().to_owned())
+        .filter(|id| !id.is_empty())
+        .collect();
+    item_ids.sort();
+    item_ids.dedup();
+    if item_ids.is_empty() {
+        return Ok(vec![]);
+    }
+    if item_ids.len() > 500 {
+        return Err(field_err(
+            "item_ids",
+            "Rate lookup supports at most 500 items at a time.",
+        ));
+    }
+
+    let placeholders = (0..item_ids.len())
+        .map(|idx| format!("?{}", idx + 2))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let sql = format!(
+        "WITH ranked AS (
+            SELECT sil.item_id, sil.unit_price_paise, si.doc_date, si.doc_number,
+                   ROW_NUMBER() OVER (
+                       PARTITION BY sil.item_id
+                       ORDER BY si.doc_date DESC, si.doc_number DESC, sil.line_no DESC
+                   ) AS rn
+            FROM sales_invoice_lines sil
+            JOIN sales_invoices si ON si.id = sil.invoice_id
+            WHERE si.party_id = ?1
+              AND si.status = 'issued'
+              AND si.doc_type = 'sales_invoice'
+              AND sil.item_id IN ({placeholders})
+        )
+        SELECT item_id, unit_price_paise, doc_date, doc_number
+        FROM ranked WHERE rn = 1"
+    );
+
+    let conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let mut stmt = conn
+        .prepare(&sql)
+        .map_err(|_| AppError::internal("last_sale_rates_prepare"))?;
+    let mut values: Vec<Value> = Vec::with_capacity(item_ids.len() + 1);
+    values.push(Value::Text(party_id));
+    values.extend(item_ids.into_iter().map(Value::Text));
+    let rows = stmt
+        .query_map(rusqlite::params_from_iter(values), |r| {
+            Ok(LastSaleRateDto {
+                item_id: r.get(0)?,
+                unit_price: money_string(r.get::<_, i64>(1)?),
+                doc_date: r.get(2)?,
+                doc_number: r.get(3)?,
+            })
+        })
+        .map_err(|_| AppError::internal("last_sale_rates_query"))?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row.map_err(|_| AppError::internal("last_sale_rates_row"))?);
+    }
+    Ok(out)
 }
 
 pub fn get_sales_invoice(db: &Database, id: String) -> Result<SalesInvoiceDto, AppError> {
@@ -1618,6 +2344,13 @@ pub fn list_sales_invoices(
     if let Some(pid) = opt_trimmed(input.party_id) {
         where_clauses.push("party_id = ?");
         sql_params.push(Value::Text(pid));
+    }
+    if let Some(project) = opt_trimmed(input.project_id) {
+        where_clauses.push(
+            "EXISTS (SELECT 1 FROM construction_invoice_details cid
+                     WHERE cid.invoice_id = sales_invoices.id AND cid.project_id = ?)",
+        );
+        sql_params.push(Value::Text(project));
     }
     if let Some(df) = opt_trimmed(input.date_from) {
         where_clauses.push("doc_date >= ?");
@@ -1679,7 +2412,12 @@ pub fn list_sales_invoices(
     let list_sql = format!(
         "SELECT id, doc_type, linked_invoice_id, doc_number, doc_date, due_date,
                 party_id, party_name_snapshot, party_gstin_snapshot,
-                total_taxable_paise, total_tax_paise, grand_total_paise, status
+                total_taxable_paise, total_tax_paise, grand_total_paise, status,
+                (SELECT cid.project_id FROM construction_invoice_details cid
+                 WHERE cid.invoice_id = sales_invoices.id),
+                (SELECT pr.name FROM construction_invoice_details cid
+                 JOIN projects pr ON pr.id = cid.project_id
+                 WHERE cid.invoice_id = sales_invoices.id)
          FROM sales_invoices {where_sql}
          ORDER BY {sort_col} {sort_dir}, id DESC LIMIT ? OFFSET ?"
     );
@@ -1706,6 +2444,8 @@ pub fn list_sales_invoices(
                 total_tax: money_string(r.get::<_, i64>(10)?),
                 grand_total: money_string(r.get::<_, i64>(11)?),
                 status: r.get(12)?,
+                project_id: r.get(13)?,
+                project_name: r.get(14)?,
             })
         })
         .map_err(|_| AppError::internal("list_sales_invoices_query"))?;

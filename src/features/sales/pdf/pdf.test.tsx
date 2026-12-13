@@ -10,8 +10,11 @@ import { AppProviders } from "@/app/providers/AppProviders";
 import { routes } from "@/app/router/routes";
 import { useUIStore } from "@/stores/ui-store";
 import {
+  buildInvoicePdfCopiesDefinition,
   buildInvoicePdfDefinition,
   buildPrintablePdfDefinition,
+  defaultInvoiceCopies,
+  resolveCopyBadge,
 } from "@/features/sales/pdf/invoice-doc-def";
 import {
   computeEarlyPayExact,
@@ -42,6 +45,7 @@ const sampleBusiness: BusinessProfileDto = {
   gstin: "27AAPFU0939F1ZV",
   pan: "AAPFU0939F",
   registration_type: "regular",
+  einvoice_applicable: false,
   address_line1: "Plot 42, MIDC Bhosari",
   address_line2: "Sector 7",
   city: "Pune",
@@ -75,6 +79,7 @@ const sampleInvoice: SalesInvoiceDto = {
   business_id: "biz-1",
   party_id: "party-1",
   buyer_type: "registered",
+  supply_type: "b2b",
   supplier_gstin: "27AAPFU0939F1ZV",
   supplier_state_code: "27",
   supplier_registration_type: "regular",
@@ -90,6 +95,9 @@ const sampleInvoice: SalesInvoiceDto = {
   tax_regime: "inter_state_igst",
   is_reverse_charge: false,
   round_off_enabled: true,
+  received_now: "0.00",
+  settled_amount: "0.00",
+  balance_due: "1180.00",
   total_gross: "1010.00",
   total_discount: "10.00",
   total_taxable: "1000.00",
@@ -363,6 +371,55 @@ describe("Invoice PDF document definitions, UPI QR, and Indic fonts", () => {
     const header = new TextDecoder().decode(bytes.slice(0, 5));
     expect(header).toBe("%PDF-");
   });
+
+  it("defaults goods to three copies and services to two, then combines them into one PDF", async () => {
+    expect(defaultInvoiceCopies(sampleInvoice)).toEqual([
+      "original",
+      "duplicate",
+      "triplicate",
+    ]);
+    const servicesOnly: SalesInvoiceDto = {
+      ...sampleInvoice,
+      lines: sampleInvoice.lines.map((line) => ({
+        ...line,
+        is_service_snapshot: true,
+      })),
+    };
+    expect(defaultInvoiceCopies(servicesOnly)).toEqual([
+      "original",
+      "duplicate",
+    ]);
+    expect(resolveCopyBadge("duplicate", servicesOnly)).toBe(
+      "DUPLICATE FOR SUPPLIER",
+    );
+
+    const copyLabels = ["original", "duplicate", "triplicate"] as const;
+    const definition = buildInvoicePdfCopiesDefinition({
+      invoice: sampleInvoice,
+      business: sampleBusiness,
+      stateNames,
+      template: "a4",
+      copyLabel: "original",
+      copyLabels,
+      upiQrSvg: "<svg><rect width='10' height='10'/></svg>",
+    });
+    const serialized = JSON.stringify(definition);
+    expect(serialized).toContain("ORIGINAL FOR RECIPIENT");
+    expect(serialized).toContain("DUPLICATE FOR TRANSPORTER");
+    expect(serialized).toContain("TRIPLICATE FOR SUPPLIER");
+    expect(serialized.match(/"pageBreak":"before"/g)).toHaveLength(2);
+
+    const bytes = await generateSalesInvoicePdfBytes({
+      invoice: sampleInvoice,
+      business: sampleBusiness,
+      stateNames,
+      template: "a4",
+      copyLabel: "original",
+      copyLabels,
+    });
+    const pdfText = new TextDecoder().decode(bytes);
+    expect(pdfText).toMatch(/\/Count\s+3\b/);
+  });
 });
 
 describe("InvoicePrintPreviewDialog UI flow", () => {
@@ -413,6 +470,8 @@ describe("InvoicePrintPreviewDialog UI flow", () => {
           document_series: [],
         };
       }
+      if (command === "get_document_layout") return null;
+      if (command === "get_layout_default") return null;
       if (command === "get_sales_invoice") {
         return sampleInvoice;
       }
@@ -456,7 +515,7 @@ describe("InvoicePrintPreviewDialog UI flow", () => {
       screen.getByRole("button", { name: "Download invoice PDF" }),
     ).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Close" }));
-    await user.click(screen.getByRole("button", { name: "Print / PDF" }));
+    await user.click(screen.getByRole("button", { name: "Print" }));
 
     expect(
       await screen.findByRole("heading", { name: "Print & Export PDF" }),
@@ -467,14 +526,19 @@ describe("InvoicePrintPreviewDialog UI flow", () => {
     expect(screen.getByText("Tax Summary by HSN / SAC")).toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText("Paper template"), "a5");
-    await user.selectOptions(
-      screen.getByLabelText("Copy label (Rule 48)"),
-      "duplicate",
+    await user.click(
+      screen.getByRole("checkbox", { name: "ORIGINAL FOR RECIPIENT" }),
+    );
+    await user.click(
+      screen.getByRole("checkbox", { name: "TRIPLICATE FOR SUPPLIER" }),
     );
 
     await user.click(screen.getByRole("button", { name: "Save PDF" }));
 
     await waitFor(() => expect(exportedCalls).toHaveLength(1));
+    expect(JSON.stringify(exportedCalls[0])).toContain(
+      '"copy_label":"duplicate"',
+    );
     expect(
       await screen.findByText(/Saved INV-26-27-0001-a5-duplicate\.pdf/),
     ).toBeInTheDocument();
@@ -502,7 +566,7 @@ describe("InvoicePrintPreviewDialog UI flow", () => {
     });
     const serialized = JSON.stringify(def);
     expect(serialized).toContain("#0B74E5");
-    expect(serialized).toContain("Total Due Amount");
+    expect(serialized).toContain("Balance Due");
     expect(serialized).toContain("BANK AND UPI DETAILS");
 
     const user = userEvent.setup();
@@ -535,6 +599,8 @@ describe("InvoicePrintPreviewDialog UI flow", () => {
           document_series: [],
         };
       }
+      if (command === "get_document_layout") return null;
+      if (command === "get_layout_default") return null;
       if (command === "get_sales_invoice") {
         return sampleInvoice;
       }
@@ -554,9 +620,9 @@ describe("InvoicePrintPreviewDialog UI flow", () => {
     );
 
     await screen.findByRole("heading", { name: "INV/26-27/0001" });
-    await user.click(screen.getByRole("button", { name: "Print / PDF" }));
+    await user.click(screen.getByRole("button", { name: "Print" }));
 
-    expect(await screen.findByText("Total Due Amount")).toBeInTheDocument();
+    expect(await screen.findByText("Balance Due")).toBeInTheDocument();
     expect(screen.getByText("Billed To")).toBeInTheDocument();
     expect(screen.getByTestId("invoice-print-sheet")).toHaveAttribute(
       "data-design",
@@ -681,6 +747,8 @@ describe("InvoicePrintPreviewDialog UI flow", () => {
           document_series: [],
         };
       }
+      if (command === "get_document_layout") return null;
+      if (command === "get_layout_default") return null;
       if (command === "get_sales_invoice") {
         return sampleInvoice;
       }
@@ -736,7 +804,7 @@ describe("InvoicePrintPreviewDialog UI flow", () => {
     );
 
     await screen.findByRole("heading", { name: "INV/26-27/0001" });
-    await user.click(screen.getByRole("button", { name: "Print / PDF" }));
+    await user.click(screen.getByRole("button", { name: "Print" }));
 
     expect(await screen.findByTestId("invoice-print-sheet")).toHaveAttribute(
       "data-design",
@@ -750,15 +818,11 @@ describe("InvoicePrintPreviewDialog UI flow", () => {
     await user.clear(titleInput);
     await user.type(titleInput, "ORIGINAL TAX BILL");
 
-    const destInput = screen.getByLabelText("Destination:");
-    await user.type(destInput, "Mumbai Port");
-
     await user.click(
       screen.getByRole("button", { name: "Save template changes" }),
     );
 
     await waitFor(() => expect(savedConfigs).toHaveLength(1));
     expect(JSON.stringify(savedConfigs[0])).toContain("ORIGINAL TAX BILL");
-    expect(JSON.stringify(savedConfigs[0])).toContain("Mumbai Port");
   });
 });

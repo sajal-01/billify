@@ -1,12 +1,15 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-import { useId, useState } from "react";
+import { useId, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Input } from "@/components/ui/input";
-import { useExportGstPortalJson } from "@/features/sales/api/sales-api";
+import {
+  useExportGstPortalJson,
+  useSalesInvoiceDetail,
+} from "@/features/sales/api/sales-api";
 import { IpcError } from "@/lib/ipc";
 import type { QueryScope } from "@/lib/ipc/query-keys";
 
@@ -65,6 +68,8 @@ export function GstPortalExport({
   const id = useId();
   const [roadOpen, setRoadOpen] = useState(false);
   const mutation = useExportGstPortalJson();
+  const invoiceQuery = useSalesInvoiceDetail(scope, invoiceId);
+  const transport = invoiceQuery.data?.transport ?? null;
   const {
     register,
     handleSubmit,
@@ -72,11 +77,32 @@ export function GstPortalExport({
     formState: { errors, isSubmitting },
   } = useForm<RoadTransport>({
     resolver: zodResolver(roadTransportSchema),
-    defaultValues: { vehicle_number: "", confirm_standalone: false },
+    defaultValues: { vehicle_number: "", distance_km: 0, confirm_standalone: false },
   });
   const busy = mutation.isPending || isSubmitting;
 
-  function save(transport: RoadTransport | null) {
+  useEffect(() => {
+    if (!transport) return;
+    reset({
+      vehicle_number: transport.vehicle_no ?? "",
+      distance_km: transport.distance_km ?? 0,
+      confirm_standalone: false,
+    });
+  }, [transport, reset]);
+
+  function save(transportInput: RoadTransport | null) {
+    const transport = transportInput
+      ? {
+          ...transportInput,
+          transporter_name: invoiceQuery.data?.transport?.transporter_name ?? null,
+          transporter_id: invoiceQuery.data?.transport?.transporter_id ?? null,
+          transport_mode: invoiceQuery.data?.transport?.transport_mode ?? null,
+          vehicle_type: invoiceQuery.data?.transport?.vehicle_type ?? null,
+          transport_doc_no: invoiceQuery.data?.transport?.transport_doc_no ?? null,
+          transport_doc_date:
+            invoiceQuery.data?.transport?.transport_doc_date ?? null,
+        }
+      : null;
     mutation.mutate(
       {
         invoice_id: invoiceId,

@@ -20,6 +20,11 @@ use crate::{
             ItemCsvPreviewResult, ItemDto, ItemInput, ListItemsInput, ListItemsResult, TaxRateDto,
             UnitDto,
         },
+        construction::{
+            ConstructionContextDto, ConstructionDeductionsDto, ConstructionDeductionsInput,
+            ConstructionInvoiceDto, ConstructionInvoiceInput, ListWorkOrdersInput, ProjectDto,
+            ProjectInput, WorkOrderDto, WorkOrderInput,
+        },
         data_safety::{self, BackupAction, BackupActivity, BackupSettings, BackupStatus},
         gst_preview::{InvoicePreviewInput, InvoicePreviewResult},
         inventory::{
@@ -799,6 +804,21 @@ pub async fn duplicate_sales_document_as_type(
 
 #[tauri::command]
 #[specta::specta]
+pub async fn get_last_sale_rates(
+    db: tauri::State<'_, Arc<Database>>,
+    party_id: String,
+    item_ids: Vec<String>,
+) -> Result<Vec<services::sales::LastSaleRateDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::sales::get_last_sale_rates(&db, party_id, item_ids)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
 pub async fn get_sales_invoice(
     db: tauri::State<'_, Arc<Database>>,
     id: String,
@@ -819,6 +839,146 @@ pub async fn list_sales_invoices(
     tauri::async_runtime::spawn_blocking(move || services::sales::list_sales_invoices(&db, input))
         .await
         .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_projects(
+    db: tauri::State<'_, Arc<Database>>,
+    party_id: Option<String>,
+) -> Result<Vec<ProjectDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::construction::list_projects(&db, party_id)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_project(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ProjectInput,
+) -> Result<ProjectDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::construction::create_project(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn update_project(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+    input: ProjectInput,
+) -> Result<ProjectDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::construction::update_project(&db, id, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_work_orders(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ListWorkOrdersInput,
+) -> Result<Vec<WorkOrderDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::construction::list_work_orders(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_work_order(
+    db: tauri::State<'_, Arc<Database>>,
+    input: WorkOrderInput,
+) -> Result<WorkOrderDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::construction::create_work_order(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn update_work_order(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+    input: WorkOrderInput,
+) -> Result<WorkOrderDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::construction::update_work_order(&db, id, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn save_construction_details(
+    db: tauri::State<'_, Arc<Database>>,
+    invoice_id: String,
+    input: ConstructionInvoiceInput,
+) -> Result<ConstructionInvoiceDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::construction::save_construction_details(&db, invoice_id, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_construction_details(
+    db: tauri::State<'_, Arc<Database>>,
+    invoice_id: String,
+) -> Result<Option<ConstructionInvoiceDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::construction::get_construction_details(&db, invoice_id)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_construction_context(
+    db: tauri::State<'_, Arc<Database>>,
+    work_order_id: String,
+    exclude_invoice_id: Option<String>,
+) -> Result<ConstructionContextDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::construction::get_construction_context(&db, work_order_id, exclude_invoice_id)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn calc_construction_deductions(
+    input: ConstructionDeductionsInput,
+) -> Result<ConstructionDeductionsDto, AppError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        services::construction::calc_construction_deductions(input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
 }
 
 #[cfg(desktop)]

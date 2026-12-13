@@ -32,6 +32,7 @@ const sampleBusiness: BusinessProfileDto = {
   gstin: "27AAPFU0939F1ZV",
   pan: "AAPFU0939F",
   registration_type: "regular",
+  einvoice_applicable: false,
   address_line1: "MIDC Bhosari",
   address_line2: null,
   city: "Pune",
@@ -338,14 +339,21 @@ describe("PaymentsPage, RecordReceiptDialog, and PartyLedgerPanel", () => {
     mount("/payments");
 
     const date = await screen.findByRole("button", { name: "Date" });
-    const heading = screen.getByRole("columnheader", { name: "Date" });
     const firstPayment = () => screen.getAllByRole("row")[1];
     expect(firstPayment()).toHaveTextContent("RCPT-0001");
     await user.click(date);
-    expect(heading).toHaveAttribute("aria-sort", "ascending");
+    await waitFor(() =>
+      expect(
+        screen.getByRole("columnheader", { name: "Date" }),
+      ).toHaveAttribute("aria-sort", "ascending"),
+    );
     await waitFor(() => expect(firstPayment()).toHaveTextContent("RCPT-OLDER"));
-    await user.click(date);
-    expect(heading).toHaveAttribute("aria-sort", "descending");
+    await user.click(screen.getByRole("button", { name: "Date" }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole("columnheader", { name: "Date" }),
+      ).toHaveAttribute("aria-sort", "descending"),
+    );
     await waitFor(() => expect(firstPayment()).toHaveTextContent("RCPT-0001"));
   });
 

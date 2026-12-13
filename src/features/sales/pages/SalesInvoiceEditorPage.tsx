@@ -27,6 +27,7 @@ import {
   ItemPicker,
   QuickAddPartyDialog,
   SelectWithAddNew,
+  TransportDispatchSection,
   type DocumentTemplateDraftState,
 } from "@/components";
 import { normalizeHexColor } from "@/components/common/ColorWheelPicker";
@@ -41,6 +42,7 @@ import {
   type PrintableDocumentModel,
 } from "@/features/sales/pdf/template-model";
 import { formatINR } from "@/lib/format";
+import { exportHints } from "@/features/sales/lib/export-hints";
 import { IpcError } from "@/lib/ipc";
 import { useUIStore } from "@/stores/ui-store";
 import {
@@ -61,31 +63,130 @@ import {
   useCreateSalesDraft,
   useInvoicePreview,
   useIssueSalesInvoice,
+  useLastSaleRates,
   useSalesInvoiceDetail,
   useSalesInvoicesList,
+  useSaveConstructionDetails,
   useUpdateSalesDraft,
 } from "@/features/sales/api/sales-api";
 import {
   bpsToPercentString,
+  emptyConstructionFormValues,
   percentStringToBps,
   salesInvoiceFormSchema,
   type SalesInvoiceFormValues,
   type SalesLineFormValues,
 } from "@/features/sales/schemas/sales-schema";
+import { buildConstructionLineInputs } from "@/features/sales/lib/construction";
+import { ConstructionBillingPanel } from "@/features/sales/components/ConstructionBillingPanel";
 import type {
   InvoicePreviewInput,
   ItemDto,
   PartyDto,
+  ConstructionInvoiceInput,
   PreviewBuyerType,
   PreviewDiscount,
   PreviewRegistrationType,
   PreviewTaxTreatment,
   SalesInvoiceInput,
+  SalesInvoiceDto,
 } from "@/types/generated/bindings";
 
 function todayISO(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+type ConstructionFormValues = SalesInvoiceFormValues["construction"];
+
+function emptyTransport(): SalesInvoiceFormValues["transport"] {
+  return {
+    transporter_name: "",
+    transporter_id: "",
+    transport_mode: "",
+    vehicle_no: "",
+    vehicle_type: "",
+    driver_name: "",
+    driver_mobile: "",
+    transport_doc_type: "",
+    transport_doc_no: "",
+    transport_doc_date: "",
+    dispatch_from: "",
+    destination: "",
+    eway_bill_no: "",
+    eway_bill_valid_until: "",
+    supplier_ref: "",
+    other_ref: "",
+    distance_km: "",
+  };
+}
+
+function toTransportInput(
+  transport: Partial<SalesInvoiceFormValues["transport"]> | null | undefined,
+): NonNullable<SalesInvoiceInput["transport"]> | null {
+  const values = Object.values(transport ?? {}).filter((value) =>
+    (value ?? "").trim(),
+  );
+  if (values.length === 0) return null;
+  return {
+    transporter_name: (transport?.transporter_name ?? "").trim() || null,
+    transporter_id: (transport?.transporter_id ?? "").trim() || null,
+    transport_mode: transport?.transport_mode || null,
+    vehicle_no: (transport?.vehicle_no ?? "").trim() || null,
+    vehicle_type: transport?.vehicle_type || null,
+    driver_name: (transport?.driver_name ?? "").trim() || null,
+    driver_mobile: (transport?.driver_mobile ?? "").trim() || null,
+    transport_doc_type: transport?.transport_doc_type || null,
+    transport_doc_no: (transport?.transport_doc_no ?? "").trim() || null,
+    transport_doc_date: (transport?.transport_doc_date ?? "").trim() || null,
+    dispatch_from: (transport?.dispatch_from ?? "").trim() || null,
+    destination: (transport?.destination ?? "").trim() || null,
+    eway_bill_no: (transport?.eway_bill_no ?? "").trim() || null,
+    eway_bill_valid_until:
+      (transport?.eway_bill_valid_until ?? "").trim() || null,
+    supplier_ref: (transport?.supplier_ref ?? "").trim() || null,
+    other_ref: (transport?.other_ref ?? "").trim() || null,
+    distance_km: (transport?.distance_km ?? "").trim()
+      ? parseInt(transport!.distance_km!.trim(), 10)
+      : null,
+  };
+}
+
+function transportFromDto(
+  transport: SalesInvoiceDto["transport"],
+): SalesInvoiceFormValues["transport"] {
+  if (!transport) return emptyTransport();
+  return {
+    transporter_name: transport.transporter_name ?? "",
+    transporter_id: transport.transporter_id ?? "",
+    transport_mode: (transport.transport_mode ?? "") as SalesInvoiceFormValues["transport"]["transport_mode"],
+    vehicle_no: transport.vehicle_no ?? "",
+    vehicle_type: (transport.vehicle_type ?? "") as SalesInvoiceFormValues["transport"]["vehicle_type"],
+    driver_name: transport.driver_name ?? "",
+    driver_mobile: transport.driver_mobile ?? "",
+    transport_doc_type: (transport.transport_doc_type ?? "") as SalesInvoiceFormValues["transport"]["transport_doc_type"],
+    transport_doc_no: transport.transport_doc_no ?? "",
+    transport_doc_date: transport.transport_doc_date ?? "",
+    dispatch_from: transport.dispatch_from ?? "",
+    destination: transport.destination ?? "",
+    eway_bill_no: transport.eway_bill_no ?? "",
+    eway_bill_valid_until: transport.eway_bill_valid_until ?? "",
+    supplier_ref: transport.supplier_ref ?? "",
+    other_ref: transport.other_ref ?? "",
+    distance_km: transport.distance_km ? String(transport.distance_km) : "",
+  };
+}
+
+function moneyExceeds(raw: string, limitPaise: bigint): boolean {
+  const [whole = "0", fraction = ""] = raw.trim().split(".");
+  try {
+    return (
+      BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0").slice(0, 2)) >
+      limitPaise
+    );
+  } catch {
+    return false;
+  }
 }
 
 function emptyLine(): SalesLineFormValues {
@@ -102,6 +203,7 @@ function emptyLine(): SalesLineFormValues {
     discount_value: "",
     tax_inclusive: false,
     treatment: "taxable",
+    is_service: false,
   };
 }
 
@@ -191,6 +293,7 @@ export function SalesInvoiceEditorPage() {
   const createDraft = useCreateSalesDraft(scope);
   const updateDraft = useUpdateSalesDraft(scope);
   const issueInvoice = useIssueSalesInvoice(scope);
+  const saveConstruction = useSaveConstructionDetails(scope);
 
   const [savedDraftId, setSavedDraftId] = useState<string | null>(
     invoiceId ?? null,
@@ -243,11 +346,25 @@ export function SalesInvoiceEditorPage() {
       due_date: "",
       party_id: "",
       buyer_type: "registered",
+      supply_type: "b2b",
+      buyer_gstin: "",
+      buyer_state_code: "",
       place_of_supply_state_code: supplierStateCode,
+      place_of_supply_reason: "",
+      customer_po_no: "",
+      customer_po_date: "",
+      challan_ref: "",
+      payment_mode: "",
+      received_now: "",
+      declaration_text: "",
+      jurisdiction_text: "",
+      cheque_note: "",
+      transport: emptyTransport(),
       is_reverse_charge: false,
       round_off_enabled: true,
       invoice_discount_pct: "",
       notes: settingsQuery.data?.profile.invoice_terms ?? "",
+      construction: emptyConstructionFormValues(),
       lines: [emptyLine()],
     },
   });
@@ -278,7 +395,20 @@ export function SalesInvoiceEditorPage() {
         due_date: d.due_date ?? "",
         party_id: d.party_id,
         buyer_type: toBuyerType(d.buyer_type),
+        supply_type: d.supply_type as SalesInvoiceFormValues["supply_type"],
+        buyer_gstin: d.party_gstin_snapshot ?? "",
+        buyer_state_code: d.party_billing_state_code_snapshot ?? "",
         place_of_supply_state_code: d.place_of_supply_state_code,
+        place_of_supply_reason: d.place_of_supply_reason ?? "",
+        customer_po_no: d.customer_po_no ?? "",
+        customer_po_date: d.customer_po_date ?? "",
+        challan_ref: d.challan_ref ?? "",
+        payment_mode: (d.payment_mode ?? "") as SalesInvoiceFormValues["payment_mode"],
+        received_now: d.received_now ?? "",
+        declaration_text: d.declaration_text ?? "",
+        jurisdiction_text: d.jurisdiction_text ?? "",
+        cheque_note: d.cheque_note ?? "",
+        transport: transportFromDto(d.transport),
         is_reverse_charge: d.is_reverse_charge,
         round_off_enabled: d.round_off_enabled,
         invoice_discount_pct: "",
@@ -308,8 +438,48 @@ export function SalesInvoiceEditorPage() {
                       : "",
                 tax_inclusive: l.tax_inclusive,
                 treatment: toTreatment(l.treatment),
+                is_service: l.is_service_snapshot,
               }))
             : [emptyLine()],
+        construction: d.construction
+          ? {
+              active: true,
+              project_id: d.construction.project_id,
+              work_order_id: d.construction.work_order_id,
+              bill_type: d.construction.bill_type as ConstructionFormValues["bill_type"],
+              bill_period_from: d.construction.bill_period_from ?? "",
+              bill_period_to: d.construction.bill_period_to ?? "",
+              role_preset:
+                (d.construction.role_preset as ConstructionFormValues["role_preset"]) ?? "",
+              retention_percent: d.construction.deductions.retention_percent,
+              advance_recovery_amount:
+                d.construction.deductions.advance_recovery_amount,
+              other_deduction_amount:
+                d.construction.deductions.other_deduction_amount,
+              other_deduction_label: "",
+              labour_cess_percent:
+                d.construction.deductions.labour_cess_percent,
+              tds_info_amount: d.construction.deductions.tds_info_amount,
+              groups: d.construction.groups.map((group) => ({
+                id: group.id,
+                group_kind: group.group_kind as ConstructionFormValues["groups"][number]["group_kind"],
+                label: group.label,
+                default_sac: group.default_sac ?? "",
+                default_rate: group.default_rate ?? "",
+                sort_order: group.sort_order,
+              })),
+              lines: d.construction.lines.map((line) => ({
+                group_id: line.group_id ?? "",
+                boq_item_no: line.boq_item_no ?? "",
+                contract_qty: line.contract_qty ?? "",
+                previous_qty: line.previous_qty,
+                this_bill_qty: line.this_bill_qty,
+                cumulative_qty: line.cumulative_qty,
+                percent_complete: line.percent_complete,
+                is_variation: line.is_variation,
+              })),
+            }
+          : emptyConstructionFormValues(),
       });
     } else if (!invoiceId && queryLinkedId && linkedInvoiceQuery.data) {
       const src = linkedInvoiceQuery.data;
@@ -322,7 +492,20 @@ export function SalesInvoiceEditorPage() {
         due_date: "",
         party_id: src.party_id,
         buyer_type: toBuyerType(src.buyer_type),
+        supply_type: src.supply_type as SalesInvoiceFormValues["supply_type"],
+        buyer_gstin: src.party_gstin_snapshot ?? "",
+        buyer_state_code: src.party_billing_state_code_snapshot ?? "",
         place_of_supply_state_code: src.place_of_supply_state_code,
+        place_of_supply_reason: src.place_of_supply_reason ?? "",
+        customer_po_no: src.customer_po_no ?? "",
+        customer_po_date: src.customer_po_date ?? "",
+        challan_ref: src.challan_ref ?? "",
+        payment_mode: (src.payment_mode ?? "") as SalesInvoiceFormValues["payment_mode"],
+        received_now: src.received_now ?? "",
+        declaration_text: src.declaration_text ?? "",
+        jurisdiction_text: src.jurisdiction_text ?? "",
+        cheque_note: src.cheque_note ?? "",
+        transport: transportFromDto(src.transport),
         is_reverse_charge: src.is_reverse_charge,
         round_off_enabled: src.round_off_enabled,
         invoice_discount_pct: "",
@@ -350,7 +533,9 @@ export function SalesInvoiceEditorPage() {
                 : "",
           tax_inclusive: l.tax_inclusive,
           treatment: toTreatment(l.treatment),
+          is_service: l.is_service_snapshot,
         })),
+        construction: emptyConstructionFormValues(),
       });
     }
   }, [
@@ -375,6 +560,30 @@ export function SalesInvoiceEditorPage() {
   }, [append]);
 
   const watched = useWatch({ control });
+
+  // Keep the parallel construction line-detail array aligned with invoice lines.
+  useEffect(() => {
+    const current = getValues("construction");
+    if (!current?.active) return;
+    const count = watched.lines?.length ?? 0;
+    const detail = current.lines ?? [];
+    if (detail.length === count) return;
+    const next = Array.from({ length: count }, (_, index) => {
+      const existing = detail[index];
+      if (existing) return existing;
+      return {
+        group_id: "",
+        boq_item_no: "",
+        contract_qty: "",
+        previous_qty: "0",
+        this_bill_qty: watched.lines?.[index]?.quantity ?? "",
+        cumulative_qty: "",
+        percent_complete: "0",
+        is_variation: false,
+      };
+    });
+    setValue("construction.lines", next, { shouldDirty: false });
+  }, [watched.lines, getValues, setValue]);
   const canonicalTemplate = useEditorLayout(
     savedDraftId ? { sales: savedDraftId } : null,
     businessId,
@@ -384,6 +593,26 @@ export function SalesInvoiceEditorPage() {
   const [selectedTemplate, setSelectedTemplate] =
     useState<DocumentTemplateDraftState["templateId"] | null>(null);
   const tplDesignData = templateDesignQuery.data;
+  const defaultsHydratedRef = useRef(false);
+  useEffect(() => {
+    if (defaultsHydratedRef.current || !tplDesignData) return;
+    defaultsHydratedRef.current = true;
+    if (!getValues("declaration_text")?.trim()) {
+      setValue("declaration_text", tplDesignData.default_declaration ?? "", {
+        shouldDirty: false,
+      });
+    }
+    if (!getValues("jurisdiction_text")?.trim()) {
+      setValue("jurisdiction_text", tplDesignData.default_jurisdiction_text ?? "", {
+        shouldDirty: false,
+      });
+    }
+    if (!getValues("cheque_note")?.trim()) {
+      setValue("cheque_note", tplDesignData.default_cheque_note ?? "", {
+        shouldDirty: false,
+      });
+    }
+  }, [tplDesignData, getValues, setValue]);
   const defaultBranding = useInvoiceBranding(
     businessId,
     settingsQuery.data?.profile.logo_data_url,
@@ -490,6 +719,22 @@ export function SalesInvoiceEditorPage() {
     [baseTemplateDraft],
   );
 
+  const constructionMode = templateDraft.templateId === "construction_work";
+  useEffect(() => {
+    const current = getValues("construction") ?? emptyConstructionFormValues();
+    if (constructionMode && !current.active) {
+      setValue(
+        "construction",
+        { ...emptyConstructionFormValues(), ...current, active: true },
+        { shouldDirty: false },
+      );
+    } else if (!constructionMode && current.active) {
+      setValue("construction", { ...current, active: false }, {
+        shouldDirty: false,
+      });
+    }
+  }, [constructionMode, getValues, setValue]);
+
   const isNoteDoc =
     watched.doc_type === "credit_note" || watched.doc_type === "debit_note";
   const issuedInvoicesQuery = useSalesInvoicesList(
@@ -498,6 +743,7 @@ export function SalesInvoiceEditorPage() {
       docType: "sales_invoice",
       status: "issued",
       partyId: watched.party_id ?? "",
+      projectId: "",
       dateFrom: "",
       dateTo: "",
       search: "",
@@ -572,6 +818,7 @@ export function SalesInvoiceEditorPage() {
         buyer_type: toBuyerType(watched.buyer_type ?? "registered"),
         is_reverse_charge: Boolean(watched.is_reverse_charge),
         round_off_enabled: watched.round_off_enabled ?? true,
+        received_now: watched.received_now?.trim() || null,
         lines: lines.map((l) => ({
           hsn_sac: l.hsn_sac ?? "",
           quantity: l.quantity ?? "1",
@@ -588,6 +835,45 @@ export function SalesInvoiceEditorPage() {
   }, [watched, supplierRegType, supplierStateCode]);
 
   const previewQuery = useInvoicePreview(debouncedPreviewInput);
+  const lastRatesQuery = useLastSaleRates(
+    scope,
+    watched.party_id,
+    (watched.lines ?? [])
+      .map((line) => line?.item_id ?? "")
+      .filter((id): id is string => Boolean(id)),
+  );
+  const lastRatesByItem = useMemo(
+    () =>
+      new Map(
+        (lastRatesQuery.data ?? []).map((rate) => [rate.item_id, rate]),
+      ),
+    [lastRatesQuery.data],
+  );
+  const hints = exportHints({
+    grandTotal: previewQuery.data?.grand_total ?? "0.00",
+    hasGoods: (watched.lines ?? []).some(
+      (line) => Boolean(line?.item_id) && !line?.is_service,
+    ),
+    einvoiceApplicable: Boolean(settingsQuery.data?.profile.einvoice_applicable),
+  });
+  const chosenParty = parties.find((p) => p.id === watched.party_id);
+  const taxChipText = previewQuery.data
+    ? previewQuery.data.document_kind === "bill_of_supply"
+      ? "Bill of Supply — GST not charged"
+      : previewQuery.data.tax_regime === "inter_state_igst"
+        ? "Inter-state: IGST"
+        : previewQuery.data.tax_regime === "intra_state_utgst"
+          ? "Union territory: CGST + UTGST"
+          : previewQuery.data.tax_regime === "intra_state_sgst"
+            ? "Intra-state: CGST + SGST"
+            : "No GST"
+    : null;
+  const posOverridden =
+    Boolean(watched.buyer_state_code) &&
+    watched.place_of_supply_state_code !== watched.buyer_state_code;
+  const shipToDiffers =
+    Boolean(chosenParty?.shipping_state_code) &&
+    chosenParty?.shipping_state_code !== watched.place_of_supply_state_code;
 
   function buildSalesInput(data: SalesInvoiceFormValues): SalesInvoiceInput | null {
     if (!financialYearId) return null;
@@ -601,7 +887,18 @@ export function SalesInvoiceEditorPage() {
       financial_year_id: financialYearId,
       party_id: data.party_id,
       buyer_type: data.buyer_type,
+      supply_type: data.supply_type,
       place_of_supply_state_code: data.place_of_supply_state_code,
+      place_of_supply_reason: data.place_of_supply_reason?.trim() || null,
+      customer_po_no: data.customer_po_no?.trim() || null,
+      customer_po_date: data.customer_po_date?.trim() || null,
+      challan_ref: data.challan_ref?.trim() || null,
+      payment_mode: data.payment_mode || null,
+      declaration_text: data.declaration_text?.trim() || null,
+      jurisdiction_text: data.jurisdiction_text?.trim() || null,
+      cheque_note: data.cheque_note?.trim() || null,
+      received_now: data.received_now?.trim() || null,
+      transport: toTransportInput(data.transport),
       is_reverse_charge: data.is_reverse_charge,
       round_off_enabled: data.round_off_enabled,
       notes: data.notes?.trim() || null,
@@ -618,6 +915,39 @@ export function SalesInvoiceEditorPage() {
     };
   }
 
+  function buildConstructionInput(
+    data: SalesInvoiceFormValues,
+  ): ConstructionInvoiceInput | null {
+    const construction = data.construction;
+    if (!construction?.active) return null;
+    return {
+      project_id: construction.project_id ?? "",
+      work_order_id: construction.work_order_id ?? "",
+      bill_type: construction.bill_type,
+      bill_period_from: construction.bill_period_from?.trim() || null,
+      bill_period_to: construction.bill_period_to?.trim() || null,
+      role_preset: construction.role_preset || null,
+      retention_percent: construction.retention_percent.trim() || null,
+      advance_recovery_amount:
+        construction.advance_recovery_amount.trim() || null,
+      other_deduction_amount:
+        construction.other_deduction_amount.trim() || null,
+      other_deduction_label:
+        construction.other_deduction_label?.trim() || null,
+      labour_cess_percent: construction.labour_cess_percent.trim() || null,
+      tds_info_amount: construction.tds_info_amount.trim() || null,
+      groups: construction.groups.map((group) => ({
+        id: group.id,
+        group_kind: group.group_kind,
+        label: group.label,
+        default_sac: group.default_sac?.trim() || null,
+        default_rate: group.default_rate?.trim() || null,
+        sort_order: group.sort_order,
+      })),
+      lines: buildConstructionLineInputs(construction.lines, data.lines),
+    };
+  }
+
   // Debounced autosave draft to Rust (never localStorage)
   useEffect(() => {
     if (!isDirty || !financialYearId) return;
@@ -627,13 +957,20 @@ export function SalesInvoiceEditorPage() {
       if (!parsed.success) return;
       const payload = buildSalesInput(parsed.data);
       if (!payload) return;
+      const constructionPayload = buildConstructionInput(parsed.data);
       setAutosaveStatus("Autosaving draft…");
       const run = savedDraftId
         ? updateDraft.mutateAsync({ id: savedDraftId, input: payload })
         : createDraft.mutateAsync(payload);
       void run
-        .then((saved) => {
+        .then(async (saved) => {
           setSavedDraftId(saved.id);
+          if (constructionPayload) {
+            await saveConstruction.mutateAsync({
+              invoiceId: saved.id,
+              input: constructionPayload,
+            });
+          }
           setAutosaveStatus("Draft autosaved");
         })
         .catch(() => {
@@ -649,16 +986,29 @@ export function SalesInvoiceEditorPage() {
     const party = overrideParty ?? parties.find((p) => p.id === partyId);
     if (party) {
       const pos =
-        party.shipping_state_code ??
         party.billing_state_code ??
+        party.shipping_state_code ??
         supplierStateCode;
       setValue("place_of_supply_state_code", pos, {
         shouldDirty: true,
         shouldValidate: true,
       });
+      setValue("buyer_state_code", party.billing_state_code ?? "", {
+        shouldDirty: true,
+      });
+      setValue("buyer_gstin", party.gstin ?? "", { shouldDirty: true });
       setValue(
         "buyer_type",
         party.gstin ? "registered" : "unregistered",
+        { shouldDirty: true },
+      );
+      setValue(
+        "supply_type",
+        watched.supply_type === "sez" || watched.supply_type === "export"
+          ? watched.supply_type
+          : party.gstin
+            ? "b2b"
+            : "b2c",
         { shouldDirty: true },
       );
     }
@@ -691,6 +1041,9 @@ export function SalesInvoiceEditorPage() {
       shouldValidate: true,
     });
     setValue(`lines.${idx}.tax_inclusive`, item.tax_inclusive, {
+      shouldDirty: true,
+    });
+    setValue(`lines.${idx}.is_service`, item.is_service, {
       shouldDirty: true,
     });
     setPickingLineIndex(null);
@@ -768,6 +1121,13 @@ export function SalesInvoiceEditorPage() {
         ? await updateDraft.mutateAsync({ id: savedDraftId, input: payload })
         : await createDraft.mutateAsync(payload);
       setSavedDraftId(saved.id);
+      const constructionPayload = buildConstructionInput(data);
+      if (constructionPayload) {
+        await saveConstruction.mutateAsync({
+          invoiceId: saved.id,
+          input: constructionPayload,
+        });
+      }
       await persistTemplateConfigForDoc(saved.id);
       setAutosaveStatus("Draft saved");
       return saved.id;
@@ -858,11 +1218,24 @@ export function SalesInvoiceEditorPage() {
       docDate: watched.doc_date ?? todayISO(),
       dueDate: watched.due_date || null,
       status: existingDraftQuery.data?.status ?? "draft",
-      documentKind: "tax_invoice",
+      documentKind: prev?.document_kind ?? "tax_invoice",
+      supplyType: watched.supply_type ?? "b2b",
       taxRegime: prev?.tax_regime ?? "intra_state_sgst",
       isReverseCharge: Boolean(watched.is_reverse_charge),
       isInterState: prev?.tax_regime === "inter_state_igst",
       placeOfSupplyStateCode: watched.place_of_supply_state_code || supplierStateCode,
+      placeOfSupplyReason: watched.place_of_supply_reason || null,
+      customerPoNo: watched.customer_po_no || null,
+      customerPoDate: watched.customer_po_date || null,
+      challanRef: watched.challan_ref || null,
+      paymentMode: watched.payment_mode || null,
+      declarationText: watched.declaration_text || null,
+      jurisdictionText: watched.jurisdiction_text || null,
+      chequeNote: watched.cheque_note || null,
+      receivedNow: watched.received_now?.trim() || "0.00",
+      settledAmount: "0.00",
+      balanceDue: prev?.balance_due ?? "0.00",
+      transport: toTransportInput(watched.transport ?? emptyTransport()),
       linkedDocNumber: existingDraftQuery.data?.linked_invoice_number ?? null,
       linkedDocDate: existingDraftQuery.data?.linked_invoice_date ?? null,
       noteReason: watched.note_reason || null,
@@ -912,6 +1285,7 @@ export function SalesInvoiceEditorPage() {
       hsnSummary: prev?.hsn_summary ?? [],
       lines,
       notes: watched.notes ?? null,
+      construction: existingDraftQuery.data?.construction ?? null,
     };
   }, [
     settingsQuery.data?.profile,
@@ -1005,6 +1379,30 @@ export function SalesInvoiceEditorPage() {
         </div>
       )}
 
+      {(hints.ewayMayApply || hints.einvoiceMayApply) && (
+        <div className="space-y-1 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          {hints.ewayMayApply && (
+            <p className="m-0">
+              <strong>E-way bill may be required.</strong> The consignment
+              value including tax is above ₹50,000. This is a hint, not a legal
+              determination.
+            </p>
+          )}
+          {hints.einvoiceMayApply && (
+            <p className="m-0">
+              <strong>E-invoice may apply.</strong> The business profile marks
+              turnover above the e-invoice threshold. Generate the IRN first if
+              the transaction is covered.
+            </p>
+          )}
+          {savedDraftId && (
+            <Link to={`/sales/${savedDraftId}`} className="font-medium underline">
+              Open GST portal export
+            </Link>
+          )}
+        </div>
+      )}
+
       <form
         id="sales-document-editor"
         onSubmit={(e) => {
@@ -1067,21 +1465,59 @@ export function SalesInvoiceEditorPage() {
           </div>
 
           <div>
-            <label htmlFor="buyer_type" className="block text-sm font-medium">
-              Buyer / Supply type
+            <label htmlFor="supply_type" className="block text-sm font-medium">
+              Supply type *
             </label>
             <select
-              id="buyer_type"
+              id="supply_type"
               className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
-              {...register("buyer_type")}
+              {...register("supply_type", {
+                onChange: (event) => {
+                  const value = String(
+                    (event.target as HTMLSelectElement).value,
+                  ) as SalesInvoiceFormValues["supply_type"];
+                  const derived =
+                    value === "b2c"
+                      ? "unregistered"
+                      : value === "sez"
+                        ? "sez_without_payment"
+                        : value === "export"
+                          ? "export_without_payment"
+                          : value === "nil_rated" && !watched.buyer_gstin
+                            ? "unregistered"
+                            : "registered";
+                  setValue("buyer_type", derived as SalesInvoiceFormValues["buyer_type"], {
+                    shouldDirty: true,
+                  });
+                },
+              })}
             >
-              <option value="registered">Registered (B2B)</option>
-              <option value="unregistered">Unregistered (B2C)</option>
-              <option value="export_with_payment">Export (with IGST)</option>
-              <option value="export_without_payment">Export (LUT/Bond)</option>
-              <option value="sez_with_payment">SEZ (with IGST)</option>
-              <option value="sez_without_payment">SEZ (LUT/Bond)</option>
+              <option value="b2b">B2B — registered buyer</option>
+              <option value="b2c">B2C — unregistered buyer</option>
+              <option value="sez">SEZ</option>
+              <option value="export">Export</option>
+              <option value="deemed_export">Deemed export</option>
+              <option value="nil_rated">Nil-rated</option>
             </select>
+            {errors.supply_type && (
+              <p role="alert" className="mt-1 text-sm text-destructive">
+                {errors.supply_type.message}
+              </p>
+            )}
+            {watched.supply_type === "sez" || watched.supply_type === "export" ? (
+              <select
+                aria-label="SEZ or export GST payment"
+                className="mt-2 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                {...register("buyer_type")}
+              >
+                <option value="export_with_payment">Export / SEZ — pay IGST</option>
+                <option value="export_without_payment">Export / SEZ — LUT or bond</option>
+                <option value="sez_with_payment">SEZ — pay IGST</option>
+                <option value="sez_without_payment">SEZ — LUT or bond</option>
+              </select>
+            ) : (
+              <input type="hidden" {...register("buyer_type")} />
+            )}
           </div>
 
           <div className="sm:col-span-2">
@@ -1152,6 +1588,210 @@ export function SalesInvoiceEditorPage() {
           </div>
         </div>
 
+        <div className="diagnostic grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="flex items-end">
+            {taxChipText && (
+              <span className="rounded-full border border-border bg-muted px-3 py-1.5 text-xs font-medium">
+                {taxChipText}
+              </span>
+            )}
+          </div>
+          {posOverridden && (
+            <div className="sm:col-span-2">
+              <label
+                htmlFor="place_of_supply_reason"
+                className="block text-sm font-medium"
+              >
+                Place-of-supply override reason *
+              </label>
+              <input
+                id="place_of_supply_reason"
+                type="text"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                {...register("place_of_supply_reason")}
+              />
+              {errors.place_of_supply_reason && (
+                <p role="alert" className="mt-1 text-sm text-destructive">
+                  {errors.place_of_supply_reason.message}
+                </p>
+              )}
+            </div>
+          )}
+          <div>
+            <label
+              htmlFor="customer_po_no"
+              className="block text-sm font-medium"
+            >
+              Customer PO no.
+            </label>
+            <input
+              id="customer_po_no"
+              type="text"
+              maxLength={30}
+              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+              {...register("customer_po_no")}
+            />
+            {errors.customer_po_no && (
+              <p role="alert" className="mt-1 text-sm text-destructive">
+                {errors.customer_po_no.message}
+              </p>
+            )}
+          </div>
+          <div>
+            <label
+              htmlFor="customer_po_date"
+              className="block text-sm font-medium"
+            >
+              Customer PO date
+            </label>
+            <FormDatePickerInput
+              id="customer_po_date"
+              className="mt-1 w-full"
+              control={control}
+              name="customer_po_date"
+            />
+            {errors.customer_po_date && (
+              <p role="alert" className="mt-1 text-sm text-destructive">
+                {errors.customer_po_date.message}
+              </p>
+            )}
+          </div>
+          <div>
+            <label htmlFor="challan_ref" className="block text-sm font-medium">
+              Challan reference
+            </label>
+            <input
+              id="challan_ref"
+              type="text"
+              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+              {...register("challan_ref")}
+            />
+          </div>
+          <div>
+            <label htmlFor="payment_mode" className="block text-sm font-medium">
+              Payment mode
+            </label>
+            <select
+              id="payment_mode"
+              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+              {...register("payment_mode")}
+            >
+              <option value="">Not specified</option>
+              <option value="cash">Cash</option>
+              <option value="upi">UPI</option>
+              <option value="cheque">Cheque</option>
+              <option value="neft_rtgs">NEFT / RTGS</option>
+              <option value="credit">Credit</option>
+            </select>
+            {errors.payment_mode && (
+              <p role="alert" className="mt-1 text-sm text-destructive">
+                {errors.payment_mode.message}
+              </p>
+            )}
+          </div>
+          <div>
+            <label htmlFor="received_now" className="block text-sm font-medium">
+              Received now
+            </label>
+            <input
+              id="received_now"
+              type="text"
+              inputMode="decimal"
+              placeholder="0.00"
+              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+              {...register("received_now")}
+            />
+            {errors.received_now && (
+              <p role="alert" className="mt-1 text-sm text-destructive">
+                {errors.received_now.message}
+              </p>
+            )}
+          </div>
+          {shipToDiffers && (
+            <p className="text-xs text-muted-foreground sm:col-span-2 lg:col-span-4">
+              Ship-to state differs from the place of supply. The standalone
+              e-way bill export requires the buyer&apos;s state as place of
+              supply with no separate shipping address; this is a warning, not
+              a block.
+            </p>
+          )}
+          {previewQuery.data?.document_kind === "bill_of_supply" && (
+            <p className="rounded border border-border bg-muted px-3 py-2 text-xs font-medium sm:col-span-2 lg:col-span-4">
+              Bill of Supply: the supplier&apos;s registration does not permit
+              charging GST. Tax columns are hidden on the statutory layout.
+            </p>
+          )}
+          <div className="sm:col-span-2">
+            <label
+              htmlFor="declaration_text"
+              className="block text-sm font-medium"
+            >
+              Declaration
+            </label>
+            <textarea
+              id="declaration_text"
+              rows={2}
+              className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
+              {...register("declaration_text")}
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label
+              htmlFor="jurisdiction_text"
+              className="block text-sm font-medium"
+            >
+              Jurisdiction
+            </label>
+            <textarea
+              id="jurisdiction_text"
+              rows={2}
+              className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
+              {...register("jurisdiction_text")}
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label htmlFor="cheque_note" className="block text-sm font-medium">
+              Cheque / remittance note
+            </label>
+            <textarea
+              id="cheque_note"
+              rows={2}
+              className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
+              {...register("cheque_note")}
+            />
+          </div>
+        </div>
+
+        <TransportDispatchSection
+          control={control}
+          register={register}
+          defaultOpen={
+            templateDraft.templateId === "tax_invoice_format" ||
+            moneyExceeds(previewQuery.data?.grand_total ?? "0.00", 5_000_000n)
+          }
+        />
+
+        {constructionMode && (
+          <ConstructionBillingPanel
+            scope={scope}
+            invoiceId={savedDraftId}
+            partyId={watched.party_id ?? ""}
+            control={control}
+            register={register}
+            setValue={setValue}
+            lines={(watched.lines ?? []) as SalesLineFormValues[]}
+            constructionLineErrors={
+              errors.construction?.lines as
+                | Array<{ this_bill_qty?: { message?: string } } | undefined>
+                | undefined
+            }
+            previewGrandTotal={previewQuery.data?.grand_total}
+            previewTaxableTotal={previewQuery.data?.total_taxable}
+            onPickItem={(index) => setPickingLineIndex(index)}
+            onAddLine={() => append(emptyLine())}
+          />
+        )}
+
         {(watched.doc_type === "credit_note" ||
           watched.doc_type === "debit_note") && (
           <div className="diagnostic grid gap-4 sm:grid-cols-2">
@@ -1211,7 +1851,7 @@ export function SalesInvoiceEditorPage() {
 
         <DocumentLineItemsSection
           fields={fields}
-          lines={watched.lines ?? []}
+          lines={(watched.lines ?? []) as SalesLineFormValues[]}
           lineErrors={errors.lines}
           previewLines={previewQuery.data?.lines}
           invoiceDiscountPctProps={register("invoice_discount_pct")}
@@ -1228,6 +1868,17 @@ export function SalesInvoiceEditorPage() {
           registerDiscountValue={(idx) => register(`lines.${idx}.discount_value`)}
           registerTreatment={(idx) => register(`lines.${idx}.treatment`)}
           registerTaxInclusive={(idx) => register(`lines.${idx}.tax_inclusive`)}
+          renderLineExtra={(idx) => {
+            const rate = lastRatesByItem.get(
+              watched.lines?.[idx]?.item_id ?? "",
+            );
+            return rate ? (
+              <p className="m-0 text-xs text-muted-foreground">
+                Last rate for this party: {formatINR(rate.unit_price)} on{" "}
+                {rate.doc_date} ({rate.doc_number})
+              </p>
+            ) : null;
+          }}
         />
 
         <div className="grid gap-4 lg:grid-cols-2">
@@ -1277,6 +1928,16 @@ export function SalesInvoiceEditorPage() {
                 <div className="flex justify-between border-t border-border pt-2 text-base font-semibold">
                   <span>Grand Total</span>
                   <span>{formatINR(previewQuery.data.grand_total)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Received now</span>
+                  <span>
+                    {formatINR(watched.received_now?.trim() || "0.00")}
+                  </span>
+                </div>
+                <div className="flex justify-between font-semibold">
+                  <span>Balance due</span>
+                  <span>{formatINR(previewQuery.data.balance_due ?? "0.00")}</span>
                 </div>
                 <p className="m-0 pt-1 text-xs text-muted-foreground">
                   {previewQuery.data.amount_in_words}

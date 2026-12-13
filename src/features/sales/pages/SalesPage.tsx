@@ -45,6 +45,7 @@ import { IpcError } from "@/lib/ipc";
 import { useUIStore } from "@/stores/ui-store";
 import {
   useDuplicateSalesInvoice,
+  useProjects,
   useSalesInvoiceDetail,
   useSalesInvoicesList,
   type SalesListFilters,
@@ -95,6 +96,7 @@ export function SalesPage() {
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [docType, setDocType] = useState<SalesListFilters["docType"]>("all");
   const [status, setStatus] = useState<SalesListFilters["status"]>("all");
+  const [projectId, setProjectId] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [sortBy, setSortBy] = useState<SalesListFilters["sortBy"]>("doc_date");
@@ -120,6 +122,7 @@ export function SalesPage() {
       docType,
       status,
       partyId: "",
+      projectId,
       dateFrom,
       dateTo,
       search: debouncedSearch,
@@ -131,6 +134,7 @@ export function SalesPage() {
     [
       docType,
       status,
+      projectId,
       dateFrom,
       dateTo,
       debouncedSearch,
@@ -141,6 +145,7 @@ export function SalesPage() {
   );
 
   const listQuery = useSalesInvoicesList(scope, filters);
+  const projectsQuery = useProjects(scope);
   const previewInvoiceQuery = useSalesInvoiceDetail(scope, previewInvoiceId);
   const duplicateMutation = useDuplicateSalesInvoice(scope);
   useEffect(() => {
@@ -182,7 +187,8 @@ export function SalesPage() {
               <div>
                 <div className="flex items-start gap-2 font-medium">
                   <span>{info.getValue() ?? "Draft"}</span>
-                  <div
+                  <button
+                    type="button"
                     className="rounded cursor-pointer flex border-dashed pl-2 border-foreground items-center gap-x-1 py-0!  text-xs text-foreground"
                     aria-label={`Preview invoice ${info.getValue() ?? "draft"}`}
                     title="Show Preview"
@@ -196,7 +202,7 @@ export function SalesPage() {
                       size={20}
                       className="text-red-400 "
                     />
-                  </div>
+                  </button>
                 </div>
                 <div className="text-[9px] mt-1 capitalize text-muted-foreground">
                   {row.doc_type.replace(/_/g, " ")}
@@ -429,6 +435,22 @@ export function SalesPage() {
           <option value="draft">Draft</option>
           <option value="issued">Issued</option>
           <option value="cancelled">Cancelled</option>
+        </select>
+        <select
+          aria-label="Filter by project"
+          value={projectId}
+          onChange={(e) => {
+            setProjectId(e.target.value);
+            setOffset(0);
+          }}
+          className="min-h-11 shrink-0 rounded-md border border-input bg-background px-3 py-2"
+        >
+          <option value="">All projects</option>
+          {(Array.isArray(projectsQuery.data) ? projectsQuery.data : []).map((project) => (
+            <option key={project.id} value={project.id}>
+              {project.name}
+            </option>
+          ))}
         </select>
       </div>
 

@@ -167,7 +167,18 @@ impl Fixture {
                 financial_year_id: self.fy_id.clone(),
                 party_id: self.party_id.clone(),
                 buyer_type: None,
+                supply_type: None,
                 place_of_supply_state_code: None,
+                place_of_supply_reason: None,
+                customer_po_no: None,
+                customer_po_date: None,
+                challan_ref: None,
+                payment_mode: None,
+                declaration_text: None,
+                jurisdiction_text: None,
+                cheque_note: None,
+                received_now: None,
+                transport: None,
                 is_reverse_charge: reverse_charge,
                 round_off_enabled: true,
                 notes: None,
@@ -355,6 +366,12 @@ fn eway_serializes_issued_goods_as_a_regular_road_consignment() {
         vehicle_number: " mh12ab1234 ".into(),
         distance_km: 42,
         confirm_standalone: true,
+        transporter_name: Some("Sagar Transport".into()),
+        transporter_id: Some("27AAPFU0939F1ZV".into()),
+        transport_mode: Some("road".into()),
+        vehicle_type: Some("over_dimensional".into()),
+        transport_doc_no: Some("LR-2026-001".into()),
+        transport_doc_date: Some("2026-06-15".into()),
     });
     let prepared = prepare_on(&fixture.db, request, today()).unwrap();
     assert_eq!(prepared.file_name(), "nic-ewaybill.json");
@@ -368,7 +385,11 @@ fn eway_serializes_issued_goods_as_a_regular_road_consignment() {
     assert_eq!(bill["transMode"], 1);
     assert_eq!(bill["transDistance"], 42);
     assert_eq!(bill["vehicleNo"], "MH12AB1234");
-    assert_eq!(bill["vehicleType"], "R");
+    assert_eq!(bill["vehicleType"], "O");
+    assert_eq!(bill["transporterName"], "Sagar Transport");
+    assert_eq!(bill["transporterId"], "27AAPFU0939F1ZV");
+    assert_eq!(bill["transDocNo"], "LR-2026-001");
+    assert_eq!(bill["transDocDate"], "15/06/2026");
     assert_eq!(bill["fromStateCode"], 27);
     assert_eq!(bill["toStateCode"], 27);
     assert_eq!(bill["toPincode"], 411004);

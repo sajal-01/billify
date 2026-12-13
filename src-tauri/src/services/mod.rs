@@ -12,6 +12,7 @@ pub mod audit;
 pub(crate) mod auth;
 mod backup_bundle;
 pub mod catalog;
+pub mod construction;
 mod data_export;
 pub mod data_safety;
 pub(crate) mod einvoice_snapshot;
@@ -149,7 +150,7 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let db = crate::db::open(&temp.path().join("billing.sqlite")).unwrap();
         let info = app_info(&db).unwrap();
-        assert_eq!(info.schema_version, 17);
+        assert_eq!(info.schema_version, 20);
         assert_eq!(info.platform, std::env::consts::OS);
         assert_eq!(info.architecture, std::env::consts::ARCH);
         assert!(!info.sqlite_version.is_empty());

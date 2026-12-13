@@ -98,6 +98,7 @@ export function SettingsPage() {
     countryOfSupply: string;
     defaultChequeNote: string;
     defaultDeclaration: string;
+    defaultJurisdiction: string;
     savedPresets: SavedTemplatePresets;
     editingPresetId: InvoiceDesignTemplate;
   }
@@ -118,6 +119,7 @@ export function SettingsPage() {
       defaultDeclaration:
         td?.default_declaration ||
         "We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.",
+      defaultJurisdiction: td?.default_jurisdiction_text ?? "",
       savedPresets: parseSavedPresets(td?.saved_presets_json),
       editingPresetId: normalizeInvoiceDesignTemplate(
         td?.default_sales_template,
@@ -137,6 +139,8 @@ export function SettingsPage() {
     designOverride.defaultChequeNote ?? baseDesignDraft.defaultChequeNote;
   const defaultDeclaration =
     designOverride.defaultDeclaration ?? baseDesignDraft.defaultDeclaration;
+  const defaultJurisdiction =
+    designOverride.defaultJurisdiction ?? baseDesignDraft.defaultJurisdiction;
   const savedPresets =
     designOverride.savedPresets ?? baseDesignDraft.savedPresets;
   const editingPresetId =
@@ -156,6 +160,8 @@ export function SettingsPage() {
     setDesignOverride((prev) => ({ ...prev, defaultChequeNote: val }));
   const setDefaultDeclaration = (val: string) =>
     setDesignOverride((prev) => ({ ...prev, defaultDeclaration: val }));
+  const setDefaultJurisdiction = (val: string) =>
+    setDesignOverride((prev) => ({ ...prev, defaultJurisdiction: val }));
   const setEditingPresetId = (val: InvoiceDesignTemplate) =>
     setDesignOverride((prev) => ({ ...prev, editingPresetId: val }));
   const setSavedPresets = (
@@ -206,6 +212,7 @@ export function SettingsPage() {
       bank_upi_id: p.bank_upi_id ?? "",
       invoice_terms: p.invoice_terms ?? "",
       invoice_footer: p.invoice_footer ?? "",
+      einvoice_applicable: p.einvoice_applicable,
     });
   }, [settingsQuery.data, reset]);
 
@@ -240,6 +247,7 @@ export function SettingsPage() {
         bank_upi_id: optNull(data.bank_upi_id),
         invoice_terms: optNull(data.invoice_terms),
         invoice_footer: optNull(data.invoice_footer),
+        einvoice_applicable: data.einvoice_applicable,
       });
       setStatusMessage("Business profile saved.");
     } catch (err: unknown) {
@@ -339,6 +347,7 @@ export function SettingsPage() {
         bank_account_type: optNull(bankAccountType),
         country_of_supply: optNull(countryOfSupply) ?? "India",
         default_declaration: optNull(defaultDeclaration),
+        default_jurisdiction_text: optNull(defaultJurisdiction),
         default_cheque_note: optNull(defaultChequeNote),
         saved_presets_json: JSON.stringify(savedPresets),
       });
@@ -760,6 +769,11 @@ export function SettingsPage() {
                   {...register("invoice_footer")}
                 />
               </div>
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" {...register("einvoice_applicable")} />
+                Annual turnover is above the e-invoice threshold (show the
+                “E-invoice may apply” hint)
+              </label>
             </div>
 
             <PageActions>
@@ -870,6 +884,21 @@ export function SettingsPage() {
                     onChange={(e) => setDefaultChequeNote(e.target.value)}
                     placeholder='e.g. Please make cheques in favor of "Company Name"'
                     className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label
+                    htmlFor="tpl_jurisdiction"
+                    className="block text-sm font-medium"
+                  >
+                    Default jurisdiction
+                  </label>
+                  <textarea
+                    id="tpl_jurisdiction"
+                    rows={2}
+                    value={defaultJurisdiction}
+                    onChange={(e) => setDefaultJurisdiction(e.target.value)}
+                    className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                   />
                 </div>
                 <div className="sm:col-span-2">

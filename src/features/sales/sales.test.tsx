@@ -10,6 +10,7 @@ import { AppProviders } from "@/app/providers/AppProviders";
 import { routes } from "@/app/router/routes";
 import {
   percentStringToBps,
+  emptyConstructionFormValues,
   salesInvoiceFormSchema,
 } from "@/features/sales/schemas/sales-schema";
 import { useUIStore } from "@/stores/ui-store";
@@ -26,17 +27,17 @@ const sampleParty: PartyDto = {
   id: "party-1",
   name: "Acme Traders",
   party_type: "customer",
-  gstin: "29AAPFU0939F1Z0",
+  gstin: "27AAPFU0939F1ZV",
   pan: "AAPFU0939F",
   billing_address_line1: "MG Road",
   billing_address_line2: null,
   billing_city: "Bengaluru",
-  billing_state_code: "29",
+  billing_state_code: "27",
   billing_pincode: "560001",
   shipping_address_line1: null,
   shipping_address_line2: null,
   shipping_city: null,
-  shipping_state_code: "29",
+  shipping_state_code: "27",
   shipping_pincode: null,
   phone: null,
   email: null,
@@ -105,6 +106,7 @@ const sampleDetail: SalesInvoiceDto = {
   business_id: "biz-1",
   party_id: "party-1",
   buyer_type: "registered",
+  supply_type: "b2b",
   supplier_gstin: "27AAPFU0939F1ZV",
   supplier_state_code: "27",
   supplier_registration_type: "regular",
@@ -120,6 +122,9 @@ const sampleDetail: SalesInvoiceDto = {
   tax_regime: "inter_state_igst",
   is_reverse_charge: false,
   round_off_enabled: true,
+  received_now: "0.00",
+  settled_amount: "0.00",
+  balance_due: "236.00",
   total_gross: "200.00",
   total_discount: "0.00",
   total_taxable: "200.00",
@@ -197,11 +202,43 @@ describe("salesInvoiceFormSchema and percent conversion", () => {
       due_date: "2026-07-15",
       party_id: "party-1",
       buyer_type: "registered" as const,
-      place_of_supply_state_code: "29",
+      supply_type: "b2b" as const,
+      buyer_gstin: "27AAPFU0939F1ZV",
+      buyer_state_code: "27",
+      place_of_supply_state_code: "27",
+      place_of_supply_reason: "",
+      customer_po_no: "",
+      customer_po_date: "",
+      challan_ref: "",
+      payment_mode: "" as const,
+      received_now: "",
+      declaration_text: "",
+      jurisdiction_text: "",
+      cheque_note: "",
+      transport: {
+        transporter_name: "",
+        transporter_id: "",
+        transport_mode: "" as const,
+        vehicle_no: "",
+        vehicle_type: "" as const,
+        driver_name: "",
+        driver_mobile: "",
+        transport_doc_type: "" as const,
+        transport_doc_no: "",
+        transport_doc_date: "",
+        dispatch_from: "",
+        destination: "",
+        eway_bill_no: "",
+        eway_bill_valid_until: "",
+        supplier_ref: "",
+        other_ref: "",
+        distance_km: "",
+      },
       is_reverse_charge: false,
       round_off_enabled: true,
       invoice_discount_pct: "",
       notes: "",
+      construction: emptyConstructionFormValues(),
       lines: [
         {
           item_id: "item-1",
@@ -216,6 +253,7 @@ describe("salesInvoiceFormSchema and percent conversion", () => {
           discount_value: "",
           tax_inclusive: false,
           treatment: "taxable" as const,
+          is_service: false,
         },
       ],
     };
@@ -233,6 +271,164 @@ describe("salesInvoiceFormSchema and percent conversion", () => {
         linked_invoice_id: "",
       }).success,
     ).toBe(false);
+  });
+
+  it("enforces supply type, GSTIN, B2C threshold, POS reason and received-now rules", () => {
+    const base = {
+      doc_type: "sales_invoice" as const,
+      linked_invoice_id: "",
+      note_reason: "",
+      doc_date: "2026-06-15",
+      due_date: "",
+      party_id: "party-1",
+      buyer_type: "registered" as const,
+      supply_type: "b2b" as const,
+      buyer_gstin: "27AAPFU0939F1ZV",
+      buyer_state_code: "27",
+      place_of_supply_state_code: "27",
+      place_of_supply_reason: "",
+      customer_po_no: "",
+      customer_po_date: "",
+      challan_ref: "",
+      payment_mode: "" as const,
+      received_now: "",
+      declaration_text: "",
+      jurisdiction_text: "",
+      cheque_note: "",
+      transport: {
+        transporter_name: "",
+        transporter_id: "",
+        transport_mode: "" as const,
+        vehicle_no: "",
+        vehicle_type: "" as const,
+        driver_name: "",
+        driver_mobile: "",
+        transport_doc_type: "" as const,
+        transport_doc_no: "",
+        transport_doc_date: "",
+        dispatch_from: "",
+        destination: "",
+        eway_bill_no: "",
+        eway_bill_valid_until: "",
+        supplier_ref: "",
+        other_ref: "",
+        distance_km: "",
+      },
+      is_reverse_charge: false,
+      round_off_enabled: false,
+      invoice_discount_pct: "",
+      notes: "",
+      construction: emptyConstructionFormValues(),
+      lines: [
+        {
+          item_id: "item-1",
+          item_name: "Router X",
+          hsn_sac: "8471",
+          unit_code: "NOS",
+          gst_rate_bps: 1800,
+          cess_bps: 0,
+          quantity: "1",
+          unit_price: "100.00",
+          discount_kind: "none" as const,
+          discount_value: "",
+          tax_inclusive: false,
+          treatment: "taxable" as const,
+          is_service: false,
+        },
+      ],
+    };
+    expect(salesInvoiceFormSchema.safeParse(base).success).toBe(true);
+    expect(
+      salesInvoiceFormSchema.safeParse({
+        ...base,
+        buyer_gstin: "",
+      }).success,
+    ).toBe(false);
+    expect(
+      salesInvoiceFormSchema.safeParse({
+        ...base,
+        supply_type: "b2c",
+        buyer_type: "unregistered",
+        buyer_gstin: "",
+        buyer_state_code: "",
+        lines: [{ ...base.lines[0], unit_price: "50000.00" }],
+      }).success,
+    ).toBe(false);
+    expect(
+      salesInvoiceFormSchema.safeParse({
+        ...base,
+        supply_type: "b2c",
+        buyer_type: "unregistered",
+        buyer_gstin: "",
+        buyer_state_code: "27",
+        lines: [{ ...base.lines[0], unit_price: "50000.00" }],
+      }).success,
+    ).toBe(true);
+    expect(
+      salesInvoiceFormSchema.safeParse({
+        ...base,
+        place_of_supply_state_code: "29",
+      }).success,
+    ).toBe(false);
+    expect(
+      salesInvoiceFormSchema.safeParse({
+        ...base,
+        place_of_supply_state_code: "29",
+        place_of_supply_reason: "Installed in Karnataka",
+      }).success,
+    ).toBe(true);
+    expect(
+      salesInvoiceFormSchema.safeParse({
+        ...base,
+        received_now: "10.00",
+      }).success,
+    ).toBe(false);
+    expect(
+      salesInvoiceFormSchema.safeParse({
+        ...base,
+        received_now: "10.00",
+        payment_mode: "upi",
+      }).success,
+    ).toBe(true);
+
+    const running = {
+      ...base,
+      construction: {
+        ...emptyConstructionFormValues(),
+        active: true,
+        project_id: "project-1",
+        work_order_id: "wo-1",
+        bill_type: "running" as const,
+        lines: [
+          {
+            group_id: "",
+            boq_item_no: "BOQ-1",
+            contract_qty: "100",
+            previous_qty: "60",
+            this_bill_qty: "50",
+            cumulative_qty: "110",
+            percent_complete: "110",
+            is_variation: false,
+          },
+        ],
+      },
+      lines: [{ ...base.lines[0], quantity: "50" }],
+    };
+    expect(salesInvoiceFormSchema.safeParse(running).success).toBe(false);
+    expect(
+      salesInvoiceFormSchema.safeParse({
+        ...running,
+        construction: {
+          ...running.construction,
+          lines: [
+            {
+              ...running.construction.lines[0],
+              is_variation: true,
+            },
+          ],
+        },
+      }).success,
+    ).toBe(true);
   });
 });
 
@@ -354,6 +550,9 @@ describe("SalesPage, SalesInvoiceEditorPage, and SalesInvoiceDetailPage", () => 
       }
       if (command === "get_sales_invoice") {
         return sampleDetail;
+      }
+      if (command === "get_last_sale_rates") {
+        return [];
       }
       if (command === "calc_invoice_preview") {
         return {
@@ -651,12 +850,12 @@ describe("SalesPage, SalesInvoiceEditorPage, and SalesInvoiceDetailPage", () => 
     ).toBeInTheDocument();
     expect(screen.getByText("Select an item.")).toBeInTheDocument();
 
-    // Select party -> auto-fills PoS to 29
+    // Select party -> auto-fills PoS to the Bill To state
     await user.selectOptions(
       screen.getByLabelText("Party (Customer) *"),
       "party-1",
     );
-    expect(screen.getByLabelText("Place of supply *")).toHaveValue("29");
+    expect(screen.getByLabelText("Place of supply *")).toHaveValue("27");
 
     // Add and remove a second line
     await user.click(screen.getByRole("button", { name: /\+ Add line/ }));
@@ -836,11 +1035,11 @@ describe("SalesPage, SalesInvoiceEditorPage, and SalesInvoiceDetailPage", () => 
           invoice_id: "inv-1",
           business_id: "biz-1",
           financial_year_id: "fy-1",
-          transport: {
+          transport: expect.objectContaining({
             vehicle_number: "KA01AB1234",
             distance_km: 125,
             confirm_standalone: true,
-          },
+          }),
         },
       },
       undefined,
@@ -935,9 +1134,7 @@ describe("SalesPage, SalesInvoiceEditorPage, and SalesInvoiceDetailPage", () => 
     await screen.findByRole("heading", { name: "INV-0001" });
 
     // Credit note navigation
-    await user.click(
-      screen.getByRole("button", { name: /^create credit note$/i }),
-    );
+    await user.click(screen.getByRole("button", { name: "Credit Note" }));
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/sales/new"),
     );
@@ -948,7 +1145,7 @@ describe("SalesPage, SalesInvoiceEditorPage, and SalesInvoiceDetailPage", () => 
     const router2 = mount("/sales/inv-1");
     await screen.findByRole("heading", { name: "INV-0001" });
     const cancelButton = screen.getByRole("button", {
-      name: /^cancel invoice$/i,
+      name: /^discard$/i,
     });
     expect(cancelButton.parentElement?.firstElementChild).toBe(cancelButton);
     await user.click(cancelButton);

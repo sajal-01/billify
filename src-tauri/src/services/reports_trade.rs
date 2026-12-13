@@ -92,7 +92,7 @@ macro_rules! consumer_class {
                     THEN 'B2CL' ELSE 'B2CS' END
                WHEN s.buyer_type = 'export_with_payment' THEN 'EXPWP'
                WHEN s.buyer_type = 'export_without_payment' THEN 'EXPWOP'
-           END AS supply_type,
+           END AS gstr_class,
            COALESCE(o.doc_number, '') AS original_number,
            COALESCE(o.doc_date, '') AS original_date
     FROM sales_lines s LEFT JOIN sales_invoices o ON o.id = s.linked_invoice_id
@@ -373,7 +373,7 @@ SELECT doc_date, COALESCE(doc_number, ''), place_of_supply_state_code,
        gst_rate_bps, cess_bps, SUM(value_paise), SUM(igst), SUM(cess), grand_total_paise
 FROM consumer_class
 WHERE supplier_registration_type = 'regular' AND doc_type = 'sales_invoice'
-  AND supply_type = 'B2CL' AND treatment = 'taxable'
+  AND gstr_class = 'B2CL' AND treatment = 'taxable'
 GROUP BY id, gst_rate_bps, cess_bps
 ORDER BY doc_date, doc_number, id, gst_rate_bps, cess_bps"#
     ),
@@ -404,7 +404,7 @@ SELECT CASE WHEN supplier_state_code = place_of_supply_state_code
        place_of_supply_state_code, gst_rate_bps, cess_bps, SUM(value_paise),
        SUM(cgst), SUM(sgst), SUM(igst), SUM(cess)
 FROM consumer_class
-WHERE supplier_registration_type = 'regular' AND supply_type = 'B2CS' AND treatment = 'taxable'
+WHERE supplier_registration_type = 'regular' AND gstr_class = 'B2CS' AND treatment = 'taxable'
 GROUP BY supply, place_of_supply_state_code, gst_rate_bps, cess_bps
 ORDER BY supply, place_of_supply_state_code, gst_rate_bps, cess_bps"#
     ),
@@ -476,13 +476,13 @@ const CDNUR: Definition = Definition {
         ", ",
         consumer_class!(),
         r#"
-SELECT doc_date, COALESCE(doc_number, ''), doc_type, supply_type, place_of_supply_state_code,
+SELECT doc_date, COALESCE(doc_number, ''), doc_type, gstr_class, place_of_supply_state_code,
        original_number, original_date, gst_rate_bps, cess_bps, SUM(value_paise),
        SUM(igst), SUM(cess), sign * grand_total_paise
 FROM consumer_class
 WHERE supplier_registration_type = 'regular' AND doc_type IN ('credit_note', 'debit_note')
-  AND supply_type IN ('B2CL', 'EXPWP', 'EXPWOP')
-  AND (treatment = 'taxable' OR (treatment = 'zero_rated' AND supply_type <> 'B2CL'))
+  AND gstr_class IN ('B2CL', 'EXPWP', 'EXPWOP')
+  AND (treatment = 'taxable' OR (treatment = 'zero_rated' AND gstr_class <> 'B2CL'))
 GROUP BY id, gst_rate_bps, cess_bps
 ORDER BY doc_date, doc_number, id, gst_rate_bps, cess_bps"#
     ),

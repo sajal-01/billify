@@ -7,8 +7,8 @@ import type {
   TVirtualFileSystem,
 } from "pdfmake/interfaces";
 import {
-  buildInvoicePdfDefinition,
-  buildPrintablePdfDefinition,
+  buildInvoicePdfCopiesDefinition,
+  buildPrintablePdfCopiesDefinition,
   type InvoiceDesignTemplate,
   type PdfCopyLabel,
   type PdfTemplateKind,
@@ -69,6 +69,8 @@ export interface GenerateInvoicePdfInput {
   logoDataUrl?: string | null;
   signatureDataUrl?: string | null;
   meta?: PrintableTemplateMeta;
+  /** Prints every listed copy into one PDF when more than one is supplied. */
+  copyLabels?: readonly PdfCopyLabel[];
 }
 
 async function renderDocDefinitionToBytes(
@@ -92,8 +94,9 @@ export async function generateSalesInvoicePdfBytes(
   });
   const upiQrSvg = upiUri ? await generateUpiQrSvg(upiUri) : null;
 
-  const docDef = buildInvoicePdfDefinition({
+  const docDef = buildInvoicePdfCopiesDefinition({
     ...input,
+    copyLabels: input.copyLabels ?? [input.copyLabel],
     upiQrSvg,
   });
   return renderDocDefinitionToBytes(docDef);
@@ -111,6 +114,7 @@ export async function generatePrintableDocumentPdfBytes(input: {
   logoDataUrl: string | null;
   signatureDataUrl: string | null;
   meta: PrintableTemplateMeta;
+  copyLabels?: readonly PdfCopyLabel[];
 }): Promise<Uint8Array> {
   const upiUri = buildUpiPaymentUri({
     upiId: input.business.bank_upi_id,
@@ -120,8 +124,9 @@ export async function generatePrintableDocumentPdfBytes(input: {
   });
   const upiQrSvg = upiUri ? await generateUpiQrSvg(upiUri) : null;
 
-  const docDef = buildPrintablePdfDefinition({
+  const docDef = buildPrintablePdfCopiesDefinition({
     ...input,
+    copyLabels: input.copyLabels ?? [input.copyLabel],
     upiQrSvg,
   });
   return renderDocDefinitionToBytes(docDef);

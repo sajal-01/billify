@@ -11,10 +11,16 @@ import { unwrapCommand } from "@/lib/ipc";
 import { type QueryScope } from "@/lib/ipc/query-keys";
 import {
   commands,
+  type ConstructionContextDto,
+  type ConstructionDeductionsInput,
+  type ConstructionInvoiceInput,
   type ExportSalesInvoicePdfInput,
   type InvoicePreviewInput,
   type ListSalesInvoicesInput,
+  type ListWorkOrdersInput,
+  type ProjectInput,
   type SalesInvoiceInput,
+  type WorkOrderInput,
 } from "@/types/generated/bindings";
 import { salesKeys } from "@/features/sales/api/query-keys";
 import { inventoryKeys } from "@/features/inventory/api/query-keys";
@@ -30,6 +36,7 @@ export type SalesListFilters = {
     | "debit_note";
   status: "all" | "draft" | "issued" | "cancelled";
   partyId: string;
+  projectId: string;
   dateFrom: string;
   dateTo: string;
   search: string;
@@ -53,6 +60,7 @@ export function toListSalesInput(
     min_amount: null,
     max_amount: null,
     search: filters.search.trim() || null,
+    project_id: filters.projectId.trim() || null,
     sort_by: filters.sortBy,
     sort_dir: filters.sortDir,
     limit: filters.limit,
@@ -100,6 +108,29 @@ export function useInvoicePreview(input: InvoicePreviewInput | null) {
     },
     enabled: input !== null && input.lines.length > 0,
     placeholderData: keepPreviousData,
+  });
+}
+
+export function useLastSaleRates(
+  scope: QueryScope | null,
+  partyId: string | undefined,
+  itemIds: readonly string[],
+) {
+  const uniqueItems = [...new Set(itemIds.filter(Boolean))].sort();
+  return useQuery({
+    queryKey: [
+      ...salesKeys.all,
+      "last-rates",
+      scope?.financialYearId ?? "",
+      partyId ?? "",
+      uniqueItems.join(","),
+    ],
+    queryFn: () =>
+      partyId
+        ? unwrapCommand(commands.getLastSaleRates(partyId, uniqueItems))
+        : Promise.resolve([]),
+    enabled: scope !== null && Boolean(partyId) && uniqueItems.length > 0,
+    staleTime: 60_000,
   });
 }
 
@@ -209,6 +240,107 @@ export function useDuplicateSalesAsDocType(scope: QueryScope | null) {
           targetFinancialYearId,
         ),
       ),
+    onSuccess: () => {
+      if (scope) {
+        void queryClient.invalidateQueries({ queryKey: salesKeys.scope(scope) });
+      }
+    },
+  });
+}
+
+export function useProjects(scope: QueryScope | null, partyId?: string) {
+  return useQuery({
+    queryKey: scope
+      ? [...salesKeys.scope(scope), "projects", partyId ?? null]
+      : [...salesKeys.all, "unscoped-projects", partyId ?? null],
+    queryFn: () => unwrapCommand(commands.listProjects(partyId?.trim() || null)),
+    enabled: scope !== null,
+    staleTime: 60_000,
+  });
+}
+
+export function useWorkOrders(scope: QueryScope | null, projectId: string) {
+  const input: ListWorkOrdersInput = {
+    project_id: projectId.trim() || null,
+  };
+  return useQuery({
+    queryKey: scope
+      ? [...salesKeys.scope(scope), "work-orders", projectId]
+      : [...salesKeys.all, "unscoped-work-orders", projectId],
+    queryFn: () => unwrapCommand(commands.listWorkOrders(input)),
+    enabled: scope !== null && Boolean(projectId.trim()),
+    staleTime: 30_000,
+  });
+}
+
+export function useConstructionContext(
+  scope: QueryScope | null,
+  workOrderId: string,
+  excludeInvoiceId?: string | null,
+) {
+  return useQuery<ConstructionContextDto>({
+    queryKey: scope
+      ? [...salesKeys.scope(scope), "construction-context", workOrderId, excludeInvoiceId ?? null]
+      : [...salesKeys.all, "unscoped-construction-context", workOrderId],
+    queryFn: () =>
+      unwrapCommand(
+        commands.getConstructionContext(
+          workOrderId,
+          excludeInvoiceId?.trim() || null,
+        ),
+      ),
+    enabled: scope !== null && Boolean(workOrderId.trim()),
+    staleTime: 10_000,
+  });
+}
+
+export function useConstructionDeductions(
+  input: ConstructionDeductionsInput | null,
+) {
+  return useQuery({
+    queryKey: ["construction-deductions", input],
+    queryFn: () => unwrapCommand(commands.calcConstructionDeductions(input!)),
+    enabled: input !== null,
+    staleTime: 5_000,
+  });
+}
+
+export function useSaveConstructionDetails(scope: QueryScope | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      invoiceId,
+      input,
+    }: {
+      invoiceId: string;
+      input: ConstructionInvoiceInput;
+    }) => unwrapCommand(commands.saveConstructionDetails(invoiceId, input)),
+    onSuccess: () => {
+      if (scope) {
+        void queryClient.invalidateQueries({ queryKey: salesKeys.scope(scope) });
+      }
+    },
+  });
+}
+
+export function useCreateProject(scope: QueryScope | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ProjectInput) =>
+      unwrapCommand(commands.createProject(input)),
+    onSuccess: () => {
+      if (scope) {
+        void queryClient.invalidateQueries({ queryKey: salesKeys.scope(scope) });
+      }
+    },
+  });
+}
+
+export function useCreateWorkOrder(scope: QueryScope | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: WorkOrderInput) =>
+      unwrapCommand(commands.createWorkOrder(input)),
     onSuccess: () => {
       if (scope) {
         void queryClient.invalidateQueries({ queryKey: salesKeys.scope(scope) });

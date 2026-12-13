@@ -12,6 +12,7 @@ export const sampleBusiness: BusinessProfileDto = {
   gstin: "27AAPFU0939F1ZV",
   pan: "AAPFU0939F",
   registration_type: "regular",
+  einvoice_applicable: false,
   address_line1: "Plot 42, MIDC Bhosari",
   address_line2: "Sector 7",
   city: "Pune",
@@ -45,6 +46,7 @@ export const sampleInvoice: SalesInvoiceDto = {
   business_id: "biz-1",
   party_id: "party-1",
   buyer_type: "registered",
+  supply_type: "b2b",
   supplier_gstin: "27AAPFU0939F1ZV",
   supplier_state_code: "27",
   supplier_registration_type: "regular",
@@ -60,6 +62,9 @@ export const sampleInvoice: SalesInvoiceDto = {
   tax_regime: "inter_state_igst",
   is_reverse_charge: false,
   round_off_enabled: true,
+  received_now: "0.00",
+  settled_amount: "0.00",
+  balance_due: "1180.00",
   total_gross: "1010.00",
   total_discount: "10.00",
   total_taxable: "1000.00",
@@ -121,6 +126,7 @@ export const sampleInvoice: SalesInvoiceDto = {
       line_total: "1179.60",
     },
   ],
+  construction: null,
 };
 
 export const stateNames = {

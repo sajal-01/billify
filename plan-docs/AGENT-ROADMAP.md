@@ -8,6 +8,8 @@ It is the sub-plan for [M6 · Master AI agent](ROADMAP.md#m6--build-the-master-a
 
 P01 integration: `src/features/documents/doc-type-config.ts` exports the six document definitions, current-form validators and legacy layout lookup. This is metadata only; it does not grant the agent any new actions.
 
+P05 integration: the print dialog resolves the P01 document snapshot and party/business layout defaults, offers multi-copy printing, and the Modern Banner layout shows the balance due carried by the sales invoice DTO. Layout switching and copy selection remain print-time only and never change document data.
+
 ## 1. Where the checkout is today
 
 | Area | Current checkout | Consequence for this plan |

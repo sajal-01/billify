@@ -24,8 +24,6 @@ dist-ssr
 *.sln
 *.sw?
 
-docs\prompts.md
 licences-private
-docs/prompts.md
+
 screenshorts/
-plan-docs/

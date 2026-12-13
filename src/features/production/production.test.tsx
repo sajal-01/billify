@@ -328,7 +328,7 @@ describe("Production UI workflows", () => {
     expect(dateHeading).toHaveAttribute("aria-sort", "descending");
     expect(firstOrder()).toHaveTextContent("PROD-10");
     expect(
-      screen.getByText("Sorting applies only to the 2 loaded orders."),
+      screen.getByText("Sorting applies only to the current page."),
     ).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Start Date" }));
     expect(dateHeading).toHaveAttribute("aria-sort", "ascending");
@@ -382,7 +382,7 @@ describe("Production UI workflows", () => {
     mountRoute("/production/boms/new");
 
     await screen.findByRole("heading", { name: "New Bill of Materials" });
-    expect(screen.getByRole("link", { name: "Go Back" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute(
       "href",
       "/production",
     );
@@ -507,7 +507,7 @@ describe("Production UI workflows", () => {
       await screen.findByText("Cost estimated (fallback)"),
     ).toBeInTheDocument();
 
-    expect(screen.getByRole("link", { name: "Go Back" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute(
       "href",
       "/production",
     );

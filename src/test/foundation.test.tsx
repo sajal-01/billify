@@ -98,13 +98,13 @@ it("provides stable query client defaults and follows store language", async () 
       <Probe />
     </AppProviders>,
   );
-  expect(await screen.findByText("Sales")).toBeInTheDocument();
+  expect(await screen.findByText("Sales Invoices")).toBeInTheDocument();
   act(() =>
     useUIStore
       .getState()
       .setPreferences({ language: "hi", colorPalette: "ocean" }),
   );
-  await waitFor(() => expect(screen.getByText("बिक्री")).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByText("बिक्री चालान")).toBeInTheDocument());
   await waitFor(() =>
     expect(document.documentElement.dataset.appPalette).toBe("ocean"),
   );

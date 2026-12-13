@@ -73,6 +73,7 @@ export const businessProfileBaseSchema = z.object({
   bank_upi_id: optionalTrimmed,
   invoice_terms: optionalTrimmed,
   invoice_footer: optionalTrimmed,
+  einvoice_applicable: z.boolean(),
 });
 
 function applyBusinessRefinements(

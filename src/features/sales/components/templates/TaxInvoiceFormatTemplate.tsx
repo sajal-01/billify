@@ -45,24 +45,28 @@ export default function TaxInvoiceFormatTemplate({
   const stateLabel =
     formatStateWithCode(doc.placeOfSupplyStateCode, stateNames) || "";
 
-  const dispatchPairs: Array<[string, keyof typeof meta, string, string]> = [
-    ["Invoice No:", "reference_no", doc.docNumber ?? "DRAFT", "Date:"],
-    [
-      "Due Date:",
-      "destination",
-      doc.dueDate ? formatDate(doc.dueDate) : "—",
-      "Destination:",
-    ],
-    ["Suppliers Ref:", "supplier_ref", meta.supplier_ref, "Order No:"],
-    ["Reference No:", "reference_no", meta.reference_no, "Vehicle No:"],
-    ["E-way Bill No:", "eway_bill_no", meta.eway_bill_no, "Driver M.No:"],
-    [
-      "Transporter Name:",
-      "transporter_name",
-      meta.transporter_name,
-      "Mode of payment:",
-    ],
-  ];
+  const transport = doc.transport;
+  const dispatchItems = [
+    { label: "Due Date:", value: doc.dueDate ? formatDate(doc.dueDate) : "" },
+    { label: "Destination:", value: transport?.destination || meta.destination },
+    { label: "Suppliers Ref:", value: transport?.supplier_ref || meta.supplier_ref },
+    { label: "Order No:", value: doc.customerPoNo || meta.order_no },
+    { label: "Reference No:", value: transport?.other_ref || meta.reference_no },
+    { label: "Vehicle No:", value: transport?.vehicle_no || meta.vehicle_no },
+    { label: "E-way Bill No:", value: transport?.eway_bill_no || meta.eway_bill_no },
+    { label: "Driver M.No:", value: transport?.driver_mobile || meta.driver_mobile },
+    {
+      label: "Transporter Name:",
+      value: transport?.transporter_name || meta.transporter_name,
+    },
+    { label: "Mode of payment:", value: doc.paymentMode || meta.payment_mode },
+  ].filter((item) => item.value.trim());
+
+  const dispatchPairs: Array<{ label: string; value: string }> = [];
+  for (let index = 0; index < dispatchItems.length; index += 2) {
+    dispatchPairs.push(dispatchItems[index]!);
+    if (dispatchItems[index + 1]) dispatchPairs.push(dispatchItems[index + 1]!);
+  }
 
   const rightFields: Array<{
     leftLabel: string;
@@ -78,47 +82,17 @@ export default function TaxInvoiceFormatTemplate({
       rightLabel: "Date:",
       rightVal: formatDate(doc.docDate),
     },
-    {
-      leftLabel: "Due Date:",
-      leftVal: doc.dueDate ? formatDate(doc.dueDate) : "—",
-      rightLabel: "Destination:",
-      rightVal: meta.destination,
-      rightKey: "destination",
-    },
-    {
-      leftLabel: "Suppliers Ref:",
-      leftVal: meta.supplier_ref,
-      leftKey: "supplier_ref",
-      rightLabel: "Order No:",
-      rightVal: meta.order_no,
-      rightKey: "order_no",
-    },
-    {
-      leftLabel: "Reference No:",
-      leftVal: meta.reference_no,
-      leftKey: "reference_no",
-      rightLabel: "Vehicle No:",
-      rightVal: meta.vehicle_no,
-      rightKey: "vehicle_no",
-    },
-    {
-      leftLabel: "E-way Bill No:",
-      leftVal: meta.eway_bill_no,
-      leftKey: "eway_bill_no",
-      rightLabel: "Driver M.No:",
-      rightVal: meta.driver_mobile,
-      rightKey: "driver_mobile",
-    },
-    {
-      leftLabel: "Transporter Name:",
-      leftVal: meta.transporter_name,
-      leftKey: "transporter_name",
-      rightLabel: "Mode of payment:",
-      rightVal: meta.payment_mode,
-      rightKey: "payment_mode",
-    },
+    ...Array.from({ length: Math.ceil(dispatchPairs.length / 2) }, (_, index) => {
+      const left = dispatchPairs[index * 2]!;
+      const right = dispatchPairs[index * 2 + 1];
+      return {
+        leftLabel: left.label,
+        leftVal: left.value,
+        rightLabel: right?.label ?? "",
+        rightVal: right?.value ?? "",
+      };
+    }),
   ];
-  void dispatchPairs;
 
   return (
     <div className="border border-slate-800 bg-white text-[11px] leading-tight text-slate-900">

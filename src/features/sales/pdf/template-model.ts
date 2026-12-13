@@ -5,6 +5,7 @@ import { hexToRgb, normalizeHexColor, pickReadableTextColor } from "@/components
 import type {
   BusinessProfileDto,
   DocumentTemplateConfigDto,
+  InvoiceTransport,
   PurchaseBillDto,
   SalesInvoiceDto,
   TemplateDesignSettingsDto,
@@ -156,7 +157,7 @@ export function resolveDefaultTemplateForDocType(
 
 export interface AccentPalette {
   accent: string;
-  textOnAccent: "#FFFFFF" | "#0F172A";
+  textOnAccent: "#FFFFFF" | "#0F172A" | "#000000";
   softBg: string;
   headerBg: string;
   zebraBg: string;
@@ -448,10 +449,23 @@ export interface PrintableDocumentModel {
   dueDate: string | null;
   status: string;
   documentKind: string;
+  supplyType: string;
   taxRegime: string;
   isReverseCharge: boolean;
   isInterState: boolean;
   placeOfSupplyStateCode: string;
+  placeOfSupplyReason: string | null;
+  customerPoNo: string | null;
+  customerPoDate: string | null;
+  challanRef: string | null;
+  paymentMode: string | null;
+  declarationText: string | null;
+  jurisdictionText: string | null;
+  chequeNote: string | null;
+  receivedNow: string;
+  settledAmount: string;
+  balanceDue: string;
+  transport: InvoiceTransport | null;
   linkedDocNumber: string | null;
   linkedDocDate: string | null;
   noteReason: string | null;
@@ -482,6 +496,8 @@ export interface PrintableDocumentModel {
   hsnSummary: SalesInvoiceDto["hsn_summary"];
   lines: PrintableLineItem[];
   notes: string | null;
+  /** Construction work billing snapshot, when this document carries one. */
+  construction: SalesInvoiceDto["construction"] | null;
 }
 
 export function resolveDefaultTitleForDoc(
@@ -536,10 +552,23 @@ export function mapSalesDtoToPrintable(
     dueDate: invoice.due_date ?? null,
     status: invoice.status,
     documentKind: invoice.document_kind,
+    supplyType: invoice.supply_type,
     taxRegime: invoice.tax_regime,
     isReverseCharge: invoice.is_reverse_charge,
     isInterState: invoice.tax_regime === "inter_state_igst",
     placeOfSupplyStateCode: invoice.place_of_supply_state_code,
+    placeOfSupplyReason: invoice.place_of_supply_reason ?? null,
+    customerPoNo: invoice.customer_po_no ?? null,
+    customerPoDate: invoice.customer_po_date ?? null,
+    challanRef: invoice.challan_ref ?? null,
+    paymentMode: invoice.payment_mode ?? null,
+    declarationText: invoice.declaration_text ?? null,
+    jurisdictionText: invoice.jurisdiction_text ?? null,
+    chequeNote: invoice.cheque_note ?? null,
+    receivedNow: invoice.received_now,
+    settledAmount: invoice.settled_amount,
+    balanceDue: invoice.balance_due,
+    transport: invoice.transport ?? null,
     linkedDocNumber: invoice.linked_invoice_number ?? null,
     linkedDocDate: invoice.linked_invoice_date ?? null,
     noteReason: invoice.note_reason ?? null,
@@ -588,6 +617,7 @@ export function mapSalesDtoToPrintable(
     grandTotal: invoice.grand_total,
     amountInWords: invoice.amount_in_words,
     hsnSummary: invoice.hsn_summary,
+    construction: invoice.construction ?? null,
     lines: invoice.lines.map((l) => ({
       id: l.id,
       line_no: l.line_no,
@@ -650,10 +680,23 @@ export function mapPurchaseDtoToPrintable(
     dueDate: bill.due_date ?? null,
     status: bill.status,
     documentKind: "tax_invoice",
+    supplyType: "b2b",
     taxRegime: bill.tax_regime,
     isReverseCharge: bill.is_reverse_charge,
     isInterState: bill.tax_regime === "inter_state_igst",
     placeOfSupplyStateCode: bill.place_of_supply_state_code,
+    placeOfSupplyReason: null,
+    customerPoNo: null,
+    customerPoDate: null,
+    challanRef: null,
+    paymentMode: null,
+    declarationText: null,
+    jurisdictionText: null,
+    chequeNote: null,
+    receivedNow: "0.00",
+    settledAmount: "0.00",
+    balanceDue: bill.grand_total,
+    transport: null,
     linkedDocNumber: bill.linked_bill_number ?? null,
     linkedDocDate: null,
     noteReason: bill.return_reason ?? null,
@@ -705,6 +748,7 @@ export function mapPurchaseDtoToPrintable(
       is_service: l.is_service_snapshot,
     })),
     notes: bill.notes ?? null,
+    construction: null,
   };
 }
 

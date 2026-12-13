@@ -97,6 +97,7 @@ function emptyPurchaseLine(): PurchaseLineFormValues {
     discount_value: "",
     tax_inclusive: false,
     treatment: "taxable",
+    is_service: false,
     itc_eligibility: "eligible",
     itc_reason: "",
   };
@@ -294,6 +295,7 @@ export function PurchaseBillEditorPage() {
                       : "",
                 tax_inclusive: l.tax_inclusive,
                 treatment: toTreatment(l.treatment),
+                is_service: l.is_service_snapshot,
                 itc_eligibility: toItcEligibility(l.itc_eligibility),
                 itc_reason: l.itc_reason ?? "",
               }))
@@ -342,6 +344,7 @@ export function PurchaseBillEditorPage() {
                 : "",
           tax_inclusive: l.tax_inclusive,
           treatment: toTreatment(l.treatment),
+          is_service: l.is_service_snapshot,
           itc_eligibility: toItcEligibility(l.itc_eligibility),
           itc_reason: l.itc_reason ?? "",
         })),
@@ -585,6 +588,7 @@ export function PurchaseBillEditorPage() {
         buyer_type: "registered",
         is_reverse_charge: isRcm,
         round_off_enabled: watched.round_off_enabled ?? true,
+        received_now: null,
         lines: lines.map((l) => ({
           hsn_sac: l.hsn_sac ?? "",
           quantity: l.quantity ?? "1",

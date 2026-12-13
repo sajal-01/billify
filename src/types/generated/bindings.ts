@@ -13,7 +13,7 @@ export const commands = {
 	dbHealth: (options?: InvokeOptions) => typedError<DbHealth, AppError_Serialize>(__TAURI_INVOKE("db_health", undefined, options)),
 	/**  Whole-machine CPU and memory sample for the AI health card. */
 	systemStats: (options?: InvokeOptions) => typedError<SystemStats, AppError_Serialize>(__TAURI_INVOKE("system_stats", undefined, options)),
-	calcInvoicePreview: (input: InvoicePreviewInput, options?: InvokeOptions) => typedError<InvoicePreviewResult, AppError_Serialize>(__TAURI_INVOKE("calc_invoice_preview", { input }, options)),
+	calcInvoicePreview: (input: InvoicePreviewInput_Deserialize, options?: InvokeOptions) => typedError<InvoicePreviewResult, AppError_Serialize>(__TAURI_INVOKE("calc_invoice_preview", { input }, options)),
 	getSetupStatus: (options?: InvokeOptions) => typedError<SetupStatus_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_setup_status", undefined, options)),
 	listStates: (options?: InvokeOptions) => typedError<StateOption[], AppError_Serialize>(__TAURI_INVOKE("list_states", undefined, options)),
 	completeSetup: (input: CompleteSetupInput_Deserialize, options?: InvokeOptions) => typedError<SetupStatus_Serialize, AppError_Serialize>(__TAURI_INVOKE("complete_setup", { input }, options)),
@@ -66,7 +66,18 @@ export const commands = {
 	duplicateSalesInvoiceAsDraft: (sourceId: string, targetDocDate: string, targetFinancialYearId: string, options?: InvokeOptions) => typedError<SalesInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("duplicate_sales_invoice_as_draft", { sourceId, targetDocDate, targetFinancialYearId }, options)),
 	duplicateSalesDocumentAsType: (sourceId: string, targetDocType: string | null, targetDocDate: string, targetFinancialYearId: string, options?: InvokeOptions) => typedError<SalesInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("duplicate_sales_document_as_type", { sourceId, targetDocType, targetDocDate, targetFinancialYearId }, options)),
 	getSalesInvoice: (id: string, options?: InvokeOptions) => typedError<SalesInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_sales_invoice", { id }, options)),
+	getLastSaleRates: (partyId: string, itemIds: string[], options?: InvokeOptions) => typedError<LastSaleRateDto[], AppError_Serialize>(__TAURI_INVOKE("get_last_sale_rates", { partyId, itemIds }, options)),
 	listSalesInvoices: (input: ListSalesInvoicesInput_Deserialize, options?: InvokeOptions) => typedError<ListSalesInvoicesResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("list_sales_invoices", { input }, options)),
+	listProjects: (partyId: string | null, options?: InvokeOptions) => typedError<ProjectDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_projects", { partyId }, options)),
+	createProject: (input: ProjectInput_Deserialize, options?: InvokeOptions) => typedError<ProjectDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_project", { input }, options)),
+	updateProject: (id: string, input: ProjectInput_Deserialize, options?: InvokeOptions) => typedError<ProjectDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_project", { id, input }, options)),
+	listWorkOrders: (input: ListWorkOrdersInput_Deserialize, options?: InvokeOptions) => typedError<WorkOrderDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_work_orders", { input }, options)),
+	createWorkOrder: (input: WorkOrderInput_Deserialize, options?: InvokeOptions) => typedError<WorkOrderDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_work_order", { input }, options)),
+	updateWorkOrder: (id: string, input: WorkOrderInput_Deserialize, options?: InvokeOptions) => typedError<WorkOrderDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_work_order", { id, input }, options)),
+	saveConstructionDetails: (invoiceId: string, input: ConstructionInvoiceInput_Deserialize, options?: InvokeOptions) => typedError<ConstructionInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("save_construction_details", { invoiceId, input }, options)),
+	getConstructionDetails: (invoiceId: string, options?: InvokeOptions) => typedError<ConstructionInvoiceDto_Serialize | null, AppError_Serialize>(__TAURI_INVOKE("get_construction_details", { invoiceId }, options)),
+	getConstructionContext: (workOrderId: string, excludeInvoiceId: string | null, options?: InvokeOptions) => typedError<ConstructionContextDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_construction_context", { workOrderId, excludeInvoiceId }, options)),
+	calcConstructionDeductions: (input: ConstructionDeductionsInput_Deserialize, options?: InvokeOptions) => typedError<ConstructionDeductionsDto, AppError_Serialize>(__TAURI_INVOKE("calc_construction_deductions", { input }, options)),
 	exportSalesInvoicePdf: (input: ExportSalesInvoicePdfInput, options?: InvokeOptions) => typedError<ExportedPdfResult, AppError_Serialize>(__TAURI_INVOKE("export_sales_invoice_pdf", { input }, options)),
 	exportGstPortalJson: (input: GstPortalExportInput_Deserialize, options?: InvokeOptions) => typedError<boolean, AppError_Serialize>(__TAURI_INVOKE("export_gst_portal_json", { input }, options)),
 	recordPayment: (input: RecordPaymentInput_Deserialize, options?: InvokeOptions) => typedError<PaymentDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("record_payment", { input }, options)),
@@ -621,6 +632,11 @@ export type BomInput_Serialize = {
 	components: BomComponentInput[],
 };
 
+export type BoqPreviousQtyDto = {
+	boq_item_no: string,
+	previous_qty: string,
+};
+
 export type BusinessProfileDto = BusinessProfileDto_Serialize | BusinessProfileDto_Deserialize;
 
 export type BusinessProfileDto_Deserialize = {
@@ -645,6 +661,7 @@ export type BusinessProfileDto_Deserialize = {
 	bank_upi_id?: string | null,
 	invoice_terms?: string | null,
 	invoice_footer?: string | null,
+	einvoice_applicable: boolean,
 };
 
 export type BusinessProfileDto_Serialize = {
@@ -669,6 +686,7 @@ export type BusinessProfileDto_Serialize = {
 	bank_upi_id: string | null,
 	invoice_terms: string | null,
 	invoice_footer: string | null,
+	einvoice_applicable: boolean,
 };
 
 export type BusinessSettingsDto = BusinessSettingsDto_Serialize | BusinessSettingsDto_Deserialize;
@@ -836,6 +854,259 @@ export type CompleteSetupInput_Serialize = {
 	purchase_invoice_prefix: string,
 	receipt_prefix: string,
 	payment_prefix: string,
+};
+
+export type ConstructionContextDto = ConstructionContextDto_Serialize | ConstructionContextDto_Deserialize;
+
+export type ConstructionContextDto_Deserialize = {
+	work_order_id: string,
+	contract_value: string,
+	approved_variations: string,
+	billed_to_date: string,
+	balance_to_bill: string,
+	next_ra_no: number,
+	issued_bills: RunningBillDto_Deserialize[],
+	previous_by_boq: BoqPreviousQtyDto[],
+};
+
+export type ConstructionContextDto_Serialize = {
+	work_order_id: string,
+	contract_value: string,
+	approved_variations: string,
+	billed_to_date: string,
+	balance_to_bill: string,
+	next_ra_no: number,
+	issued_bills: RunningBillDto_Serialize[],
+	previous_by_boq: BoqPreviousQtyDto[],
+};
+
+export type ConstructionDeductionsDto = {
+	retention_percent: string,
+	retention_amount: string,
+	advance_recovery_amount: string,
+	other_deduction_amount: string,
+	labour_cess_percent: string,
+	labour_cess_amount: string,
+	tds_info_amount: string,
+	/**
+	 *  Retention + advance recovery + other deduction + labour cess.
+	 *  TDS is shown for information and is not subtracted here.
+	 */
+	total_deductions: string,
+	net_payable: string,
+	net_payable_in_words: string,
+};
+
+export type ConstructionDeductionsInput = ConstructionDeductionsInput_Serialize | ConstructionDeductionsInput_Deserialize;
+
+export type ConstructionDeductionsInput_Deserialize = {
+	total_taxable?: string | null,
+	grand_total?: string | null,
+	retention_percent?: string | null,
+	advance_recovery_amount?: string | null,
+	other_deduction_amount?: string | null,
+	labour_cess_percent?: string | null,
+	tds_info_amount?: string | null,
+};
+
+export type ConstructionDeductionsInput_Serialize = {
+	total_taxable: string | null,
+	grand_total: string | null,
+	retention_percent: string | null,
+	advance_recovery_amount: string | null,
+	other_deduction_amount: string | null,
+	labour_cess_percent: string | null,
+	tds_info_amount: string | null,
+};
+
+export type ConstructionGroupDto = ConstructionGroupDto_Serialize | ConstructionGroupDto_Deserialize;
+
+export type ConstructionGroupDto_Deserialize = {
+	id: string,
+	group_kind: string,
+	label: string,
+	default_sac?: string | null,
+	default_rate?: string | null,
+	sort_order: number,
+};
+
+export type ConstructionGroupDto_Serialize = {
+	id: string,
+	group_kind: string,
+	label: string,
+	default_sac: string | null,
+	default_rate: string | null,
+	sort_order: number,
+};
+
+export type ConstructionGroupInput = ConstructionGroupInput_Serialize | ConstructionGroupInput_Deserialize;
+
+export type ConstructionGroupInput_Deserialize = {
+	id?: string | null,
+	/**  `"material"` | `"labour"` | `"equipment"` | `"subcontract"` | `"extras"` | `"custom"` */
+	group_kind: string,
+	label: string,
+	default_sac?: string | null,
+	default_rate?: string | null,
+	sort_order?: number,
+};
+
+export type ConstructionGroupInput_Serialize = {
+	id: string | null,
+	/**  `"material"` | `"labour"` | `"equipment"` | `"subcontract"` | `"extras"` | `"custom"` */
+	group_kind: string,
+	label: string,
+	default_sac: string | null,
+	default_rate: string | null,
+	sort_order: number,
+};
+
+export type ConstructionInvoiceDto = ConstructionInvoiceDto_Serialize | ConstructionInvoiceDto_Deserialize;
+
+export type ConstructionInvoiceDto_Deserialize = {
+	invoice_id: string,
+	project_id: string,
+	project_name: string,
+	work_order_id: string,
+	work_order_no: string,
+	bill_type: string,
+	ra_no?: number | null,
+	bill_period_from?: string | null,
+	bill_period_to?: string | null,
+	role_preset?: string | null,
+	contract_value: string,
+	approved_variations: string,
+	/**
+	 *  Issued non-advance bills on the same work order (including this one
+	 *  once issued).
+	 */
+	billed_to_date: string,
+	balance_to_bill: string,
+	groups: ConstructionGroupDto_Deserialize[],
+	lines: ConstructionLineDto_Deserialize[],
+	deductions: ConstructionDeductionsDto,
+};
+
+export type ConstructionInvoiceDto_Serialize = {
+	invoice_id: string,
+	project_id: string,
+	project_name: string,
+	work_order_id: string,
+	work_order_no: string,
+	bill_type: string,
+	ra_no: number | null,
+	bill_period_from: string | null,
+	bill_period_to: string | null,
+	role_preset: string | null,
+	contract_value: string,
+	approved_variations: string,
+	/**
+	 *  Issued non-advance bills on the same work order (including this one
+	 *  once issued).
+	 */
+	billed_to_date: string,
+	balance_to_bill: string,
+	groups: ConstructionGroupDto_Serialize[],
+	lines: ConstructionLineDto_Serialize[],
+	deductions: ConstructionDeductionsDto,
+};
+
+export type ConstructionInvoiceInput = ConstructionInvoiceInput_Serialize | ConstructionInvoiceInput_Deserialize;
+
+export type ConstructionInvoiceInput_Deserialize = {
+	project_id: string,
+	work_order_id: string,
+	/**  `"running"` | `"final"` | `"advance"` | `"material_supply"` | `"variation"` */
+	bill_type: string,
+	bill_period_from?: string | null,
+	bill_period_to?: string | null,
+	/**  `"contractor"` | `"subcontractor"` | `"material_supplier"` */
+	role_preset?: string | null,
+	retention_percent?: string | null,
+	advance_recovery_amount?: string | null,
+	other_deduction_amount?: string | null,
+	other_deduction_label?: string | null,
+	labour_cess_percent?: string | null,
+	tds_info_amount?: string | null,
+	groups?: ConstructionGroupInput_Deserialize[],
+	lines?: ConstructionLineInput_Deserialize[],
+};
+
+export type ConstructionInvoiceInput_Serialize = {
+	project_id: string,
+	work_order_id: string,
+	/**  `"running"` | `"final"` | `"advance"` | `"material_supply"` | `"variation"` */
+	bill_type: string,
+	bill_period_from: string | null,
+	bill_period_to: string | null,
+	/**  `"contractor"` | `"subcontractor"` | `"material_supplier"` */
+	role_preset: string | null,
+	retention_percent: string | null,
+	advance_recovery_amount: string | null,
+	other_deduction_amount: string | null,
+	other_deduction_label: string | null,
+	labour_cess_percent: string | null,
+	tds_info_amount: string | null,
+	groups: ConstructionGroupInput_Serialize[],
+	lines: ConstructionLineInput_Serialize[],
+};
+
+export type ConstructionLineDto = ConstructionLineDto_Serialize | ConstructionLineDto_Deserialize;
+
+export type ConstructionLineDto_Deserialize = {
+	line_id: string,
+	line_no: number,
+	group_id?: string | null,
+	row_type: string,
+	boq_item_no?: string | null,
+	contract_qty?: string | null,
+	previous_qty: string,
+	this_bill_qty: string,
+	cumulative_qty: string,
+	percent_complete: string,
+	percent_complete_bps: number,
+	is_variation: boolean,
+	item_name: string,
+	unit_code: string,
+};
+
+export type ConstructionLineDto_Serialize = {
+	line_id: string,
+	line_no: number,
+	group_id: string | null,
+	row_type: string,
+	boq_item_no: string | null,
+	contract_qty: string | null,
+	previous_qty: string,
+	this_bill_qty: string,
+	cumulative_qty: string,
+	percent_complete: string,
+	percent_complete_bps: number,
+	is_variation: boolean,
+	item_name: string,
+	unit_code: string,
+};
+
+export type ConstructionLineInput = ConstructionLineInput_Serialize | ConstructionLineInput_Deserialize;
+
+export type ConstructionLineInput_Deserialize = {
+	/**  1-based position in `sales_invoice_lines`. */
+	line_no: number,
+	group_id?: string | null,
+	boq_item_no?: string | null,
+	contract_qty?: string | null,
+	this_bill_qty?: string | null,
+	is_variation?: boolean,
+};
+
+export type ConstructionLineInput_Serialize = {
+	/**  1-based position in `sales_invoice_lines`. */
+	line_no: number,
+	group_id: string | null,
+	boq_item_no: string | null,
+	contract_qty: string | null,
+	this_bill_qty: string | null,
+	is_variation: boolean,
 };
 
 export type CreateAccountInput = CreateAccountInput_Serialize | CreateAccountInput_Deserialize;
@@ -1117,7 +1388,7 @@ export type ExportPurchasePdfInput = {
 	bill_id: string,
 	/**  `"a4"` | `"a5"` | `"thermal80"` */
 	template: string,
-	/**  `"original"` | `"duplicate"` | `"triplicate"` */
+	/**  `"original"` | `"duplicate"` | `"triplicate"` | `"multi"` */
 	copy_label: string,
 	pdf_bytes: number[],
 };
@@ -1126,7 +1397,7 @@ export type ExportSalesInvoicePdfInput = {
 	invoice_id: string,
 	/**  `"a4"` | `"a5"` | `"thermal80"` */
 	template: string,
-	/**  `"original"` | `"duplicate"` | `"triplicate"` */
+	/**  `"original"` | `"duplicate"` | `"triplicate"` | `"multi"` */
 	copy_label: string,
 	pdf_bytes: number[],
 };
@@ -1153,14 +1424,14 @@ export type GstPortalExportInput_Deserialize = {
 	invoice_id: string,
 	business_id: string,
 	financial_year_id: string,
-	transport?: RoadTransportInput | null,
+	transport?: RoadTransportInput_Deserialize | null,
 };
 
 export type GstPortalExportInput_Serialize = {
 	invoice_id: string,
 	business_id: string,
 	financial_year_id: string,
-	transport: RoadTransportInput | null,
+	transport: RoadTransportInput_Serialize | null,
 };
 
 export type GstReconciliationDto = {
@@ -1221,13 +1492,29 @@ export type InventoryReconciliationDto = {
 	matched: boolean,
 };
 
-export type InvoicePreviewInput = {
+export type InvoicePreviewInput = InvoicePreviewInput_Serialize | InvoicePreviewInput_Deserialize;
+
+export type InvoicePreviewInput_Deserialize = {
 	registration_type: PreviewRegistrationType,
 	supplier_state_code: string,
 	place_of_supply_state_code: string,
 	buyer_type: PreviewBuyerType,
 	is_reverse_charge: boolean,
 	round_off_enabled: boolean,
+	/**  Optional amount received at issue; decimal rupee string. */
+	received_now?: string | null,
+	lines: PreviewLineInput[],
+};
+
+export type InvoicePreviewInput_Serialize = {
+	registration_type: PreviewRegistrationType,
+	supplier_state_code: string,
+	place_of_supply_state_code: string,
+	buyer_type: PreviewBuyerType,
+	is_reverse_charge: boolean,
+	round_off_enabled: boolean,
+	/**  Optional amount received at issue; decimal rupee string. */
+	received_now: string | null,
 	lines: PreviewLineInput[],
 };
 
@@ -1249,12 +1536,61 @@ export type InvoicePreviewResult = {
 	subtotal_before_round_off: string,
 	round_off: string,
 	grand_total: string,
+	balance_due: string,
 	reverse_charge_tax: string,
 	amount_in_words: string,
 };
 
 export type InvoiceTemplatePreferenceDto = {
 	template_id: string,
+};
+
+export type InvoiceTransport = InvoiceTransport_Serialize | InvoiceTransport_Deserialize;
+
+export type InvoiceTransport_Deserialize = {
+	transporter_name?: string | null,
+	transporter_id?: string | null,
+	/**  `"road"` | `"rail"` | `"air"` | `"ship"` */
+	transport_mode?: string | null,
+	vehicle_no?: string | null,
+	/**  `"regular"` | `"over_dimensional"` */
+	vehicle_type?: string | null,
+	driver_name?: string | null,
+	driver_mobile?: string | null,
+	/**  `"lr"` | `"rr"` | `"awb"` | `"bl"` */
+	transport_doc_type?: string | null,
+	transport_doc_no?: string | null,
+	transport_doc_date?: string | null,
+	dispatch_from?: string | null,
+	destination?: string | null,
+	eway_bill_no?: string | null,
+	eway_bill_valid_until?: string | null,
+	supplier_ref?: string | null,
+	other_ref?: string | null,
+	distance_km?: number | null,
+};
+
+export type InvoiceTransport_Serialize = {
+	transporter_name: string | null,
+	transporter_id: string | null,
+	/**  `"road"` | `"rail"` | `"air"` | `"ship"` */
+	transport_mode: string | null,
+	vehicle_no: string | null,
+	/**  `"regular"` | `"over_dimensional"` */
+	vehicle_type: string | null,
+	driver_name: string | null,
+	driver_mobile: string | null,
+	/**  `"lr"` | `"rr"` | `"awb"` | `"bl"` */
+	transport_doc_type: string | null,
+	transport_doc_no: string | null,
+	transport_doc_date: string | null,
+	dispatch_from: string | null,
+	destination: string | null,
+	eway_bill_no: string | null,
+	eway_bill_valid_until: string | null,
+	supplier_ref: string | null,
+	other_ref: string | null,
+	distance_km: number | null,
 };
 
 export type ItemCsvCommitResult = {
@@ -1411,6 +1747,13 @@ export type ItemStockLedgerResult_Serialize = {
 	item: StockSummaryItemDto_Serialize,
 	movements: StockMovementDto_Serialize[],
 	total: number,
+};
+
+export type LastSaleRateDto = {
+	item_id: string,
+	unit_price: string,
+	doc_date: string,
+	doc_number: string,
 };
 
 export type LayoutDefaultOwner = ({ business: string }) & { party?: never } | ({ party: string }) & { business?: never };
@@ -1685,6 +2028,8 @@ export type ListSalesInvoicesInput_Deserialize = {
 	min_amount?: string | null,
 	max_amount?: string | null,
 	search?: string | null,
+	/**  Optional construction project filter. */
+	project_id?: string | null,
 	sort_by?: string | null,
 	sort_dir?: string | null,
 	limit?: number | null,
@@ -1703,6 +2048,8 @@ export type ListSalesInvoicesInput_Serialize = {
 	min_amount: string | null,
 	max_amount: string | null,
 	search: string | null,
+	/**  Optional construction project filter. */
+	project_id: string | null,
 	sort_by: string | null,
 	sort_dir: string | null,
 	limit: number | null,
@@ -1755,6 +2102,16 @@ export type ListStockSummaryResult_Serialize = {
 	total: number,
 	total_stock_value: string,
 	low_stock_count: number,
+};
+
+export type ListWorkOrdersInput = ListWorkOrdersInput_Serialize | ListWorkOrdersInput_Deserialize;
+
+export type ListWorkOrdersInput_Deserialize = {
+	project_id?: string | null,
+};
+
+export type ListWorkOrdersInput_Serialize = {
+	project_id: string | null,
 };
 
 export type Message = {
@@ -2146,12 +2503,22 @@ export type PartyLedgerInput_Deserialize = {
 	party_id: string,
 	from_date?: string | null,
 	to_date?: string | null,
+	/**
+	 *  Optional construction project filter. When set, only invoices tagged to
+	 *  the project and payments allocated to them are shown.
+	 */
+	project_id?: string | null,
 };
 
 export type PartyLedgerInput_Serialize = {
 	party_id: string,
 	from_date: string | null,
 	to_date: string | null,
+	/**
+	 *  Optional construction project filter. When set, only invoices tagged to
+	 *  the project and payments allocated to them are shown.
+	 */
+	project_id: string | null,
 };
 
 export type PartyLedgerLineDto = {
@@ -2582,6 +2949,50 @@ export type ProfitAndLossDto = {
 	is_profit: boolean,
 };
 
+export type ProjectDto = ProjectDto_Serialize | ProjectDto_Deserialize;
+
+export type ProjectDto_Deserialize = {
+	id: string,
+	name: string,
+	party_id: string,
+	party_name: string,
+	site_address?: string | null,
+	default_sac?: string | null,
+	is_active: boolean,
+	created_at: string,
+	updated_at: string,
+};
+
+export type ProjectDto_Serialize = {
+	id: string,
+	name: string,
+	party_id: string,
+	party_name: string,
+	site_address: string | null,
+	default_sac: string | null,
+	is_active: boolean,
+	created_at: string,
+	updated_at: string,
+};
+
+export type ProjectInput = ProjectInput_Serialize | ProjectInput_Deserialize;
+
+export type ProjectInput_Deserialize = {
+	name: string,
+	party_id: string,
+	site_address?: string | null,
+	default_sac?: string | null,
+	is_active?: boolean | null,
+};
+
+export type ProjectInput_Serialize = {
+	name: string,
+	party_id: string,
+	site_address: string | null,
+	default_sac: string | null,
+	is_active: boolean | null,
+};
+
 export type PurchaseBillDto = PurchaseBillDto_Serialize | PurchaseBillDto_Deserialize;
 
 export type PurchaseBillDto_Deserialize = {
@@ -2995,10 +3406,34 @@ export type Requirement_Serialize = {
 	partial_bytes: string | null,
 };
 
-export type RoadTransportInput = {
+export type RoadTransportInput = RoadTransportInput_Serialize | RoadTransportInput_Deserialize;
+
+export type RoadTransportInput_Deserialize = {
 	vehicle_number: string,
 	distance_km: number,
 	confirm_standalone: boolean,
+	transporter_name?: string | null,
+	transporter_id?: string | null,
+	/**  `"road"` | `"rail"` | `"air"` | `"ship"` */
+	transport_mode?: string | null,
+	/**  `"regular"` | `"over_dimensional"` */
+	vehicle_type?: string | null,
+	transport_doc_no?: string | null,
+	transport_doc_date?: string | null,
+};
+
+export type RoadTransportInput_Serialize = {
+	vehicle_number: string,
+	distance_km: number,
+	confirm_standalone: boolean,
+	transporter_name: string | null,
+	transporter_id: string | null,
+	/**  `"road"` | `"rail"` | `"air"` | `"ship"` */
+	transport_mode: string | null,
+	/**  `"regular"` | `"over_dimensional"` */
+	vehicle_type: string | null,
+	transport_doc_no: string | null,
+	transport_doc_date: string | null,
 };
 
 export type Role = "user" | "assistant";
@@ -3030,6 +3465,26 @@ export type RunPoll_Serialize = {
 	active: boolean,
 };
 
+export type RunningBillDto = RunningBillDto_Serialize | RunningBillDto_Deserialize;
+
+export type RunningBillDto_Deserialize = {
+	invoice_id: string,
+	doc_number: string,
+	doc_date: string,
+	bill_type: string,
+	ra_no?: number | null,
+	grand_total: string,
+};
+
+export type RunningBillDto_Serialize = {
+	invoice_id: string,
+	doc_number: string,
+	doc_date: string,
+	bill_type: string,
+	ra_no: number | null,
+	grand_total: string,
+};
+
 export type SalesInvoiceDto = SalesInvoiceDto_Serialize | SalesInvoiceDto_Deserialize;
 
 export type SalesInvoiceDto_Deserialize = {
@@ -3047,6 +3502,7 @@ export type SalesInvoiceDto_Deserialize = {
 	business_id: string,
 	party_id: string,
 	buyer_type: string,
+	supply_type: string,
 	supplier_gstin?: string | null,
 	supplier_state_code: string,
 	supplier_registration_type: string,
@@ -3058,10 +3514,24 @@ export type SalesInvoiceDto_Deserialize = {
 	party_shipping_address_snapshot?: string | null,
 	party_shipping_state_code_snapshot?: string | null,
 	place_of_supply_state_code: string,
+	place_of_supply_reason?: string | null,
 	document_kind: string,
 	tax_regime: string,
 	is_reverse_charge: boolean,
 	round_off_enabled: boolean,
+	customer_po_no?: string | null,
+	customer_po_date?: string | null,
+	challan_ref?: string | null,
+	payment_mode?: string | null,
+	declaration_text?: string | null,
+	jurisdiction_text?: string | null,
+	cheque_note?: string | null,
+	received_now: string,
+	/**  Cash, TDS and settlement discount allocated by posted, non-reversed receipts. */
+	settled_amount: string,
+	/**  `grand_total - settled_amount`, floored at zero, in integer paise. */
+	balance_due: string,
+	transport?: InvoiceTransport_Deserialize | null,
 	total_gross: string,
 	total_discount: string,
 	total_taxable: string,
@@ -3082,6 +3552,8 @@ export type SalesInvoiceDto_Deserialize = {
 	created_at: string,
 	updated_at: string,
 	lines: SalesInvoiceLineDto_Deserialize[],
+	/**  Present only when the invoice carries construction work billing data. */
+	construction?: ConstructionInvoiceDto_Deserialize | null,
 };
 
 export type SalesInvoiceDto_Serialize = {
@@ -3099,6 +3571,7 @@ export type SalesInvoiceDto_Serialize = {
 	business_id: string,
 	party_id: string,
 	buyer_type: string,
+	supply_type: string,
 	supplier_gstin: string | null,
 	supplier_state_code: string,
 	supplier_registration_type: string,
@@ -3110,10 +3583,24 @@ export type SalesInvoiceDto_Serialize = {
 	party_shipping_address_snapshot: string | null,
 	party_shipping_state_code_snapshot: string | null,
 	place_of_supply_state_code: string,
+	place_of_supply_reason: string | null,
 	document_kind: string,
 	tax_regime: string,
 	is_reverse_charge: boolean,
 	round_off_enabled: boolean,
+	customer_po_no: string | null,
+	customer_po_date: string | null,
+	challan_ref: string | null,
+	payment_mode: string | null,
+	declaration_text: string | null,
+	jurisdiction_text: string | null,
+	cheque_note: string | null,
+	received_now: string,
+	/**  Cash, TDS and settlement discount allocated by posted, non-reversed receipts. */
+	settled_amount: string,
+	/**  `grand_total - settled_amount`, floored at zero, in integer paise. */
+	balance_due: string,
+	transport: InvoiceTransport_Serialize | null,
 	total_gross: string,
 	total_discount: string,
 	total_taxable: string,
@@ -3134,6 +3621,8 @@ export type SalesInvoiceDto_Serialize = {
 	created_at: string,
 	updated_at: string,
 	lines: SalesInvoiceLineDto_Serialize[],
+	/**  Present only when the invoice carries construction work billing data. */
+	construction: ConstructionInvoiceDto_Serialize | null,
 };
 
 export type SalesInvoiceInput = SalesInvoiceInput_Serialize | SalesInvoiceInput_Deserialize;
@@ -3151,7 +3640,21 @@ export type SalesInvoiceInput_Deserialize = {
 	party_id: string,
 	/**  `"registered"` | `"unregistered"` | `"export_with_payment"` | `"export_without_payment"` | `"sez_with_payment"` | `"sez_without_payment"` */
 	buyer_type?: string | null,
+	/**  Optional P03 supply classification. When omitted, derived from `buyer_type`. */
+	supply_type?: string | null,
 	place_of_supply_state_code?: string | null,
+	place_of_supply_reason?: string | null,
+	customer_po_no?: string | null,
+	customer_po_date?: string | null,
+	challan_ref?: string | null,
+	/**  `"cash"` | `"upi"` | `"cheque"` | `"neft_rtgs"` | `"credit"` */
+	payment_mode?: string | null,
+	declaration_text?: string | null,
+	jurisdiction_text?: string | null,
+	cheque_note?: string | null,
+	/**  Optional amount received at issue, as a decimal rupee string. */
+	received_now?: string | null,
+	transport?: InvoiceTransport_Deserialize | null,
 	is_reverse_charge: boolean,
 	round_off_enabled: boolean,
 	notes?: string | null,
@@ -3174,7 +3677,21 @@ export type SalesInvoiceInput_Serialize = {
 	party_id: string,
 	/**  `"registered"` | `"unregistered"` | `"export_with_payment"` | `"export_without_payment"` | `"sez_with_payment"` | `"sez_without_payment"` */
 	buyer_type: string | null,
+	/**  Optional P03 supply classification. When omitted, derived from `buyer_type`. */
+	supply_type: string | null,
 	place_of_supply_state_code: string | null,
+	place_of_supply_reason: string | null,
+	customer_po_no: string | null,
+	customer_po_date: string | null,
+	challan_ref: string | null,
+	/**  `"cash"` | `"upi"` | `"cheque"` | `"neft_rtgs"` | `"credit"` */
+	payment_mode: string | null,
+	declaration_text: string | null,
+	jurisdiction_text: string | null,
+	cheque_note: string | null,
+	/**  Optional amount received at issue, as a decimal rupee string. */
+	received_now: string | null,
+	transport: InvoiceTransport_Serialize | null,
 	is_reverse_charge: boolean,
 	round_off_enabled: boolean,
 	notes: string | null,
@@ -3286,6 +3803,8 @@ export type SalesInvoiceSummaryDto_Deserialize = {
 	total_tax: string,
 	grand_total: string,
 	status: string,
+	project_id?: string | null,
+	project_name?: string | null,
 };
 
 export type SalesInvoiceSummaryDto_Serialize = {
@@ -3302,6 +3821,8 @@ export type SalesInvoiceSummaryDto_Serialize = {
 	total_tax: string,
 	grand_total: string,
 	status: string,
+	project_id: string | null,
+	project_name: string | null,
 };
 
 export type SaveDocumentTemplateConfigInput = SaveDocumentTemplateConfigInput_Serialize | SaveDocumentTemplateConfigInput_Deserialize;
@@ -3348,6 +3869,7 @@ export type SaveTemplateDesignSettingsInput_Deserialize = {
 	bank_account_type?: string | null,
 	country_of_supply?: string | null,
 	default_declaration?: string | null,
+	default_jurisdiction_text?: string | null,
 	default_cheque_note?: string | null,
 	saved_presets_json?: string | null,
 };
@@ -3360,6 +3882,7 @@ export type SaveTemplateDesignSettingsInput_Serialize = {
 	bank_account_type: string | null,
 	country_of_supply: string | null,
 	default_declaration: string | null,
+	default_jurisdiction_text: string | null,
 	default_cheque_note: string | null,
 	saved_presets_json: string | null,
 };
@@ -3573,6 +4096,7 @@ export type TemplateDesignSettingsDto_Deserialize = {
 	bank_account_type?: string | null,
 	country_of_supply: string,
 	default_declaration: string,
+	default_jurisdiction_text: string,
 	default_cheque_note: string,
 	saved_presets_json: string,
 };
@@ -3586,6 +4110,7 @@ export type TemplateDesignSettingsDto_Serialize = {
 	bank_account_type: string | null,
 	country_of_supply: string,
 	default_declaration: string,
+	default_jurisdiction_text: string,
 	default_cheque_note: string,
 	saved_presets_json: string,
 };
@@ -3669,6 +4194,7 @@ export type UpdateBusinessProfileInput_Deserialize = {
 	bank_upi_id?: string | null,
 	invoice_terms?: string | null,
 	invoice_footer?: string | null,
+	einvoice_applicable?: boolean | null,
 };
 
 export type UpdateBusinessProfileInput_Serialize = {
@@ -3692,6 +4218,7 @@ export type UpdateBusinessProfileInput_Serialize = {
 	bank_upi_id: string | null,
 	invoice_terms: string | null,
 	invoice_footer: string | null,
+	einvoice_applicable: boolean | null,
 };
 
 export type UpdateItemTrackingFlagsInput = {
@@ -3821,6 +4348,56 @@ export type WarehouseDto_Serialize = {
 	address: string | null,
 	is_default: boolean,
 	is_active: boolean,
+};
+
+export type WorkOrderDto = WorkOrderDto_Serialize | WorkOrderDto_Deserialize;
+
+export type WorkOrderDto_Deserialize = {
+	id: string,
+	project_id: string,
+	wo_no: string,
+	wo_date: string,
+	contract_value: string,
+	approved_variations: string,
+	notes?: string | null,
+	created_at: string,
+	updated_at: string,
+};
+
+export type WorkOrderDto_Serialize = {
+	id: string,
+	project_id: string,
+	wo_no: string,
+	wo_date: string,
+	contract_value: string,
+	approved_variations: string,
+	notes: string | null,
+	created_at: string,
+	updated_at: string,
+};
+
+export type WorkOrderInput = WorkOrderInput_Serialize | WorkOrderInput_Deserialize;
+
+export type WorkOrderInput_Deserialize = {
+	project_id: string,
+	wo_no: string,
+	wo_date: string,
+	/**  Decimal rupee string. */
+	contract_value?: string | null,
+	/**  Decimal rupee string; may be negative for dropped scope. */
+	approved_variations?: string | null,
+	notes?: string | null,
+};
+
+export type WorkOrderInput_Serialize = {
+	project_id: string,
+	wo_no: string,
+	wo_date: string,
+	/**  Decimal rupee string. */
+	contract_value: string | null,
+	/**  Decimal rupee string; may be negative for dropped scope. */
+	approved_variations: string | null,
+	notes: string | null,
 };
 
 /* Tauri Specta runtime */

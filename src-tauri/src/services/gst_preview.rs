@@ -113,6 +113,8 @@ pub struct InvoicePreviewInput {
     pub buyer_type: PreviewBuyerType,
     pub is_reverse_charge: bool,
     pub round_off_enabled: bool,
+    /// Optional amount received at issue; decimal rupee string.
+    pub received_now: Option<String>,
     pub lines: Vec<PreviewLineInput>,
 }
 
@@ -167,6 +169,7 @@ pub struct InvoicePreviewResult {
     pub subtotal_before_round_off: String,
     pub round_off: String,
     pub grand_total: String,
+    pub balance_due: String,
     pub reverse_charge_tax: String,
     pub amount_in_words: String,
 }
@@ -245,6 +248,29 @@ pub fn calc_invoice_preview(input: InvoicePreviewInput) -> Result<InvoicePreview
         fields: None,
     })?;
 
+    let received_now_paise = match input
+        .received_now
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        Some(raw) => parse_money(raw)
+            .map_err(|_| validation_error("received_now", "Invalid received amount"))?,
+        None => 0,
+    };
+    if received_now_paise < 0 {
+        return Err(validation_error(
+            "received_now",
+            "Received amount cannot be negative",
+        ));
+    }
+    if received_now_paise > res.grand_total_paise {
+        return Err(validation_error(
+            "received_now",
+            "Received amount cannot exceed the invoice grand total",
+        ));
+    }
+
     Ok(InvoicePreviewResult {
         document_kind: match res.document_kind {
             DocumentKind::TaxInvoice => "tax_invoice".into(),
@@ -295,6 +321,7 @@ pub fn calc_invoice_preview(input: InvoicePreviewInput) -> Result<InvoicePreview
         subtotal_before_round_off: money_string(res.subtotal_before_round_off_paise),
         round_off: money_string(res.round_off_paise),
         grand_total: money_string(res.grand_total_paise),
+        balance_due: money_string(res.grand_total_paise - received_now_paise),
         reverse_charge_tax: money_string(res.reverse_charge_tax_paise),
         amount_in_words: amount_in_words_inr(res.grand_total_paise),
     })
@@ -313,6 +340,7 @@ mod tests {
             buyer_type: PreviewBuyerType::Registered,
             is_reverse_charge: false,
             round_off_enabled: true,
+            received_now: None,
             lines: vec![PreviewLineInput {
                 hsn_sac: "8471".into(),
                 quantity: "2".into(),
@@ -341,6 +369,7 @@ mod tests {
             buyer_type: PreviewBuyerType::Registered,
             is_reverse_charge: false,
             round_off_enabled: true,
+            received_now: None,
             lines: vec![PreviewLineInput {
                 hsn_sac: "8471".into(),
                 quantity: "1".into(),

@@ -352,108 +352,8 @@ export function DocumentTemplateFieldsPanel({
             </div>
           </div>
 
-          {/* Row 3: Dispatch, E-Way Bill, Transport & Reference Details */}
+          {/* Row 3: Commercial extras */}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div>
-              <label htmlFor="meta_destination" className="block text-xs font-medium">
-                Destination
-              </label>
-              <input
-                id="meta_destination"
-                type="text"
-                value={value.meta.destination}
-                onChange={(e) => updateMeta({ destination: e.target.value })}
-                placeholder="City / Hub"
-                className="mt-1 min-h-10 w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-sm"
-              />
-            </div>
-            <div>
-              <label htmlFor="meta_eway_bill" className="block text-xs font-medium">
-                E-Way Bill No.
-              </label>
-              <input
-                id="meta_eway_bill"
-                type="text"
-                value={value.meta.eway_bill_no}
-                onChange={(e) => updateMeta({ eway_bill_no: e.target.value })}
-                placeholder="12-digit EWB No."
-                className="mt-1 min-h-10 w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-sm"
-              />
-            </div>
-            <div>
-              <label htmlFor="meta_vehicle" className="block text-xs font-medium">
-                Vehicle No.
-              </label>
-              <input
-                id="meta_vehicle"
-                type="text"
-                value={value.meta.vehicle_no}
-                onChange={(e) => updateMeta({ vehicle_no: e.target.value })}
-                placeholder="e.g. KA01AB1234"
-                className="mt-1 min-h-10 w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-sm uppercase"
-              />
-            </div>
-            <div>
-              <label htmlFor="meta_transporter" className="block text-xs font-medium">
-                Transporter Name
-              </label>
-              <input
-                id="meta_transporter"
-                type="text"
-                value={value.meta.transporter_name}
-                onChange={(e) => updateMeta({ transporter_name: e.target.value })}
-                className="mt-1 min-h-10 w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-sm"
-              />
-            </div>
-            <div>
-              <label htmlFor="meta_driver_mobile" className="block text-xs font-medium">
-                Driver M.No
-              </label>
-              <input
-                id="meta_driver_mobile"
-                type="text"
-                value={value.meta.driver_mobile}
-                onChange={(e) => updateMeta({ driver_mobile: e.target.value })}
-                className="mt-1 min-h-10 w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-sm"
-              />
-            </div>
-            <div>
-              <label htmlFor="meta_order_no" className="block text-xs font-medium">
-                Order No. / PO Ref
-              </label>
-              <input
-                id="meta_order_no"
-                type="text"
-                value={value.meta.order_no}
-                onChange={(e) => updateMeta({ order_no: e.target.value })}
-                className="mt-1 min-h-10 w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-sm"
-              />
-            </div>
-            <div>
-              <label htmlFor="meta_supplier_ref" className="block text-xs font-medium">
-                Suppliers Ref
-              </label>
-              <input
-                id="meta_supplier_ref"
-                type="text"
-                value={value.meta.supplier_ref}
-                onChange={(e) => updateMeta({ supplier_ref: e.target.value })}
-                className="mt-1 min-h-10 w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-sm"
-              />
-            </div>
-            <div>
-              <label htmlFor="meta_payment_mode" className="block text-xs font-medium">
-                Mode of payment
-              </label>
-              <input
-                id="meta_payment_mode"
-                type="text"
-                value={value.meta.payment_mode}
-                onChange={(e) => updateMeta({ payment_mode: e.target.value })}
-                placeholder="NEFT / UPI / Credit / Cash"
-                className="mt-1 min-h-10 w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-sm"
-              />
-            </div>
             <div>
               <label htmlFor="meta_ecomm" className="block text-xs font-medium">
                 E-commerce Operator
@@ -488,9 +388,7 @@ export function DocumentTemplateFieldsPanel({
                 type="text"
                 inputMode="decimal"
                 value={value.meta.early_pay_discount_pct}
-                onChange={(e) =>
-                  updateMeta({ early_pay_discount_pct: e.target.value })
-                }
+                onChange={(e) => updateMeta({ early_pay_discount_pct: e.target.value })}
                 placeholder="e.g. 2"
                 className="mt-1 min-h-10 w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-sm"
               />

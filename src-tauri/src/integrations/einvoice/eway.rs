@@ -24,6 +24,14 @@ pub struct RoadTransportInput {
     pub vehicle_number: String,
     pub distance_km: u32,
     pub confirm_standalone: bool,
+    pub transporter_name: Option<String>,
+    pub transporter_id: Option<String>,
+    /// `"road"` | `"rail"` | `"air"` | `"ship"`
+    pub transport_mode: Option<String>,
+    /// `"regular"` | `"over_dimensional"`
+    pub vehicle_type: Option<String>,
+    pub transport_doc_no: Option<String>,
+    pub transport_doc_date: Option<String>,
 }
 
 pub(crate) fn build(
@@ -103,6 +111,42 @@ pub(crate) fn build(
         .ok_or_else(|| invalid("E-way bill document number must be 1–16 letters, digits, hyphens, slashes or dots."))?;
     let doc_date = document_date(portal_date(&invoice.doc_date)?, today)?;
     let vehicle = vehicle_number(&transport.vehicle_number)?;
+    let trans_mode = match transport.transport_mode.as_deref().unwrap_or("road") {
+        "rail" => 2,
+        "air" => 3,
+        "ship" => 4,
+        _ => 1,
+    };
+    let vehicle_type = if transport.vehicle_type.as_deref() == Some("over_dimensional") {
+        "O"
+    } else {
+        "R"
+    };
+    let trans_doc_date = transport
+        .transport_doc_date
+        .as_deref()
+        .filter(|value| !value.trim().is_empty())
+        .map(portal_date)
+        .transpose()?
+        .map(|date| date.format("%d/%m/%Y").to_string());
+    let transporter_name = transport
+        .transporter_name
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_owned);
+    let transporter_id = transport
+        .transporter_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_owned);
+    let transport_doc_no = transport
+        .transport_doc_no
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_owned);
     if !(1..=4000).contains(&transport.distance_km) {
         return Err(invalid(
             "Enter a road distance from 1 to 4000 km for the completed e-way bill.",
@@ -183,9 +227,8 @@ pub(crate) fn build(
     }
     // NIC `totalValue` is the sum of line assessable values (as emitted by the tool),
     // and `OthValue` permits signed adjustments. Preserve the issued invoice's rounding.
-    let output = json!({
-        "version": VERSION,
-        "billLists": [{
+    let mut output = json!({
+        "version": VERSION,        "billLists": [{
             "userGstin": seller.gstin,
             "supplyType": "O",
             "subSupplyType": 1,
@@ -218,13 +261,25 @@ pub(crate) fn build(
             "TotNonAdvolVal": 0,
             "OthValue": number(&invoice.round_off)?,
             "totInvValue": number(&invoice.grand_total)?,
-            "transMode": 1,
+            "transMode": trans_mode,
             "transDistance": transport.distance_km,
             "vehicleNo": vehicle,
-            "vehicleType": "R",
+            "vehicleType": vehicle_type,
             "itemList": items,
         }],
     });
+    if let Some(value) = transporter_name {
+        output["billLists"][0]["transporterName"] = json!(value);
+    }
+    if let Some(value) = transporter_id {
+        output["billLists"][0]["transporterId"] = json!(value);
+    }
+    if let Some(value) = transport_doc_no {
+        output["billLists"][0]["transDocNo"] = json!(value);
+    }
+    if let Some(value) = trans_doc_date {
+        output["billLists"][0]["transDocDate"] = json!(value);
+    }
     if !validator()?.is_valid(&output) {
         return Err(invalid(
             "The e-way bill payload does not meet the NIC bulk schema. Check invoice and party field lengths and formats.",

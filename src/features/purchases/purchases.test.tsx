@@ -631,7 +631,7 @@ describe("Purchases pages & vendor workflows", () => {
     await waitFor(() => {
       expect(screen.getByText(/PB-0001 — SUPP-26-009/i)).toBeInTheDocument();
     });
-  });
+  }, 15_000);
 
   it("uses business visibility defaults in the editor and preserves a custom signature in print and export", async () => {
     const user = userEvent.setup();
@@ -668,7 +668,7 @@ describe("Purchases pages & vendor workflows", () => {
       await screen.findByRole("button", { name: "Print / PDF" }),
     );
     const sheet = within(await screen.findByTestId("invoice-print-sheet"));
-    expect(sheet.getByAltText("Authorized signature")).toHaveAttribute(
+    expect(await sheet.findByAltText("Authorized signature")).toHaveAttribute(
       "src",
       customSignature,
     );

@@ -302,7 +302,7 @@ describe("Inventory UI flows", () => {
     expect(heading).toHaveAttribute("aria-sort", "descending");
     expect(firstMovement()).toHaveTextContent("PINV-0001");
     expect(
-      screen.getByText("Sorting applies only to the 2 loaded movements."),
+      screen.getByText("Sorting applies only to the current page."),
     ).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Date" }));
     expect(heading).toHaveAttribute("aria-sort", "ascending");
@@ -369,7 +369,7 @@ describe("Inventory UI flows", () => {
         name: "Copper Winding Wire — Stock Ledger",
       }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Go Back" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute(
       "href",
       "/inventory",
     );

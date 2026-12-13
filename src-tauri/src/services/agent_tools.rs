@@ -356,6 +356,7 @@ fn run(
                     min_amount: None,
                     max_amount: None,
                     search: arg("search"),
+                    project_id: None,
                     sort_by: Some("date".into()),
                     sort_dir: Some("desc".into()),
                     limit: Some(limit()),

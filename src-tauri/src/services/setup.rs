@@ -87,6 +87,7 @@ pub struct BusinessProfileDto {
     pub bank_upi_id: Option<String>,
     pub invoice_terms: Option<String>,
     pub invoice_footer: Option<String>,
+    pub einvoice_applicable: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Type)]
@@ -156,6 +157,7 @@ pub struct UpdateBusinessProfileInput {
     pub bank_upi_id: Option<String>,
     pub invoice_terms: Option<String>,
     pub invoice_footer: Option<String>,
+    pub einvoice_applicable: Option<bool>,
 }
 
 #[derive(Debug, Deserialize, Type)]
@@ -840,7 +842,7 @@ pub fn get_business_settings(
             "SELECT id, legal_name, trade_name, gstin, pan, registration_type,
                     address_line1, address_line2, city, state_code, pincode, phone, email,
                     logo_path, bank_name, bank_account_no, bank_ifsc, bank_branch, bank_upi_id,
-                    invoice_terms, invoice_footer
+                    invoice_terms, invoice_footer, einvoice_applicable
              FROM business_profile WHERE is_active = 1 LIMIT 1",
             [],
             |r| {
@@ -868,6 +870,7 @@ pub fn get_business_settings(
                         bank_upi_id: r.get(18)?,
                         invoice_terms: r.get(19)?,
                         invoice_footer: r.get(20)?,
+                        einvoice_applicable: r.get::<_, i64>(21)? != 0,
                     },
                     logo_path,
                 ))
@@ -1009,8 +1012,8 @@ pub fn update_business_profile(
                 address_line1 = ?6, address_line2 = ?7, city = ?8, state_code = ?9, pincode = ?10,
                 phone = ?11, email = ?12, bank_name = ?13, bank_account_no = ?14, bank_ifsc = ?15,
                 bank_branch = ?16, bank_upi_id = ?17, invoice_terms = ?18, invoice_footer = ?19,
-                updated_at = ?20
-             WHERE id = ?21 AND is_active = 1",
+                einvoice_applicable = ?20, updated_at = ?21
+             WHERE id = ?22 AND is_active = 1",
             params![
                 biz.legal_name,
                 biz.trade_name,
@@ -1031,6 +1034,7 @@ pub fn update_business_profile(
                 biz.bank_upi_id,
                 biz.invoice_terms,
                 biz.invoice_footer,
+                input.einvoice_applicable.unwrap_or(false),
                 now,
                 input.id,
             ],
@@ -1510,6 +1514,7 @@ mod tests {
                 bank_upi_id: None,
                 invoice_terms: Some("Updated terms".into()),
                 invoice_footer: None,
+                einvoice_applicable: Some(false),
             },
         )
         .unwrap();

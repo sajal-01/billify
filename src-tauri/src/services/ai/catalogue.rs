@@ -176,7 +176,7 @@ mod tests {
     fn sizes_match_published_blobs() {
         assert_eq!(E2B.size_bytes, 2_588_147_712);
         assert_eq!(E4B.size_bytes, 3_659_530_240);
-        assert!(E4B.size_bytes > E2B.size_bytes);
+        const { assert!(E4B.size_bytes > E2B.size_bytes) };
     }
 
     #[test]

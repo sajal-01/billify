@@ -31,3 +31,4 @@ export {
   DocumentTemplateFieldsPanel,
   type DocumentTemplateDraftState,
 } from "@/components/common/DocumentTemplateFieldsPanel";
+export { TransportDispatchSection } from "@/components/common/TransportDispatchSection";

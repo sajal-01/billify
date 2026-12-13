@@ -166,7 +166,7 @@ describe("PartiesPage, QuickAddPartyDialog, and CSV Import", () => {
     const rowCell = await screen.findByText("Acme Traders");
     expect(rowCell).toBeInTheDocument();
     expect(
-      screen.queryByRole("link", { name: "Go Back" }),
+      screen.queryByRole("link", { name: "Back" }),
     ).not.toBeInTheDocument();
     expect(screen.getByText("₹1,250.50 DR")).toBeInTheDocument();
 
@@ -209,7 +209,7 @@ describe("PartiesPage, QuickAddPartyDialog, and CSV Import", () => {
     expect(
       await screen.findByRole("tab", { name: "Ledger" }),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole("link", { name: "Go Back" }));
+    await user.click(screen.getByRole("link", { name: "Back" }));
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/parties"),
     );

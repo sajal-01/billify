@@ -77,17 +77,6 @@ export function ClassicInvoicePreview({
             )
           )}
           <div className="space-y-0.5">
-            <div
-              className="text-xs font-bold tracking-wide uppercase"
-              style={{ color: pal.accent }}
-            >
-              <EditableText
-                editMode={editMode}
-                ariaLabel="Document title"
-                value={docTitle}
-                onChange={onTitleChange}
-              />
-            </div>
             <h2 className="m-0 text-xl font-bold text-slate-900">
               {meta?.issuer_name || payeeName}
             </h2>
@@ -112,8 +101,21 @@ export function ClassicInvoicePreview({
             )}
           </div>
         </div>
-        <div className="text-right text-[11px] font-semibold tracking-wide text-slate-600 uppercase">
-          {copyBadge}
+        <div className="text-right">
+          <div
+            className="text-lg font-bold tracking-wide uppercase"
+            style={{ color: pal.accent }}
+          >
+            <EditableText
+              editMode={editMode}
+              ariaLabel="Document title"
+              value={docTitle}
+              onChange={onTitleChange}
+            />
+          </div>
+          <div className="mt-1 text-[11px] font-semibold tracking-wide text-slate-600 uppercase">
+            {copyBadge}
+          </div>
         </div>
       </div>
 
