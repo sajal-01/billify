@@ -1,6 +1,10 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import {
+  templateForConfigWrite,
+  useEditorLayout,
+} from "@/features/documents/editor-layout";
 import { Save, Send } from "lucide-react";
 import { PageActions } from "@/components/common/PageActions";
 import { Button } from "@/components/ui/button";
@@ -166,6 +170,7 @@ export function PurchaseBillEditorPage() {
     offset: 0,
   });
 
+  const queryTemplate = searchParams.get("template");
   const queryDocType = searchParams.get("docType");
   const queryLinkedId = searchParams.get("linkedBillId") ?? "";
   const initialDocType =
@@ -366,6 +371,14 @@ export function PurchaseBillEditorPage() {
   }, [append]);
 
   const watched = useWatch({ control });
+  const canonicalTemplate = useEditorLayout(
+    savedDraftId ? { purchase: savedDraftId } : null,
+    businessId,
+    watched.vendor_id,
+    watched.doc_type ?? initialDocType,
+  );
+  const [selectedTemplate, setSelectedTemplate] =
+    useState<DocumentTemplateDraftState["templateId"] | null>(null);
   const tplDesignData = templateDesignQuery.data;
   const defaultBranding = useInvoiceBranding(
     businessId,
@@ -397,7 +410,7 @@ export function PurchaseBillEditorPage() {
         meta: parseTemplateMeta(dc.meta_json),
       };
     }
-    const resolvedTpl = resolveDefaultTemplateForDocType(
+    const resolvedTpl = queryTemplate ? normalizeInvoiceDesignTemplate(queryTemplate) : canonicalTemplate ?? resolveDefaultTemplateForDocType(
       watched.doc_type ?? initialDocType,
       tplDesignData?.default_sales_template ?? "tax_invoice_format",
     );
@@ -425,7 +438,9 @@ export function PurchaseBillEditorPage() {
       }),
     };
   }, [
+    canonicalTemplate,
     docConfigQuery.data,
+    queryTemplate,
     watched.doc_type,
     initialDocType,
     tplDesignData,
@@ -433,7 +448,13 @@ export function PurchaseBillEditorPage() {
     settingsQuery.data?.profile,
   ]);
 
-  const templateDraft = templateOverride ?? baseTemplateDraft;
+  const templateDraft = {
+    ...(templateOverride ?? baseTemplateDraft),
+    templateId: selectedTemplate ?? baseTemplateDraft.templateId,
+  };
+  const explicitTemplate = selectedTemplate ?? (docConfigQuery.data
+    ? templateOverride && normalizeInvoiceDesignTemplate(docConfigQuery.data.template_id)
+    : queryTemplate ? normalizeInvoiceDesignTemplate(queryTemplate) : null);
   const setTemplateDraft = useCallback(
     (
       updater:
@@ -716,11 +737,14 @@ export function PurchaseBillEditorPage() {
         ? await updateDraft.mutateAsync({ id: savedDraftId, input: payload })
         : await createDraft.mutateAsync(payload);
       setSavedDraftId(saved.id);
-      try {
+      const template = await templateForConfigWrite(
+        { purchase: saved.id }, explicitTemplate, !!templateOverride, templateDraft.templateId,
+      );
+      if (template) {
         await saveDocConfig.mutateAsync({
           doc_scope: "purchase",
           doc_id: saved.id,
-          template_id: templateDraft.templateId,
+          template_id: template,
           accent_color: templateDraft.accentColorOverride.trim() || null,
           document_title: templateDraft.documentTitle.trim() || null,
           meta_json: JSON.stringify(templateDraft.meta),
@@ -733,8 +757,6 @@ export function PurchaseBillEditorPage() {
               ? templateDraft.signatureDataUrl
               : null,
         });
-      } catch {
-        // Degrade gracefully when running against partial unit test mocks
       }
       setStatusMessage("Draft saved");
       return saved.id;
@@ -861,21 +883,7 @@ export function PurchaseBillEditorPage() {
             <select
               id="doc_type"
               className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
-              {...register("doc_type", {
-                onChange: (e) => {
-                  const nextType = String(
-                    (e.target as HTMLSelectElement).value,
-                  );
-                  const matchedTpl = resolveDefaultTemplateForDocType(
-                    nextType,
-                    tplDesignData?.default_sales_template ?? "tax_invoice_format",
-                  );
-                  setTemplateDraft((prev) => ({
-                    ...prev,
-                    templateId: matchedTpl,
-                  }));
-                },
-              })}
+              {...register("doc_type", { onChange: () => setSelectedTemplate(null) })}
             >
               <option value="purchase_bill">Purchase Bill</option>
               <option value="purchase_order">Purchase Order (PO)</option>
@@ -1251,7 +1259,12 @@ export function PurchaseBillEditorPage() {
           )}
           defaultLogoUrl={defaultBranding.logoUrl}
           defaultSignatureUrl={defaultBranding.signatureUrl}
-          onChange={setTemplateDraft}
+          onChange={(next) => {
+            if (next.templateId !== templateDraft.templateId) {
+              setSelectedTemplate(next.templateId);
+            }
+            setTemplateDraft(next);
+          }}
           onEncodeImage={async (file) => {
             const buf = Array.from(new Uint8Array(await file.arrayBuffer()));
             return encodeImage.mutateAsync(buf);

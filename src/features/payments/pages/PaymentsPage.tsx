@@ -148,11 +148,9 @@ export function PaymentsPage() {
     : Math.floor(Math.max(0, listTotal - 1) / limit) * limit;
   const needsPageCorrection = offset > lastOffset;
 
-  useEffect(() => {
-    if (needsPageCorrection && !listQuery.isFetching) {
-      setFilters((prev) => prev.offset === offset ? { ...prev, offset: lastOffset } : prev);
-    }
-  }, [needsPageCorrection, listQuery.isFetching, offset, lastOffset]);
+  if (needsPageCorrection && !listQuery.isFetching) {
+    setFilters({ ...filters, offset: lastOffset });
+  }
 
   const ageingQuery = useOutstandingAgeing(scope, {
     as_of_date: asOfDate,

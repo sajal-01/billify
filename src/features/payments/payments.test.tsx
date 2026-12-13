@@ -349,6 +349,26 @@ describe("PaymentsPage, RecordReceiptDialog, and PartyLedgerPanel", () => {
     await waitFor(() => expect(firstPayment()).toHaveTextContent("RCPT-0001"));
   });
 
+  it("returns to the last available payment page when the requested page no longer exists", async () => {
+    const user = userEvent.setup();
+    const offsets: number[] = [];
+    let total = 101;
+    mockCommands((command, args) => {
+      if (command !== "list_payments") return undefined;
+      const { input } = args as { input: { offset: number } };
+      offsets.push(input.offset);
+      if (input.offset === 100) total = 99;
+      return { items: input.offset < total ? [samplePaymentSummary] : [], total };
+    });
+    mount("/payments");
+
+    await user.click(await screen.findByRole("button", { name: "Next" }));
+
+    expect(await screen.findByText("Showing 1–99 of 99")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
+    expect(offsets).toEqual([0, 100, 0]);
+  });
+
   it("renders PaymentsPage list & ageing tab, records receipt with invoice allocation, and reverses payment", async () => {
     const user = userEvent.setup();
     const recorded: unknown[] = [];

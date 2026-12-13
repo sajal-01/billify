@@ -95,6 +95,120 @@ pub struct SaveDocumentTemplateConfigInput {
     pub signature_data_url: Option<String>,
 }
 
+macro_rules! layout_ids {
+    ($($variant:ident => $id:literal),+ $(,)?) => {
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+        pub enum LayoutId { $(#[serde(rename = $id)] $variant),+ }
+
+        impl LayoutId {
+            fn as_str(self) -> &'static str { match self { $(Self::$variant => $id),+ } }
+        }
+        impl rusqlite::types::FromSql for LayoutId {
+            fn column_result(value: rusqlite::types::ValueRef<'_>) -> rusqlite::types::FromSqlResult<Self> {
+                match value.as_str()? { $($id => Ok(Self::$variant),)+ _ => Err(rusqlite::types::FromSqlError::InvalidType) }
+            }
+        }
+    };
+}
+layout_ids! {
+    TaxGstBill => "LAY-TGB", TaxInvoiceFormat => "LAY-TIF", Classic => "LAY-CLS",
+    ModernBlue => "LAY-MBL", ConstructionWork => "LAY-CWI", Proforma => "LAY-PRF",
+    Quotation => "LAY-QTN", DeliveryChallan => "LAY-DLC", PurchaseOrder => "LAY-PUR",
+}
+
+#[derive(Debug, Clone, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum LayoutDefaultOwner {
+    Business(String),
+    Party(String),
+}
+
+impl LayoutDefaultOwner {
+    fn target(&self) -> (&'static str, &str) {
+        match self {
+            Self::Business(id) => ("business_profile", id),
+            Self::Party(id) => ("parties", id),
+        }
+    }
+}
+fn owner_not_found() -> AppError {
+    AppError {
+        code: "NOT_FOUND".into(),
+        message: "Business or party not found.".into(),
+        fields: None,
+    }
+}
+pub fn get_layout_default(
+    db: &Database,
+    owner: LayoutDefaultOwner,
+) -> Result<Option<LayoutId>, AppError> {
+    let (table, id) = owner.target();
+    let conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    conn.query_row(
+        &format!("SELECT default_layout_id FROM {table} WHERE id=?1"),
+        [id],
+        |r| r.get(0),
+    )
+    .optional()
+    .map_err(|_| AppError::internal("layout_default_read"))?
+    .ok_or_else(owner_not_found)
+}
+pub fn set_layout_default(
+    db: &Database,
+    owner: LayoutDefaultOwner,
+    layout_id: Option<LayoutId>,
+) -> Result<(), AppError> {
+    let (table, id) = owner.target();
+    let conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let count = conn
+        .execute(
+            &format!("UPDATE {table} SET default_layout_id=?1 WHERE id=?2"),
+            params![layout_id.map(LayoutId::as_str), id],
+        )
+        .map_err(|_| AppError::internal("layout_default_write"))?;
+    if count == 0 {
+        return Err(owner_not_found());
+    }
+    Ok(())
+}
+
+#[derive(Debug, Clone, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum LayoutDocument {
+    Sales(String),
+    Purchase(String),
+}
+
+/// The document snapshot, not a resolved preference or a later print override.
+pub fn get_document_layout(
+    db: &Database,
+    document: LayoutDocument,
+) -> Result<Option<LayoutId>, AppError> {
+    let (table, id) = match document {
+        LayoutDocument::Sales(id) => ("sales_invoices", id),
+        LayoutDocument::Purchase(id) => ("purchase_bills", id),
+    };
+    let conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    conn.query_row(
+        &format!("SELECT layout_id FROM {table} WHERE id=?1"),
+        [id],
+        |r| r.get(0),
+    )
+    .optional()
+    .map_err(|_| AppError::internal("document_layout_read"))?
+    .ok_or_else(|| AppError {
+        code: "NOT_FOUND".into(),
+        message: "Document not found.".into(),
+        fields: None,
+    })
+}
+
 fn opt_trimmed(v: Option<String>) -> Option<String> {
     v.and_then(|s| {
         let t = s.trim();
@@ -511,6 +625,14 @@ pub fn save_document_template_config(
     )
     .map_err(|_| AppError::internal("doc_tpl_upsert"))?;
 
+    // A locked document keeps its snapshot; its legacy print override remains editable.
+    let table = if scope == "sales" {
+        "sales_invoices"
+    } else {
+        "purchase_bills"
+    };
+    tx.execute(&format!("UPDATE {table} SET layout_id = (SELECT layout_id FROM print_layouts WHERE template_id=?1) WHERE id=?2 AND status='draft'"), params![template_id,doc_id]).map_err(|_| AppError::internal("doc_layout_update"))?;
+
     record_audit(
         &tx,
         "document_template_configs",
@@ -632,24 +754,46 @@ mod tests {
         ).unwrap();
         drop(conn);
 
-        let saved = save_document_template_config(
-            &db,
-            SaveDocumentTemplateConfigInput {
-                doc_scope: "sales".into(),
-                doc_id: "inv1".into(),
-                template_id: "quotation".into(),
-                accent_color: Some("#7C3AED".into()),
-                document_title: Some("Quotation".into()),
-                meta_json: r#"{"destination":"Pune","vehicle_no":"MH12AB1234"}"#.into(),
-                logo_mode: "hidden".into(),
-                logo_data_url: None,
-                signature_mode: "default".into(),
-                signature_data_url: None,
-            },
-        )
-        .unwrap();
+        let input = SaveDocumentTemplateConfigInput {
+            doc_scope: "sales".into(),
+            doc_id: "inv1".into(),
+            template_id: "quotation".into(),
+            accent_color: Some("#7C3AED".into()),
+            document_title: Some("Quotation".into()),
+            meta_json: r#"{"destination":"Pune","vehicle_no":"MH12AB1234"}"#.into(),
+            logo_mode: "hidden".into(),
+            logo_data_url: None,
+            signature_mode: "default".into(),
+            signature_data_url: None,
+        };
+        let saved = save_document_template_config(&db, input.clone()).unwrap();
         assert_eq!(saved.template_id, "quotation");
         assert_eq!(saved.logo_mode, "hidden");
+
+        let document = LayoutDocument::Sales("inv1".into());
+        assert_eq!(
+            get_document_layout(&db, document.clone()).unwrap(),
+            Some(LayoutId::Quotation)
+        );
+        db.0.lock()
+            .unwrap()
+            .execute(
+                "UPDATE sales_invoices SET status='issued' WHERE id='inv1'",
+                [],
+            )
+            .unwrap();
+        let mut changed = input;
+        changed.template_id = "classic".into();
+        assert_eq!(
+            save_document_template_config(&db, changed)
+                .unwrap()
+                .template_id,
+            "classic"
+        );
+        assert_eq!(
+            get_document_layout(&db, document).unwrap(),
+            Some(LayoutId::Quotation)
+        );
 
         let conn = db.0.lock().unwrap();
         let del = conn.execute(

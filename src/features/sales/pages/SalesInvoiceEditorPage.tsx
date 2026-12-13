@@ -1,6 +1,10 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import {
+  templateForConfigWrite,
+  useEditorLayout,
+} from "@/features/documents/editor-layout";
 import { Save, Send } from "lucide-react";
 import { PageActions } from "@/components/common/PageActions";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -371,6 +375,14 @@ export function SalesInvoiceEditorPage() {
   }, [append]);
 
   const watched = useWatch({ control });
+  const canonicalTemplate = useEditorLayout(
+    savedDraftId ? { sales: savedDraftId } : null,
+    businessId,
+    watched.party_id,
+    watched.doc_type ?? initialDocType,
+  );
+  const [selectedTemplate, setSelectedTemplate] =
+    useState<DocumentTemplateDraftState["templateId"] | null>(null);
   const tplDesignData = templateDesignQuery.data;
   const defaultBranding = useInvoiceBranding(
     businessId,
@@ -405,7 +417,7 @@ export function SalesInvoiceEditorPage() {
     }
     const resolvedTpl = queryTemplate
       ? normalizeInvoiceDesignTemplate(queryTemplate)
-      : resolveDefaultTemplateForDocType(
+      : canonicalTemplate ?? resolveDefaultTemplateForDocType(
           watched.doc_type ?? initialDocType,
           templatePrefQuery.data?.template_id ??
             tplDesignData?.default_sales_template ??
@@ -446,6 +458,7 @@ export function SalesInvoiceEditorPage() {
       }),
     };
   }, [
+    canonicalTemplate,
     docConfigQuery.data,
     queryTemplate,
     watched.doc_type,
@@ -456,7 +469,13 @@ export function SalesInvoiceEditorPage() {
     settingsQuery.data?.profile,
   ]);
 
-  const templateDraft = templateOverride ?? baseTemplateDraft;
+  const templateDraft = {
+    ...(templateOverride ?? baseTemplateDraft),
+    templateId: selectedTemplate ?? baseTemplateDraft.templateId,
+  };
+  const explicitTemplate = selectedTemplate ?? (docConfigQuery.data
+    ? templateOverride && normalizeInvoiceDesignTemplate(docConfigQuery.data.template_id)
+    : queryTemplate ? normalizeInvoiceDesignTemplate(queryTemplate) : null);
   const setTemplateDraft = useCallback(
     (
       updater:
@@ -716,26 +735,26 @@ export function SalesInvoiceEditorPage() {
   }
 
   async function persistTemplateConfigForDoc(docId: string) {
-    try {
-      await saveDocConfig.mutateAsync({
-        doc_scope: "sales",
-        doc_id: docId,
-        template_id: templateDraft.templateId,
-        accent_color: templateDraft.accentColorOverride.trim() || null,
-        document_title: templateDraft.documentTitle.trim() || null,
-        meta_json: JSON.stringify(templateDraft.meta),
-        logo_mode: templateDraft.logoMode,
-        logo_data_url:
-          templateDraft.logoMode === "custom" ? templateDraft.logoDataUrl : null,
-        signature_mode: templateDraft.signatureMode,
-        signature_data_url:
-          templateDraft.signatureMode === "custom"
-            ? templateDraft.signatureDataUrl
-            : null,
-      });
-    } catch {
-      // Template metadata save degrades gracefully if offline/unmocked
-    }
+    const template = await templateForConfigWrite(
+      { sales: docId }, explicitTemplate, !!templateOverride, templateDraft.templateId,
+    );
+    if (!template) return;
+    await saveDocConfig.mutateAsync({
+      doc_scope: "sales",
+      doc_id: docId,
+      template_id: template,
+      accent_color: templateDraft.accentColorOverride.trim() || null,
+      document_title: templateDraft.documentTitle.trim() || null,
+      meta_json: JSON.stringify(templateDraft.meta),
+      logo_mode: templateDraft.logoMode,
+      logo_data_url:
+        templateDraft.logoMode === "custom" ? templateDraft.logoDataUrl : null,
+      signature_mode: templateDraft.signatureMode,
+      signature_data_url:
+        templateDraft.signatureMode === "custom"
+          ? templateDraft.signatureDataUrl
+          : null,
+    });
   }
 
   async function saveDraftAndReturnId(
@@ -1002,22 +1021,7 @@ export function SalesInvoiceEditorPage() {
             <select
               id="doc_type"
               className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
-              {...register("doc_type", {
-                onChange: (e) => {
-                  const nextType = String(
-                    (e.target as HTMLSelectElement).value,
-                  );
-                  const matchedTpl = resolveDefaultTemplateForDocType(
-                    nextType,
-                    templatePrefQuery.data?.template_id ??
-                      tplDesignData?.default_sales_template,
-                  );
-                  setTemplateDraft((prev) => ({
-                    ...prev,
-                    templateId: matchedTpl,
-                  }));
-                },
-              })}
+              {...register("doc_type", { onChange: () => setSelectedTemplate(null) })}
             >
               <option value="sales_invoice">Tax Sales Invoice</option>
               <option value="proforma_invoice">Proforma Invoice</option>
@@ -1294,7 +1298,12 @@ export function SalesInvoiceEditorPage() {
           )}
           defaultLogoUrl={defaultBranding.logoUrl}
           defaultSignatureUrl={defaultBranding.signatureUrl}
-          onChange={setTemplateDraft}
+          onChange={(next) => {
+            if (next.templateId !== templateDraft.templateId) {
+              setSelectedTemplate(next.templateId);
+            }
+            setTemplateDraft(next);
+          }}
           onEncodeImage={async (file) => {
             const buf = Array.from(new Uint8Array(await file.arrayBuffer()));
             return encodeImage.mutateAsync(buf);

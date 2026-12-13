@@ -29,6 +29,9 @@ export const commands = {
 	setInvoiceTemplatePreference: (templateId: string, options?: InvokeOptions) => typedError<InvoiceTemplatePreferenceDto, AppError_Serialize>(__TAURI_INVOKE("set_invoice_template_preference", { templateId }, options)),
 	getTemplateDesignSettings: (options?: InvokeOptions) => typedError<TemplateDesignSettingsDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_template_design_settings", undefined, options)),
 	saveTemplateDesignSettings: (input: SaveTemplateDesignSettingsInput_Deserialize, options?: InvokeOptions) => typedError<TemplateDesignSettingsDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("save_template_design_settings", { input }, options)),
+	getDocumentLayout: (document: LayoutDocument, options?: InvokeOptions) => typedError<LayoutId | null, AppError_Serialize>(__TAURI_INVOKE("get_document_layout", { document }, options)),
+	getLayoutDefault: (owner: LayoutDefaultOwner, options?: InvokeOptions) => typedError<LayoutId | null, AppError_Serialize>(__TAURI_INVOKE("get_layout_default", { owner }, options)),
+	setLayoutDefault: (owner: LayoutDefaultOwner, layoutId: LayoutId | null, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("set_layout_default", { owner, layoutId }, options)),
 	getDocumentTemplateConfig: (docScope: string, docId: string, options?: InvokeOptions) => typedError<DocumentTemplateConfigDto_Serialize | null, AppError_Serialize>(__TAURI_INVOKE("get_document_template_config", { docScope, docId }, options)),
 	saveDocumentTemplateConfig: (input: SaveDocumentTemplateConfigInput_Deserialize, options?: InvokeOptions) => typedError<DocumentTemplateConfigDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("save_document_template_config", { input }, options)),
 	checkPartyDuplicates: (name: string | null, gstin: string | null, excludeId: string | null, options?: InvokeOptions) => typedError<PartyDuplicateCheck, AppError_Serialize>(__TAURI_INVOKE("check_party_duplicates", { name, gstin, excludeId }, options)),
@@ -1409,6 +1412,12 @@ export type ItemStockLedgerResult_Serialize = {
 	movements: StockMovementDto_Serialize[],
 	total: number,
 };
+
+export type LayoutDefaultOwner = ({ business: string }) & { party?: never } | ({ party: string }) & { business?: never };
+
+export type LayoutDocument = ({ sales: string }) & { purchase?: never } | ({ purchase: string }) & { sales?: never };
+
+export type LayoutId = "LAY-TGB" | "LAY-TIF" | "LAY-CLS" | "LAY-MBL" | "LAY-CWI" | "LAY-PRF" | "LAY-QTN" | "LAY-DLC" | "LAY-PUR";
 
 export type ListBomsInput = ListBomsInput_Serialize | ListBomsInput_Deserialize;
 

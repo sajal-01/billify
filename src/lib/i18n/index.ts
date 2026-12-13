@@ -14,6 +14,14 @@ void i18n.use(initReactI18next).init({
   resources: {
     en: {
       translation: {
+        documentTypes: {
+          SALES_TAX_INVOICE: "Sales Tax Invoice",
+          CONSTRUCTION_INVOICE: "Construction Invoice",
+          PROFORMA: "Proforma Invoice",
+          QUOTATION: "Quotation",
+          DELIVERY_CHALLAN: "Delivery Challan",
+          PURCHASE_ORDER: "Purchase Order",
+        },
         navigation: {
           sales: "Sales Invoices",
           parties: "Party Details",
@@ -314,6 +322,14 @@ void i18n.use(initReactI18next).init({
     },
     hi: {
       translation: {
+        documentTypes: {
+          SALES_TAX_INVOICE: "बिक्री कर चालान",
+          CONSTRUCTION_INVOICE: "निर्माण कार्य का चालान",
+          PROFORMA: "प्रोफॉर्मा चालान",
+          QUOTATION: "मूल्य प्रस्ताव",
+          DELIVERY_CHALLAN: "डिलीवरी चालान",
+          PURCHASE_ORDER: "क्रय आदेश",
+        },
         navigation: {
           sales: "बिक्री चालान",
           parties: "पार्टी विवरण",

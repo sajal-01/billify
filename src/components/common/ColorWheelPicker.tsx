@@ -192,7 +192,7 @@ export function ColorWheelPicker({
       setHueSelection(null);
       onChange(hex);
     },
-    [onChange],
+    [onChange, setEditingHex, setHueSelection],
   );
 
   const pickAtPoint = useCallback(

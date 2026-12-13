@@ -1,0 +1,2225 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`preserves the issued invoice preview for classic 1`] = `
+<div
+  class="space-y-4 text-slate-900"
+>
+  <div
+    class="flex flex-wrap items-start justify-between gap-4"
+  >
+    <div
+      class="flex items-start gap-3"
+    >
+      <div
+        class="space-y-0.5"
+      >
+        <div
+          class="text-xs font-bold tracking-wide uppercase"
+          style="color: rgb(36, 82, 138);"
+        >
+          <span
+            class=""
+          >
+            Tax Invoice
+          </span>
+        </div>
+        <h2
+          class="m-0 text-xl font-bold text-slate-900"
+        >
+          Tectune Enterprises
+        </h2>
+        <div
+          class="text-xs font-semibold text-slate-800"
+        >
+          GSTIN 
+          27AAPFU0939F1ZV
+             PAN AAPFU0939F
+        </div>
+        <div
+          class="text-xs text-slate-600"
+        >
+          Plot 42, MIDC Bhosari, Sector 7, Pune - 411026
+        </div>
+        <div
+          class="text-xs text-slate-800"
+        >
+          Mobile 020-55501234   Email billing@tectune.in
+        </div>
+      </div>
+    </div>
+    <div
+      class="text-right text-[11px] font-semibold tracking-wide text-slate-600 uppercase"
+    >
+      Original
+    </div>
+  </div>
+  <div
+    class="grid gap-2 text-xs sm:grid-cols-3"
+  >
+    <div>
+      <span
+        class="font-semibold"
+      >
+        Invoice #: 
+      </span>
+      <span
+        class="font-bold"
+      >
+        INV/26-27/0001
+      </span>
+    </div>
+    <div>
+      <span
+        class="font-semibold"
+      >
+        Invoice Date: 
+      </span>
+      <span
+        class="font-bold"
+      >
+        15/06/2026
+      </span>
+    </div>
+    <div>
+      <span
+        class="font-semibold"
+      >
+        Due Date: 
+      </span>
+      <span
+        class="font-bold"
+      >
+        15/07/2026
+      </span>
+    </div>
+  </div>
+  <div
+    class="grid gap-4 text-xs sm:grid-cols-3"
+  >
+    <div>
+      <div
+        class="mb-0.5 text-slate-500"
+      >
+        Customer Details:
+      </div>
+      <div
+        class="font-bold"
+      >
+        अपेक्स ट्रेडर्स (Apex Traders)
+      </div>
+      <div
+        class="font-semibold"
+      >
+        GSTIN: 
+        29BGLPS1234A1Z5
+      </div>
+      <div
+        class="text-slate-600"
+      >
+        State: 
+        Karnataka (29)
+      </div>
+    </div>
+    <div>
+      <div
+        class="mb-0.5 text-slate-500"
+      >
+        Billing address:
+      </div>
+      <div>
+        100 MG Road, Bengaluru - 560001
+      </div>
+    </div>
+    <div>
+      <div
+        class="mb-0.5 text-slate-500"
+      >
+        Shipping address:
+      </div>
+      <div>
+        Warehouse 3, Whitefield, Bengaluru
+      </div>
+    </div>
+  </div>
+  <div
+    class="text-xs"
+  >
+    <span
+      class="text-slate-600"
+    >
+      Place of Supply: 
+    </span>
+    <span
+      class="font-semibold"
+    >
+      Karnataka (29)
+    </span>
+  </div>
+  <table
+    class="w-full border-collapse text-left text-xs"
+  >
+    <thead>
+      <tr
+        class="border-y border-slate-300 text-slate-800"
+      >
+        <th
+          class="py-2 pr-2"
+        >
+          #
+        </th>
+        <th
+          class="py-2 pr-2"
+        >
+          Item
+        </th>
+        <th
+          class="py-2 pr-2 text-right"
+        >
+          Rate / Item
+        </th>
+        <th
+          class="py-2 pr-2 text-right"
+        >
+          Qty
+        </th>
+        <th
+          class="py-2 pr-2 text-right"
+        >
+          Taxable Value
+        </th>
+        <th
+          class="py-2 pr-2 text-right"
+        >
+          Tax Amount
+        </th>
+        <th
+          class="py-2 text-right"
+        >
+          Amount
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr
+        class="border-b border-slate-200 align-top"
+      >
+        <td
+          class="py-2 pr-2"
+        >
+          1
+        </td>
+        <td
+          class="py-2 pr-2"
+        >
+          <div
+            class="font-semibold"
+          >
+            Industrial Barcode Scanner
+             (SCN-8471)
+          </div>
+          <div
+            class="text-[11px] text-slate-500"
+          >
+            HSN: 
+            8471
+             · Disc: ₹10.00
+          </div>
+        </td>
+        <td
+          class="py-2 pr-2 text-right"
+        >
+          ₹505.00
+        </td>
+        <td
+          class="py-2 pr-2 text-right"
+        >
+          2
+           
+          NOS
+        </td>
+        <td
+          class="py-2 pr-2 text-right"
+        >
+          ₹1,000.00
+        </td>
+        <td
+          class="py-2 pr-2 text-right"
+        >
+          ₹179.60
+           (
+          18%
+          )
+        </td>
+        <td
+          class="py-2 text-right font-semibold"
+        >
+          ₹1,179.60
+        </td>
+      </tr>
+    </tbody>
+  </table>
+  <div
+    class="flex justify-end"
+  >
+    <div
+      class="w-full max-w-xs space-y-1 text-xs"
+    >
+      <div
+        class="flex justify-between"
+      >
+        <span
+          class="font-semibold"
+        >
+          Taxable Amount
+        </span>
+        <span>
+          ₹1,000.00
+        </span>
+      </div>
+      <div
+        class="flex justify-between text-slate-600"
+      >
+        <span>
+          CGST / SGST / IGST
+        </span>
+        <span>
+          ₹0.00
+           / 
+          ₹0.00
+           
+          / 
+          ₹179.60
+        </span>
+      </div>
+      <div
+        class="flex justify-between text-slate-600"
+      >
+        <span>
+          Round-off
+        </span>
+        <span>
+          ₹0.40
+        </span>
+      </div>
+      <div
+        class="flex items-baseline justify-between pt-1 text-base font-bold"
+      >
+        <span>
+          Total
+        </span>
+        <span>
+          ₹1,180.00
+        </span>
+      </div>
+    </div>
+  </div>
+  <div
+    class="flex flex-wrap items-start justify-between gap-2 border-y border-slate-300 py-2 text-xs"
+  >
+    <div
+      class="text-slate-700"
+    >
+      Total Items / Qty : 
+      1
+       / 
+      2.000
+    </div>
+    <div
+      class="text-right"
+    >
+      <div>
+        Total amount (in words): 
+        Rupees One Thousand One Hundred Eighty Only
+      </div>
+      <div
+        class="mt-0.5 font-bold"
+      >
+        Amount Payable: 
+        ₹1,180.00
+      </div>
+    </div>
+  </div>
+  <div
+    class="grid gap-4 pt-1 text-xs sm:grid-cols-12"
+  >
+    <div
+      class="sm:col-span-3"
+    />
+    <div
+      class="space-y-1 sm:col-span-6"
+    >
+      <div
+        class="font-bold"
+      >
+        Bank Details:
+      </div>
+      <div>
+        <span
+          class="text-slate-600"
+        >
+          Bank: 
+        </span>
+        <span
+          class="font-semibold"
+        >
+          HDFC Bank
+        </span>
+      </div>
+      <div>
+        <span
+          class="text-slate-600"
+        >
+          Account #: 
+        </span>
+        <span
+          class="font-semibold"
+        >
+          50200012345678
+        </span>
+      </div>
+      <div>
+        <span
+          class="text-slate-600"
+        >
+          IFSC: 
+        </span>
+        <span
+          class="font-semibold"
+        >
+          HDFC0001234
+        </span>
+      </div>
+      <div>
+        <span
+          class="text-slate-600"
+        >
+          Branch: 
+        </span>
+        <span
+          class="font-semibold"
+        >
+          Pimpri
+        </span>
+      </div>
+      <div>
+        <span
+          class="text-slate-600"
+        >
+          UPI: 
+        </span>
+        <span
+          class="font-semibold"
+        >
+          tectune@hdfcbank
+        </span>
+      </div>
+    </div>
+    <div
+      class="flex flex-col items-end justify-between sm:col-span-3"
+    >
+      <div
+        class="flex flex-col items-center text-center text-xs"
+      >
+        <div
+          class="font-semibold text-slate-800"
+        >
+          For 
+          Tectune Enterprises
+        </div>
+        <div
+          class="mt-1.5 flex min-h-[48px] w-full max-w-[190px] items-center justify-center "
+        >
+          <span
+            class="text-[10px] text-slate-400"
+          />
+        </div>
+        <div
+          class="mt-1 font-medium text-slate-700"
+        >
+          Authorized Signatory
+        </div>
+      </div>
+    </div>
+  </div>
+  <div
+    class="pt-2"
+  >
+    <div
+      class="mb-1 text-[11px] font-semibold uppercase text-slate-600"
+    >
+      Tax Summary by HSN / SAC
+    </div>
+    <table
+      class="w-full border-collapse text-left text-[11px]"
+    >
+      <thead>
+        <tr
+          class="border-y border-slate-300 bg-slate-50"
+        >
+          <th
+            class="p-1"
+          >
+            HSN/SAC
+          </th>
+          <th
+            class="p-1 text-right"
+          >
+            Taxable
+          </th>
+          <th
+            class="p-1 text-right"
+          >
+            Rate
+          </th>
+          <th
+            class="p-1 text-right"
+          >
+            CGST
+          </th>
+          <th
+            class="p-1 text-right"
+          >
+            SGST/UT
+          </th>
+          <th
+            class="p-1 text-right"
+          >
+            IGST
+          </th>
+          <th
+            class="p-1 text-right"
+          >
+            Total Tax
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr
+          class="border-b border-slate-200"
+        >
+          <td
+            class="p-1 font-mono"
+          >
+            8471
+          </td>
+          <td
+            class="p-1 text-right"
+          >
+            ₹1,000.00
+          </td>
+          <td
+            class="p-1 text-right"
+          >
+            18%
+          </td>
+          <td
+            class="p-1 text-right"
+          >
+            ₹0.00
+          </td>
+          <td
+            class="p-1 text-right"
+          >
+            ₹0.00
+          </td>
+          <td
+            class="p-1 text-right"
+          >
+            ₹179.60
+          </td>
+          <td
+            class="p-1 text-right font-semibold"
+          >
+            ₹179.60
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div
+    class="border-t border-slate-200 pt-2 text-center text-[11px] text-slate-500"
+  >
+    This is a computer-generated invoice.
+  </div>
+</div>
+`;
+
+exports[`preserves the issued invoice preview for modern_blue 1`] = `
+<div
+  class="overflow-hidden rounded-lg border border-blue-200 bg-white text-slate-900"
+>
+  <div
+    class="bg-[#0B74E5] p-5 text-white"
+  >
+    <div
+      class="grid gap-4 sm:grid-cols-12"
+    >
+      <div
+        class="flex items-start gap-3 sm:col-span-7"
+      >
+        <div
+          class="space-y-0.5 text-xs"
+        >
+          <div
+            class="text-[11px] font-semibold tracking-wide text-blue-100 uppercase"
+          >
+            Tax Invoice
+             · 
+            Original
+          </div>
+          <h2
+            class="m-0 text-lg font-bold text-white"
+          >
+            Tectune Enterprises
+          </h2>
+          <div
+            class="text-blue-50"
+          >
+            Plot 42, MIDC Bhosari, Sector 7, Pune - 411026
+          </div>
+          <div
+            class="pt-0.5 font-medium"
+          >
+            GSTIN 
+            27AAPFU0939F1ZV
+             · PAN AAPFU0939F
+          </div>
+          <div
+            class="text-blue-100"
+          >
+            Ph: 020-55501234 · Email: billing@tectune.in
+          </div>
+        </div>
+      </div>
+      <div
+        class="space-y-0.5 text-xs sm:col-span-5"
+      >
+        <div
+          class="text-[11px] font-semibold tracking-wide text-blue-100 uppercase"
+        >
+          Billed To
+        </div>
+        <div
+          class="text-sm font-bold text-white"
+        >
+          अपेक्स ट्रेडर्स (Apex Traders)
+        </div>
+        <div
+          class="text-blue-50"
+        >
+          100 MG Road, Bengaluru - 560001
+        </div>
+        <div>
+          GSTIN 
+          29BGLPS1234A1Z5
+        </div>
+        <div
+          class="text-blue-100"
+        >
+          Place of Supply: 
+          Karnataka (29)
+        </div>
+      </div>
+    </div>
+    <div
+      class="mt-4 grid grid-cols-2 gap-3 border-t border-white/25 pt-3 text-xs sm:grid-cols-4"
+    >
+      <div>
+        <div
+          class="text-blue-100"
+        >
+          Invoice #
+        </div>
+        <div
+          class="font-bold"
+        >
+          INV/26-27/0001
+        </div>
+      </div>
+      <div>
+        <div
+          class="text-blue-100"
+        >
+          Invoice Date
+        </div>
+        <div
+          class="font-bold"
+        >
+          15/06/2026
+        </div>
+      </div>
+      <div>
+        <div
+          class="text-blue-100"
+        >
+          Due Date
+        </div>
+        <div
+          class="font-bold"
+        >
+          15/07/2026
+        </div>
+      </div>
+      <div>
+        <div
+          class="text-blue-100"
+        >
+          Due Amount
+        </div>
+        <div
+          class="font-bold"
+        >
+          ₹1,180.00
+        </div>
+      </div>
+    </div>
+  </div>
+  <div
+    class="space-y-4 p-5"
+  >
+    <table
+      class="w-full border-collapse text-left text-xs"
+    >
+      <thead>
+        <tr
+          class="bg-[#DBEAFE] text-slate-900"
+        >
+          <th
+            class="rounded-l-md p-2 text-center"
+          >
+            #
+          </th>
+          <th
+            class="p-2"
+          >
+            ITEM NAME / DESCRIPTION
+          </th>
+          <th
+            class="p-2 text-center"
+          >
+            HSN
+          </th>
+          <th
+            class="p-2 text-right"
+          >
+            QTY.
+          </th>
+          <th
+            class="p-2 text-right"
+          >
+            GST RATE
+          </th>
+          <th
+            class="p-2 text-right"
+          >
+            TAX
+          </th>
+          <th
+            class="rounded-r-md p-2 text-right"
+          >
+            AMOUNT
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr
+          class="border-b border-slate-200 align-top"
+        >
+          <td
+            class="p-2 text-center font-mono text-slate-500"
+          >
+            01
+          </td>
+          <td
+            class="p-2"
+          >
+            <div
+              class="font-semibold"
+            >
+              Industrial Barcode Scanner
+            </div>
+            <div
+              class="text-[11px] text-slate-500"
+            >
+              Rate 
+              ₹505.00
+              /
+              NOS
+               · Disc ₹10.00
+            </div>
+          </td>
+          <td
+            class="p-2 text-center font-mono"
+          >
+            8471
+          </td>
+          <td
+            class="p-2 text-right"
+          >
+            2
+             
+            NOS
+          </td>
+          <td
+            class="p-2 text-right"
+          >
+            18%
+          </td>
+          <td
+            class="p-2 text-right"
+          >
+            ₹179.60
+          </td>
+          <td
+            class="p-2 text-right font-semibold"
+          >
+            ₹1,179.60
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <div
+      class="grid gap-5 sm:grid-cols-12"
+    >
+      <div
+        class="space-y-3 text-xs sm:col-span-7"
+      >
+        <div
+          class="flex flex-wrap items-start justify-between gap-4"
+        >
+          <div
+            class="space-y-1"
+          >
+            <div
+              class="font-bold tracking-wide text-[#0B74E5] uppercase"
+            >
+              Bank and UPI Details
+            </div>
+            <div>
+              <span
+                class="text-slate-500"
+              >
+                Bank Name: 
+              </span>
+              <span
+                class="font-semibold"
+              >
+                HDFC Bank
+              </span>
+            </div>
+            <div>
+              <span
+                class="text-slate-500"
+              >
+                Account Holder: 
+              </span>
+              <span
+                class="font-semibold"
+              >
+                Tectune Enterprises
+              </span>
+            </div>
+            <div>
+              <span
+                class="text-slate-500"
+              >
+                Account Number: 
+              </span>
+              <span
+                class="font-semibold"
+              >
+                50200012345678
+              </span>
+            </div>
+            <div>
+              <span
+                class="text-slate-500"
+              >
+                IFSC: 
+              </span>
+              <span
+                class="font-semibold"
+              >
+                HDFC0001234
+              </span>
+            </div>
+            <div>
+              <span
+                class="text-slate-500"
+              >
+                UPI: 
+              </span>
+              <span
+                class="font-semibold"
+              >
+                tectune@hdfcbank
+              </span>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div
+            class="font-bold tracking-wide text-[#0B74E5] uppercase"
+          >
+            Terms and Conditions
+          </div>
+          <p
+            class="m-0 mt-0.5 text-slate-600"
+          >
+            1. Goods once sold will not be taken back. 2. Subject to Pune jurisdiction.
+          </p>
+        </div>
+        <div>
+          <div
+            class="font-bold tracking-wide text-[#0B74E5] uppercase"
+          >
+            Additional Notes
+          </div>
+          <p
+            class="m-0 mt-0.5 text-slate-600"
+          >
+            Deliver before 5 PM
+          </p>
+        </div>
+      </div>
+      <div
+        class="space-y-2 text-xs sm:col-span-5"
+      >
+        <div
+          class="space-y-1"
+        >
+          <div
+            class="flex justify-between"
+          >
+            <span
+              class="text-slate-600"
+            >
+              Sub Total
+            </span>
+            <span
+              class="font-semibold"
+            >
+              ₹1,010.00
+            </span>
+          </div>
+          <div
+            class="flex justify-between"
+          >
+            <span
+              class="text-slate-600"
+            >
+              Discount
+            </span>
+            <span>
+              ₹10.00
+            </span>
+          </div>
+          <div
+            class="flex justify-between"
+          >
+            <span
+              class="text-slate-600"
+            >
+              Taxable Amount
+            </span>
+            <span
+              class="font-semibold"
+            >
+              ₹1,000.00
+            </span>
+          </div>
+          <div
+            class="flex justify-between"
+          >
+            <span
+              class="text-slate-600"
+            >
+              CGST / SGST / IGST
+            </span>
+            <span>
+              ₹0.00
+               /
+               
+              ₹0.00
+               /
+               
+              ₹179.60
+            </span>
+          </div>
+          <div
+            class="flex justify-between"
+          >
+            <span
+              class="text-slate-600"
+            >
+              Round-off
+            </span>
+            <span>
+              ₹0.40
+            </span>
+          </div>
+        </div>
+        <div
+          class="flex items-center justify-between rounded bg-[#0B74E5] px-3 py-2 text-sm font-bold text-white"
+        >
+          <span>
+            Total Due Amount
+          </span>
+          <span>
+            ₹1,180.00
+          </span>
+        </div>
+        <div>
+          <div
+            class="text-[10px] font-bold tracking-wide text-slate-500 uppercase"
+          >
+            Invoice Total in Words
+          </div>
+          <div
+            class="font-semibold"
+          >
+            Rupees One Thousand One Hundred Eighty Only
+          </div>
+        </div>
+        <div
+          class="pt-4 text-right text-slate-600"
+        >
+          For 
+          Tectune Enterprises
+           — Authorized Signatory
+        </div>
+      </div>
+    </div>
+    <div
+      class="pt-1"
+    >
+      <div
+        class="mb-1 text-[11px] font-semibold uppercase text-slate-600"
+      >
+        Tax Summary by HSN / SAC
+      </div>
+      <table
+        class="w-full border-collapse text-left text-[11px]"
+      >
+        <thead>
+          <tr
+            class="bg-[#DBEAFE]"
+          >
+            <th
+              class="p-1"
+            >
+              HSN/SAC
+            </th>
+            <th
+              class="p-1 text-right"
+            >
+              Taxable
+            </th>
+            <th
+              class="p-1 text-right"
+            >
+              Rate
+            </th>
+            <th
+              class="p-1 text-right"
+            >
+              CGST
+            </th>
+            <th
+              class="p-1 text-right"
+            >
+              SGST/UT
+            </th>
+            <th
+              class="p-1 text-right"
+            >
+              IGST
+            </th>
+            <th
+              class="p-1 text-right"
+            >
+              Total Tax
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            class="border-b border-slate-200"
+          >
+            <td
+              class="p-1 font-mono"
+            >
+              8471
+            </td>
+            <td
+              class="p-1 text-right"
+            >
+              ₹1,000.00
+            </td>
+            <td
+              class="p-1 text-right"
+            >
+              18%
+            </td>
+            <td
+              class="p-1 text-right"
+            >
+              ₹0.00
+            </td>
+            <td
+              class="p-1 text-right"
+            >
+              ₹0.00
+            </td>
+            <td
+              class="p-1 text-right"
+            >
+              ₹179.60
+            </td>
+            <td
+              class="p-1 text-right font-semibold"
+            >
+              ₹179.60
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div
+      class="border-t border-slate-200 pt-2 text-center text-[11px] text-slate-500"
+    >
+      This is a computer-generated invoice.
+    </div>
+  </div>
+</div>
+`;
+
+exports[`preserves the issued invoice preview for tax_gst_bill 1`] = `
+<div
+  class="bg-white text-[12px] leading-snug text-slate-900"
+  style="border: 2px solid rgb(36, 82, 138);"
+>
+  <div
+    class="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 text-center"
+    style="border-bottom: 1px solid rgb(36, 82, 138);"
+  >
+    <div
+      class="min-w-[60px]"
+    />
+    <div
+      class="flex-1 text-center"
+    >
+      <span
+        class="text-sm font-bold tracking-wider uppercase"
+      >
+        Tax Invoice
+      </span>
+    </div>
+    <div
+      class="min-w-[60px] text-right"
+    />
+  </div>
+  <div
+    class="px-4 py-3 text-center"
+    style="border-bottom: 1.5px solid rgb(36, 82, 138);"
+  >
+    <h2
+      class="m-0 text-xl font-bold tracking-tight text-slate-950 sm:text-2xl"
+    >
+      <span
+        class=""
+      >
+        Tectune Enterprises
+      </span>
+    </h2>
+    <div
+      class="mx-auto mt-1 max-w-xl text-xs text-slate-700"
+    >
+      <span
+        class=""
+      >
+        Plot 42, MIDC Bhosari, Sector 7, Pune - 411026
+      </span>
+      <span>
+        , 
+        CONTACT:- 
+        020-55501234
+      </span>
+    </div>
+    <div
+      class="mt-1 text-xs font-bold text-slate-900"
+    >
+      GST No
+       
+      <span
+        class=""
+      >
+        27AAPFU0939F1ZV
+      </span>
+    </div>
+  </div>
+  <div
+    class="grid grid-cols-1 md:grid-cols-12"
+    style="border-bottom: 1.5px solid rgb(36, 82, 138);"
+  >
+    <div
+      class="flex flex-col justify-between p-2.5 md:col-span-5 md:border-r"
+      style="border-color: rgb(36, 82, 138);"
+    >
+      <div>
+        <div
+          class="mb-1 border-b pb-0.5 text-[11px] font-semibold text-slate-700"
+          style="border-color: rgb(36, 82, 138);"
+        >
+          Bill to
+        </div>
+        <div
+          class="text-sm font-bold text-slate-950"
+        >
+          <span
+            class=""
+          >
+            अपेक्स ट्रेडर्स (Apex Traders)
+          </span>
+        </div>
+        <div
+          class="mt-0.5 whitespace-pre-line text-xs text-slate-700"
+        >
+          <span
+            class=""
+          >
+            100 MG Road, Bengaluru - 560001
+          </span>
+        </div>
+      </div>
+      <div
+        class="mt-2 border-t pt-1 text-xs font-semibold text-slate-900"
+        style="border-color: rgb(36, 82, 138);"
+      >
+        GST Tin No:-
+         
+        <span
+          class=""
+        >
+          29BGLPS1234A1Z5
+        </span>
+      </div>
+    </div>
+    <div
+      class="p-2.5 md:col-span-4 md:border-r"
+      style="border-color: rgb(36, 82, 138);"
+    >
+      <div
+        class="mb-1 border-b pb-0.5 text-[11px] font-semibold text-slate-700"
+        style="border-color: rgb(36, 82, 138);"
+      >
+        Place of Supply
+      </div>
+      <div
+        class="text-sm font-medium text-slate-900"
+      >
+        अपेक्स ट्रेडर्स (Apex Traders)
+      </div>
+      <div
+        class="mt-0.5 whitespace-pre-line text-xs text-slate-700"
+      >
+        <span
+          class=""
+        >
+          Warehouse 3, Whitefield, Bengaluru
+        </span>
+      </div>
+      <div
+        class="mt-1 text-[11px] font-medium text-slate-600"
+      >
+        State: 
+        Karnataka (29)
+      </div>
+    </div>
+    <div
+      class="grid grid-cols-2 md:col-span-3"
+    >
+      <div
+        class="flex flex-col justify-between border-r p-2 text-center"
+        style="border-color: rgb(36, 82, 138);"
+      >
+        <div
+          class="border-b pb-1 text-[11px] font-semibold"
+          style="border-color: rgb(36, 82, 138);"
+        >
+          INVOICE No
+        </div>
+        <div
+          class="my-auto py-2 text-xs font-bold break-all"
+        >
+          INV/26-27/0001
+        </div>
+      </div>
+      <div
+        class="flex flex-col justify-between p-2 text-center"
+      >
+        <div
+          class="border-b pb-1 text-[11px] font-semibold"
+          style="border-color: rgb(36, 82, 138);"
+        >
+          Dated
+        </div>
+        <div
+          class="my-auto py-2 text-xs font-bold"
+        >
+          15/06/2026
+        </div>
+      </div>
+    </div>
+  </div>
+  <div
+    class="w-full overflow-x-auto"
+  >
+    <table
+      class="w-full min-w-[600px] border-collapse text-left text-xs"
+      style="border-color: rgb(36, 82, 138);"
+    >
+      <thead>
+        <tr
+          style="border-bottom: 1.5px solid rgb(36, 82, 138); background-color: rgba(36, 82, 138, 0.06);"
+        >
+          <th
+            class="w-[38%] border-r px-2.5 py-2 font-bold"
+            style="border-color: rgb(36, 82, 138);"
+          >
+            Description of Service / Goods
+          </th>
+          <th
+            class="w-[14%] border-r px-2 py-2 text-center font-bold"
+            style="border-color: rgb(36, 82, 138);"
+          >
+            HSN CODE
+          </th>
+          <th
+            class="w-[10%] border-r px-2 py-2 text-center font-bold"
+            style="border-color: rgb(36, 82, 138);"
+          >
+            QTY
+          </th>
+          <th
+            class="w-[12%] border-r px-2 py-2 text-center font-bold"
+            style="border-color: rgb(36, 82, 138);"
+          >
+            Units
+          </th>
+          <th
+            class="w-[13%] border-r px-2 py-2 text-center font-bold"
+            style="border-color: rgb(36, 82, 138);"
+          >
+            RATE
+          </th>
+          <th
+            class="w-[13%] px-2.5 py-2 text-right font-bold"
+          >
+            Amount
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr
+          class="align-top"
+          style="border-bottom: 1px solid rgba(36, 82, 138, 0.35);"
+        >
+          <td
+            class="border-r px-2.5 py-2"
+            style="border-color: rgb(36, 82, 138);"
+          >
+            <div
+              class="font-semibold text-slate-900"
+            >
+              Industrial Barcode Scanner
+            </div>
+          </td>
+          <td
+            class="border-r px-2 py-2 text-center font-mono"
+            style="border-color: rgb(36, 82, 138);"
+          >
+            8471
+          </td>
+          <td
+            class="border-r px-2 py-2 text-center"
+            style="border-color: rgb(36, 82, 138);"
+          >
+            2
+          </td>
+          <td
+            class="border-r px-2 py-2 text-center"
+            style="border-color: rgb(36, 82, 138);"
+          >
+            NOS
+          </td>
+          <td
+            class="border-r px-2 py-2 text-center"
+            style="border-color: rgb(36, 82, 138);"
+          >
+            505.00
+          </td>
+          <td
+            class="px-2.5 py-2 text-right font-medium"
+          >
+            1,010.00
+          </td>
+        </tr>
+        <tr
+          style="border-top: 1.5px solid rgb(36, 82, 138);"
+        >
+          <td
+            class="border-r px-2.5 py-1.5 font-semibold"
+            style="border-color: rgb(36, 82, 138);"
+          >
+            Total
+          </td>
+          <td
+            class="border-r"
+            style="border-color: rgb(36, 82, 138);"
+          />
+          <td
+            class="border-r"
+            style="border-color: rgb(36, 82, 138);"
+          />
+          <td
+            class="border-r"
+            style="border-color: rgb(36, 82, 138);"
+          />
+          <td
+            class="border-r"
+            style="border-color: rgb(36, 82, 138);"
+          />
+          <td
+            class="border-t px-2.5 py-1.5 text-right font-semibold"
+            style="border-color: rgb(36, 82, 138);"
+          >
+            1,010.00
+          </td>
+        </tr>
+        <tr
+          style="border-top: 1px solid rgb(36, 82, 138);"
+        >
+          <td
+            class="border-r px-2.5 py-1.5"
+            style="border-color: rgb(36, 82, 138);"
+          >
+            Less Discount
+          </td>
+          <td
+            class="border-r"
+            style="border-color: rgb(36, 82, 138);"
+          />
+          <td
+            class="border-r"
+            style="border-color: rgb(36, 82, 138);"
+          />
+          <td
+            class="border-r"
+            style="border-color: rgb(36, 82, 138);"
+          />
+          <td
+            class="border-r"
+            style="border-color: rgb(36, 82, 138);"
+          />
+          <td
+            class="px-2.5 py-1.5 text-right"
+          >
+            10.00
+          </td>
+        </tr>
+        <tr
+          style="border-top: 1px solid rgb(36, 82, 138);"
+        >
+          <td
+            class="border-r px-2.5 py-1.5 font-semibold"
+            style="border-color: rgb(36, 82, 138);"
+          >
+            Taxable Value
+          </td>
+          <td
+            class="border-r"
+            style="border-color: rgb(36, 82, 138);"
+          />
+          <td
+            class="border-r"
+            style="border-color: rgb(36, 82, 138);"
+          />
+          <td
+            class="border-r"
+            style="border-color: rgb(36, 82, 138);"
+          />
+          <td
+            class="border-r"
+            style="border-color: rgb(36, 82, 138);"
+          />
+          <td
+            class="border-t px-2.5 py-1.5 text-right font-semibold"
+            style="border-color: rgb(36, 82, 138);"
+          >
+            1,000.00
+          </td>
+        </tr>
+        <tr
+          style="border-top: 1px solid rgb(36, 82, 138);"
+        >
+          <td
+            class="border-r px-2.5 py-1.5 font-semibold"
+            style="border-color: rgb(36, 82, 138);"
+          >
+            ADD IGST 
+            18%
+          </td>
+          <td
+            class="border-r"
+            style="border-color: rgb(36, 82, 138);"
+          />
+          <td
+            class="border-r"
+            style="border-color: rgb(36, 82, 138);"
+          />
+          <td
+            class="border-r"
+            style="border-color: rgb(36, 82, 138);"
+          />
+          <td
+            class="border-r px-2 py-1.5 text-center"
+            style="border-color: rgb(36, 82, 138);"
+          >
+            18%
+          </td>
+          <td
+            class="px-2.5 py-1.5 text-right"
+          >
+            179.60
+          </td>
+        </tr>
+        <tr>
+          <td
+            class="border-r px-2.5 py-1"
+            style="border-color: rgb(36, 82, 138);"
+          >
+            Round Off
+          </td>
+          <td
+            class="border-r"
+            style="border-color: rgb(36, 82, 138);"
+          />
+          <td
+            class="border-r"
+            style="border-color: rgb(36, 82, 138);"
+          />
+          <td
+            class="border-r"
+            style="border-color: rgb(36, 82, 138);"
+          />
+          <td
+            class="border-r"
+            style="border-color: rgb(36, 82, 138);"
+          />
+          <td
+            class="px-2.5 py-1 text-right"
+          >
+            0.40
+          </td>
+        </tr>
+      </tbody>
+      <tfoot>
+        <tr
+          class="font-bold"
+          style="border-top: 1.5px solid rgb(36, 82, 138); border-bottom: 1.5px solid rgb(36, 82, 138); background-color: rgba(36, 82, 138, 0.06);"
+        >
+          <td
+            class="border-r px-2.5 py-2 text-left"
+            colspan="5"
+            style="border-color: rgb(36, 82, 138);"
+          >
+            Total
+          </td>
+          <td
+            class="px-2.5 py-2 text-right text-sm"
+          >
+            1,180.00
+          </td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+  <div
+    class="grid gap-4 p-3 sm:grid-cols-12"
+  >
+    <div
+      class="space-y-1.5 sm:col-span-8"
+    >
+      <div
+        class="text-[11px] text-slate-600"
+      >
+        Amount Chargeable (in words)
+      </div>
+      <div
+        class="text-xs font-bold text-slate-950"
+      >
+        Rupees One Thousand One Hundred Eighty Only
+      </div>
+      <div
+        class="text-xs font-semibold"
+      >
+        Company's PAN :
+         
+        <span
+          class=""
+        >
+          AAPFU0939F
+        </span>
+      </div>
+      <div
+        class="pt-2 text-xs font-semibold"
+      >
+        Note-
+         
+        <span
+          class=""
+        >
+          Please make cheques in favor of "Tectune Enterprises"
+        </span>
+      </div>
+      <div
+        class="text-[11px] text-slate-600"
+      >
+        1. Goods once sold will not be taken back. 2. Subject to Pune jurisdiction.
+      </div>
+    </div>
+    <div
+      class="flex flex-col items-end justify-between sm:col-span-4"
+    >
+      <div
+        class="flex flex-col items-center text-center text-xs"
+      >
+        <div
+          class="font-semibold text-slate-800"
+        >
+          For 
+          Tectune Enterprises
+        </div>
+        <div
+          class="mt-1.5 flex min-h-[48px] w-full max-w-[190px] items-center justify-center "
+        >
+          <span
+            class="text-[10px] text-slate-400"
+          />
+        </div>
+        <div
+          class="mt-1 font-medium text-slate-700"
+        >
+          Authorized Signatory
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+`;
+
+exports[`preserves the issued invoice preview for tax_invoice_format 1`] = `
+<div
+  class="border border-slate-800 bg-white text-[11px] leading-tight text-slate-900"
+>
+  <div
+    class="grid grid-cols-1 border-b border-slate-800 sm:grid-cols-12"
+  >
+    <div
+      class="flex items-center justify-center p-3 sm:col-span-9 sm:border-r sm:border-slate-800"
+      style="background-color: rgba(36, 82, 138, 0.14);"
+    >
+      <span
+        class="text-2xl font-bold tracking-tight"
+      >
+        Tax Invoice
+      </span>
+    </div>
+    <div
+      class="sm:col-span-3"
+      style="background-color: rgba(36, 82, 138, 0.14);"
+    />
+  </div>
+  <div
+    class="grid grid-cols-1 border-b border-slate-800 lg:grid-cols-12"
+  >
+    <div
+      class="space-y-1 p-2.5 lg:col-span-5 lg:border-r lg:border-slate-800"
+    >
+      <div
+        class="text-xs font-bold uppercase"
+      >
+        <span
+          class=""
+        >
+          Tectune Enterprises
+        </span>
+      </div>
+      <div
+        class="text-[11px] font-semibold"
+      >
+        <span
+          class=""
+        >
+          Plot 42, MIDC Bhosari, Sector 7, Pune - 411026
+        </span>
+      </div>
+      <div>
+        STATE, POS: 
+        <span
+          class="font-medium"
+        >
+          Karnataka (29)
+        </span>
+      </div>
+      <div>
+        GSTIN NO:
+         
+        <span
+          class="font-mono font-semibold"
+        >
+          27AAPFU0939F1ZV
+        </span>
+      </div>
+      <div>
+        EMAIL ADDRESS:
+         
+        <span
+          class=""
+        >
+          billing@tectune.in
+        </span>
+      </div>
+      <div>
+        PHONE NO:
+         
+        <span
+          class=""
+        >
+          020-55501234
+        </span>
+      </div>
+    </div>
+    <div
+      class="lg:col-span-7"
+    >
+      <div
+        class="grid h-full grid-cols-2 sm:grid-cols-4"
+      >
+        <div
+          class="contents"
+        >
+          <div
+            class="border-b border-r border-slate-800 px-2 py-1 font-medium"
+          >
+            <span
+              class="block text-[10px] text-slate-600"
+            >
+              Invoice No:
+            </span>
+            <span
+              class="font-semibold"
+            >
+              INV/26-27/0001
+            </span>
+          </div>
+          <div
+            class="border-b border-slate-800 px-2 py-1 font-medium sm:border-r last:border-r-0"
+          >
+            <span
+              class="block text-[10px] text-slate-600"
+            >
+              Date:
+            </span>
+            <span
+              class="font-semibold"
+            >
+              15/06/2026
+            </span>
+          </div>
+        </div>
+        <div
+          class="contents"
+        >
+          <div
+            class="border-b border-r border-slate-800 px-2 py-1 font-medium"
+          >
+            <span
+              class="block text-[10px] text-slate-600"
+            >
+              Due Date:
+            </span>
+            <span
+              class="font-semibold"
+            >
+              15/07/2026
+            </span>
+          </div>
+          <div
+            class="border-b border-slate-800 px-2 py-1 font-medium sm:border-r last:border-r-0"
+          >
+            <span
+              class="block text-[10px] text-slate-600"
+            >
+              Destination:
+            </span>
+            <span
+              class="font-semibold"
+            />
+          </div>
+        </div>
+        <div
+          class="contents"
+        >
+          <div
+            class="border-b border-r border-slate-800 px-2 py-1 font-medium"
+          >
+            <span
+              class="block text-[10px] text-slate-600"
+            >
+              Suppliers Ref:
+            </span>
+            <span
+              class="font-semibold"
+            />
+          </div>
+          <div
+            class="border-b border-slate-800 px-2 py-1 font-medium sm:border-r last:border-r-0"
+          >
+            <span
+              class="block text-[10px] text-slate-600"
+            >
+              Order No:
+            </span>
+            <span
+              class="font-semibold"
+            />
+          </div>
+        </div>
+        <div
+          class="contents"
+        >
+          <div
+            class="border-b border-r border-slate-800 px-2 py-1 font-medium"
+          >
+            <span
+              class="block text-[10px] text-slate-600"
+            >
+              Reference No:
+            </span>
+            <span
+              class="font-semibold"
+            />
+          </div>
+          <div
+            class="border-b border-slate-800 px-2 py-1 font-medium sm:border-r last:border-r-0"
+          >
+            <span
+              class="block text-[10px] text-slate-600"
+            >
+              Vehicle No:
+            </span>
+            <span
+              class="font-semibold"
+            />
+          </div>
+        </div>
+        <div
+          class="contents"
+        >
+          <div
+            class="border-b border-r border-slate-800 px-2 py-1 font-medium"
+          >
+            <span
+              class="block text-[10px] text-slate-600"
+            >
+              E-way Bill No:
+            </span>
+            <span
+              class="font-semibold"
+            />
+          </div>
+          <div
+            class="border-b border-slate-800 px-2 py-1 font-medium sm:border-r last:border-r-0"
+          >
+            <span
+              class="block text-[10px] text-slate-600"
+            >
+              Driver M.No:
+            </span>
+            <span
+              class="font-semibold"
+            />
+          </div>
+        </div>
+        <div
+          class="contents"
+        >
+          <div
+            class="border-b border-r border-slate-800 px-2 py-1 font-medium"
+          >
+            <span
+              class="block text-[10px] text-slate-600"
+            >
+              Transporter Name:
+            </span>
+            <span
+              class="font-semibold"
+            />
+          </div>
+          <div
+            class="border-b border-slate-800 px-2 py-1 font-medium sm:border-r last:border-r-0"
+          >
+            <span
+              class="block text-[10px] text-slate-600"
+            >
+              Mode of payment:
+            </span>
+            <span
+              class="font-semibold"
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div
+    class="grid grid-cols-1 border-b border-slate-800 lg:grid-cols-12"
+  >
+    <div
+      class="space-y-0.5 p-2.5 lg:col-span-5 lg:border-r lg:border-slate-800"
+    >
+      <div
+        class="text-[11px] font-semibold uppercase text-slate-700"
+      >
+        BUYER DETAILS
+      </div>
+      <div
+        class="text-xs font-bold"
+      >
+        <span
+          class=""
+        >
+          अपेक्स ट्रेडर्स (Apex Traders)
+        </span>
+      </div>
+      <div
+        class="whitespace-pre-line text-[11px]"
+      >
+        <span
+          class=""
+        >
+          100 MG Road, Bengaluru - 560001
+        </span>
+      </div>
+      <div>
+        GSTIN NO:
+         
+        <span
+          class="font-mono font-semibold"
+        >
+          29BGLPS1234A1Z5
+        </span>
+      </div>
+      <div>
+        EMAIL ADDRESS:
+         
+        <span
+          class=""
+        >
+          —
+        </span>
+      </div>
+    </div>
+    <div
+      class="flex flex-col justify-between lg:col-span-7"
+    >
+      <div
+        class="flex-1 p-2.5"
+        style="background-color: rgba(36, 82, 138, 0.14);"
+      >
+        <div
+          class="mb-1 text-[11px] font-bold uppercase"
+        >
+          TERMS AND CONDITIONS:
+        </div>
+        <span
+          class="whitespace-pre-line text-[11px]"
+        >
+          1. Goods once sold will not be taken back. 2. Subject to Pune jurisdiction.
+        </span>
+      </div>
+      <div
+        class="border-t border-slate-800 px-2.5 py-1.5 font-semibold"
+      >
+        PHONE NO:
+         
+        <span
+          class=""
+        >
+          —
+        </span>
+      </div>
+    </div>
+  </div>
+  <div
+    class="w-full overflow-x-auto"
+  >
+    <table
+      class="w-full min-w-[620px] border-collapse text-center text-[11px]"
+    >
+      <thead>
+        <tr
+          class="border-b border-slate-800 font-bold"
+          style="background-color: rgba(36, 82, 138, 0.14);"
+        >
+          <th
+            class="w-[8%] border-r border-slate-800 px-1.5 py-1.5"
+          >
+            SL NO
+          </th>
+          <th
+            class="w-[32%] border-r border-slate-800 px-2 py-1.5 text-left"
+          >
+            ITEM / DESCRIPTION
+          </th>
+          <th
+            class="w-[12%] border-r border-slate-800 px-1.5 py-1.5"
+          >
+            HSN
+          </th>
+          <th
+            class="w-[10%] border-r border-slate-800 px-1.5 py-1.5"
+          >
+            QUANTITY
+          </th>
+          <th
+            class="w-[10%] border-r border-slate-800 px-1.5 py-1.5"
+          >
+            UNIT
+          </th>
+          <th
+            class="w-[14%] border-r border-slate-800 px-1.5 py-1.5"
+          >
+            PRICE/UNIT
+          </th>
+          <th
+            class="w-[14%] px-2 py-1.5"
+          >
+            AMOUNT
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr
+          class="border-b border-slate-800"
+          style="background-color: rgb(255, 255, 255);"
+        >
+          <td
+            class="border-r border-slate-800 px-1.5 py-1.5"
+          >
+            1
+          </td>
+          <td
+            class="border-r border-slate-800 px-2 py-1.5 text-left font-medium"
+          >
+            Industrial Barcode Scanner
+          </td>
+          <td
+            class="border-r border-slate-800 px-1.5 py-1.5 font-mono"
+          >
+            8471
+          </td>
+          <td
+            class="border-r border-slate-800 px-1.5 py-1.5"
+          >
+            2
+          </td>
+          <td
+            class="border-r border-slate-800 px-1.5 py-1.5"
+          >
+            NOS
+          </td>
+          <td
+            class="border-r border-slate-800 px-1.5 py-1.5"
+          >
+            ₹505.00
+          </td>
+          <td
+            class="px-2 py-1.5 text-right font-medium"
+          >
+            ₹1,000.00
+          </td>
+        </tr>
+        <tr
+          class="border-b border-slate-800"
+        >
+          <td
+            class="border-r border-slate-800 p-1.5"
+            colspan="2"
+          />
+          <td
+            class="border-r border-slate-800 px-2 py-1.5 font-bold"
+            style="background-color: rgb(36, 82, 138); color: rgb(255, 255, 255);"
+          >
+            TOTAL QTY
+          </td>
+          <td
+            class="border-r border-slate-800 px-2 py-1.5 font-bold"
+            style="background-color: rgba(36, 82, 138, 0.14);"
+          >
+            2.000
+          </td>
+          <td
+            class="border-r border-slate-800 p-1.5"
+          />
+          <td
+            class="border-r border-slate-800 px-2 py-1.5 font-bold"
+            style="background-color: rgb(36, 82, 138); color: rgb(255, 255, 255);"
+          >
+            Sub Total
+          </td>
+          <td
+            class="px-2 py-1.5 text-right font-bold"
+            style="background-color: rgba(36, 82, 138, 0.14);"
+          >
+            ₹1,000.00
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div
+    class="grid grid-cols-1 border-b border-slate-800 md:grid-cols-12"
+  >
+    <div
+      class="flex flex-col justify-between md:col-span-6 md:border-r md:border-slate-800"
+    >
+      <div
+        class="border-b border-slate-800 p-2"
+      >
+        <div
+          class="text-[10px] font-semibold text-slate-600"
+        >
+          TAX AMOUNT IN WORDS:
+        </div>
+        <div
+          class="mt-0.5 text-[11px] font-semibold"
+        >
+          ₹179.60
+        </div>
+      </div>
+      <div
+        class="border-b border-slate-800 p-2"
+      >
+        <div
+          class="text-[10px] font-semibold text-slate-600"
+        >
+          TOTAL AMOUNT IN WORDS:
+        </div>
+        <div
+          class="mt-0.5 text-[11px] font-bold uppercase"
+        >
+          Rupees One Thousand One Hundred Eighty Only
+        </div>
+      </div>
+      <div
+        class="p-2"
+      >
+        <div
+          class="text-[10px] font-bold underline"
+        >
+          DECLARATION:
+        </div>
+        <div
+          class="mt-0.5 text-[10px]"
+        >
+          <span
+            class=""
+          >
+            We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.
+          </span>
+        </div>
+      </div>
+    </div>
+    <div
+      class="flex flex-col justify-between md:col-span-6"
+    >
+      <div
+        class="grid grid-cols-2 border-b border-slate-800 p-2 text-center"
+      >
+        <div
+          class="border-r border-slate-200 pr-2"
+        >
+          <div
+            class="text-[10px] text-slate-600"
+          >
+            TAX RATE(%)
+          </div>
+          <div
+            class="mt-2 text-sm font-bold"
+          >
+            18%
+          </div>
+        </div>
+        <div
+          class="space-y-1 pl-2 text-right"
+        >
+          <div
+            class="flex justify-between"
+          >
+            <span>
+              OUTPUT IGST
+            </span>
+            <span>
+              ₹179.60
+            </span>
+          </div>
+          <div
+            class="flex justify-between border-t border-slate-200 pt-1 font-semibold"
+          >
+            <span>
+              TOTAL AMOUNT
+            </span>
+            <span>
+              ₹1,180.00
+            </span>
+          </div>
+          <div
+            class="flex justify-between"
+          >
+            <span>
+              ROUND OFF
+            </span>
+            <span>
+              ₹0.40
+            </span>
+          </div>
+        </div>
+      </div>
+      <div
+        class="grid grid-cols-2 items-stretch"
+      >
+        <div
+          class="flex items-center justify-center px-3 py-2 text-xs font-bold"
+          style="background-color: rgb(36, 82, 138); color: rgb(255, 255, 255);"
+        >
+          TOTAL
+        </div>
+        <div
+          class="flex items-center justify-end px-3 py-2 text-sm font-bold"
+          style="background-color: rgba(36, 82, 138, 0.14);"
+        >
+          ₹1,180.00
+        </div>
+      </div>
+    </div>
+  </div>
+  <div
+    class="py-1 text-center text-[10px] font-medium text-slate-700"
+  >
+    This is a computer-generated invoice.
+  </div>
+</div>
+`;

@@ -1,6 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import { LayoutDefaultSetting } from "@/features/documents/LayoutDefaultSetting";
 import { Save } from "lucide-react";
 import { useEffect, useMemo, useState, type ChangeEvent } from "react";
 import { useForm, useWatch } from "react-hook-form";
@@ -432,6 +433,7 @@ export function SettingsPage() {
         </div>
       ) : (
         <>
+          <LayoutDefaultSetting key={businessId} owner={{ business: settingsQuery.data.profile.id }} />
           <BusinessBrandingSettings
             key={settingsQuery.data.profile.id}
             businessId={settingsQuery.data.profile.id}

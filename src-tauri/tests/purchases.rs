@@ -433,6 +433,15 @@ fn purchase_order_issues_without_stock_or_gl_and_converts_to_purchase_bill() {
     let database = db::open(&temp.path().join("po.sqlite")).unwrap();
     let (fy_id, reg_vendor_id, _, item_id) = seed_vendor_and_item(&database);
 
+    use billify_lib::services::invoice_templates::{
+        LayoutDefaultOwner, LayoutDocument, LayoutId, get_document_layout, set_layout_default,
+    };
+    set_layout_default(
+        &database,
+        LayoutDefaultOwner::Party(reg_vendor_id.clone()),
+        Some(LayoutId::PurchaseOrder),
+    )
+    .unwrap();
     let po_draft = create_purchase_draft(
         &database,
         PurchaseBillInput {
@@ -466,6 +475,10 @@ fn purchase_order_issues_without_stock_or_gl_and_converts_to_purchase_bill() {
         },
     )
     .unwrap();
+    assert_eq!(
+        get_document_layout(&database, LayoutDocument::Purchase(po_draft.id.clone())).unwrap(),
+        Some(LayoutId::PurchaseOrder)
+    );
     let posted_po = post_purchase_bill(&database, po_draft.id).unwrap();
     assert_eq!(posted_po.doc_type, "purchase_order");
     assert_eq!(posted_po.doc_number.as_deref(), Some("PO-0001"));

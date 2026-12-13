@@ -29,8 +29,9 @@ use crate::{
             UpdateItemTrackingFlagsInput, WarehouseDto,
         },
         invoice_templates::{
-            DocumentTemplateConfigDto, SaveDocumentTemplateConfigInput,
-            SaveTemplateDesignSettingsInput, TemplateDesignSettingsDto,
+            DocumentTemplateConfigDto, LayoutDefaultOwner, LayoutId,
+            SaveDocumentTemplateConfigInput, SaveTemplateDesignSettingsInput,
+            TemplateDesignSettingsDto,
         },
         manufacturing::{
             BomDto, BomInput, CancelProductionOrderInput, CompleteProductionOrderInput,
@@ -288,6 +289,49 @@ pub async fn save_template_design_settings(
     let db = Arc::clone(&db);
     tauri::async_runtime::spawn_blocking(move || {
         services::invoice_templates::save_template_design_settings(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_document_layout(
+    db: tauri::State<'_, Arc<Database>>,
+    document: services::invoice_templates::LayoutDocument,
+) -> Result<Option<LayoutId>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::invoice_templates::get_document_layout(&db, document)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_layout_default(
+    db: tauri::State<'_, Arc<Database>>,
+    owner: LayoutDefaultOwner,
+) -> Result<Option<LayoutId>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::invoice_templates::get_layout_default(&db, owner)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_layout_default(
+    db: tauri::State<'_, Arc<Database>>,
+    owner: LayoutDefaultOwner,
+    layout_id: Option<LayoutId>,
+) -> Result<(), AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::invoice_templates::set_layout_default(&db, owner, layout_id)
     })
     .await
     .map_err(|_| AppError::internal("database_worker"))?

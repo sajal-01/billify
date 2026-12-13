@@ -1,6 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import { LayoutDefaultSetting } from "@/features/documents/LayoutDefaultSetting";
 import { Pencil, UserMinus, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { useParams } from "react-router";
@@ -190,6 +191,7 @@ export function PartyDetailPage() {
               </p>
             </div>
           </div>
+          <LayoutDefaultSetting key={party.id} owner={{ party: party.id }} />
         </TabsContent>
 
         <TabsContent value="ledger" className="pt-3">

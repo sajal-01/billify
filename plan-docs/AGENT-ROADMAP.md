@@ -6,6 +6,8 @@ It is the sub-plan for [M6 · Master AI agent](ROADMAP.md#m6--build-the-master-a
 
 > **Positioning.** The claim is not "an on-device model that is never wrong". It is "a completed accounting operation that is verifiable". The model proposes; deterministic code computes, checks and commits. No model confidence number is ever treated as authorisation to post.
 
+P01 integration: `src/features/documents/doc-type-config.ts` exports the six document definitions, current-form validators and legacy layout lookup. This is metadata only; it does not grant the agent any new actions.
+
 ## 1. Where the checkout is today
 
 | Area | Current checkout | Consequence for this plan |

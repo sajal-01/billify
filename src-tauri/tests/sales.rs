@@ -223,7 +223,7 @@ fn upgrade_from_v9_preserves_issued_sales_and_freezes_new_addresses() {
 
     {
         let conn = upgraded.0.lock().unwrap();
-        assert_eq!(schema(&conn), 16);
+        assert_eq!(schema(&conn), 17);
         assert_eq!(legacy_state(&conn), legacy_state(&backup));
         assert_eq!(
             conn.query_row("SELECT count(*) FROM einvoice_address_snapshots", [], |r| r
@@ -668,7 +668,7 @@ fn upgrade_from_schema_v3_with_data_preserves_master_data_and_takes_backup() {
         let ver: u32 = conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(ver, 16);
+        assert_eq!(ver, 17);
         let dev: String = conn
             .query_row(
                 "SELECT device_id FROM device_info WHERE singleton=1",
@@ -749,4 +749,115 @@ fn non_posting_commercial_sales_docs_issue_without_gl_or_stock_and_convert_to_in
             assert_eq!(je_after, 1, "converted sales invoice must post to ledger");
         }
     }
+}
+
+#[test]
+fn layout_upgrade_preserves_legacy_evidence_and_snapshots_only_new_defaults() {
+    use billify_lib::services::invoice_templates::{
+        LayoutDefaultOwner as Owner, LayoutDocument as Doc, LayoutId::*, get_document_layout,
+        get_layout_default, set_layout_default,
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("layout.sqlite");
+    let mut conn = Connection::open(&path).unwrap();
+    db::migrations_prefix_for_test(16)
+        .to_latest(&mut conn)
+        .unwrap();
+    conn.execute_batch("INSERT INTO device_info VALUES(1,'device','now')")
+        .unwrap();
+    let old = Database(std::sync::Mutex::new(conn));
+    let (fy, party, item, _) = seed_master_data(&old);
+    let mut records = Vec::new();
+    for (template, expected) in [
+        (Some("tax_gst_bill"), Some(TaxGstBill)),
+        (Some("tax_invoice_format"), Some(TaxInvoiceFormat)),
+        (Some("classic"), Some(Classic)),
+        (Some("modern_blue"), Some(ModernBlue)),
+        (Some("construction_work"), Some(ConstructionWork)),
+        (Some("proforma_invoice"), Some(Proforma)),
+        (Some("quotation"), Some(Quotation)),
+        (Some("delivery_challan"), Some(DeliveryChallan)),
+        (Some("unrecognized"), None),
+        (None, None),
+    ] {
+        let doc = create_sales_draft(&old, draft_input(&fy, &party, &item)).unwrap();
+        let conn = old.0.lock().unwrap();
+        if let Some(template) = template {
+            conn.execute("INSERT INTO document_template_configs(id, doc_scope,doc_id,template_id,device_id,created_at,updated_at) VALUES(?1,'sales',?1,?2,'device','now','now')", [&doc.id,template]).unwrap();
+        }
+        conn.execute(
+            "UPDATE sales_invoices SET status='issued' WHERE id=?1",
+            [&doc.id],
+        )
+        .unwrap();
+        records.push((doc, template, expected));
+    }
+    let first = &records[0].0;
+    old.0.lock().unwrap().execute("INSERT INTO purchase_bills(id, doc_type,series_id,vendor_invoice_no,vendor_invoice_date,bill_date,financial_year_id,business_id,vendor_id,supplier_registration_type,vendor_name_snapshot,place_of_supply_state_code,buyer_state_code,tax_regime,status,device_id,created_at,updated_at) SELECT id,'purchase_order',series_id,'po',doc_date,doc_date,financial_year_id,business_id,party_id,'regular','Vendor','27','27','no_tax','posted',device_id,created_at,updated_at FROM sales_invoices WHERE id=?1", [&first.id]).unwrap();
+    old.0.lock().unwrap().execute("INSERT INTO document_template_configs(id,doc_scope,doc_id,template_id,device_id,created_at,updated_at) VALUES('po','purchase',?1,'purchase_order','device','now','now')", [&first.id]).unwrap();
+    drop(old);
+    let db = db::open(&path).unwrap();
+    let business = Owner::Business(first.business_id.clone());
+    let buyer = Owner::Party(party.clone());
+    assert_eq!(get_layout_default(&db, business.clone()).unwrap(), None);
+    set_layout_default(&db, business.clone(), Some(Classic)).unwrap();
+    set_layout_default(&db, buyer.clone(), Some(ModernBlue)).unwrap();
+    for (doc, template, expected) in &records {
+        assert_eq!(
+            get_document_layout(&db, Doc::Sales(doc.id.clone())).unwrap(),
+            *expected
+        );
+        assert_eq!(
+            billify_lib::services::invoice_templates::get_document_template_config(
+                &db,
+                "sales".into(),
+                doc.id.clone()
+            )
+            .unwrap()
+            .map(|v| v.template_id),
+            template.map(str::to_owned)
+        );
+    }
+    assert_eq!(
+        get_document_layout(&db, Doc::Purchase(first.id.clone())).unwrap(),
+        Some(PurchaseOrder)
+    );
+    for table in ["sales_invoices", "purchase_bills"] {
+        let conn = db.0.lock().unwrap();
+        let cancel = format!(
+            "UPDATE {table} SET status='cancelled', cancel_reason='test', cancelled_at='now'"
+        );
+        assert!(
+            conn.execute(
+                &format!("{cancel}, layout_id=NULL WHERE id=?1"),
+                [&first.id]
+            )
+            .is_err()
+        );
+        conn.execute(&format!("{cancel} WHERE id=?1"), [&first.id])
+            .unwrap();
+        assert!(
+            conn.execute(
+                &format!("UPDATE {table} SET layout_id=NULL WHERE id=?1"),
+                [&first.id]
+            )
+            .is_err()
+        );
+    }
+    let create = || {
+        let doc = create_sales_draft(&db, draft_input(&fy, &party, &item)).unwrap();
+        Doc::Sales(doc.id)
+    };
+    let new_doc = create();
+    assert_eq!(
+        get_document_layout(&db, new_doc.clone()).unwrap(),
+        Some(ModernBlue)
+    );
+    set_layout_default(&db, buyer.clone(), Some(PurchaseOrder)).unwrap();
+    assert_eq!(get_document_layout(&db, create()).unwrap(), Some(Classic));
+    set_layout_default(&db, buyer.clone(), None).unwrap();
+    set_layout_default(&db, business, None).unwrap();
+    assert_eq!(get_layout_default(&db, buyer).unwrap(), None);
+    assert_eq!(get_document_layout(&db, create()).unwrap(), None);
+    assert_eq!(get_document_layout(&db, new_doc).unwrap(), Some(ModernBlue));
 }
