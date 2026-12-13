@@ -11,13 +11,7 @@ import {
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useRef, useState } from "react";
 import {
-  CircleX,
-  Copy,
-  FileMinus,
-  FilePlus,
   FileUp,
-  Eye,
-  Pencil,
   Printer,
   Receipt,
   Send,

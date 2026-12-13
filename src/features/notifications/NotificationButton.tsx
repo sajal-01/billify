@@ -22,7 +22,7 @@ export function NotificationButton() {
           unread ? `Notifications (${unread} unread)` : "Notifications"
         }
         title="Notifications"
-        className="relative inline-flex size-9 min-h-0 min-w-0 shrink-0 items-center justify-center rounded-xl border-0 bg-transparent p-0 text-[var(--header-foreground)] hover:bg-[var(--header-hover)] focus-visible:outline-2 focus-visible:outline-[var(--header-foreground)] aria-expanded:bg-[var(--header-hover)]"
+        className="relative inline-flex size-9 min-h-0 min-w-0 shrink-0 items-center justify-center rounded-xl border-0 bg-transparent p-0 text-[var(--chrome-fg)] hover:bg-[var(--chrome-hover)] focus-visible:outline-2 focus-visible:outline-[var(--chrome-fg)] aria-expanded:bg-[var(--chrome-selected)]"
       >
         <span className="relative inline-flex size-4" aria-hidden="true">
           <Bell size={16} />

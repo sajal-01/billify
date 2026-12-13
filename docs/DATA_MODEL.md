@@ -17,6 +17,7 @@ The current application uses the schema in [src-tauri/src/db](../src-tauri/src/d
 | [0009](../src-tauri/src/db/0009.sql) | Chart of accounts, balanced journals and reversal references                                                    |
 | [0010](../src-tauri/src/db/0010.sql) | Structured e-invoice address snapshots and reserved IRP registration storage                                    |
 | [0011](../src-tauri/src/db/0011.sql) | Quotations, pro formas, delivery challans, purchase orders, numbering and per-document template configuration   |
+| [0012](../src-tauri/src/db/0012.sql) | Wally conversations, append-only messages, installed model bundles and assistant settings                        |
 
 The local account schema migrates independently in `auth.sqlite`. Business backups and exports cover `billing.sqlite`. [Authentication service](../src-tauri/src/services/auth.rs) · [Recovery scope](DATA_SAFETY.md)
 

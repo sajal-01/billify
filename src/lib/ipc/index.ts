@@ -58,10 +58,12 @@ export const appQueryKeys = {
   all: ["application"] as const,
   info: () => ["application", "info"] as const,
   health: () => ["application", "database-health"] as const,
+  systemStats: () => ["application", "system-stats"] as const,
 };
 
 export const getAppInfo = () => unwrapCommand(commands.appInfo());
 export const getDbHealth = () => unwrapCommand(commands.dbHealth());
+export const getSystemStats = () => unwrapCommand(commands.systemStats());
 
 // These are device-level metadata, not business/FY-owned records.
 export function useAppInfo() {
@@ -70,4 +72,15 @@ export function useAppInfo() {
 
 export function useDbHealth() {
   return useQuery({ queryKey: appQueryKeys.health(), queryFn: getDbHealth });
+}
+
+/** Poll CPU/memory only while a consumer (the AI health card) is mounted. */
+export function useSystemStats(enabled = true) {
+  return useQuery({
+    queryKey: appQueryKeys.systemStats(),
+    queryFn: getSystemStats,
+    enabled,
+    refetchInterval: enabled ? 5_000 : false,
+    staleTime: 0,
+  });
 }

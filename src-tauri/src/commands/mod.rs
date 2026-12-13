@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
 pub(crate) mod auth;
+pub(crate) mod wally;
 
 use crate::services::reports::{Dashboard, ReportInput, ReportPage};
 use crate::{
@@ -19,7 +20,7 @@ use crate::{
             ItemCsvPreviewResult, ItemDto, ItemInput, ListItemsInput, ListItemsResult, TaxRateDto,
             UnitDto,
         },
-        data_safety::{self, BackupAction, BackupSettings, BackupStatus},
+        data_safety::{self, BackupAction, BackupActivity, BackupSettings, BackupStatus},
         gst_preview::{InvoicePreviewInput, InvoicePreviewResult},
         inventory::{
             ItemStockLedgerInput, ItemStockLedgerResult, ListStockSummaryInput,
@@ -89,6 +90,15 @@ pub async fn db_health(db: tauri::State<'_, Arc<Database>>) -> Result<DbHealth, 
     tauri::async_runtime::spawn_blocking(move || services::db_health(&db))
         .await
         .map_err(|_| AppError::internal("database_worker"))?
+}
+
+/// Whole-machine CPU and memory sample for the AI health card.
+#[tauri::command]
+#[specta::specta]
+pub async fn system_stats() -> Result<services::system_stats::SystemStats, AppError> {
+    tauri::async_runtime::spawn_blocking(services::system_stats::sample)
+        .await
+        .map_err(|_| AppError::internal("system_stats_worker"))?
 }
 
 #[tauri::command]
@@ -1638,6 +1648,18 @@ pub async fn get_backup_status(
     let db = Arc::clone(&db);
     let data_dir = backup_data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || data_safety::get_backup_status(&db, &data_dir))
+        .await
+        .map_err(|_| AppError::internal("backup_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_backup_activity(
+    db: tauri::State<'_, Arc<Database>>,
+    all: bool,
+) -> Result<Vec<BackupActivity>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || data_safety::get_backup_activity(&db, all))
         .await
         .map_err(|_| AppError::internal("backup_worker"))?
 }

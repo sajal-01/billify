@@ -63,6 +63,45 @@ pub struct BackupAction {
     pub restart_required: bool,
 }
 
+#[derive(Serialize, Type)]
+pub struct BackupActivity {
+    pub id: String,
+    pub timestamp: String,
+    pub action: String,
+    pub kind: Option<String>,
+}
+
+pub fn get_backup_activity(db: &Database, all: bool) -> Result<Vec<BackupActivity>, AppError> {
+    let conn = db.0.lock().map_err(internal("database_lock"))?;
+    let mut statement = conn
+        .prepare(
+            "SELECT id, at, action,
+                    CASE WHEN action = 'create' AND json_valid(after_json) THEN
+                        CASE json_extract(after_json, '$.kind')
+                            WHEN 'manual' THEN 'manual'
+                            WHEN 'daily' THEN 'daily'
+                            WHEN 'exit' THEN 'exit'
+                        END
+                    END AS kind
+             FROM audit_log
+             WHERE entity = 'data_backup' AND action IN ('create', 'restore')
+             ORDER BY at DESC, rowid DESC LIMIT ?1",
+        )
+        .map_err(internal("backup_activity_prepare"))?;
+    let rows = statement
+        .query_map([if all { -1 } else { 5 }], |row| {
+            Ok(BackupActivity {
+                id: row.get(0)?,
+                timestamp: row.get(1)?,
+                action: row.get(2)?,
+                kind: row.get(3)?,
+            })
+        })
+        .map_err(internal("backup_activity_query"))?;
+    rows.collect::<rusqlite::Result<_>>()
+        .map_err(internal("backup_activity_read"))
+}
+
 fn problem(code: &str, message: &str) -> AppError {
     AppError {
         code: code.into(),
@@ -744,6 +783,80 @@ pub(crate) fn export_to_document(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn backup_activity_limits_orders_and_excludes_payloads() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = db::open(&dir.path().join("billing.sqlite")).unwrap();
+        assert!(get_backup_activity(&db, true).unwrap().is_empty());
+        {
+            let conn = db.0.lock().unwrap();
+            for (id, entity, action, day) in [
+                ("a", "data_backup", "create", 1),
+                ("b", "data_backup", "create", 3),
+                ("c", "data_backup", "create", 2),
+                ("d", "data_backup", "create", 4),
+                ("e", "data_backup", "create", 5),
+                ("f", "data_backup", "restore", 5),
+                ("g", "data_export", "create", 6),
+                ("h", "data_backup", "update", 7),
+            ] {
+                conn.execute(
+                    "INSERT INTO audit_log (id, entity, entity_id, action, device_id, after_json, at)
+                     VALUES (?1, ?2, 'snapshot', ?3, 'device', '{}', ?4)",
+                    params![id, entity, action, format!("2026-01-0{day}T00:00:00Z")],
+                )
+                .unwrap();
+            }
+        }
+        for (all, expected) in [(false, "fedbc"), (true, "fedbca")] {
+            let rows = get_backup_activity(&db, all).unwrap();
+            assert_eq!(
+                rows.iter().map(|r| r.id.as_str()).collect::<String>(),
+                expected
+            );
+            assert_eq!(
+                serde_json::to_value(&rows[0]).unwrap(),
+                serde_json::json!({"id":"f", "timestamp":"2026-01-05T00:00:00Z", "action":"restore", "kind":null})
+            );
+            assert_eq!(rows[1].action, "create");
+        }
+    }
+
+    #[test]
+    fn backup_activity_only_exposes_known_creation_kinds() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = db::open(&dir.path().join("billing.sqlite")).unwrap();
+        for (action, payload, expected) in [
+            (
+                "create",
+                Some(r#"{"kind":"manual","snapshot":"private"}"#),
+                Some("manual"),
+            ),
+            ("create", Some(r#"{"kind":"daily"}"#), Some("daily")),
+            ("create", Some(r#"{"kind":"exit"}"#), Some("exit")),
+            ("create", Some(r#"{"kind":"private"}"#), None),
+            ("create", Some(r#"{"kind":42}"#), None),
+            ("create", Some("{broken"), None),
+            ("create", Some("{}"), None),
+            ("create", None, None),
+            ("restore", Some(r#"{"kind":"manual"}"#), None),
+        ] {
+            record_audit(
+                &db.0.lock().unwrap(),
+                "data_backup",
+                "snapshot",
+                action,
+                None,
+                None,
+                payload,
+                "device",
+            )
+            .unwrap();
+            let rows = get_backup_activity(&db, false).unwrap();
+            assert_eq!(rows[0].kind.as_deref(), expected);
+        }
+    }
 
     #[test]
     fn interrupted_sqlite_swap_rolls_back_partial_pages() {

@@ -65,3 +65,19 @@ export function fyOf(date: string, startMonth = 4): string {
     .slice(-2)
     .padStart(2, "0")}`;
 }
+
+/** Non-money size label. Sizes arrive as decimal strings over IPC. */
+export function formatBytes(value: string | null | undefined): string {
+  if (value === null || value === undefined) return "Not available";
+  const bytes = Number(value);
+  if (!Number.isFinite(bytes) || bytes < 0) return "Not available";
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ["KB", "MB", "GB", "TB"];
+  let size = bytes / 1024;
+  let unit = 0;
+  while (size >= 1024 && unit < units.length - 1) {
+    size /= 1024;
+    unit += 1;
+  }
+  return `${size.toFixed(1)} ${units[unit]}`;
+}

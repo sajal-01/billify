@@ -1,0 +1,265 @@
+// Copyright (c) 2026-27 tectune.in. All rights reserved.
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
+
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { createFeatureQueryKeys } from "@/lib/ipc/query-keys";
+import { unwrapCommand } from "@/lib/ipc";
+import {
+  commands,
+  type ChatEvent,
+  type ChatFailure,
+  type ChatStart,
+  type DownloadProgress,
+  type ModelTier,
+  type Requirement,
+  type WallySettingsInput,
+} from "@/types/generated/bindings";
+
+export const EVENT_CHUNK = "wally:chunk";
+export const EVENT_DONE = "wally:done";
+export const EVENT_ERROR = "wally:error";
+export const EVENT_MODEL_PROGRESS = "wally:model-progress";
+export const EVENT_MODEL_INSTALLED = "wally:model-installed";
+export const EVENT_MODEL_ERROR = "wally:model-error";
+
+export const wallyKeys = {
+  ...createFeatureQueryKeys("wally"),
+  status: () => ["wally", "status"] as const,
+  conversations: () => ["wally", "conversations"] as const,
+  conversationPages: (limit: number) =>
+    ["wally", "conversations", "page", limit] as const,
+  archivedConversations: () => ["wally", "conversations", "archived"] as const,
+  conversation: (id: string) => ["wally", "conversation", id] as const,
+  recentActivity: (limit: number) =>
+    ["wally", "recent-activity", limit] as const,
+};
+
+export const getWallyStatus = () => unwrapCommand(commands.wallyStatus());
+export const listWallyConversations = () =>
+  unwrapCommand(commands.wallyConversationList());
+export const listArchivedWallyConversations = () =>
+  unwrapCommand(commands.wallyArchivedConversations());
+export const getWallyConversationPage = (offset: number, limit: number) =>
+  unwrapCommand(commands.wallyConversationPage(offset, limit));
+export const getWallyConversation = (id: string) =>
+  unwrapCommand(commands.wallyConversationGet(id));
+export const getWallyRecentActivity = (limit = 5) =>
+  unwrapCommand(commands.wallyRecentActivity(limit));
+export const createWallyConversation = () =>
+  unwrapCommand(commands.wallyConversationCreate());
+export const deleteWallyConversation = (id: string) =>
+  unwrapCommand(commands.wallyConversationDelete(id));
+export const archiveWallyConversation = (id: string, archived: boolean) =>
+  unwrapCommand(commands.wallyConversationArchive(id, archived));
+export const renameWallyConversation = (id: string, title: string) =>
+  unwrapCommand(commands.wallyConversationRename(id, title));
+export const setWallySettings = (input: WallySettingsInput) =>
+  unwrapCommand(commands.wallySettingsSet(input));
+export const sendWallyMessage = (conversationId: string, text: string) =>
+  unwrapCommand(commands.wallyChatSend(conversationId, text));
+export const cancelWallyRun = (runId: string) =>
+  unwrapCommand(commands.wallyChatCancel(runId));
+export const pollWallyRun = (runId: string, cursor: number) =>
+  unwrapCommand(commands.wallyChatPoll(runId, cursor));
+export const closeWallyRun = (runId: string) =>
+  unwrapCommand(commands.wallyChatClose(runId));
+export const removeWallyModel = (tier: ModelTier) =>
+  unwrapCommand(commands.wallyModelRemove(tier));
+export const downloadWallyModel = (tier: ModelTier) =>
+  unwrapCommand(commands.wallyModelDownload(tier));
+export const cancelWallyDownload = (tier: ModelTier) =>
+  unwrapCommand(commands.wallyModelDownloadCancel(tier));
+export const acceptWallyTerms = (tier: ModelTier) =>
+  unwrapCommand(commands.wallyModelTermsAccept(tier));
+export const getWallyRequirement = (tier: ModelTier) =>
+  unwrapCommand(commands.wallyModelRequirement(tier));
+export const setWallyDeveloperMode = (enabled: boolean) =>
+  unwrapCommand(commands.wallySetDeveloperMode(enabled));
+
+/** Model download progress, keyed by tier so both rows can stream at once. */
+export type ModelProgressMap = Partial<Record<ModelTier, DownloadProgress>>;
+
+/**
+ * Subscribe to download lifecycle events for the lifetime of a component.
+ *
+ * Progress is delivered continuously; installed/error events trigger a status
+ * refetch so the catalogue reflects the final truth from the database rather
+ * than trusting an event payload.
+ */
+export async function subscribeToDownloads(options: {
+  onProgress: (progress: DownloadProgress) => void;
+  onSettled: () => void;
+}): Promise<UnlistenFn> {
+  const unlisteners = await Promise.all([
+    listen<DownloadProgress>(EVENT_MODEL_PROGRESS, ({ payload }) => {
+      options.onProgress(payload);
+    }),
+    listen(EVENT_MODEL_INSTALLED, () => options.onSettled()),
+    listen(EVENT_MODEL_ERROR, () => options.onSettled()),
+  ]);
+  return () => {
+    for (const unlisten of unlisteners) unlisten();
+  };
+}
+
+export type { Requirement };
+
+/** Status changes rarely; refetch on demand rather than polling. */
+export function useWallyStatus() {
+  return useQuery({
+    queryKey: wallyKeys.status(),
+    queryFn: getWallyStatus,
+    staleTime: 30_000,
+  });
+}
+
+export function useWallyConversations() {
+  return useQuery({
+    queryKey: wallyKeys.conversations(),
+    queryFn: listWallyConversations,
+    staleTime: 10_000,
+  });
+}
+
+export function useArchivedWallyConversations() {
+  return useQuery({
+    queryKey: wallyKeys.archivedConversations(),
+    queryFn: listArchivedWallyConversations,
+    staleTime: 10_000,
+  });
+}
+
+/** Paged active conversations, oldest pages loaded on demand. */
+export function useWallyConversationPages(limit = 20) {
+  return useInfiniteQuery({
+    queryKey: wallyKeys.conversationPages(limit),
+    queryFn: ({ pageParam }) => getWallyConversationPage(pageParam, limit),
+    initialPageParam: 0,
+    getNextPageParam: (page) => page.next_offset ?? undefined,
+    staleTime: 10_000,
+  });
+}
+
+export function useWallyConversation(id: string | null) {
+  return useQuery({
+    queryKey: wallyKeys.conversation(id ?? "none"),
+    queryFn: () => getWallyConversation(id as string),
+    enabled: id !== null,
+    staleTime: 0,
+  });
+}
+
+/** Recent agent actions for the System health timeline. */
+export function useWallyRecentActivity(limit = 5, enabled = true) {
+  return useQuery({
+    queryKey: wallyKeys.recentActivity(limit),
+    queryFn: () => getWallyRecentActivity(limit),
+    enabled,
+    staleTime: 15_000,
+  });
+}
+
+export function useCreateWallyConversation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: createWallyConversation,
+    onSuccess: (conversation) => {
+      client.setQueryData(wallyKeys.conversation(conversation.id), conversation);
+      void client.invalidateQueries({ queryKey: wallyKeys.conversations() });
+    },
+  });
+}
+
+export function useDeleteWallyConversation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: deleteWallyConversation,
+    onSuccess: (_result, id) => {
+      void client.invalidateQueries({ queryKey: wallyKeys.conversations() });
+      void client.invalidateQueries({
+        queryKey: wallyKeys.archivedConversations(),
+      });
+      client.removeQueries({ queryKey: wallyKeys.conversation(id) });
+    },
+  });
+}
+
+/** Archive or restore a conversation. */
+export function useArchiveWallyConversation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, archived }: { id: string; archived: boolean }) =>
+      archiveWallyConversation(id, archived),
+    onSuccess: (_result, { id }) => {
+      void client.invalidateQueries({ queryKey: wallyKeys.conversations() });
+      void client.invalidateQueries({
+        queryKey: wallyKeys.archivedConversations(),
+      });
+      void client.invalidateQueries({ queryKey: wallyKeys.conversation(id) });
+    },
+  });
+}
+
+export function useRenameWallyConversation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, title }: { id: string; title: string }) =>
+      renameWallyConversation(id, title),
+    onSuccess: (_result, { id }) => {
+      void client.invalidateQueries({ queryKey: wallyKeys.conversation(id) });
+      void client.invalidateQueries({ queryKey: wallyKeys.conversations() });
+    },
+  });
+}
+
+export function useSetWallySettings() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: setWallySettings,
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: wallyKeys.status() });
+    },
+  });
+}
+
+/**
+ * Subscribe to streamed chunks from one run.
+ *
+ * Chunks belonging to another run are ignored, so a cancelled or superseded
+ * turn can never append into the current transcript.
+ */
+export async function subscribeToRun(options: {
+  runId: string;
+  onChunk: (event: ChatEvent) => void;
+  onDone: (event: ChatEvent) => void;
+  onError: (failure: ChatFailure) => void;
+}): Promise<UnlistenFn> {
+  const { runId, onChunk, onDone, onError } = options;
+  const unlisteners = await Promise.all([
+    listen<ChatEvent>(EVENT_CHUNK, ({ payload }) => {
+      if (payload.run_id === runId) onChunk(payload);
+    }),
+    listen<ChatEvent>(EVENT_DONE, ({ payload }) => {
+      if (payload.run_id === runId) onDone(payload);
+    }),
+    listen<ChatFailure>(EVENT_ERROR, ({ payload }) => {
+      if (payload.run_id === runId) onError(payload);
+    }),
+  ]);
+  return () => {
+    for (const unlisten of unlisteners) unlisten();
+  };
+}
+
+/** Shared shape for the panel's in-flight turn. */
+export type WallyRun = {
+  runId: string;
+  conversationId: string;
+  userMessage: ChatStart["user_message"];
+};

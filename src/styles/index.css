@@ -659,7 +659,6 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
     width: var(--primary-rail-width);
     background: var(--chrome-bg);
     color: var(--chrome-fg);
-    border-inline-end: 1px solid var(--sidebar-border);
   }
   .primary-rail-nav {
     display: grid;
@@ -688,8 +687,9 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
       background-color 120ms ease,
       color 120ms ease;
   }
+  /* Hover and selected share one surface: no second hover treatment. */
   :is(.primary-rail-button, .rail-account-trigger, .sidebar-action-button, .secondary-sidebar-link, .activity-pin-button):hover {
-    background: var(--chrome-hover);
+    background: var(--chrome-selected);
     color: var(--chrome-fg);
   }
   :is(.primary-rail-button, .sidebar-action-button, .activity-pin-button)[aria-pressed="true"],
@@ -698,11 +698,16 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
     background: var(--chrome-selected);
     color: var(--chrome-fg);
   }
-  .primary-rail-button:focus-visible,
-  .rail-account-trigger:focus-visible,
-  .sidebar-action-button:focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
+  /* Icon buttons are surfaces only — no border, ring or focus outline. */
+  :is(.primary-rail-button, .rail-account-trigger, .sidebar-action-button, .activity-pin-button) {
+    border: 0;
+    outline: none;
+    box-shadow: none;
+  }
+  :is(.primary-rail-button, .rail-account-trigger, .sidebar-action-button, .activity-pin-button):is(:focus, :focus-visible) {
+    border: 0;
+    outline: none;
+    box-shadow: none;
   }
   .rail-account-menu {
     position: relative;
@@ -746,23 +751,21 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
     min-height: 0;
     flex-direction: column;
     overflow: hidden;
-    border-inline-end: 1px solid var(--sidebar-border);
     background: var(--chrome-bg);
     color: var(--chrome-fg);
   }
   .secondary-sidebar-header {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.75rem;
     min-height: 4.5rem;
     padding: 0.625rem 0.75rem;
-    border-block-end: 1px solid var(--sidebar-border);
   }
   .secondary-sidebar-actions {
     display: flex;
     align-items: center;
     gap: 0.25rem;
+    margin-inline-start: auto;
   }
   .sidebar-action-button {
     display: grid;
@@ -781,12 +784,183 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
     min-width: 0;
     min-height: 0;
     flex: 1;
+    display: flex;
+    flex-direction: column;
     padding: 1rem 0.75rem;
     overflow: auto;
+  }
+  .secondary-sidebar-content:has(.recent-chats) {
+    overflow: hidden;
+  }
+  .secondary-sidebar-links {
+    display: grid;
+    flex: none;
+    gap: 0.125rem;
   }
   .secondary-sidebar-content h2 {
     margin: 0 0 0.75rem;
     font-size: 1rem;
+  }
+  /* Same start position in every section and in the activity view. */
+  .secondary-sidebar-section-heading {
+    margin: 0 0 0.75rem;
+    color: var(--chrome-fg);
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .recent-chats {
+    display: flex;
+    min-block-size: 0;
+    flex: 1;
+    /* Column, not row: the collapsible owns the remaining height. A row here
+       squeezes it to a single-character column. */
+    flex-direction: column;
+    min-width: 0;
+    margin-block-start: 2.75rem;
+    padding-inline: 0.25rem;
+  }
+  .recent-chats-collapsible {
+    display: flex;
+    min-block-size: 0;
+    min-inline-size: 0;
+    flex: 1;
+    flex-direction: column;
+  }
+  .recent-chats-content {
+    display: flex;
+    min-block-size: 0;
+    flex: 1;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .recent-chats-more {
+    margin: 0;
+    padding: 0.5rem 0.75rem;
+    color: var(--muted-foreground);
+    font-size: 0.7rem;
+    text-align: center;
+  }
+  .recent-chats-trigger {
+    display: flex;
+    inline-size: 100%;
+    min-block-size: 0;
+    min-height: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.375rem;
+    border: 0;
+    border-radius: 999px;
+    padding: 0.4rem 0.6rem;
+    background: transparent;
+    color: var(--muted-foreground);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .recent-chats-trigger:hover,
+  .recent-chats-trigger[aria-expanded="true"] {
+    background: transparent;
+    color: var(--chrome-fg);
+  }
+  .recent-chats-list {
+    display: flex;
+    min-block-size: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.125rem;
+    margin-block-start: 0.25rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-block-end: 0.5rem;
+    scrollbar-width: none;
+  }
+  .recent-chats-list::-webkit-scrollbar {
+    display: none;
+  }
+  .recent-chats-item {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.125rem;
+    border-radius: 999px;
+  }
+  .recent-chats-item:hover {
+    background: var(--chrome-hover);
+  }
+  .recent-chats-link {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    align-items: baseline;
+    gap: 0.5rem;
+    border-radius: 999px;
+    padding: 0.5rem 0.75rem;
+    color: var(--chrome-fg);
+    text-decoration: none;
+  }
+  .recent-chats-title {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    font-size: 0.82rem;
+    font-weight: 500;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .recent-chats-date {
+    flex: none;
+    color: var(--muted-foreground);
+    font-size: 0.68rem;
+    line-height: 1.3;
+    white-space: nowrap;
+    transition: opacity 120ms ease;
+  }
+  /* Actions replace the date on hover instead of squeezing the title. */
+  .recent-chats-item:hover .recent-chats-date,
+  .recent-chats-item:focus-within .recent-chats-date {
+    opacity: 0;
+  }
+  .recent-chats-actions {
+    position: absolute;
+    inset-inline-end: 0.4rem;
+    display: flex;
+    align-items: center;
+    gap: 0.125rem;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 120ms ease;
+  }
+  .recent-chats-item:hover .recent-chats-actions,
+  .recent-chats-item:focus-within .recent-chats-actions {
+    pointer-events: auto;
+    opacity: 1;
+  }
+  .recent-chats-action {
+    display: grid;
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    min-inline-size: 0;
+    min-block-size: 0;
+    min-width: 0;
+    min-height: 0;
+    place-items: center;
+    border: 0;
+    border-radius: 0.4rem;
+    padding: 0;
+    background: transparent;
+    color: var(--muted-foreground);
+  }
+  .recent-chats-action:hover {
+    background: var(--chrome-selected);
+    color: var(--chrome-fg);
+  }
+  .recent-chats-action svg {
+    inline-size: 0.85rem;
+    block-size: 0.85rem;
   }
   .sidebar-section-description {
     margin: 0 0 1rem;
@@ -795,17 +969,28 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
   }
   .secondary-sidebar-links {
     display: grid;
-    gap: 0.25rem;
+    flex: none;
+    gap: 0.125rem;
   }
+  /* Menu links read as content under the heading: smaller than it, regular
+     weight, muted until hovered, with the active row carrying the surface. */
   .secondary-sidebar-link {
     display: flex;
-    min-height: 2.75rem;
+    min-height: 2.5rem;
     align-items: center;
     border-radius: 0.65rem;
-    padding: 0.625rem 0.75rem;
-    color: var(--chrome-fg);
-    font-size: 0.9rem;
+    padding: 0.5rem 0.75rem;
+    color: var(--muted-foreground);
+    font-size: 0.85rem;
+    font-weight: 400;
     text-decoration: none;
+  }
+  .secondary-sidebar-link:hover {
+    color: var(--chrome-fg);
+  }
+  .secondary-sidebar-link.active {
+    color: var(--chrome-fg);
+    font-weight: 600;
   }
   .sidebar-empty-state {
     margin: 0;
@@ -1020,6 +1205,24 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
     padding-block-end: max(1.5rem, env(safe-area-inset-bottom));
     overflow-wrap: anywhere;
   }
+  /* Chat screens own the full page height so the transcript scrolls instead of
+     collapsing to the composer. */
+  .page-content:has(> .wally-screen) {
+    display: flex;
+    block-size: 100%;
+    inline-size: 100%;
+    width: 100%;
+    max-inline-size: none;
+    max-width: none;
+    padding: 0;
+    overflow-wrap: normal;
+  }
+  .wally-screen {
+    display: flex;
+    min-block-size: 0;
+    inline-size: 100%;
+    flex: 1;
+  }
   .diagnostic {
     border: 1px solid var(--border);
     border-radius: 0.75rem;
@@ -1222,4 +1425,30 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
   --popover-foreground: var(--chrome-fg);
   --accent: var(--chrome-hover);
   --accent-foreground: var(--chrome-fg);
+}
+
+/* Chat composer backdrop: a tall, masked blur that lets the transcript fade
+   into the floating prompt box instead of ending on a hard edge. */
+.chat-bottom-blur {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 14rem;
+  z-index: 10;
+  pointer-events: none;
+  background: linear-gradient(
+    to top,
+    var(--background) 0%,
+    color-mix(in srgb, var(--background) 82%, transparent) 48%,
+    transparent 100%
+  );
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  -webkit-mask-image: linear-gradient(
+    to top,
+    #000 0%,
+    #000 44%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(to top, #000 0%, #000 44%, transparent 100%);
 }

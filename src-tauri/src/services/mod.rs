@@ -3,6 +3,11 @@
 
 pub mod accounting;
 pub mod accounting_reports;
+pub mod agent;
+pub mod agent_registry;
+pub mod agent_schemas;
+pub mod agent_tools;
+pub mod ai;
 pub mod audit;
 pub(crate) mod auth;
 mod backup_bundle;
@@ -25,6 +30,7 @@ mod reports_inventory;
 mod reports_trade;
 pub mod sales;
 pub mod setup;
+pub mod system_stats;
 
 use serde::Serialize;
 use specta::Type;
@@ -143,7 +149,7 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let db = crate::db::open(&temp.path().join("billing.sqlite")).unwrap();
         let info = app_info(&db).unwrap();
-        assert_eq!(info.schema_version, 11);
+        assert_eq!(info.schema_version, 16);
         assert_eq!(info.platform, std::env::consts::OS);
         assert_eq!(info.architecture, std::env::consts::ARCH);
         assert!(!info.sqlite_version.is_empty());

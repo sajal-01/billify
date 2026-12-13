@@ -11,6 +11,8 @@ export const commands = {
 	authLogout: (options?: InvokeOptions) => typedError<AuthSession_Serialize, AppError_Serialize>(__TAURI_INVOKE("auth_logout", undefined, options)),
 	appInfo: (options?: InvokeOptions) => typedError<AppInfo_Serialize, AppError_Serialize>(__TAURI_INVOKE("app_info", undefined, options)),
 	dbHealth: (options?: InvokeOptions) => typedError<DbHealth, AppError_Serialize>(__TAURI_INVOKE("db_health", undefined, options)),
+	/**  Whole-machine CPU and memory sample for the AI health card. */
+	systemStats: (options?: InvokeOptions) => typedError<SystemStats, AppError_Serialize>(__TAURI_INVOKE("system_stats", undefined, options)),
 	calcInvoicePreview: (input: InvoicePreviewInput, options?: InvokeOptions) => typedError<InvoicePreviewResult, AppError_Serialize>(__TAURI_INVOKE("calc_invoice_preview", { input }, options)),
 	getSetupStatus: (options?: InvokeOptions) => typedError<SetupStatus_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_setup_status", undefined, options)),
 	listStates: (options?: InvokeOptions) => typedError<StateOption[], AppError_Serialize>(__TAURI_INVOKE("list_states", undefined, options)),
@@ -120,10 +122,69 @@ export const commands = {
 	exportOperationalReport: (input: ReportInput_Deserialize, excel: boolean, options?: InvokeOptions) => typedError<string, AppError_Serialize>(__TAURI_INVOKE("export_operational_report", { input, excel }, options)),
 	getDashboard: (financialYearId: string, options?: InvokeOptions) => typedError<Dashboard, AppError_Serialize>(__TAURI_INVOKE("get_dashboard", { financialYearId }, options)),
 	getBackupStatus: (options?: InvokeOptions) => typedError<BackupStatus_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_backup_status", undefined, options)),
+	getBackupActivity: (all: boolean, options?: InvokeOptions) => typedError<BackupActivity_Serialize[], AppError_Serialize>(__TAURI_INVOKE("get_backup_activity", { all }, options)),
 	setBackupSettings: (settings: BackupSettings, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("set_backup_settings", { settings }, options)),
 	createManualBackup: (password: string | null, options?: InvokeOptions) => typedError<BackupAction | null, AppError_Serialize>(__TAURI_INVOKE("create_manual_backup", { password }, options)),
 	restoreBackup: (password: string | null, options?: InvokeOptions) => typedError<BackupAction | null, AppError_Serialize>(__TAURI_INVOKE("restore_backup", { password }, options)),
 	exportAllData: (options?: InvokeOptions) => typedError<BackupAction | null, AppError_Serialize>(__TAURI_INVOKE("export_all_data", undefined, options)),
+	wallyStatus: (options?: InvokeOptions) => typedError<WallyStatus_Serialize, AppError_Serialize>(__TAURI_INVOKE("wally_status", undefined, options)),
+	wallySettingsGet: (options?: InvokeOptions) => typedError<WallySettings, AppError_Serialize>(__TAURI_INVOKE("wally_settings_get", undefined, options)),
+	wallySettingsSet: (input: WallySettingsInput, options?: InvokeOptions) => typedError<WallySettings, AppError_Serialize>(__TAURI_INVOKE("wally_settings_set", { input }, options)),
+	wallyConversationCreate: (options?: InvokeOptions) => typedError<WallyConversation, AppError_Serialize>(__TAURI_INVOKE("wally_conversation_create", undefined, options)),
+	wallyConversationList: (options?: InvokeOptions) => typedError<WallyConversationSummary[], AppError_Serialize>(__TAURI_INVOKE("wally_conversation_list", undefined, options)),
+	/**  One page of active conversations for the scrollable sidebar list. */
+	wallyConversationPage: (offset: number, limit: number, options?: InvokeOptions) => typedError<WallyConversationPage_Serialize, AppError_Serialize>(__TAURI_INVOKE("wally_conversation_page", { offset, limit }, options)),
+	wallyArchivedConversations: (options?: InvokeOptions) => typedError<WallyConversationSummary[], AppError_Serialize>(__TAURI_INVOKE("wally_archived_conversations", undefined, options)),
+	/**  Archive or restore a conversation. */
+	wallyConversationArchive: (id: string, archived: boolean, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("wally_conversation_archive", { id, archived }, options)),
+	wallyConversationGet: (id: string, options?: InvokeOptions) => typedError<WallyConversation, AppError_Serialize>(__TAURI_INVOKE("wally_conversation_get", { id }, options)),
+	wallyConversationDelete: (id: string, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("wally_conversation_delete", { id }, options)),
+	/**  Rename a conversation. Only the stored display name changes. */
+	wallyConversationRename: (id: string, title: string, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("wally_conversation_rename", { id, title }, options)),
+	/**  Recent narrated agent actions, newest first, for the System health card. */
+	wallyRecentActivity: (limit: number, options?: InvokeOptions) => typedError<WallyActivity[], AppError_Serialize>(__TAURI_INVOKE("wally_recent_activity", { limit }, options)),
+	/**  Persist the user turn and start a streaming run. */
+	wallyChatSend: (conversationId: string, text: string, options?: InvokeOptions) => typedError<ChatStart, AppError_Serialize>(__TAURI_INVOKE("wally_chat_send", { conversationId, text }, options)),
+	/**  Stop a run. Late cancels are a no-op. */
+	wallyChatCancel: (runId: string, options?: InvokeOptions) => typedError<boolean, AppError_Serialize>(__TAURI_INVOKE("wally_chat_cancel", { runId }, options)),
+	/**
+	 *  Read chunks produced by a run after `cursor`.
+	 * 
+	 *  This is the delivery path the UI uses. Tauri events additionally stream the
+	 *  same chunks when the window holds `core:event:allow-listen`, but polling is
+	 *  what guarantees a reply reaches the user: a missing capability then costs
+	 *  smoothness, never the answer.
+	 */
+	wallyChatPoll: (runId: string, cursor: number, options?: InvokeOptions) => typedError<RunPoll_Serialize, AppError_Serialize>(__TAURI_INVOKE("wally_chat_poll", { runId, cursor }, options)),
+	/**  Mark a finished run as consumed so its buffer can be released. */
+	wallyChatClose: (runId: string, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("wally_chat_close", { runId }, options)),
+	/**
+	 *  Start a model download on a worker thread and stream progress as events.
+	 * 
+	 *  Returns immediately with the resolved paths' state; completion arrives as
+	 *  `wally:model-progress` followed by `wally:model-installed` or
+	 *  `wally:model-error`.
+	 */
+	wallyModelDownload: (tier: ModelTier, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("wally_model_download", { tier }, options)),
+	/**  Stop an in-flight download. The part file is kept for the next attempt. */
+	wallyModelDownloadCancel: (tier: ModelTier, options?: InvokeOptions) => typedError<boolean, AppError_Serialize>(__TAURI_INVOKE("wally_model_download_cancel", { tier }, options)),
+	/**
+	 *  Remove a downloaded bundle. Weights live outside the database, so this
+	 *  clears the record and reports that the files are unmanaged in phase 1.
+	 */
+	wallyModelRemove: (tier: ModelTier, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("wally_model_remove", { tier }, options)),
+	/**
+	 *  Accept the model terms for a tier. Must be called before a download in a
+	 *  release build; the downloader re-checks this itself.
+	 */
+	wallyModelTermsAccept: (tier: ModelTier, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("wally_model_terms_accept", { tier }, options)),
+	/**
+	 *  Download requirement summary, so the UI explains the button state before the
+	 *  user commits to a multi-gigabyte transfer.
+	 */
+	wallyModelRequirement: (tier: ModelTier, options?: InvokeOptions) => typedError<Requirement_Serialize, AppError_Serialize>(__TAURI_INVOKE("wally_model_requirement", { tier }, options)),
+	/**  Turn the development override on or off. Release builds refuse it. */
+	wallySetDeveloperMode: (enabled: boolean, options?: InvokeOptions) => typedError<boolean, AppError_Serialize>(__TAURI_INVOKE("wally_set_developer_mode", { enabled }, options)),
 };
 
 /* Types */
@@ -302,6 +363,26 @@ export type AgeingReportDto_Serialize = {
 	open_invoices: OpenInvoiceDto_Serialize[],
 };
 
+export type AgentErrorCode = 
+/**  No engine can serve a request on this device. */
+"AI_UNAVAILABLE" | 
+/**  No model bundle is installed. */
+"AI_MODEL_MISSING" | 
+/**  The installed bundle failed its integrity check. */
+"AI_MODEL_CORRUPT" | 
+/**  The engine timed out. */
+"AI_TIMEOUT" | 
+/**  The user cancelled the run. */
+"AI_CANCELLED" | 
+/**  The device failed the readiness probe (RAM, disk, backend). */
+"DEVICE_NOT_READY" | 
+/**  A download failed; it is resumable. */
+"DOWNLOAD_FAILED" | 
+/**  Input was rejected before reaching a model. */
+"INVALID_INPUT" | 
+/**  Anything else. Detail is logged with a static operation name. */
+"INTERNAL";
+
 export type AppError = AppError_Serialize | AppError_Deserialize;
 
 export type AppError_Deserialize = {
@@ -372,6 +453,22 @@ export type BackfillJournalsResult = {
 export type BackupAction = {
 	message: string,
 	restart_required: boolean,
+};
+
+export type BackupActivity = BackupActivity_Serialize | BackupActivity_Deserialize;
+
+export type BackupActivity_Deserialize = {
+	id: string,
+	timestamp: string,
+	action: string,
+	kind?: string | null,
+};
+
+export type BackupActivity_Serialize = {
+	id: string,
+	timestamp: string,
+	action: string,
+	kind: string | null,
 };
 
 export type BackupSettings = {
@@ -599,6 +696,53 @@ export type CancelProductionOrderInput_Serialize = {
 	reason: string,
 	cancellation_date: string | null,
 	allow_negative_stock_warning: boolean,
+};
+
+/**  A single streamed fragment. The UI appends these in order. */
+export type ChatChunk = 
+/**  A fragment of the visible answer. */
+{ type: "text"; delta: string } | 
+/**  A fragment of reasoning/thinking output. */
+{ type: "reasoning"; delta: string } | 
+/**  A narration event for the activity trace. */
+{ type: "activity"; part: Part } | 
+/**  The model proposed a tool call. Untrusted until validated. */
+{ type: "tool_call"; proposal: ToolCallProposal } | 
+/**  Terminal success. Carries usage and timing for the run record. */
+{ type: "done"; usage: TokenUsage };
+
+/**
+ *  A chunk as delivered to the frontend. `run_id` scopes it to one turn so a
+ *  cancelled or superseded run can never write into the wrong transcript.
+ */
+export type ChatEvent = {
+	run_id: string,
+	conversation_id: string,
+	chunk: ChatChunk,
+};
+
+export type ChatFailure = ChatFailure_Serialize | ChatFailure_Deserialize;
+
+export type ChatFailure_Deserialize = {
+	run_id: string,
+	conversation_id: string,
+	code: AgentErrorCode,
+	message: string,
+	hint?: string | null,
+};
+
+export type ChatFailure_Serialize = {
+	run_id: string,
+	conversation_id: string,
+	code: AgentErrorCode,
+	message: string,
+	hint: string | null,
+};
+
+export type ChatStart = {
+	run_id: string,
+	conversation_id: string,
+	user_message: Message,
 };
 
 export type CompleteProductionOrderInput = CompleteProductionOrderInput_Serialize | CompleteProductionOrderInput_Deserialize;
@@ -885,6 +1029,81 @@ export type DocumentTemplateConfigDto_Serialize = {
 	signature_data_url: string | null,
 	updated_at: string,
 };
+
+/**  Outcome of one download attempt. */
+export type DownloadOutcome = {
+	tier: ModelTier,
+	bytes: string,
+	already_installed: boolean,
+};
+
+/**  Streamed progress, also used for the persisted `downloaded_bytes`. */
+export type DownloadProgress = {
+	tier: ModelTier,
+	downloaded_bytes: string,
+	total_bytes: string,
+	percent: number,
+	/**  Bytes per second over the last window. */
+	speed_bps: string,
+};
+
+/**  Static capability advertisement, so the UI can disable controls honestly. */
+export type EngineCapability = EngineCapability_Serialize | EngineCapability_Deserialize;
+
+/**  Static capability advertisement, so the UI can disable controls honestly. */
+export type EngineCapability_Deserialize = {
+	engine: EngineKind,
+	/**  Vision input wired end to end. False in phase 1. */
+	vision: boolean,
+	/**  Audio input wired end to end. False in phase 1. */
+	audio: boolean,
+	/**  Tool calling exposed to the agent loop. False until AGENT-ROADMAP A6. */
+	tools: boolean,
+	/**  Token-level streaming. */
+	streaming: boolean,
+	/**  A separate thought channel is available. */
+	reasoning_channel: boolean,
+	/**  Maximum context window in tokens, when known. */
+	max_context_tokens?: number | null,
+};
+
+/**  Static capability advertisement, so the UI can disable controls honestly. */
+export type EngineCapability_Serialize = {
+	engine: EngineKind,
+	/**  Vision input wired end to end. False in phase 1. */
+	vision: boolean,
+	/**  Audio input wired end to end. False in phase 1. */
+	audio: boolean,
+	/**  Tool calling exposed to the agent loop. False until AGENT-ROADMAP A6. */
+	tools: boolean,
+	/**  Token-level streaming. */
+	streaming: boolean,
+	/**  A separate thought channel is available. */
+	reasoning_channel: boolean,
+	/**  Maximum context window in tokens, when known. */
+	max_context_tokens: number | null,
+};
+
+/**  Which implementation serves a request. */
+export type EngineKind = 
+/**
+ *  Deterministic in-process engine. Always available; used by tests and
+ *  by anyone without a model installed.
+ */
+"stub" | 
+/**  Native LiteRT-LM via the C-ABI shim (desktop) or Kotlin plugin (Android). */
+"litert" | 
+/**  Loopback OpenAI-compatible server, development only. */
+"external";
+
+/**  What an engine can actually do on this machine. */
+export type EngineProbe = 
+/**  Ready, with an optional acceleration backend name (`gpu`, `cpu`, `npu`). */
+{ kind: "ready"; backend: string } | 
+/**  Present but no weights installed. */
+{ kind: "needs_model" } | 
+/**  Not usable here, with a safe reason that the UI maps to guidance. */
+{ kind: "unavailable"; reason: string };
 
 export type ExportPartyLedgerPdfInput = {
 	party_id: string,
@@ -1529,6 +1748,94 @@ export type ListStockSummaryResult_Serialize = {
 	low_stock_count: number,
 };
 
+export type Message = {
+	id: string,
+	role: Role,
+	parts: Part[],
+	/**  Engine id that produced this message (`stub`, `litert`, `external`). */
+	engine: string,
+	/**  Model identifier, for example `gemma-4-e2b`. */
+	model: string,
+	created_at: string,
+};
+
+/**  Download failure payload. Carries a code and a safe message only. */
+export type ModelFailure = {
+	tier: ModelTier,
+	code: string,
+	message: string,
+};
+
+/**
+ *  One model bundle as the frontend sees it.
+ * 
+ *  Byte counts are decimal strings, matching `AppInfo.database_size_bytes`:
+ *  Specta refuses `i64`/`u64` because JavaScript numbers lose precision.
+ */
+export type ModelInfo = ModelInfo_Serialize | ModelInfo_Deserialize;
+
+/**
+ *  One model bundle as the frontend sees it.
+ * 
+ *  Byte counts are decimal strings, matching `AppInfo.database_size_bytes`:
+ *  Specta refuses `i64`/`u64` because JavaScript numbers lose precision.
+ */
+export type ModelInfo_Deserialize = {
+	tier: ModelTier,
+	state: ModelState,
+	size_bytes: string,
+	peak_ram_bytes: string,
+	/**  Accelerated backends measured as usable on this device. */
+	backends: string[],
+	/**  True when selecting this tier requires an explicit RAM acknowledgement. */
+	requires_confirmation: boolean,
+	/**  0–100 while downloading, otherwise `None`. */
+	progress_percent?: number | null,
+	/**  Model terms for this tier are accepted (or developer mode is on). */
+	terms_accepted: boolean,
+	/**  Development builds expose both tiers before the native engine ships. */
+	developer_visible: boolean,
+};
+
+/**
+ *  One model bundle as the frontend sees it.
+ * 
+ *  Byte counts are decimal strings, matching `AppInfo.database_size_bytes`:
+ *  Specta refuses `i64`/`u64` because JavaScript numbers lose precision.
+ */
+export type ModelInfo_Serialize = {
+	tier: ModelTier,
+	state: ModelState,
+	size_bytes: string,
+	peak_ram_bytes: string,
+	/**  Accelerated backends measured as usable on this device. */
+	backends: string[],
+	/**  True when selecting this tier requires an explicit RAM acknowledgement. */
+	requires_confirmation: boolean,
+	/**  0–100 while downloading, otherwise `None`. */
+	progress_percent: number | null,
+	/**  Model terms for this tier are accepted (or developer mode is on). */
+	terms_accepted: boolean,
+	/**  Development builds expose both tiers before the native engine ships. */
+	developer_visible: boolean,
+};
+
+/**  Install state of a model bundle. */
+export type ModelState = 
+/**  Known, not downloaded. */
+"not_installed" | "downloading" | 
+/**  Downloaded and hash-verified. */
+"ready" | 
+/**  Present but failed verification; must be removed. */
+"corrupt";
+
+/**  Gemma 4 on-device tiers. E2B is the default; E4B is opt-in. */
+export type ModelTier = 
+/**  ~2.58 GB. Works on ordinary business laptops and mid-range phones. */
+"e2b" | 
+/**  ~3.65 GB. Higher quality; opt-in because Windows CPU peak RAM is ~9.4 GB. */
+"e4b";
+
 export type NegativeStockPolicyDto = {
 	policy: string,
 };
@@ -1598,6 +1905,21 @@ export type OpeningStockInput_Serialize = {
 	expiry_date: string | null,
 	idempotency_key: string | null,
 };
+
+/**
+ *  One ordered piece of a message. Stored as JSON, streamed as deltas.
+ * 
+ *  Phase 1 only emits `Text`, `Reasoning` and `Error` from real engines; the
+ *  stub engine also emits `ToolCall`/`ToolResult` so the activity UI is
+ *  exercised before tools are enabled for real (AGENT-ROADMAP A6).
+ */
+export type Part = { type: "text"; text: string } | 
+/**  A separate thought channel. Never rendered as the answer. */
+{ type: "reasoning"; text: string } | 
+/**  A narration line for an action the agent took or considered. */
+{ type: "tool_call"; name: string; 
+/**  Human-readable summary; never raw JSON in the UI. */
+summary: string } | { type: "tool_result"; name: string; summary: string; ok: boolean };
 
 export type PartyAgeingSummaryDto = {
 	party_id: string,
@@ -2642,10 +2964,61 @@ export type ReportPage = {
 	has_more: boolean,
 };
 
+export type Requirement = Requirement_Serialize | Requirement_Deserialize;
+
+export type Requirement_Deserialize = {
+	tier: ModelTier,
+	bytes_required: string,
+	bytes_free?: string | null,
+	enough_disk: boolean,
+	terms_accepted: boolean,
+	installed: boolean,
+	partial_bytes?: string | null,
+};
+
+export type Requirement_Serialize = {
+	tier: ModelTier,
+	bytes_required: string,
+	bytes_free: string | null,
+	enough_disk: boolean,
+	terms_accepted: boolean,
+	installed: boolean,
+	partial_bytes: string | null,
+};
+
 export type RoadTransportInput = {
 	vehicle_number: string,
 	distance_km: number,
 	confirm_standalone: boolean,
+};
+
+export type Role = "user" | "assistant";
+
+/**  Read cursor plus everything a poller needs to reconcile one turn. */
+export type RunPoll = RunPoll_Serialize | RunPoll_Deserialize;
+
+/**  Read cursor plus everything a poller needs to reconcile one turn. */
+export type RunPoll_Deserialize = {
+	/**  Chunks after `cursor`; the caller advances by `next_cursor`. */
+	chunks: ChatChunk[],
+	/**  Chunk count consumed so far. `u32` because Specta cannot export `usize`. */
+	next_cursor: number,
+	finished: boolean,
+	failure?: ChatFailure_Deserialize | null,
+	/**  True while the worker is still producing output. */
+	active: boolean,
+};
+
+/**  Read cursor plus everything a poller needs to reconcile one turn. */
+export type RunPoll_Serialize = {
+	/**  Chunks after `cursor`; the caller advances by `next_cursor`. */
+	chunks: ChatChunk[],
+	/**  Chunk count consumed so far. `u32` because Specta cannot export `usize`. */
+	next_cursor: number,
+	finished: boolean,
+	failure: ChatFailure_Serialize | null,
+	/**  True while the worker is still producing output. */
+	active: boolean,
 };
 
 export type SalesInvoiceDto = SalesInvoiceDto_Serialize | SalesInvoiceDto_Deserialize;
@@ -3152,6 +3525,16 @@ export type StockSummaryItemDto_Serialize = {
 	last_movement_date: string | null,
 };
 
+export type SystemStats = {
+	/**  Whole-machine CPU utilisation, 0–100 (rounded). */
+	cpu_percent: number,
+	/**  Bytes in use, as a decimal string so JavaScript keeps precision. */
+	memory_used_bytes: string,
+	/**  Physical memory, as a decimal string. */
+	memory_total_bytes: string,
+	captured_at: string,
+};
+
 export type TaxRateDto = TaxRateDto_Serialize | TaxRateDto_Deserialize;
 
 export type TaxRateDto_Deserialize = {
@@ -3196,6 +3579,28 @@ export type TemplateDesignSettingsDto_Serialize = {
 	default_declaration: string,
 	default_cheque_note: string,
 	saved_presets_json: string,
+};
+
+/**
+ *  Integer token accounting and wall-clock timing for one run.
+ * 
+ *  `latency_ms` is `u32` because Specta cannot export `u64` safely; 49 days of
+ *  milliseconds exceeds every real run.
+ */
+export type TokenUsage = {
+	prompt_tokens: number,
+	output_tokens: number,
+	latency_ms: number,
+};
+
+/**
+ *  Tool arguments supplied by the model. Never trusted: they go through
+ *  schema validation and policy before a service is called.
+ */
+export type ToolCallProposal = {
+	action_key: string,
+	/**  Arguments as serialised JSON. Parsed and validated server-side. */
+	arguments: string,
 };
 
 export type TrendPoint = {
@@ -3290,6 +3695,103 @@ export type UpdateItemTrackingFlagsInput = {
 export type UpdateSeriesPrefixInput = {
 	id: string,
 	prefix: string,
+};
+
+/**  One narrated agent action, reduced for the System health timeline. */
+export type WallyActivity = {
+	id: string,
+	conversation_id: string,
+	conversation_title: string,
+	/**  Tool name, for example `inspect_record`. */
+	kind: string,
+	summary: string,
+	created_at: string,
+};
+
+export type WallyConversation = {
+	id: string,
+	title: string,
+	created_at: string,
+	updated_at: string,
+	messages: Message[],
+};
+
+export type WallyConversationPage = WallyConversationPage_Serialize | WallyConversationPage_Deserialize;
+
+export type WallyConversationPage_Deserialize = {
+	items: WallyConversationSummary[],
+	/**
+	 *  Active conversations in total, so the list knows when it has reached
+	 *  the end without an extra round trip.
+	 */
+	total: number,
+	/**  Offset of the next page, or `None` at the end. */
+	next_offset?: number | null,
+};
+
+export type WallyConversationPage_Serialize = {
+	items: WallyConversationSummary[],
+	/**
+	 *  Active conversations in total, so the list knows when it has reached
+	 *  the end without an extra round trip.
+	 */
+	total: number,
+	/**  Offset of the next page, or `None` at the end. */
+	next_offset: number | null,
+};
+
+export type WallyConversationSummary = {
+	id: string,
+	title: string,
+	updated_at: string,
+	message_count: number,
+};
+
+export type WallySettings = {
+	engine: EngineKind,
+	model_tier: ModelTier,
+	locale: string,
+	e4b_acknowledged: boolean,
+	enabled: boolean,
+};
+
+export type WallySettingsInput = {
+	engine: EngineKind,
+	model_tier: ModelTier,
+	locale: string,
+	e4b_acknowledged: boolean,
+};
+
+export type WallyStatus = WallyStatus_Serialize | WallyStatus_Deserialize;
+
+export type WallyStatus_Deserialize = {
+	/**  Engine that will serve the next turn. */
+	active_engine: EngineKind,
+	probe: EngineProbe,
+	capability: EngineCapability_Deserialize,
+	models: ModelInfo_Deserialize[],
+	settings: WallySettings,
+	/**  Total physical memory in bytes, as a decimal string. */
+	total_ram_bytes?: string | null,
+	/**  Free space on the application data volume, as a decimal string. */
+	free_disk_bytes?: string | null,
+	/**  Safe, user-facing note. Never a path or URL. */
+	note?: string | null,
+};
+
+export type WallyStatus_Serialize = {
+	/**  Engine that will serve the next turn. */
+	active_engine: EngineKind,
+	probe: EngineProbe,
+	capability: EngineCapability_Serialize,
+	models: ModelInfo_Serialize[],
+	settings: WallySettings,
+	/**  Total physical memory in bytes, as a decimal string. */
+	total_ram_bytes: string | null,
+	/**  Free space on the application data volume, as a decimal string. */
+	free_disk_bytes: string | null,
+	/**  Safe, user-facing note. Never a path or URL. */
+	note: string | null,
 };
 
 export type WarehouseDto = WarehouseDto_Serialize | WarehouseDto_Deserialize;

@@ -20,6 +20,7 @@ fn bindings() -> tauri_specta::Builder<tauri::Wry> {
             commands::auth::auth_logout,
             commands::app_info,
             commands::db_health,
+            commands::system_stats,
             commands::calc_invoice_preview,
             commands::get_setup_status,
             commands::list_states,
@@ -129,11 +130,44 @@ fn bindings() -> tauri_specta::Builder<tauri::Wry> {
             commands::export_operational_report,
             commands::get_dashboard,
             commands::get_backup_status,
+            commands::get_backup_activity,
             commands::set_backup_settings,
             commands::create_manual_backup,
             commands::restore_backup,
-            commands::export_all_data
+            commands::export_all_data,
+            commands::wally::wally_status,
+            commands::wally::wally_settings_get,
+            commands::wally::wally_settings_set,
+            commands::wally::wally_conversation_create,
+            commands::wally::wally_conversation_list,
+            commands::wally::wally_conversation_page,
+            commands::wally::wally_archived_conversations,
+            commands::wally::wally_conversation_archive,
+            commands::wally::wally_conversation_get,
+            commands::wally::wally_conversation_delete,
+            commands::wally::wally_conversation_rename,
+            commands::wally::wally_recent_activity,
+            commands::wally::wally_chat_send,
+            commands::wally::wally_chat_cancel,
+            commands::wally::wally_chat_poll,
+            commands::wally::wally_chat_close,
+            commands::wally::wally_model_download,
+            commands::wally::wally_model_download_cancel,
+            commands::wally::wally_model_remove,
+            commands::wally::wally_model_terms_accept,
+            commands::wally::wally_model_requirement,
+            commands::wally::wally_set_developer_mode
         ])
+        // Event payloads are exported so the frontend never hand-duplicates
+        // the streaming contract.
+        .typ::<services::agent::ChatEvent>()
+        .typ::<services::agent::ChatFailure>()
+        .typ::<services::agent::ChatStart>()
+        .typ::<services::agent::RunPoll>()
+        .typ::<services::ai::download::DownloadProgress>()
+        .typ::<services::ai::download::DownloadOutcome>()
+        .typ::<services::ai::download::Requirement>()
+        .typ::<commands::wally::ModelFailure>()
         .error_handling(tauri_specta::ErrorHandlingMode::Result)
 }
 
@@ -200,6 +234,16 @@ pub fn run() {
             app.manage(Arc::clone(&database));
             app.manage(Arc::new(auth));
             app.manage(log_guard);
+            // Wally: engine ownership and in-flight run cancellation. No model
+            // file is loaded at startup; selection is lazy.
+            let manager = Arc::new(crate::services::ai::ModelManager::new());
+            // Point the manager at the verified weights folder. Without this the
+            // native path stays on the stub, which is the correct behaviour for
+            // an install that has not downloaded a model.
+            manager.configure(crate::services::ai::download::models_dir(&worker_path));
+            app.manage(manager);
+            app.manage(Arc::new(crate::services::agent::RunRegistry::new()));
+            app.manage(Arc::new(commands::wally::DownloadRegistry::new()));
             std::thread::Builder::new()
                 .name("billify-backup".into())
                 .spawn(move || {

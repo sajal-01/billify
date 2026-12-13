@@ -28,6 +28,107 @@ void i18n.use(initReactI18next).init({
           settings: "Settings",
           dataBackup: "Data & Backup",
         },
+        wally: {
+          title: "Wally",
+          subtitle: "Your Billify assistant",
+          open: "Ask Wally",
+          expand: "Open full view",
+          history: "History",
+          recentChats: "Recent chats",
+          loadingChats: "Loading chats…",
+          newChat: "New conversation",
+          delete: "Delete conversation",
+          noHistory: "No conversations yet.",
+          placeholder: "Ask Wally about GST, stock or your records…",
+          send: "Send",
+          stop: "Stop",
+          retry: "Retry",
+          disclaimer:
+            "Wally explains and prepares. It cannot create or post records in this version.",
+          statusFailed: "Unable to read the AI engine status.",
+          errorTitle: "Wally could not answer",
+          errorBody: "The reply did not complete. You can try again.",
+          empty: {
+            title: "Ask Wally anything",
+            body: "Wally explains GST rules and helps you prepare a task. It will not invent an amount or post a record.",
+          },
+          trace: {
+            working: "Working…",
+            reasoning: "Reasoning",
+            steps: "{{count}} step",
+            steps_other: "{{count}} steps",
+          },
+          models: {
+            title: "AI model",
+            ready: "Ready · {{backend}}",
+            needsModel: "Model needed",
+            unavailable: "Not available",
+            active: "Active",
+            optIn: "Opt-in",
+            select: "Use this model",
+            selected: "Selected",
+            selectFailed: "Could not switch the model.",
+            download: "Download",
+            downloadFailed: "The download could not start.",
+            downloading: "Downloading model",
+            peakRam: "Needs about {{ram}} of memory",
+            e4bWarning:
+              "The larger model is slower and needs much more memory. Use it only on a capable machine.",
+            storageNote:
+              "Models are stored on this device and are never uploaded. They are excluded from backups.",
+            installed: "Installed",
+            downloadProgress: "{{percent}}% · {{done}} of {{total}}",
+            cancelDownload: "Stop",
+            remove: "Remove",
+            selectNeedsDownload: "Download the model before selecting it.",
+            reviewTerms: "Review terms",
+            termsTitle: "Before downloading",
+            termsBody: {
+              license:
+                "Gemma 4 weights are Apache-2.0 and provided by Google under the Gemma terms of use.",
+              size:
+                "This download is {{size}}. It runs once and can be resumed if interrupted.",
+              local:
+                "The model runs on this device. Your conversations are not uploaded.",
+              verify:
+                "Billify verifies the file checksum before it is used.",
+            },
+            termsAccept: "Accept and continue",
+            termsCancel: "Not now",
+            termsFailed: "Could not record the acceptance. Try again.",
+            removeFailed: "Could not remove the model.",
+            notEnoughDisk: "Needs {{required}}; only {{free}} is free.",
+            resumeNote: "{{done}} already downloaded. Starting again resumes it.",
+            exitDeveloperMode: "Turn off developer mode",
+            enterDeveloperMode: "Developer mode (skip terms in this build)",
+          },
+          suggestions: {
+            gst: {
+              title: "GST on a bill",
+              hint: "CGST vs SGST vs IGST, with an example.",
+              prompt:
+                "Explain how GST is split on a tax invoice for an intra-state sale versus an inter-state sale. Use a ₹10,000 taxable line at 18% as the example and show the CGST, SGST and IGST amounts.",
+            },
+            pnl: {
+              title: "Prepare a P&L",
+              hint: "Turns your figures into a working statement.",
+              prompt:
+                "Help me prepare a profit and loss statement for this month. Tell me exactly which figures to read from Billify (sales, COGS, expenses) and then format them into a P&L. I will paste the numbers.",
+            },
+            dues: {
+              title: "Overdue receivables",
+              hint: "Find customers past 14 days.",
+              prompt:
+                "I want the list of customers with dues pending over 14 days. Tell me which Billify report gives me party-wise outstanding and ageing, and what columns to copy so you can summarise who to chase first.",
+            },
+            lowStock: {
+              title: "Low stock action",
+              hint: "Decide what to reorder and why.",
+              prompt:
+                "Help me decide what to reorder. Explain how Billify's low-stock view and reorder levels work, and give me a short checklist to turn that list into purchase orders.",
+            },
+          },
+        },
         backup: {
           title: "Data & Backup",
           statusTitle: "Backup status",
@@ -226,6 +327,106 @@ void i18n.use(initReactI18next).init({
           reports: "लेखा रिपोर्ट",
           settings: "सेटिंग्स",
           dataBackup: "डेटा और बैकअप",
+        },
+        wally: {
+          title: "वैली",
+          subtitle: "आपका बिलिफाई सहायक",
+          open: "वैली से पूछें",
+          expand: "पूरा दृश्य खोलें",
+          history: "इतिहास",
+          recentChats: "हाल की बातचीत",
+          loadingChats: "बातचीत लोड हो रही हैं…",
+          newChat: "नई बातचीत",
+          delete: "बातचीत हटाएँ",
+          noHistory: "अभी कोई बातचीत नहीं है।",
+          placeholder: "GST, स्टॉक या अपने रिकॉर्ड के बारे में वैली से पूछें…",
+          send: "भेजें",
+          stop: "रोकें",
+          retry: "फिर कोशिश करें",
+          disclaimer:
+            "वैली समझाती और तैयारी करती है। यह संस्करण रिकॉर्ड नहीं बना या पोस्ट नहीं कर सकता।",
+          statusFailed: "AI इंजन की स्थिति नहीं पढ़ी जा सकी।",
+          errorTitle: "वैली उत्तर नहीं दे सकी",
+          errorBody: "उत्तर पूरा नहीं हुआ। आप फिर कोशिश कर सकते हैं।",
+          empty: {
+            title: "वैली से कुछ भी पूछें",
+            body: "वैली GST नियम समझाती है और काम की तैयारी में मदद करती है। यह राशि नहीं गढ़ेगी और रिकॉर्ड पोस्ट नहीं करेगी।",
+          },
+          trace: {
+            working: "काम कर रही है…",
+            reasoning: "तर्क",
+            steps: "{{count}} चरण",
+          },
+          models: {
+            title: "AI मॉडल",
+            ready: "तैयार · {{backend}}",
+            needsModel: "मॉडल आवश्यक",
+            unavailable: "उपलब्ध नहीं",
+            active: "सक्रिय",
+            optIn: "वैकल्पिक",
+            select: "यह मॉडल चुनें",
+            selected: "चयनित",
+            selectFailed: "मॉडल बदला नहीं जा सका।",
+            download: "डाउनलोड",
+            downloadFailed: "डाउनलोड शुरू नहीं हो सका।",
+            downloading: "मॉडल डाउनलोड हो रहा है",
+            peakRam: "लगभग {{ram}} मेमोरी चाहिए",
+            e4bWarning:
+              "बड़ा मॉडल धीमा है और बहुत अधिक मेमोरी लेता है। इसे केवल सक्षम मशीन पर चुनें।",
+            storageNote:
+              "मॉडल इसी डिवाइस पर रहते हैं और कभी अपलोड नहीं होते। बैकअप में शामिल नहीं हैं।",
+            installed: "स्थापित",
+            downloadProgress: "{{percent}}% · {{total}} में से {{done}}",
+            cancelDownload: "रोकें",
+            remove: "हटाएँ",
+            selectNeedsDownload: "चुनने से पहले मॉडल डाउनलोड करें।",
+            reviewTerms: "शर्तें देखें",
+            termsTitle: "डाउनलोड से पहले",
+            termsBody: {
+              license:
+                "Gemma 4 वेट्स Apache-2.0 हैं और Google की Gemma उपयोग शर्तों के अंतर्गत हैं।",
+              size:
+                "यह डाउनलोड {{size}} है। यह एक बार चलेगा और बाधित होने पर फिर शुरू हो सकता है।",
+              local:
+                "मॉडल इसी डिवाइस पर चलता है। आपकी बातचीत अपलोड नहीं होती।",
+              verify:
+                "उपयोग से पहले बिलिफाई फ़ाइल का चेकसम जाँचता है।",
+            },
+            termsAccept: "स्वीकार करें और जारी रखें",
+            termsCancel: "अभी नहीं",
+            termsFailed: "स्वीकृति दर्ज नहीं हुई। फिर कोशिश करें।",
+            removeFailed: "मॉडल हटाया नहीं जा सका।",
+            notEnoughDisk: "{{required}} चाहिए; केवल {{free}} उपलब्ध है।",
+            resumeNote: "{{done}} पहले ही डाउनलोड हो चुका है। फिर शुरू करने पर यहीं से जारी होगा।",
+            exitDeveloperMode: "डेवलपर मोड बंद करें",
+            enterDeveloperMode: "डेवलपर मोड (इस बिल्ड में शर्तें छोड़ें)",
+          },
+          suggestions: {
+            gst: {
+              title: "बिल पर GST",
+              hint: "CGST, SGST या IGST — उदाहरण के साथ।",
+              prompt:
+                "एक टैक्स चालान पर राज्य के भीतर और राज्यों के बीच की बिक्री में GST कैसे बँटता है? ₹10,000 की 18% कर योग्य राशि का उदाहरण देकर CGST, SGST और IGST दिखाएँ।",
+            },
+            pnl: {
+              title: "लाभ-हानि तैयार करें",
+              hint: "आपके आँकड़ों से कार्यपत्रक बनाएँ।",
+              prompt:
+                "इस महीने का लाभ-हानि विवरण तैयार करने में मदद करें। बिलिफाई में कौन-से आँकड़े (बिक्री, लागत, खर्च) देखने हैं, यह बताएँ और फिर उन्हें लाभ-हानि प्रारूप में रखें। मैं आँकड़े भेज दूँगा।",
+            },
+            dues: {
+              title: "बकाया प्राप्तियाँ",
+              hint: "14 दिन से अधिक पुरानी बकाया।",
+              prompt:
+                "मुझे ऐसे ग्राहकों की सूची चाहिए जिनकी बकाया राशि 14 दिन से अधिक पुरानी है। बताएँ कि बिलिफाई में पक्षवार बकाया और अवधि कौन-सी रिपोर्ट दिखाती है, और कौन-से कॉलम भेजने हैं ताकि आप बता सकें कि पहले किससे वसूली करें।",
+            },
+            lowStock: {
+              title: "कम स्टॉक पर कार्रवाई",
+              hint: "क्या मँगवाना है और क्यों।",
+              prompt:
+                "मुझे तय करने में मदद करें कि क्या मँगवाना चाहिए। बिलिफाई का कम-स्टॉक दृश्य और रीऑर्डर स्तर कैसे काम करते हैं, यह समझाएँ और उस सूची से खरीद आदेश बनाने की छोटी सूची दें।",
+            },
+          },
         },
         backup: {
           title: "डेटा और बैकअप",

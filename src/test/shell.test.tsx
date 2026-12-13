@@ -3,7 +3,6 @@
 
 import {
   act,
-  fireEvent,
   render,
   screen,
   waitFor,
@@ -97,6 +96,13 @@ beforeEach(() => {
         };
       case "list_states":
         return [];
+      case "get_backup_activity":
+        return Array.from({ length: (args as { all: boolean }).all ? 7 : 5 }, (_, index) => ({
+          id: `backup-${index}`,
+          timestamp: `2026-04-0${7 - index}T10:00:00Z`,
+          action: index === 0 ? "restore" : "create",
+          kind: index === 0 ? null : "manual",
+        }));
       case "get_backup_status":
         return backupStatus;
       case "set_backup_settings":
@@ -197,14 +203,16 @@ it("toggles dates within the dashboard's recent invoice list", async () => {
   expect(first()).toHaveTextContent("INV-001");
   expect(getDashboard).toHaveBeenCalledTimes(1);
 });
-it("updates dashboard backup status after a confirmed manual backup", async () => {
+it("updates system health backup status after a confirmed manual backup", async () => {
   const user = userEvent.setup();
   const router = mount();
-  const diagnostics = await screen.findByText("Application diagnostics");
+  await screen.findByRole("heading", { name: "Dashboard" });
   expect(
     screen.queryByRole("region", { name: "Backup status" }),
   ).not.toBeInTheDocument();
-  await user.click(diagnostics);
+  await user.click(screen.getByRole("button", { name: /account menu/ }));
+  await user.click(await screen.findByRole("menuitem", { name: "System health" }));
+  expect(router.state.location.pathname).toBe("/system-health");
   expect(await screen.findByText(/No backup yet/)).toBeInTheDocument();
   expect(screen.getByText(/Your backups are overdue/)).toBeInTheDocument();
   await user.click(screen.getByRole("link", { name: "Data & Backup" }));
@@ -265,8 +273,7 @@ it("updates dashboard backup status after a confirmed manual backup", async () =
     undefined,
   );
 
-  await act(() => router.navigate("/"));
-  await user.click(await screen.findByText("Application diagnostics"));
+  await act(() => router.navigate("/system-health"));
   await waitFor(() =>
     expect(
       screen
@@ -385,7 +392,7 @@ it("polls for backup status and reports a failed restore without blocking backup
       undefined,
       undefined,
     );
-    fireEvent.click(screen.getByText("Application diagnostics"));
+    await act(() => router.navigate("/system-health"));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(100);
     });
@@ -418,49 +425,28 @@ it("polls for backup status and reports a failed restore without blocking backup
   }
 });
 
-it("shows actual IPC metadata and Rust health", async () => {
-  mount();
-  await userEvent.click(await screen.findByText("Application diagnostics"));
+it("shows recorded database health and expands the five recent backup logs", async () => {
+  const user = userEvent.setup();
+  mount("/system-health");
   expect(await screen.findByText("device-test")).toBeInTheDocument();
   expect(screen.getByText("Billing test")).toBeInTheDocument();
-  expect(
-    await screen.findByText("Database quick_check passed"),
-  ).toBeInTheDocument();
-  const healthHistory = screen.getByRole("group", {
-    name: /Database health by day/,
-  });
-  expect(healthHistory).toBeInTheDocument();
-  expect(
-    within(healthHistory).getAllByLabelText("Future day, not reached yet"),
-  ).toHaveLength(109);
-  const examplePoint =
-    within(healthHistory).getAllByLabelText(/Example check/)[0];
-  await userEvent.hover(examplePoint);
-  expect(await screen.findByRole("tooltip")).toHaveTextContent(
-    "Memory: 96 MB (example)",
-  );
-  expect(screen.getByRole("tooltip")).toHaveTextContent(
-    "Illustrative values, not measured telemetry.",
-  );
-  const livePoints = within(healthHistory).getAllByLabelText(/Live check/);
-  const livePoint = livePoints[livePoints.length - 1];
-  if (!livePoint) throw new Error("Expected a live database health point");
-  await userEvent.hover(livePoint);
-  expect(await screen.findByRole("tooltip")).toHaveTextContent(
-    "Memory: Not collected",
-  );
-  expect(
-    screen.getByText(/example history and representative metrics/i),
-  ).toBeInTheDocument();
-  expect(screen.getByText("windows · x86_64")).toBeInTheDocument();
   expect(screen.getByText("4.0 KB")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: /Refresh/ })).toBeInTheDocument();
-  expect(
-    within(
-      screen.getByRole("region", { name: "Recent backup activity" }),
-    ).getAllByRole("listitem"),
-  ).toHaveLength(4);
+  const chart = screen.getByRole("group", { name: /Database health by day/ });
+  await screen.findByText("Healthy");
+  expect(within(chart).getAllByLabelText(/Not checked$/)).toHaveLength(59);
+  expect(within(chart).getByLabelText(/: Passed$/)).toBeInTheDocument();
+  expect(screen.getByText("Pass rate: 100% (1/1)")).toBeInTheDocument();
   expect(invoke).toHaveBeenCalledWith("db_health", undefined, undefined);
+
+  const activity = within(screen.getByRole("region", { name: "Backup activity" }));
+  expect(await activity.findAllByRole("listitem")).toHaveLength(5);
+  expect(activity.getByText("Restored database backup")).toBeInTheDocument();
+  expect(invoke).toHaveBeenCalledWith("get_backup_activity", { all: false }, undefined);
+  await user.click(activity.getByRole("button", { name: "View all" }));
+  expect(await activity.findAllByRole("listitem")).toHaveLength(7);
+  expect(invoke).toHaveBeenCalledWith("get_backup_activity", { all: true }, undefined);
+  await user.click(activity.getByRole("button", { name: "Show recent" }));
+  expect(await activity.findAllByRole("listitem")).toHaveLength(5);
 });
 it("recovers from IPC errors with explicit retry", async () => {
   vi.mocked(invoke).mockImplementation(async (command) => {
@@ -487,8 +473,7 @@ it("recovers from IPC errors with explicit retry", async () => {
     }
     throw { code: "DB_ERROR", message: "Safe failure" };
   });
-  mount();
-  await userEvent.click(await screen.findByText("Application diagnostics"));
+  mount("/system-health");
   expect(
     await screen.findByText("Unable to check database health."),
   ).toBeInTheDocument();
@@ -503,10 +488,10 @@ it("recovers from IPC errors with explicit retry", async () => {
     return { healthy: false };
   });
   await userEvent.click(
-    screen.getByRole("button", { name: "Retry database health" }),
+    screen.getByRole("button", { name: "Refresh" }),
   );
   expect(
-    await screen.findByText("Database quick_check failed"),
+    await screen.findByText("Check failed"),
   ).toBeInTheDocument();
 });
 it("navigates and changes theme and language through the keyboard palette", async () => {
@@ -572,7 +557,7 @@ it("keeps the compact rail and dismisses the secondary pane on Escape or destina
       "(width<=768px)",
       "(max-width:48rem)",
       "(width<=48rem)",
-    ].includes(query.replaceAll(" ", "")),
+    ].includes(query.replace(/ /g, "")),
   }));
   try {
     const user = userEvent.setup();
@@ -670,8 +655,14 @@ it("shows business branding in the secondary sidebar and cycles and saves the th
   const sidebar = within(
     screen.getByRole("complementary", { name: "Workspace navigation" }),
   );
-  expect(await sidebar.findByText("Test Business")).toBeInTheDocument();
-  expect(sidebar.getByText("2026–27")).toBeInTheDocument();
+  // The switcher is icon-only: the name lives in its accessible name and the
+  // popover, not in visible header text. Profile data loads asynchronously.
+  const switcher = await sidebar.findByRole("button", {
+    name: /switch business/i,
+  });
+  await waitFor(() =>
+    expect(switcher).toHaveAccessibleName(/Test Business/),
+  );
   expect(sidebar.getByRole("img", { name: "Business logo" })).toHaveAttribute(
     "src",
     "data:image/png;base64,AA==",
@@ -682,19 +673,43 @@ it("shows business branding in the secondary sidebar and cycles and saves the th
   ).toHaveTextContent("OW");
 
   await user.click(toggle);
-  expect(toggle).toHaveAccessibleName(/Theme: Dark/);
+  expect(toggle).toHaveAccessibleName(/Theme: Light/);
   expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-  expect(document.documentElement).toHaveClass("dark");
+  expect(document.documentElement).not.toHaveClass("dark");
   const storedPreferences = localStorage.getItem("billing-ui-preferences");
   expect(JSON.parse(storedPreferences ?? "null")).toMatchObject({
-    state: { theme: "dark" },
+    state: { theme: "light" },
   });
 
   await user.click(toggle);
-  expect(toggle).toHaveAccessibleName(/Theme: Light/);
-  expect(document.documentElement).not.toHaveClass("dark");
+  expect(toggle).toHaveAccessibleName(/Theme: Dark/);
+  expect(document.documentElement).toHaveClass("dark");
   await user.click(toggle);
   expect(toggle).toHaveAccessibleName(/Theme: System/);
+});
+
+it("changes the theme between light, dark, and system from the account menu", async () => {
+  const user = userEvent.setup();
+  mount();
+  await screen.findByRole("heading", { name: "Dashboard" });
+  await user.click(screen.getByRole("button", { name: /You.*account menu/ }));
+  (await screen.findByText("Theme")).focus();
+  await user.keyboard("{ArrowRight}");
+  await user.click(
+    await screen.findByRole("menuitemradio", { name: "Dark" }),
+  );
+  expect(useUIStore.getState().theme).toBe("dark");
+  expect(document.documentElement).toHaveClass("dark");
+
+  await user.keyboard("{Escape}{Escape}");
+  await user.click(screen.getByRole("button", { name: /You.*account menu/ }));
+  (await screen.findByText("Theme")).focus();
+  await user.keyboard("{ArrowRight}");
+  await user.click(
+    await screen.findByRole("menuitemradio", { name: "Light" }),
+  );
+  expect(useUIStore.getState().theme).toBe("light");
+  expect(document.documentElement).not.toHaveClass("dark");
 });
 
 it("opens notifications from the topbar and the business profile from the sidebar", async () => {

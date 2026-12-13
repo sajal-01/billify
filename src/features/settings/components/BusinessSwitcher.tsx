@@ -3,7 +3,7 @@
 
 import { useState } from "react";
 import { Popover } from "@base-ui/react/popover";
-import { ChevronDown, Plus, Settings, X } from "lucide-react";
+import { Plus, Settings, X } from "lucide-react";
 import { Link } from "react-router";
 import { BusinessAvatar } from "./BusinessAvatar";
 import { useBusinessSettings } from "@/features/setup/api/setup-api";
@@ -17,27 +17,18 @@ export function BusinessSwitcher() {
   );
   const profile = data?.profile;
   const name = profile?.trade_name?.trim() || profile?.legal_name?.trim() || "";
-  const year = data?.active_financial_year?.label;
   const [open, setOpen] = useState(false);
   const avatar = { businessId, name, logo: profile?.logo_data_url };
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger
-        className="business-switcher-trigger flex min-h-11 w-full min-w-0 items-center gap-2 rounded-xl border-0 bg-muted p-2.5 text-sm font-medium text-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+        className="business-switcher-trigger grid size-11 shrink-0 place-items-center rounded-full border-0 bg-transparent p-0 outline-none focus-visible:outline-2 focus-visible:outline-ring"
         title="Switch business"
         aria-label={name ? `${name} — switch business` : "Switch business"}
       >
-        <BusinessAvatar {...avatar} className="text-lg" />
-        <span className="min-w-0 truncate text-start">
-          {name || "Business: Not configured"}
-          <span className="block truncate text-[0.6875rem] leading-tight font-normal text-muted-foreground">
-            {year || "Not selected"}
-          </span>
-        </span>
-        <ChevronDown
-          size={16}
-          className="shrink-0 text-muted-foreground"
-          aria-hidden="true"
+        <BusinessAvatar
+          {...avatar}
+          className="size-10 rounded-full text-base"
         />
       </Popover.Trigger>
       <Popover.Portal>

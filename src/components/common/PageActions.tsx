@@ -1,7 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-import { ArrowRight, SquareArrowRightExit } from "lucide-react";
+import { SquareArrowRightExit } from "lucide-react";
 import { Link, type LinkProps, type To } from "react-router";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";

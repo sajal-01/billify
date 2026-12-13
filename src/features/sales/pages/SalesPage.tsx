@@ -21,21 +21,17 @@ import {
 import { Link, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
-    BookOpen,
   BookOpenText,
   ClipboardList,
-  Eye,
   FilePlus,
   FileText,
   HardHat,
   Layers2,
   ScanSearch,
-  SquareArrowUpRightExitIcon,
   SquarePen,
-  TableOfContentsIcon,
   Truck,
 } from "lucide-react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import {
   createColumnHelper,
   tableFeatures,

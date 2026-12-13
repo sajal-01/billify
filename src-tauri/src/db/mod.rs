@@ -5,6 +5,8 @@ use rusqlite::{Connection, OptionalExtension};
 use rusqlite_migration::{M, Migrations};
 use std::{path::Path, sync::Mutex, time::Duration};
 
+pub mod agent_seed;
+
 pub struct Database(pub Mutex<Connection>);
 pub type DbResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
@@ -20,6 +22,11 @@ const MIGRATION_SQL: &[&str] = &[
     include_str!("0009.sql"),
     include_str!("0010.sql"),
     include_str!("0011.sql"),
+    include_str!("0012.sql"),
+    include_str!("0013.sql"),
+    include_str!("0014.sql"),
+    include_str!("0015.sql"),
+    include_str!("0016.sql"),
 ];
 
 fn migrations() -> Migrations<'static> {
@@ -103,6 +110,9 @@ fn open_with_backup(
             return Err("Foreign key integrity check failed after migration".into());
         }
     }
+    // Registry contracts are seeded from Rust so the stored schemas cannot
+    // drift from the ones the pipeline validates against.
+    agent_seed::seed_agent_registry(&conn)?;
     let tx = conn.transaction()?;
     let has_device: bool = tx.query_row(
         "SELECT EXISTS(SELECT 1 FROM device_info WHERE singleton=1)",

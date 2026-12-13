@@ -15,15 +15,21 @@ import { Dialog } from "@base-ui/react/dialog";
 import { Command } from "cmdk";
 import {
   Activity as ActivityIcon,
+  Archive,
+  HeartPulse,
+  Bell,
   Boxes,
   ChartNoAxesColumn,
+  ChevronRight,
   CreditCard,
   Factory,
   Languages,
   LayoutDashboard,
   Monitor,
   Moon,
+  MessagesSquare,
   Package,
+  PenLine,
   Pin,
   PinOff,
   ReceiptText,
@@ -31,12 +37,19 @@ import {
   Settings,
   ShoppingCart,
   Sun,
+  SunMoon,
+  Trash2,
   UserRound,
   UsersRound,
 } from "lucide-react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -46,11 +59,23 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAuthSession, useLogout } from "@/features/auth/auth-api";
 import { BusinessSwitcher } from "@/features/settings/components/BusinessSwitcher";
+import {
+  useArchiveWallyConversation,
+  useCreateWallyConversation,
+  useDeleteWallyConversation,
+  useWallyConversationPages,
+} from "@/features/wally/api/wally-api";
+import { WallyLauncher } from "@/features/wally/WallyLauncher";
 import { NotificationButton } from "@/features/notifications/NotificationButton";
+import { Button } from "@/components/ui/button";
+import { hint } from "@/lib/common/hint";
 import { formatDate } from "@/lib/format";
 import { createFeatureQueryKeys } from "@/lib/ipc/query-keys";
 import { unwrapCommand } from "@/lib/ipc";
@@ -143,15 +168,15 @@ const navigationIcons = {
 
 const compactQuery = "(max-width: 768px)";
 const headerButtonClass =
-  "inline-flex items-center justify-center bg-transparent p-1 text-sm font-medium text-[var(--header-foreground)] hover:bg-[var(--header-hover)] focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-[var(--header-foreground)] aria-expanded:bg-[var(--header-hover)]";
+  "inline-flex items-center justify-center bg-transparent p-1 text-sm font-medium text-[var(--chrome-fg)] hover:bg-[var(--chrome-hover)] focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-[var(--chrome-fg)] aria-expanded:bg-[var(--chrome-selected)]";
 const headerIconButtonClass = cn(
   headerButtonClass,
   "size-8 min-h-0 min-w-0 rounded-full border-0 p-0",
 );
 const themes = [
-  { value: "system", label: "System", icon: Monitor },
-  { value: "dark", label: "Dark", icon: Moon },
   { value: "light", label: "Light", icon: Sun },
+  { value: "dark", label: "Dark", icon: Moon },
+  { value: "system", label: "System", icon: Monitor },
 ] as const;
 const languages = [
   { value: "en", label: "English", keyword: "English" },
@@ -215,6 +240,7 @@ function RailAccountMenu() {
   const { data: session } = useAuthSession();
   const logout = useLogout();
   const navigate = useNavigate();
+  const { theme, setPreferences } = useUIStore();
   const username = session?.user?.username ?? "You";
   const initials = Array.from(username.trim())
     .slice(0, 2)
@@ -227,7 +253,7 @@ function RailAccountMenu() {
         <DropdownMenuTrigger
           className="rail-account-trigger"
           aria-label="You — account menu"
-          title={`${username} · Account menu`}
+          {...hint("Account menu")}
         >
           <span aria-hidden="true">{initials || "U"}</span>
         </DropdownMenuTrigger>
@@ -246,9 +272,37 @@ function RailAccountMenu() {
           <DropdownMenuItem onClick={() => navigate("/settings")}>
             <Settings aria-hidden="true" /> Settings
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => navigate("/notifications")}>
-            <ActivityIcon aria-hidden="true" /> Notifications
+          <DropdownMenuItem onClick={() => navigate("/system-health")}>
+            <HeartPulse aria-hidden="true" /> System health
           </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => navigate("/notifications")}>
+            <Bell aria-hidden="true" /> Notifications
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>
+              <SunMoon aria-hidden="true" /> Theme
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent>
+              <DropdownMenuRadioGroup
+                value={theme}
+                onValueChange={(value) => {
+                  if (
+                    value === "light" ||
+                    value === "dark" ||
+                    value === "system"
+                  )
+                    setPreferences({ theme: value });
+                }}
+              >
+                {themes.map(({ value, label, icon: Icon }) => (
+                  <DropdownMenuRadioItem key={value} value={value}>
+                    <Icon aria-hidden="true" /> {label}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
           <DropdownMenuSeparator />
           <DropdownMenuItem
             variant="destructive"
@@ -299,9 +353,8 @@ function SearchPalette({
       <button
         type="button"
         className="sidebar-action-button"
-        aria-label="Search · Ctrl+K"
-        title="Search · Ctrl+K"
-        aria-keyshortcuts="Control+K Meta+K"
+        aria-label="Search"
+        {...hint("Search", "Mod+K")}
         onClick={() => onOpenChange(true)}
       >
         <Search aria-hidden="true" size={18} />
@@ -477,6 +530,174 @@ function SidebarActivity({
   );
 }
 
+const recentChatFormat = new Intl.DateTimeFormat(undefined, {
+  month: "short",
+  day: "numeric",
+});
+
+const CHATS_PAGE_SIZE = 20;
+/** Pixels from the end at which the next page starts loading. */
+const CHATS_LOAD_MARGIN = 80;
+
+function chatUpdatedLabel(iso: string): string {
+  const time = Date.parse(iso);
+  return Number.isFinite(time) ? recentChatFormat.format(time) : "";
+}
+
+/** Full-width pill that starts a fresh Wally thread. */
+function NewChatButton({ onDestination }: { onDestination?: () => void }) {
+  const navigate = useNavigate();
+  const createConversation = useCreateWallyConversation();
+
+  const startNewChat = async () => {
+    try {
+      const created = await createConversation.mutateAsync();
+      onDestination?.();
+      void navigate(`/wally?chat=${encodeURIComponent(created.id)}`);
+    } catch {
+      // Keep the sidebar usable; the chat screen reports its own errors.
+    }
+  };
+
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      className="h-8 shrink-0 gap-1.5 rounded-full border-0 bg-[color-mix(in_srgb,var(--palette-rose)_16%,transparent)] px-3 text-xs font-semibold text-[var(--chrome-fg)] hover:bg-[color-mix(in_srgb,var(--palette-rose)_26%,transparent)]"
+      aria-label="New chat"
+      title="New chat"
+      disabled={createConversation.isPending}
+      onClick={() => void startNewChat()}
+    >
+      <PenLine aria-hidden="true" className="size-3.5" />
+      <span>New</span>
+    </Button>
+  );
+}
+
+/** Recent Wally threads, shared by every section panel. */
+function RecentChats({ onDestination }: { onDestination?: () => void }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const conversations = useWallyConversationPages(CHATS_PAGE_SIZE);
+  const archiveConversation = useArchiveWallyConversation();
+  const deleteConversation = useDeleteWallyConversation();
+  const items =
+    conversations.data?.pages
+      .flatMap((page) => (Array.isArray(page?.items) ? page.items : []))
+      .filter((item) => item && typeof item.id === "string") ?? [];
+  const hasMore = conversations.hasNextPage;
+
+  // Reaching the bottom of the panel loads the next (older) page.
+  const loadMore = useCallback(() => {
+    if (!conversations.hasNextPage || conversations.isFetchingNextPage) return;
+    void conversations.fetchNextPage();
+  }, [conversations]);
+
+  return (
+    <div className="recent-chats">
+      <Button
+        type="button"
+        variant="ghost"
+        className="mb-2 flex w-full items-center justify-between gap-2 rounded-full px-4 text-sm font-medium hover:bg-[var(--chrome-hover)]"
+        onClick={() => {
+          onDestination?.();
+          void navigate("/wally?view=archived");
+        }}
+      >
+        <span>Archived chats</span>
+        <Archive aria-hidden="true" className="size-4" />
+      </Button>
+      <Collapsible defaultOpen className="recent-chats-collapsible">
+        <CollapsibleTrigger className="recent-chats-trigger group/recent-chats">
+          <span>{t("wally.recentChats")}</span>
+          <span className="flex shrink-0 items-center gap-0.5">
+            <MessagesSquare aria-hidden="true" className="size-3.5" />
+            <ChevronRight
+              aria-hidden="true"
+              className="size-3.5 shrink-0 transition-transform group-aria-expanded/recent-chats:rotate-90"
+            />
+          </span>
+        </CollapsibleTrigger>
+        <CollapsibleContent className="recent-chats-content">
+          {conversations.isPending ? (
+            <p className="m-0 px-1 py-1 text-xs text-muted-foreground">
+              {t("wally.loadingChats")}
+            </p>
+          ) : items.length === 0 ? (
+            <p className="m-0 px-1 py-1 text-xs text-muted-foreground">
+              {t("wally.noHistory")}
+            </p>
+          ) : (
+            <div
+              className="recent-chats-list"
+              onScroll={(event) => {
+                const node = event.currentTarget;
+                if (
+                  node.scrollHeight - node.scrollTop - node.clientHeight <
+                  CHATS_LOAD_MARGIN
+                )
+                  loadMore();
+              }}
+            >
+              {items.map((item) => (
+                <div key={item.id} className="recent-chats-item group/recent">
+                  <NavLink
+                    to={`/wally?chat=${encodeURIComponent(item.id)}`}
+                    className="recent-chats-link"
+                    title={item.title}
+                  >
+                    <strong className="recent-chats-title">{item.title}</strong>
+                    {item.updated_at && (
+                      <span className="recent-chats-date">
+                        {chatUpdatedLabel(item.updated_at)}
+                      </span>
+                    )}
+                  </NavLink>
+                  <div className="recent-chats-actions">
+                    <button
+                      type="button"
+                      className="recent-chats-action"
+                      aria-label={`Archive ${item.title}`}
+                      title="Archive chat"
+                      disabled={archiveConversation.isPending}
+                      onClick={() =>
+                        archiveConversation.mutate({
+                          id: item.id,
+                          archived: true,
+                        })
+                      }
+                    >
+                      <Archive aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      className="recent-chats-action"
+                      aria-label={`Delete ${item.title}`}
+                      title="Delete chat"
+                      disabled={deleteConversation.isPending}
+                      onClick={() => deleteConversation.mutate(item.id)}
+                    >
+                      <Trash2 aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+              {hasMore && (
+                <p className="recent-chats-more" aria-live="polite">
+                  {conversations.isFetchingNextPage
+                    ? t("wally.loadingChats")
+                    : "Scroll for older chats"}
+                </p>
+              )}
+            </div>
+          )}
+        </CollapsibleContent>
+      </Collapsible>
+    </div>
+  );
+}
+
 function ActivityInvoice({
   invoice,
   pinned,
@@ -555,12 +776,12 @@ function SecondarySidebar({
         <BusinessSwitcher />
         <div className="secondary-sidebar-actions">
           {searchPalette}
+          <NewChatButton onDestination={onDestination} />
           <button
             type="button"
             className="sidebar-action-button"
-            aria-label="Activity view · Ctrl+Alt+U"
-            title="Activity view · Ctrl+Alt+U"
-            aria-keyshortcuts="Control+Alt+U"
+            aria-label="Activity view"
+            {...hint("Activity view", "Mod+Alt+U")}
             aria-pressed={view === "activity"}
             onClick={() => setView(view === "activity" ? "menu" : "activity")}
           >
@@ -573,7 +794,7 @@ function SecondarySidebar({
           className="secondary-sidebar-content"
           aria-label="Activity history"
         >
-          <h2>Activity</h2>
+          <h2 className="secondary-sidebar-section-heading">Activity</h2>
           <p className="sidebar-section-description">
             Recent posted sales invoices
           </p>
@@ -584,7 +805,9 @@ function SecondarySidebar({
           className="secondary-sidebar-content"
           aria-label={`${t(`navigation.${section}`)} menu`}
         >
-          <h2>{t(`navigation.${section}`)}</h2>
+          <h2 className="secondary-sidebar-section-heading">
+            {t(`navigation.${section}`)}
+          </h2>
           <div className="secondary-sidebar-links">
             {sectionDestinations[section].map(({ label, to }) => (
               <NavLink
@@ -598,6 +821,7 @@ function SecondarySidebar({
               </NavLink>
             ))}
           </div>
+          <RecentChats onDestination={onDestination} />
         </nav>
       )}
     </aside>
@@ -739,28 +963,29 @@ export function AppShell() {
       <div className="shell-body">
         <aside className="primary-rail" aria-label="Primary navigation">
           <nav className="primary-rail-nav" aria-label="App sections">
-            {sections.map((section) => {
-              const Icon = navigationIcons[section];
-              const label = t(`navigation.${section}`);
-              return (
-                <button
-                  key={section}
-                  type="button"
-                  className={`primary-rail-button${activeSection === section ? "active" : ""}`}
-                  aria-label={label}
-                  aria-pressed={activeSection === section}
-                  aria-keyshortcuts={sectionShortcuts[section]}
-                  title={`${label} · ${sectionShortcuts[section]}`}
-                  onClick={() => {
-                    setSectionOverride({ section, pathname });
-                    setSecondaryView("menu");
-                    setOpen(true);
-                  }}
-                >
-                  <Icon aria-hidden="true" size={20} />
-                </button>
-              );
-            })}
+            {sections
+              .filter((section) => section !== "settings")
+              .map((section) => {
+                const Icon = navigationIcons[section];
+                const label = t(`navigation.${section}`);
+                return (
+                  <button
+                    key={section}
+                    type="button"
+                    className={`primary-rail-button${activeSection === section ? "active" : ""}`}
+                    aria-label={label}
+                    aria-pressed={activeSection === section}
+                    {...hint(label, sectionShortcuts[section])}
+                    onClick={() => {
+                      setSectionOverride({ section, pathname });
+                      setSecondaryView("menu");
+                      setOpen(true);
+                    }}
+                  >
+                    <Icon aria-hidden="true" size={20} />
+                  </button>
+                );
+              })}
           </nav>
           <RailAccountMenu />
         </aside>
@@ -809,6 +1034,7 @@ export function AppShell() {
               <Outlet />
             </div>
           </main>
+          <WallyLauncher />
         </div>
       </div>
     </div>

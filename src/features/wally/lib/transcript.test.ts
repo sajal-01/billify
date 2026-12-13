@@ -1,0 +1,68 @@
+// Copyright (c) 2026-27 tectune.in. All rights reserved.
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
+
+import { describe, expect, it, vi } from "vitest";
+
+// The transcript reducer is pure; no Tauri or React runtime is needed.
+vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
+
+import { entryKey, timeLabel, toTranscriptEntry } from "./transcript";
+import type { Part } from "@/types/generated/bindings";
+
+const parts: Part[] = [
+  { type: "reasoning", text: "Read the message." },
+  { type: "tool_call", name: "inspect_record", summary: "Looked at a record" },
+  { type: "tool_result", name: "inspect_record", summary: "No live data read", ok: true },
+  { type: "text", text: "Hello " },
+  { type: "text", text: "world" },
+];
+
+describe("toTranscriptEntry", () => {
+  it("keeps visible text separate from reasoning and activity", () => {
+    const entry = toTranscriptEntry("m1", "assistant", parts, "2026-12-12T10:30:00Z");
+    expect(entry.text).toBe("Hello world");
+    expect(entry.reasoning).toBe("Read the message.");
+    expect(entry.activity).toHaveLength(2);
+    expect(entry.activity[0]).toMatchObject({
+      name: "inspect_record",
+      ok: true,
+    });
+  });
+
+  it("marks a failed tool result as not ok", () => {
+    const entry = toTranscriptEntry(
+      "m2",
+      "assistant",
+      [{ type: "tool_result", name: "x", summary: "failed", ok: false }],
+      "",
+    );
+    expect(entry.activity[0].ok).toBe(false);
+    expect(entry.text).toBe("");
+  });
+
+  it("handles an empty part list without throwing", () => {
+    const entry = toTranscriptEntry("m3", "user", [], "");
+    expect(entry.text).toBe("");
+    expect(entry.reasoning).toBe("");
+    expect(entry.activity).toEqual([]);
+  });
+});
+
+describe("entryKey", () => {
+  it("is stable and distinguishes suffixes", () => {
+    expect(entryKey("abc")).toBe("abc");
+    expect(entryKey("abc", "draft")).toBe("abc:draft");
+    expect(entryKey("abc")).not.toBe(entryKey("abc", "draft"));
+  });
+});
+
+describe("timeLabel", () => {
+  it("returns an empty label for an invalid or absent timestamp", () => {
+    expect(timeLabel("")).toBe("");
+    expect(timeLabel("not-a-date")).toBe("");
+  });
+
+  it("formats a valid timestamp", () => {
+    expect(timeLabel("2026-12-12T10:30:00Z")).not.toBe("");
+  });
+});

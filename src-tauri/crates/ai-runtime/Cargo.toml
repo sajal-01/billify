@@ -1,0 +1,14 @@
+[package]
+name = "ai-runtime"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-only OR LicenseRef-Billify-Commercial"
+
+[dependencies]
+agent-core = { path = "../agent-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1.0.154", features = ["arbitrary_precision"] }
+specta = { version = "=2.0.0-rc.28", features = ["derive"] }
+tracing = "=0.1.44"
+
+[dev-dependencies]
