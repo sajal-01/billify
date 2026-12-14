@@ -45,6 +45,7 @@ import { WorkflowStatusBadge } from "@/features/documents/components/WorkflowSta
 import { DocumentLineage } from "@/features/documents/components/DocumentLineage";
 import { InvoicePrintPreviewDialog } from "@/features/sales/components/InvoicePrintPreviewDialog";
 import { RecordReceiptDialog } from "@/features/payments/components/RecordReceiptDialog";
+import { RcmSelfInvoicePanel } from "@/features/purchases/components/RcmSelfInvoicePanel";
 
 function todayISO(): string {
   const d = new Date();
@@ -692,6 +693,8 @@ export function PurchaseBillDetailPage() {
             )}
           </div>
         </div>
+
+        <RcmSelfInvoicePanel bill={doc} />
 
         {doc.linked_bill_id && (
           <div className="diagnostic my-0 text-sm">

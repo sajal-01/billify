@@ -74,6 +74,7 @@ import {
   type ConversionTarget,
 } from "@/features/documents/components/ConversionDialog";
 import { GstPortalExport } from "@/features/sales/components/GstPortalExport";
+import { EinvoiceRegistrationPanel } from "@/features/sales/components/EinvoiceRegistrationPanel";
 import { InvoicePrintPreviewDialog } from "@/features/sales/components/InvoicePrintPreviewDialog";
 import { RecordReceiptDialog } from "@/features/payments/components/RecordReceiptDialog";
 
@@ -317,6 +318,17 @@ export function SalesInvoiceDetailPage() {
   const workflowExpired =
     doc.workflow_expired || Boolean(workflowQuery.data?.expired);
   const receiverAck = doc.commercial;
+  const showEinvoicePanel =
+    scope !== null &&
+    doc.id === invoiceId &&
+    doc.business_id === scope.businessId &&
+    doc.financial_year_id === scope.financialYearId &&
+    (doc.status === "issued" || doc.status === "cancelled") &&
+    (doc.doc_type === "sales_invoice" ||
+      doc.doc_type === "credit_note" ||
+      doc.doc_type === "debit_note") &&
+    doc.document_kind === "tax_invoice" &&
+    doc.supplier_registration_type === "regular";
 
   // Already-converted quantities come from the persisted line links, so the
   // dialog offers only what remains and the lineage can show partial progress.
@@ -841,6 +853,18 @@ export function SalesInvoiceDetailPage() {
               />
             )}
         </div>
+
+        {showEinvoicePanel && scope && (
+          <div className="border-t border-border p-4 sm:p-5">
+            <EinvoiceRegistrationPanel
+              invoiceId={doc.id}
+              businessId={scope.businessId}
+              financialYearId={scope.financialYearId}
+              grandTotal={doc.grand_total}
+              readOnly={doc.status === "cancelled"}
+            />
+          </div>
+        )}
 
         {doc.status === "cancelled" && (
           <div

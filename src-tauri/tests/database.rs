@@ -76,7 +76,7 @@ fn migrations_are_idempotent_and_pragmas_are_per_connection() {
             ("foreign_keys", 1),
             ("busy_timeout", 5000),
             ("synchronous", 2),
-            ("user_version", 24),
+            ("user_version", 26),
         ] {
             let actual: u32 = conn
                 .query_row(&format!("PRAGMA {pragma}"), [], |r| r.get(0))
@@ -253,7 +253,7 @@ fn upgrade_from_v7_preserves_stock_movements_triggers_and_series() {
     assert_eq!(
         conn.query_row("PRAGMA user_version", [], |r| r.get::<_, u32>(0))
             .unwrap(),
-        24
+        26
     );
 
     // Existing stock_movements row survives & triggers stay active
@@ -351,7 +351,7 @@ fn assert_schema_version(conn: &Connection, version: u32) {
 }
 
 fn assert_backfilled_opening(conn: &Connection) -> (String, String) {
-    assert_schema_version(conn, 24);
+    assert_schema_version(conn, 26);
     let entry_id: String = conn
         .query_one(
             "SELECT id FROM journal_entries WHERE source_doc_type = 'party_opening' AND source_doc_id = 'p-1'
@@ -550,4 +550,80 @@ fn upgrade_from_v8_adds_accounting_and_preserves_data() {
     assert_eq!(assert_v8_party_and_audit(&conn), party_audit_id);
     assert_eq!(assert_backfilled_opening(&conn), (entry_id, audit_id));
     assert_eq!(backups(), backup_paths);
+}
+
+#[test]
+fn migration_0026_adds_irn_evidence_and_immutable_portal_cancellations() {
+    let temp = tempfile::tempdir().unwrap();
+    let database = db::open(&temp.path().join("billing.sqlite")).unwrap();
+    let conn = database.0.lock().unwrap();
+    assert_schema_version(&conn, 26);
+
+    // The 30-day reporting-limit setting lives on the business profile.
+    let turnover_columns: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('business_profile')
+             WHERE name = 'turnover_10cr_or_more'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(
+        turnover_columns, 1,
+        "missing business_profile.turnover_10cr_or_more"
+    );
+
+    // The IRP response evidence columns extend the immutable registration.
+    for column in [
+        "doc_type",
+        "irp_doc_type",
+        "doc_number",
+        "doc_date",
+        "financial_year_id",
+        "supplier_gstin",
+        "buyer_gstin",
+        "portal_status",
+        "jwt_kid",
+        "verification_status",
+        "response_sha256",
+        "imported_at",
+    ] {
+        let found: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM pragma_table_info('einvoice_registrations')
+                 WHERE name = ?1",
+                [column],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(found, 1, "missing einvoice_registrations.{column}");
+    }
+
+    let table_count: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM sqlite_schema
+             WHERE type = 'table' AND name = 'einvoice_portal_cancellations'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(
+        table_count, 1,
+        "missing einvoice_portal_cancellations table"
+    );
+
+    for trigger in [
+        "einvoice_portal_cancellations_no_update",
+        "einvoice_portal_cancellations_no_delete",
+    ] {
+        let found: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_schema
+                 WHERE type = 'trigger' AND name = ?1",
+                [trigger],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(found, 1, "missing trigger {trigger}");
+    }
 }

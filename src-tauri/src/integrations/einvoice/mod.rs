@@ -6,8 +6,10 @@
 pub(crate) mod eway;
 mod irp;
 pub mod provider;
+mod rcm;
 
 pub(crate) use irp::build;
+pub(crate) use rcm::build as build_rcm;
 
 use chrono::NaiveDate;
 use serde_json::{Number, Value};

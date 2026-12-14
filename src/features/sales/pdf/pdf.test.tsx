@@ -28,11 +28,17 @@ import {
   generateUpiQrSvg,
 } from "@/features/sales/pdf/upi-qr";
 import {
+  einvoiceQrDataUrl,
+  generateEinvoiceQrSvg,
+} from "@/features/sales/pdf/einvoice-qr";
+import { EinvoicePrintBlock } from "@/features/sales/components/EinvoicePrintBlock";
+import {
   generatePrintableDocumentPdfBytes,
   generateSalesInvoicePdfBytes,
 } from "@/features/sales/pdf/pdf-generator";
 import type {
   BusinessProfileDto,
+  EinvoiceRegistrationDto,
   SalesInvoiceDto,
 } from "@/types/generated/bindings";
 
@@ -46,6 +52,7 @@ const sampleBusiness: BusinessProfileDto = {
   pan: "AAPFU0939F",
   registration_type: "regular",
   einvoice_applicable: false,
+  turnover_10cr_or_more: false,
   address_line1: "Plot 42, MIDC Bhosari",
   address_line2: "Sector 7",
   city: "Pune",
@@ -178,6 +185,30 @@ const sampleInvoice: SalesInvoiceDto = {
 const stateNames = {
   "27": "Maharashtra",
   "29": "Karnataka",
+};
+
+const sampleEinvoiceRegistration: EinvoiceRegistrationDto = {
+  id: "einv-1",
+  invoice_id: sampleInvoice.id,
+  business_id: "biz-1",
+  irn: "a1b2c3d4".repeat(8),
+  ack_no: "112010000000001",
+  ack_date: "2026-06-15",
+  signed_qr: "signed-qr-payload",
+  doc_type: "sales_invoice",
+  irp_doc_type: "INV",
+  doc_number: sampleInvoice.doc_number,
+  doc_date: sampleInvoice.doc_date,
+  financial_year_id: "fy-1",
+  supplier_gstin: "27AAPFU0939F1ZV",
+  buyer_gstin: "29BGLPS1234A1Z5",
+  portal_status: "ACT",
+  jwt_kid: "kid-1",
+  verification_status: "unverified_no_key",
+  response_sha256: "abc123",
+  imported_at: "2026-06-15T10:05:00Z",
+  created_at: "2026-06-15T10:05:00Z",
+  cancellation: null,
 };
 
 describe("Invoice PDF document definitions, UPI QR, and Indic fonts", () => {
@@ -434,6 +465,100 @@ describe("Invoice PDF document definitions, UPI QR, and Indic fonts", () => {
     const pdfText = new TextDecoder().decode(bytes);
     expect(pdfText).toMatch(/\/Count\s+3\b/);
   });
+
+  it("pdf_includes_einvoice_irn_and_signed_qr_for_a4_and_thermal", () => {
+    const qrMarker = "<svg data-einvoice-qr='signed'/>";
+    for (const template of ["a4", "thermal80"] as const) {
+      const definition = buildInvoicePdfDefinition({
+        invoice: sampleInvoice,
+        business: sampleBusiness,
+        stateNames,
+        template,
+        copyLabel: "original",
+        einvoice: sampleEinvoiceRegistration,
+        einvoiceQrSvg: qrMarker,
+      });
+      const serialized = JSON.stringify(definition);
+      expect(serialized).toContain(sampleEinvoiceRegistration.irn);
+      expect(serialized).toContain(sampleEinvoiceRegistration.ack_no);
+      expect(serialized).toContain(sampleEinvoiceRegistration.ack_date);
+      expect(serialized).toContain(qrMarker);
+      expect(serialized).toContain(
+        "Signature unverified — public key not available offline",
+      );
+    }
+
+    // Every copy carries the block because the definition is built per copy.
+    const copies = buildInvoicePdfCopiesDefinition({
+      invoice: sampleInvoice,
+      business: sampleBusiness,
+      stateNames,
+      template: "a4",
+      copyLabel: "original",
+      copyLabels: ["original", "duplicate"],
+      einvoice: sampleEinvoiceRegistration,
+      einvoiceQrSvg: qrMarker,
+    });
+    const copyCount = JSON.stringify(copies).split(qrMarker).length - 1;
+    expect(copyCount).toBe(2);
+
+    // No registration means no block and no stray IRN.
+    const withoutRegistration = JSON.stringify(
+      buildInvoicePdfDefinition({
+        invoice: sampleInvoice,
+        business: sampleBusiness,
+        stateNames,
+        template: "a4",
+        copyLabel: "original",
+      }),
+    );
+    expect(withoutRegistration).not.toContain("e-Invoice");
+    expect(withoutRegistration).not.toContain(
+      sampleEinvoiceRegistration.irn,
+    );
+  });
+
+  it("generates the signed QR SVG offline from the registration payload", async () => {
+    const svg = await generateEinvoiceQrSvg(
+      sampleEinvoiceRegistration.signed_qr,
+    );
+    expect(svg).toContain("<svg");
+    expect(einvoiceQrDataUrl(svg)).toContain("data:image/svg+xml;charset=utf-8,");
+  });
+});
+
+describe("EinvoicePrintBlock", () => {
+  it("renders the IRN, acknowledgement, signed QR alt text and unverified label", () => {
+    render(
+      <EinvoicePrintBlock
+        registration={sampleEinvoiceRegistration}
+        qrSrc={einvoiceQrDataUrl("<svg/>")}
+      />,
+    );
+
+    expect(screen.getByText("e-Invoice")).toBeInTheDocument();
+    expect(screen.getByTestId("einvoice-irn")).toHaveTextContent(
+      sampleEinvoiceRegistration.irn,
+    );
+    const ackLine = screen.getByText(/Ack No:/).closest("p");
+    expect(ackLine).toHaveTextContent(sampleEinvoiceRegistration.ack_no);
+    expect(ackLine).toHaveTextContent(sampleEinvoiceRegistration.ack_date);
+    expect(
+      screen.getByAltText(
+        `Signed e-Invoice QR for IRN ${sampleEinvoiceRegistration.irn.slice(0, 12)}`,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Signature unverified — public key not available offline",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("renders nothing when no registration is present", () => {
+    const { container } = render(<EinvoicePrintBlock registration={null} />);
+    expect(container).toBeEmptyDOMElement();
+  });
 });
 
 describe("InvoicePrintPreviewDialog UI flow", () => {
@@ -489,6 +614,7 @@ describe("InvoicePrintPreviewDialog UI flow", () => {
       if (command === "get_sales_invoice") {
         return sampleInvoice;
       }
+      if (command === "get_einvoice_registration") return null;
       if (command === "get_invoice_template_preference") {
         return { template_id: "classic" };
       }
@@ -618,6 +744,7 @@ describe("InvoicePrintPreviewDialog UI flow", () => {
       if (command === "get_sales_invoice") {
         return sampleInvoice;
       }
+      if (command === "get_einvoice_registration") return null;
       if (command === "get_invoice_template_preference") {
         return { template_id: "modern_blue" };
       }
@@ -766,6 +893,7 @@ describe("InvoicePrintPreviewDialog UI flow", () => {
       if (command === "get_sales_invoice") {
         return sampleInvoice;
       }
+      if (command === "get_einvoice_registration") return null;
       if (command === "get_invoice_template_preference") {
         return { template_id: "tax_invoice_format" };
       }

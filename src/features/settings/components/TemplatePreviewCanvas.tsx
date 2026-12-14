@@ -27,6 +27,7 @@ const sampleBusiness: BusinessProfileDto = {
   legal_name: "Sample Trading Co.",
   registration_type: "regular",
   einvoice_applicable: false,
+  turnover_10cr_or_more: false,
   gstin: "27AAPFU0939F1ZV",
   address_line1: "12 Market Road",
   city: "Pune",

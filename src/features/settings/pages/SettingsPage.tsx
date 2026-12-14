@@ -47,6 +47,7 @@ import {
   businessProfileSchema,
   type BusinessProfileValues,
 } from "@/features/setup/schemas/setup-schema";
+import type { UpdateBusinessProfileInput } from "@/types/generated/bindings";
 
 function optNull(v: string | undefined): string | null {
   const t = (v ?? "").trim();
@@ -188,6 +189,7 @@ export function SettingsPage() {
   useEffect(() => {
     if (!settingsQuery.data) return;
     const p = settingsQuery.data.profile;
+    const turnover = p.turnover_10cr_or_more ?? false;
     reset({
       legal_name: p.legal_name,
       trade_name: p.trade_name ?? "",
@@ -213,6 +215,7 @@ export function SettingsPage() {
       invoice_terms: p.invoice_terms ?? "",
       invoice_footer: p.invoice_footer ?? "",
       einvoice_applicable: p.einvoice_applicable,
+      turnover_10cr_or_more: turnover,
     });
   }, [settingsQuery.data, reset]);
 
@@ -226,7 +229,7 @@ export function SettingsPage() {
     setStatusMessage(null);
     setErrorMessage(null);
     try {
-      await updateProfile.mutateAsync({
+      const payload: UpdateBusinessProfileInput = {
         id: settingsQuery.data.profile.id,
         legal_name: data.legal_name.trim(),
         trade_name: optNull(data.trade_name),
@@ -248,7 +251,9 @@ export function SettingsPage() {
         invoice_terms: optNull(data.invoice_terms),
         invoice_footer: optNull(data.invoice_footer),
         einvoice_applicable: data.einvoice_applicable,
-      });
+        turnover_10cr_or_more: data.turnover_10cr_or_more,
+      };
+      await updateProfile.mutateAsync(payload);
       setStatusMessage("Business profile saved.");
     } catch (err: unknown) {
       if (err instanceof IpcError) {
@@ -773,6 +778,14 @@ export function SettingsPage() {
                 <input type="checkbox" {...register("einvoice_applicable")} />
                 Annual turnover is above the e-invoice threshold (show the
                 “E-invoice may apply” hint)
+              </label>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  {...register("turnover_10cr_or_more")}
+                />
+                Aggregate annual turnover (AATO) is ₹10 crore or more — enables
+                the 30-day IRN reporting tracker on Sales → IRN pending
               </label>
             </div>
 

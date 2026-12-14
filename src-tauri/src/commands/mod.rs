@@ -31,6 +31,10 @@ use crate::{
             OpenPurchaseOrderDto, PendingReturnDto, PurchaseOrderTrackingDto,
             SaveCommercialDetailsInput, TransitionDocumentInput,
         },
+        einvoice_registration::{
+            EinvoiceRegistrationDto, ImportEinvoiceResponseInput, ListPendingIrnInput,
+            PendingIrnInvoiceDto, PortalCancellationDto, RecordPortalCancellationInput,
+        },
         gst_preview::{InvoicePreviewInput, InvoicePreviewResult},
         inventory::{
             ItemStockLedgerInput, ItemStockLedgerResult, ListStockSummaryInput,
@@ -65,6 +69,9 @@ use crate::{
         purchases::{
             LastPoRateDto, ListPurchaseBillsInput, ListPurchaseBillsResult, PurchaseBillDto,
             PurchaseBillInput,
+        },
+        rcm_self_invoice::{
+            GenerateRcmSelfInvoiceInput, RcmSelfInvoiceDto, RcmSelfInvoiceExportInput,
         },
         sales::{
             ListSalesInvoicesInput, ListSalesInvoicesResult, SalesInvoiceDto, SalesInvoiceInput,
@@ -866,6 +873,66 @@ pub async fn get_last_sale_rates(
 
 #[tauri::command]
 #[specta::specta]
+pub async fn import_einvoice_response(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ImportEinvoiceResponseInput,
+    caller: Option<String>,
+) -> Result<EinvoiceRegistrationDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::einvoice_registration::import_response(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_einvoice_registration(
+    db: tauri::State<'_, Arc<Database>>,
+    invoice_id: String,
+) -> Result<Option<EinvoiceRegistrationDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::einvoice_registration::get_for_invoice(&db, invoice_id)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_pending_irn_invoices(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ListPendingIrnInput,
+) -> Result<Vec<PendingIrnInvoiceDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::einvoice_registration::list_pending(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn record_portal_einvoice_cancellation(
+    db: tauri::State<'_, Arc<Database>>,
+    input: RecordPortalCancellationInput,
+    caller: Option<String>,
+) -> Result<PortalCancellationDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::einvoice_registration::record_portal_cancellation(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
 pub async fn get_sales_invoice(
     db: tauri::State<'_, Arc<Database>>,
     id: String,
@@ -1545,6 +1612,89 @@ pub async fn cancel_purchase_bill(
     })
     .await
     .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn generate_rcm_self_invoice(
+    db: tauri::State<'_, Arc<Database>>,
+    input: GenerateRcmSelfInvoiceInput,
+    caller: Option<String>,
+) -> Result<RcmSelfInvoiceDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::rcm_self_invoice::generate(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_rcm_self_invoice(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+) -> Result<RcmSelfInvoiceDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::rcm_self_invoice::get(&db, id))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn find_rcm_self_invoice_for_bill(
+    db: tauri::State<'_, Arc<Database>>,
+    purchase_bill_id: String,
+) -> Result<Option<RcmSelfInvoiceDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::rcm_self_invoice::find_for_purchase_bill(&db, purchase_bill_id)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[cfg(any(desktop, target_os = "android"))]
+#[tauri::command]
+#[specta::specta]
+pub async fn export_rcm_self_invoice_json(
+    app: tauri::AppHandle,
+    db: tauri::State<'_, Arc<Database>>,
+    input: RcmSelfInvoiceExportInput,
+) -> Result<bool, AppError> {
+    use services::gst_export;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        let export = gst_export::prepare_rcm(&db, input)?;
+        let picker = app
+            .dialog()
+            .file()
+            .add_filter("JSON", &["json"])
+            .set_title("Save RCM self-invoice JSON")
+            .set_file_name(export.file_name());
+        let Some(target) = picker.blocking_save_file() else {
+            return Ok(false);
+        };
+        gst_export::save_rcm(&db, export, |bytes| {
+            #[cfg(desktop)]
+            {
+                let path = target
+                    .into_path()
+                    .map_err(|_| AppError::internal("gst_export_target"))?;
+                gst_export::write_json_to_path(&path, bytes)
+            }
+            #[cfg(target_os = "android")]
+            {
+                let mut options = OpenOptions::new();
+                options.read(false).write(true).truncate(true);
+                let writer = open_picked_document(&app, target, options)?;
+                gst_export::write_json(writer, bytes)
+            }
+        })?;
+        Ok(true)
+    })
+    .await
+    .map_err(|_| AppError::internal("gst_export_worker"))?
 }
 
 #[tauri::command]

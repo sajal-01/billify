@@ -74,6 +74,7 @@ export const businessProfileBaseSchema = z.object({
   invoice_terms: optionalTrimmed,
   invoice_footer: optionalTrimmed,
   einvoice_applicable: z.boolean(),
+  turnover_10cr_or_more: z.boolean(),
 });
 
 function applyBusinessRefinements(

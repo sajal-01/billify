@@ -4,7 +4,8 @@
 #![allow(clippy::field_reassign_with_default)]
 
 use super::{
-    AppError, Database, GstPortalExportInput, PreparedExport, prepare_on, save_on, write_json,
+    AppError, Database, GstPortalExportInput, PreparedExport, prepare_on, prepare_rcm_on, save_on,
+    write_json,
 };
 use crate::{
     db,
@@ -13,6 +14,13 @@ use crate::{
         catalog::{CreateHsnSacInput, ItemInput, create_hsn_sac, create_item},
         gst_preview::PreviewDiscount,
         parties::{PartyInput, create_party},
+        purchases::{
+            PurchaseBillDto, PurchaseBillInput, PurchaseBillLineInput, create_purchase_draft,
+            post_purchase_bill,
+        },
+        rcm_self_invoice::{
+            GenerateRcmSelfInvoiceInput, RcmSelfInvoiceDto, RcmSelfInvoiceExportInput, generate,
+        },
         sales::{
             SalesInvoiceDto, SalesInvoiceInput, SalesInvoiceLineInput, cancel_sales_invoice,
             create_sales_draft, duplicate_sales_document_as_type, issue_sales_invoice,
@@ -210,6 +218,133 @@ impl Fixture {
 
     fn issue(&self, reverse_charge: bool) -> SalesInvoiceDto {
         issue_sales_invoice(&self.db, self.draft(reverse_charge).id).unwrap()
+    }
+
+    fn vendor(&self, state: &str, name: &str) -> String {
+        let (city, pin) = if state == "27" {
+            ("Pune", "411002")
+        } else {
+            ("Bengaluru", "560002")
+        };
+        create_party(
+            &self.db,
+            PartyInput {
+                is_prospect: None,
+                name: name.into(),
+                party_type: "vendor".into(),
+                gstin: None,
+                pan: None,
+                billing_address_line1: Some("12 Supplier Lane".into()),
+                billing_address_line2: None,
+                billing_city: Some(city.into()),
+                billing_state_code: Some(state.into()),
+                billing_pincode: Some(pin.into()),
+                shipping_address_line1: None,
+                shipping_address_line2: None,
+                shipping_city: None,
+                shipping_state_code: None,
+                shipping_pincode: None,
+                phone: None,
+                email: None,
+                credit_days: 0,
+                credit_limit: "0.00".into(),
+                opening_balance: "0.00".into(),
+                opening_balance_type: "cr".into(),
+            },
+        )
+        .unwrap()
+        .party
+        .id
+    }
+
+    fn rcm_purchase_bill(
+        &self,
+        vendor_state: &str,
+        name: &str,
+        is_service: bool,
+        bill_date: &str,
+    ) -> PurchaseBillDto {
+        let item_id = if is_service {
+            let hsn = create_hsn_sac(
+                &self.db,
+                CreateHsnSacInput {
+                    code: "998314".into(),
+                    description: "IT consulting".into(),
+                    item_type: "services".into(),
+                    default_rate_id: Some("tr-18".into()),
+                },
+            )
+            .unwrap();
+            create_item(
+                &self.db,
+                ItemInput {
+                    name: "IT consulting".into(),
+                    sku: None,
+                    hsn_sac_id: Some(hsn.id),
+                    unit_code: "NOS".into(),
+                    tax_rate_id: Some("tr-18".into()),
+                    sale_price: "1000.00".into(),
+                    purchase_price: "1000.00".into(),
+                    is_service: true,
+                    track_stock: false,
+                    reorder_level: 0,
+                    tax_inclusive: false,
+                },
+            )
+            .unwrap()
+            .id
+        } else {
+            self.item_id.clone()
+        };
+        let vendor_id = self.vendor(vendor_state, name);
+        let draft = create_purchase_draft(
+            &self.db,
+            PurchaseBillInput {
+                doc_type: "purchase_bill".into(),
+                linked_bill_id: None,
+                return_reason: None,
+                series_id: None,
+                vendor_invoice_no: format!("V-{name}-{bill_date}"),
+                vendor_invoice_date: bill_date.into(),
+                bill_date: bill_date.into(),
+                due_date: None,
+                financial_year_id: self.fy_id.clone(),
+                vendor_id,
+                supplier_registration_type: Some("unregistered".into()),
+                place_of_supply_state_code: Some("27".into()),
+                is_reverse_charge: true,
+                round_off_enabled: false,
+                notes: None,
+                idempotency_key: None,
+                client_expected_grand_total: None,
+                lines: vec![PurchaseBillLineInput {
+                    item_id,
+                    quantity: "1.000".into(),
+                    unit_price: Some("1000.00".into()),
+                    discount: PreviewDiscount::None,
+                    tax_inclusive: Some(false),
+                    treatment: Some("taxable".into()),
+                    itc_eligibility: "eligible".into(),
+                    itc_reason: None,
+                    vendor_part_code: None,
+                    required_by_date: None,
+                }],
+            },
+        )
+        .unwrap();
+        post_purchase_bill(&self.db, draft.id).unwrap()
+    }
+
+    fn set_einvoice_applicable(&self, value: bool) {
+        self.db
+            .0
+            .lock()
+            .unwrap()
+            .execute(
+                "UPDATE business_profile SET einvoice_applicable = ?1",
+                [if value { 1_i64 } else { 0_i64 }],
+            )
+            .unwrap();
     }
 }
 
@@ -573,4 +708,312 @@ fn delivery_challan_eway_export_is_gated_by_purpose_and_disabled_without_nic_cod
         .expect("challan export must be rejected");
     assert_eq!(error.code, "GST_EXPORT_UNSUPPORTED");
     assert!(error.message.contains("delivery challan"));
+}
+
+fn rcm_input(invoice: &RcmSelfInvoiceDto) -> RcmSelfInvoiceExportInput {
+    RcmSelfInvoiceExportInput {
+        self_invoice_id: invoice.id.clone(),
+        business_id: invoice.business_id.clone(),
+        financial_year_id: invoice.financial_year_id.clone(),
+    }
+}
+
+fn rcm_payload(prepared: &super::PreparedRcmExport) -> Value {
+    serde_json::from_slice(&prepared.bytes).unwrap()
+}
+
+#[test]
+fn rcm_domestic_intrastate_self_invoice_exports_urp_seller_and_cgst_sgst() {
+    let fixture = Fixture::standard();
+    fixture.set_einvoice_applicable(true);
+    let bill = fixture.rcm_purchase_bill("27", "Intra Supplier", false, "2026-12-20");
+    let self_invoice = generate(
+        &fixture.db,
+        GenerateRcmSelfInvoiceInput {
+            purchase_bill_id: bill.id,
+            supply_type: "RCMDOM".into(),
+            origin_country_code: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(self_invoice.doc_number, "RCM-0001");
+    assert_eq!(self_invoice.doc_date, "2026-12-20");
+
+    // Voluntary window: exported before 1 January 2027.
+    let prepared = prepare_rcm_on(
+        &fixture.db,
+        rcm_input(&self_invoice),
+        NaiveDate::from_ymd_opt(2026, 12, 31).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(prepared.file_name(), "nic-einvoice-rcm.json");
+    let payload = rcm_payload(&prepared);
+    let invoice = &payload[0];
+    assert_eq!(invoice["Version"], "1.1");
+    assert_eq!(invoice["TranDtls"]["SupTyp"], "RCMDOM");
+    assert_eq!(invoice["TranDtls"]["RegRev"], "Y");
+    assert_eq!(invoice["SellerDtls"]["Gstin"], "URP");
+    assert_eq!(invoice["SellerDtls"]["Stcd"], "27");
+    assert_eq!(invoice["BuyerDtls"]["Gstin"], self_invoice.recipient_gstin);
+    assert_eq!(invoice["BuyerDtls"]["Pos"], "27");
+    assert_eq!(invoice["ItemList"][0]["OrgCntry"], "IN");
+    assert_eq!(invoice["ItemList"][0]["IsServc"], "N");
+    assert_numbers(
+        &invoice["ValDtls"],
+        &[
+            ("AssVal", "1000.00"),
+            ("CgstVal", "90.00"),
+            ("SgstVal", "90.00"),
+            ("IgstVal", "0.00"),
+            ("TotInvVal", "1180.00"),
+        ],
+    );
+}
+
+#[test]
+fn rcm_domestic_interstate_self_invoice_exports_igst_after_the_2027_transition() {
+    let fixture = Fixture::standard();
+    fixture.set_einvoice_applicable(true);
+    let bill = fixture.rcm_purchase_bill("29", "Inter Supplier", false, "2026-12-20");
+    let self_invoice = generate(
+        &fixture.db,
+        GenerateRcmSelfInvoiceInput {
+            purchase_bill_id: bill.id,
+            supply_type: "RCMDOM".into(),
+            origin_country_code: None,
+        },
+    )
+    .unwrap();
+    let prepared = prepare_rcm_on(
+        &fixture.db,
+        rcm_input(&self_invoice),
+        NaiveDate::from_ymd_opt(2027, 1, 5).unwrap(),
+    )
+    .unwrap();
+    let payload = rcm_payload(&prepared);
+    let invoice = &payload[0];
+    assert_eq!(invoice["TranDtls"]["SupTyp"], "RCMDOM");
+    assert_eq!(invoice["SellerDtls"]["Stcd"], "29");
+    assert_numbers(
+        &invoice["ValDtls"],
+        &[
+            ("CgstVal", "0.00"),
+            ("SgstVal", "0.00"),
+            ("IgstVal", "180.00"),
+            ("TotInvVal", "1180.00"),
+        ],
+    );
+}
+
+#[test]
+fn rcm_import_of_service_exports_state_96_origin_country_and_igst() {
+    let fixture = Fixture::standard();
+    fixture.set_einvoice_applicable(true);
+    let bill = fixture.rcm_purchase_bill("29", "Foreign Supplier", true, "2026-12-20");
+    let self_invoice = generate(
+        &fixture.db,
+        GenerateRcmSelfInvoiceInput {
+            purchase_bill_id: bill.id,
+            supply_type: "RCMIMP".into(),
+            origin_country_code: Some("de".into()),
+        },
+    )
+    .unwrap();
+    assert_eq!(self_invoice.origin_country_code, "DE");
+    let prepared = prepare_rcm_on(
+        &fixture.db,
+        rcm_input(&self_invoice),
+        NaiveDate::from_ymd_opt(2027, 1, 2).unwrap(),
+    )
+    .unwrap();
+    let payload = rcm_payload(&prepared);
+    let invoice = &payload[0];
+    assert_eq!(invoice["TranDtls"]["SupTyp"], "RCMIMP");
+    assert_eq!(invoice["SellerDtls"]["Gstin"], "URP");
+    assert_eq!(invoice["SellerDtls"]["Stcd"], "96");
+    assert_eq!(invoice["SellerDtls"]["Pin"], 999_999);
+    assert_eq!(invoice["ItemList"][0]["IsServc"], "Y");
+    assert_eq!(invoice["ItemList"][0]["OrgCntry"], "DE");
+    assert_numbers(
+        &invoice["ValDtls"],
+        &[
+            ("IgstVal", "180.00"),
+            ("CgstVal", "0.00"),
+            ("TotInvVal", "1180.00"),
+        ],
+    );
+}
+
+#[test]
+fn rcm_import_of_service_rejects_goods_and_creates_no_document() {
+    let fixture = Fixture::standard();
+    let bill = fixture.rcm_purchase_bill("29", "Goods Supplier", false, "2026-12-20");
+    let error = generate(
+        &fixture.db,
+        GenerateRcmSelfInvoiceInput {
+            purchase_bill_id: bill.id.clone(),
+            supply_type: "RCMIMP".into(),
+            origin_country_code: Some("DE".into()),
+        },
+    )
+    .expect_err("RCMIMP must reject goods");
+    assert_eq!(error.code, "VALIDATION_ERROR");
+    assert!(
+        error
+            .fields
+            .as_ref()
+            .is_some_and(|fields| fields.contains_key("supply_type"))
+    );
+    assert!(
+        crate::services::rcm_self_invoice::find_for_purchase_bill(&fixture.db, bill.id)
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[test]
+fn rcm_self_invoice_is_one_per_bill_immutable_and_never_reposts() {
+    let fixture = Fixture::standard();
+    let bill = fixture.rcm_purchase_bill("27", "Snapshot Supplier", false, "2026-12-20");
+    let journal_before: i64 = fixture
+        .db
+        .0
+        .lock()
+        .unwrap()
+        .query_row("SELECT COUNT(*) FROM journal_entries", [], |r| r.get(0))
+        .unwrap();
+    let stock_before: i64 = fixture
+        .db
+        .0
+        .lock()
+        .unwrap()
+        .query_row("SELECT COUNT(*) FROM stock_movements", [], |r| r.get(0))
+        .unwrap();
+
+    let self_invoice = generate(
+        &fixture.db,
+        GenerateRcmSelfInvoiceInput {
+            purchase_bill_id: bill.id.clone(),
+            supply_type: "RCMDOM".into(),
+            origin_country_code: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(self_invoice.status, "issued");
+
+    let conn = fixture.db.0.lock().unwrap();
+    let journal_after: i64 = conn
+        .query_row("SELECT COUNT(*) FROM journal_entries", [], |r| r.get(0))
+        .unwrap();
+    let stock_after: i64 = conn
+        .query_row("SELECT COUNT(*) FROM stock_movements", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(journal_after, journal_before);
+    assert_eq!(stock_after, stock_before);
+    let immutable = conn.execute(
+        "UPDATE rcm_self_invoices SET doc_number = 'CHANGED' WHERE id = ?1",
+        [&self_invoice.id],
+    );
+    assert!(immutable.is_err());
+    drop(conn);
+
+    let duplicate = generate(
+        &fixture.db,
+        GenerateRcmSelfInvoiceInput {
+            purchase_bill_id: bill.id,
+            supply_type: "RCMDOM".into(),
+            origin_country_code: None,
+        },
+    )
+    .expect_err("one self-invoice per vendor bill");
+    assert_eq!(duplicate.code, "CONFLICT");
+}
+
+#[test]
+fn rcm_export_requires_the_business_einvoice_flag() {
+    let fixture = Fixture::standard();
+    let bill = fixture.rcm_purchase_bill("27", "Flag Supplier", false, "2026-12-20");
+    let self_invoice = generate(
+        &fixture.db,
+        GenerateRcmSelfInvoiceInput {
+            purchase_bill_id: bill.id,
+            supply_type: "RCMDOM".into(),
+            origin_country_code: None,
+        },
+    )
+    .unwrap();
+
+    let Err(error) = prepare_rcm_on(
+        &fixture.db,
+        rcm_input(&self_invoice),
+        NaiveDate::from_ymd_opt(2027, 1, 5).unwrap(),
+    ) else {
+        panic!("export must be gated by the business flag");
+    };
+    assert_eq!(error.code, "EINVOICE_NOT_APPLICABLE");
+
+    fixture.set_einvoice_applicable(true);
+    let prepared = prepare_rcm_on(
+        &fixture.db,
+        rcm_input(&self_invoice),
+        NaiveDate::from_ymd_opt(2027, 1, 5).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(rcm_payload(&prepared)[0]["TranDtls"]["SupTyp"], "RCMDOM");
+}
+
+#[test]
+fn rcm_version_gate_accepts_both_sides_of_the_2027_transition_and_rejects_earlier_documents() {
+    let fixture = Fixture::standard();
+    fixture.set_einvoice_applicable(true);
+    for (name, doc_date, portal_date) in [
+        ("Year End Supplier", "2026-12-31", "2027-01-10"),
+        ("New Year Supplier", "2027-01-01", "2027-01-10"),
+    ] {
+        let bill = fixture.rcm_purchase_bill("27", name, false, doc_date);
+        let self_invoice = generate(
+            &fixture.db,
+            GenerateRcmSelfInvoiceInput {
+                purchase_bill_id: bill.id,
+                supply_type: "RCMDOM".into(),
+                origin_country_code: None,
+            },
+        )
+        .unwrap();
+        let prepared = prepare_rcm_on(
+            &fixture.db,
+            rcm_input(&self_invoice),
+            NaiveDate::parse_from_str(portal_date, "%Y-%m-%d").unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            rcm_payload(&prepared)[0]["DocDtls"]["Dt"],
+            format!(
+                "{}/{}/{}",
+                &doc_date[8..10],
+                &doc_date[5..7],
+                &doc_date[0..4]
+            )
+        );
+    }
+
+    let early = fixture.rcm_purchase_bill("27", "Early Supplier", false, "2026-12-14");
+    let early_invoice = generate(
+        &fixture.db,
+        GenerateRcmSelfInvoiceInput {
+            purchase_bill_id: early.id,
+            supply_type: "RCMDOM".into(),
+            origin_country_code: None,
+        },
+    )
+    .unwrap();
+    let Err(error) = prepare_rcm_on(
+        &fixture.db,
+        rcm_input(&early_invoice),
+        NaiveDate::from_ymd_opt(2026, 12, 20).unwrap(),
+    ) else {
+        panic!("a document before 15 December 2026 must not export");
+    };
+    assert_eq!(error.code, "GST_EXPORT_VALIDATION");
+    assert!(error.message.contains("15 December 2026"));
 }

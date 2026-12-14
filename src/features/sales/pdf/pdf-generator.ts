@@ -20,8 +20,10 @@ import type {
 } from "./template-model";
 import { resolvePayNowAmount } from "./template-model";
 import { buildUpiPaymentUri, generateUpiQrSvg } from "./upi-qr";
+import { generateEinvoiceQrSvg } from "./einvoice-qr";
 import type {
   BusinessProfileDto,
+  EinvoiceRegistrationDto,
   PartyLedgerDto,
   SalesInvoiceDto,
 } from "@/types/generated/bindings";
@@ -72,6 +74,10 @@ export interface GenerateInvoicePdfInput {
   meta?: PrintableTemplateMeta;
   /** Prints every listed copy into one PDF when more than one is supplied. */
   copyLabels?: readonly PdfCopyLabel[];
+  /** Imported IRP registration; its signed QR is rendered into every copy. */
+  einvoice?: EinvoiceRegistrationDto | null;
+  /** Optional pre-rendered QR SVG; generated from signed_qr when omitted. */
+  einvoiceQrSvg?: string | null;
 }
 
 async function renderDocDefinitionToBytes(
@@ -104,11 +110,17 @@ export async function generateSalesInvoicePdfBytes(
     docNumber: input.invoice.doc_number,
   });
   const upiQrSvg = upiUri ? await generateUpiQrSvg(upiUri) : null;
+  const einvoiceQrSvg =
+    input.einvoiceQrSvg ??
+    (input.einvoice?.signed_qr
+      ? await generateEinvoiceQrSvg(input.einvoice.signed_qr)
+      : null);
 
   const docDef = buildInvoicePdfCopiesDefinition({
     ...input,
     copyLabels: input.copyLabels ?? [input.copyLabel],
     upiQrSvg,
+    einvoiceQrSvg,
   });
   return renderDocDefinitionToBytes(docDef);
 }

@@ -57,6 +57,11 @@ const SalesInvoiceDetailPage = lazy(() =>
     default: m.SalesInvoiceDetailPage,
   })),
 );
+const PendingIrnPage = lazy(() =>
+  import("@/features/sales/pages/PendingIrnPage").then((m) => ({
+    default: m.PendingIrnPage,
+  })),
+);
 const PurchaseBillEditorPage = lazy(() =>
   import("@/features/purchases/pages/PurchaseBillEditorPage").then((m) => ({
     default: m.PurchaseBillEditorPage,
@@ -184,6 +189,10 @@ export const routes: RouteObject[] = [
           { path: "system-health", element: <SystemHealthPage /> },
           { path: "sales", element: <SalesPage /> },
           { path: "sales/new", element: lazyElement(SalesInvoiceEditorPage) },
+          {
+            path: "sales/irn-pending",
+            element: lazyElement(PendingIrnPage),
+          },
           {
             path: "sales/:invoiceId",
             element: lazyElement(SalesInvoiceDetailPage),

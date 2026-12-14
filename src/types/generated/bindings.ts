@@ -66,6 +66,10 @@ export const commands = {
 	duplicateSalesInvoiceAsDraft: (sourceId: string, targetDocDate: string, targetFinancialYearId: string, options?: InvokeOptions) => typedError<SalesInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("duplicate_sales_invoice_as_draft", { sourceId, targetDocDate, targetFinancialYearId }, options)),
 	duplicateSalesDocumentAsType: (sourceId: string, targetDocType: string | null, targetDocDate: string, targetFinancialYearId: string, options?: InvokeOptions) => typedError<SalesInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("duplicate_sales_document_as_type", { sourceId, targetDocType, targetDocDate, targetFinancialYearId }, options)),
 	getSalesInvoice: (id: string, options?: InvokeOptions) => typedError<SalesInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_sales_invoice", { id }, options)),
+	importEinvoiceResponse: (input: ImportEinvoiceResponseInput, caller: string | null, options?: InvokeOptions) => typedError<EinvoiceRegistrationDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("import_einvoice_response", { input, caller }, options)),
+	getEinvoiceRegistration: (invoiceId: string, options?: InvokeOptions) => typedError<EinvoiceRegistrationDto_Serialize | null, AppError_Serialize>(__TAURI_INVOKE("get_einvoice_registration", { invoiceId }, options)),
+	listPendingIrnInvoices: (input: ListPendingIrnInput_Deserialize, options?: InvokeOptions) => typedError<PendingIrnInvoiceDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_pending_irn_invoices", { input }, options)),
+	recordPortalEinvoiceCancellation: (input: RecordPortalCancellationInput_Deserialize, caller: string | null, options?: InvokeOptions) => typedError<PortalCancellationDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("record_portal_einvoice_cancellation", { input, caller }, options)),
 	getLastSaleRates: (partyId: string, itemIds: string[], options?: InvokeOptions) => typedError<LastSaleRateDto[], AppError_Serialize>(__TAURI_INVOKE("get_last_sale_rates", { partyId, itemIds }, options)),
 	listSalesInvoices: (input: ListSalesInvoicesInput_Deserialize, options?: InvokeOptions) => typedError<ListSalesInvoicesResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("list_sales_invoices", { input }, options)),
 	listProjects: (partyId: string | null, options?: InvokeOptions) => typedError<ProjectDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_projects", { partyId }, options)),
@@ -110,6 +114,10 @@ export const commands = {
 	cancelPurchaseBill: (id: string, reason: string, caller: string | null, options?: InvokeOptions) => typedError<PurchaseBillDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("cancel_purchase_bill", { id, reason, caller }, options)),
 	getPurchaseBill: (id: string, options?: InvokeOptions) => typedError<PurchaseBillDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_purchase_bill", { id }, options)),
 	listPurchaseBills: (input: ListPurchaseBillsInput_Deserialize, options?: InvokeOptions) => typedError<ListPurchaseBillsResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("list_purchase_bills", { input }, options)),
+	generateRcmSelfInvoice: (input: GenerateRcmSelfInvoiceInput_Deserialize, caller: string | null, options?: InvokeOptions) => typedError<RcmSelfInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("generate_rcm_self_invoice", { input, caller }, options)),
+	getRcmSelfInvoice: (id: string, options?: InvokeOptions) => typedError<RcmSelfInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_rcm_self_invoice", { id }, options)),
+	findRcmSelfInvoiceForBill: (purchaseBillId: string, options?: InvokeOptions) => typedError<RcmSelfInvoiceDto_Serialize | null, AppError_Serialize>(__TAURI_INVOKE("find_rcm_self_invoice_for_bill", { purchaseBillId }, options)),
+	exportRcmSelfInvoiceJson: (input: RcmSelfInvoiceExportInput, options?: InvokeOptions) => typedError<boolean, AppError_Serialize>(__TAURI_INVOKE("export_rcm_self_invoice_json", { input }, options)),
 	lastPoRates: (vendorId: string, itemIds: string[], options?: InvokeOptions) => typedError<LastPoRateDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("last_po_rates", { vendorId, itemIds }, options)),
 	duplicatePurchaseAsDocType: (sourceId: string, targetDocType: string | null, targetBillDate: string, targetFinancialYearId: string, options?: InvokeOptions) => typedError<PurchaseBillDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("duplicate_purchase_as_doc_type", { sourceId, targetDocType, targetBillDate, targetFinancialYearId }, options)),
 	exportPurchasePdf: (input: ExportPurchasePdfInput, options?: InvokeOptions) => typedError<ExportedPdfResult, AppError_Serialize>(__TAURI_INVOKE("export_purchase_pdf", { input }, options)),
@@ -676,6 +684,7 @@ export type BusinessProfileDto_Deserialize = {
 	invoice_terms?: string | null,
 	invoice_footer?: string | null,
 	einvoice_applicable: boolean,
+	turnover_10cr_or_more: boolean,
 };
 
 export type BusinessProfileDto_Serialize = {
@@ -701,6 +710,7 @@ export type BusinessProfileDto_Serialize = {
 	invoice_terms: string | null,
 	invoice_footer: string | null,
 	einvoice_applicable: boolean,
+	turnover_10cr_or_more: boolean,
 };
 
 export type BusinessSettingsDto = BusinessSettingsDto_Serialize | BusinessSettingsDto_Deserialize;
@@ -1632,6 +1642,56 @@ export type DownloadProgress = {
 	speed_bps: string,
 };
 
+export type EinvoiceRegistrationDto = EinvoiceRegistrationDto_Serialize | EinvoiceRegistrationDto_Deserialize;
+
+export type EinvoiceRegistrationDto_Deserialize = {
+	id: string,
+	invoice_id: string,
+	business_id: string,
+	irn: string,
+	ack_no: string,
+	ack_date: string,
+	signed_qr: string,
+	doc_type?: string | null,
+	irp_doc_type?: string | null,
+	doc_number?: string | null,
+	doc_date?: string | null,
+	financial_year_id?: string | null,
+	supplier_gstin?: string | null,
+	buyer_gstin?: string | null,
+	portal_status?: string | null,
+	jwt_kid?: string | null,
+	verification_status: string,
+	response_sha256?: string | null,
+	imported_at?: string | null,
+	created_at: string,
+	cancellation?: PortalCancellationDto_Deserialize | null,
+};
+
+export type EinvoiceRegistrationDto_Serialize = {
+	id: string,
+	invoice_id: string,
+	business_id: string,
+	irn: string,
+	ack_no: string,
+	ack_date: string,
+	signed_qr: string,
+	doc_type: string | null,
+	irp_doc_type: string | null,
+	doc_number: string | null,
+	doc_date: string | null,
+	financial_year_id: string | null,
+	supplier_gstin: string | null,
+	buyer_gstin: string | null,
+	portal_status: string | null,
+	jwt_kid: string | null,
+	verification_status: string,
+	response_sha256: string | null,
+	imported_at: string | null,
+	created_at: string,
+	cancellation: PortalCancellationDto_Serialize | null,
+};
+
 /**  Static capability advertisement, so the UI can disable controls honestly. */
 export type EngineCapability = EngineCapability_Serialize | EngineCapability_Deserialize;
 
@@ -1729,6 +1789,24 @@ export type FinancialYearDto = {
 	is_locked: boolean,
 };
 
+export type GenerateRcmSelfInvoiceInput = GenerateRcmSelfInvoiceInput_Serialize | GenerateRcmSelfInvoiceInput_Deserialize;
+
+export type GenerateRcmSelfInvoiceInput_Deserialize = {
+	purchase_bill_id: string,
+	/**  `"RCMDOM"` (domestic reverse charge) or `"RCMIMP"` (import of service). */
+	supply_type: string,
+	/**  Two-letter ISO country of origin. Required for RCMIMP and must not be IN. */
+	origin_country_code?: string | null,
+};
+
+export type GenerateRcmSelfInvoiceInput_Serialize = {
+	purchase_bill_id: string,
+	/**  `"RCMDOM"` (domestic reverse charge) or `"RCMIMP"` (import of service). */
+	supply_type: string,
+	/**  Two-letter ISO country of origin. Required for RCMIMP and must not be IN. */
+	origin_country_code: string | null,
+};
+
 export type GstPortalExportInput = GstPortalExportInput_Serialize | GstPortalExportInput_Deserialize;
 
 export type GstPortalExportInput_Deserialize = {
@@ -1792,6 +1870,13 @@ export type HsnSacDto_Serialize = {
 	default_rate_bps: number | null,
 	default_cess_bps: number | null,
 	is_active: boolean,
+};
+
+export type ImportEinvoiceResponseInput = {
+	invoice_id: string,
+	business_id: string,
+	financial_year_id: string,
+	response_json: string,
 };
 
 export type InventoryReconciliationDto = {
@@ -2270,6 +2355,22 @@ export type ListPaymentsResult_Deserialize = {
 export type ListPaymentsResult_Serialize = {
 	items: PaymentSummaryDto_Serialize[],
 	total: number,
+};
+
+export type ListPendingIrnInput = ListPendingIrnInput_Serialize | ListPendingIrnInput_Deserialize;
+
+export type ListPendingIrnInput_Deserialize = {
+	business_id: string,
+	financial_year_id?: string | null,
+	/**  `YYYY-MM-DD`; defaults to today in IST. */
+	as_of_date?: string | null,
+};
+
+export type ListPendingIrnInput_Serialize = {
+	business_id: string,
+	financial_year_id: string | null,
+	/**  `YYYY-MM-DD`; defaults to today in IST. */
+	as_of_date: string | null,
 };
 
 export type ListProductionOrdersInput = ListProductionOrdersInput_Serialize | ListProductionOrdersInput_Deserialize;
@@ -3101,6 +3202,32 @@ export type PaymentSummaryDto_Serialize = {
 	is_reversal: boolean,
 };
 
+export type PendingIrnInvoiceDto = PendingIrnInvoiceDto_Serialize | PendingIrnInvoiceDto_Deserialize;
+
+export type PendingIrnInvoiceDto_Deserialize = {
+	id: string,
+	doc_number?: string | null,
+	doc_date: string,
+	party_name: string,
+	grand_total: string,
+	deadline_applies: boolean,
+	reportable_until?: string | null,
+	/**  30 minus days since the document date. Negative means the limit passed. */
+	days_left?: number | null,
+};
+
+export type PendingIrnInvoiceDto_Serialize = {
+	id: string,
+	doc_number: string | null,
+	doc_date: string,
+	party_name: string,
+	grand_total: string,
+	deadline_applies: boolean,
+	reportable_until: string | null,
+	/**  30 minus days since the document date. Negative means the limit passed. */
+	days_left: number | null,
+};
+
 export type PendingReturnDto = PendingReturnDto_Serialize | PendingReturnDto_Deserialize;
 
 export type PendingReturnDto_Deserialize = {
@@ -3155,6 +3282,30 @@ export type PoLineTrackingDto_Serialize = {
 	over_received: boolean,
 	vendor_part_code: string | null,
 	required_by_date: string | null,
+};
+
+export type PortalCancellationDto = PortalCancellationDto_Serialize | PortalCancellationDto_Deserialize;
+
+export type PortalCancellationDto_Deserialize = {
+	id: string,
+	invoice_id: string,
+	irn: string,
+	cancelled_at: string,
+	reason_code: string,
+	remarks?: string | null,
+	reference?: string | null,
+	created_at: string,
+};
+
+export type PortalCancellationDto_Serialize = {
+	id: string,
+	invoice_id: string,
+	irn: string,
+	cancelled_at: string,
+	reason_code: string,
+	remarks: string | null,
+	reference: string | null,
+	created_at: string,
 };
 
 export type PreviewBuyerType = "registered" | "unregistered" | "export_with_payment" | "export_without_payment" | "sez_with_payment" | "sez_without_payment";
@@ -3814,6 +3965,158 @@ export type PurchaseOrderTrackingDto_Serialize = {
 	lines: PoLineTrackingDto_Serialize[],
 };
 
+export type RcmSelfInvoiceDto = RcmSelfInvoiceDto_Serialize | RcmSelfInvoiceDto_Deserialize;
+
+export type RcmSelfInvoiceDto_Deserialize = {
+	id: string,
+	doc_number: string,
+	doc_date: string,
+	financial_year_id: string,
+	business_id: string,
+	source_purchase_bill_id: string,
+	source_purchase_bill_number?: string | null,
+	source_vendor_invoice_no: string,
+	source_vendor_invoice_date: string,
+	supply_type: string,
+	origin_country_code: string,
+	supplier_id: string,
+	supplier_name: string,
+	supplier_gstin?: string | null,
+	supplier_registration_type: string,
+	supplier_address1?: string | null,
+	supplier_address2?: string | null,
+	supplier_city?: string | null,
+	supplier_state_code?: string | null,
+	supplier_pincode?: string | null,
+	recipient_name: string,
+	recipient_gstin: string,
+	recipient_address1?: string | null,
+	recipient_address2?: string | null,
+	recipient_city?: string | null,
+	recipient_state_code: string,
+	recipient_pincode?: string | null,
+	place_of_supply_state_code: string,
+	total_gross: string,
+	total_discount: string,
+	total_taxable: string,
+	total_cgst: string,
+	total_sgst: string,
+	total_igst: string,
+	total_cess: string,
+	total_tax: string,
+	round_off: string,
+	grand_total: string,
+	amount_in_words: string,
+	status: string,
+	created_at: string,
+	lines: RcmSelfInvoiceLineDto_Deserialize[],
+};
+
+export type RcmSelfInvoiceDto_Serialize = {
+	id: string,
+	doc_number: string,
+	doc_date: string,
+	financial_year_id: string,
+	business_id: string,
+	source_purchase_bill_id: string,
+	source_purchase_bill_number: string | null,
+	source_vendor_invoice_no: string,
+	source_vendor_invoice_date: string,
+	supply_type: string,
+	origin_country_code: string,
+	supplier_id: string,
+	supplier_name: string,
+	supplier_gstin: string | null,
+	supplier_registration_type: string,
+	supplier_address1: string | null,
+	supplier_address2: string | null,
+	supplier_city: string | null,
+	supplier_state_code: string | null,
+	supplier_pincode: string | null,
+	recipient_name: string,
+	recipient_gstin: string,
+	recipient_address1: string | null,
+	recipient_address2: string | null,
+	recipient_city: string | null,
+	recipient_state_code: string,
+	recipient_pincode: string | null,
+	place_of_supply_state_code: string,
+	total_gross: string,
+	total_discount: string,
+	total_taxable: string,
+	total_cgst: string,
+	total_sgst: string,
+	total_igst: string,
+	total_cess: string,
+	total_tax: string,
+	round_off: string,
+	grand_total: string,
+	amount_in_words: string,
+	status: string,
+	created_at: string,
+	lines: RcmSelfInvoiceLineDto_Serialize[],
+};
+
+export type RcmSelfInvoiceExportInput = {
+	self_invoice_id: string,
+	business_id: string,
+	financial_year_id: string,
+};
+
+export type RcmSelfInvoiceLineDto = RcmSelfInvoiceLineDto_Serialize | RcmSelfInvoiceLineDto_Deserialize;
+
+export type RcmSelfInvoiceLineDto_Deserialize = {
+	id: string,
+	line_no: number,
+	item_id: string,
+	item_name_snapshot: string,
+	item_sku_snapshot?: string | null,
+	hsn_sac_snapshot: string,
+	unit_code_snapshot: string,
+	is_service_snapshot: boolean,
+	quantity: string,
+	unit_price: string,
+	discount_amount: string,
+	gross: string,
+	taxable_value: string,
+	gst_rate_bps: number,
+	cess_bps: number,
+	tax_inclusive: boolean,
+	treatment: string,
+	cgst: string,
+	sgst: string,
+	igst: string,
+	cess: string,
+	total_tax: string,
+	line_total: string,
+};
+
+export type RcmSelfInvoiceLineDto_Serialize = {
+	id: string,
+	line_no: number,
+	item_id: string,
+	item_name_snapshot: string,
+	item_sku_snapshot: string | null,
+	hsn_sac_snapshot: string,
+	unit_code_snapshot: string,
+	is_service_snapshot: boolean,
+	quantity: string,
+	unit_price: string,
+	discount_amount: string,
+	gross: string,
+	taxable_value: string,
+	gst_rate_bps: number,
+	cess_bps: number,
+	tax_inclusive: boolean,
+	treatment: string,
+	cgst: string,
+	sgst: string,
+	igst: string,
+	cess: string,
+	total_tax: string,
+	line_total: string,
+};
+
 export type ReceivablesReconciliationDto = {
 	gl_receivables: string,
 	subledger_receivables: string,
@@ -3872,6 +4175,26 @@ export type RecordPaymentInput_Serialize = {
 	notes: string | null,
 	idempotency_key: string | null,
 	allocations: PaymentAllocationInput_Serialize[],
+};
+
+export type RecordPortalCancellationInput = RecordPortalCancellationInput_Serialize | RecordPortalCancellationInput_Deserialize;
+
+export type RecordPortalCancellationInput_Deserialize = {
+	invoice_id: string,
+	cancelled_at: string,
+	/**  NIC CnlRsn: 1 duplicate, 2 data-entry mistake, 3 order cancelled, 4 other. */
+	reason_code: string,
+	remarks?: string | null,
+	reference?: string | null,
+};
+
+export type RecordPortalCancellationInput_Serialize = {
+	invoice_id: string,
+	cancelled_at: string,
+	/**  NIC CnlRsn: 1 duplicate, 2 data-entry mistake, 3 order cancelled, 4 other. */
+	reason_code: string,
+	remarks: string | null,
+	reference: string | null,
 };
 
 export type ReportColumn = {
@@ -4832,6 +5155,7 @@ export type UpdateBusinessProfileInput_Deserialize = {
 	invoice_terms?: string | null,
 	invoice_footer?: string | null,
 	einvoice_applicable?: boolean | null,
+	turnover_10cr_or_more?: boolean | null,
 };
 
 export type UpdateBusinessProfileInput_Serialize = {
@@ -4856,6 +5180,7 @@ export type UpdateBusinessProfileInput_Serialize = {
 	invoice_terms: string | null,
 	invoice_footer: string | null,
 	einvoice_applicable: boolean | null,
+	turnover_10cr_or_more: boolean | null,
 };
 
 export type UpdateItemTrackingFlagsInput = {

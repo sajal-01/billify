@@ -13,9 +13,11 @@ import {
   commands,
   type CommercialDetailsDto_Deserialize,
   type ExportPurchasePdfInput,
+  type GenerateRcmSelfInvoiceInput,
   type LastPoRateDto,
   type ListPurchaseBillsInput,
   type PurchaseBillInput,
+  type RcmSelfInvoiceExportInput,
 } from "@/types/generated/bindings";
 import { formatINR } from "@/lib/format";
 import { purchasesKeys } from "@/features/purchases/api/query-keys";
@@ -316,5 +318,35 @@ export function useExportPurchasePdf() {
   return useMutation({
     mutationFn: (input: ExportPurchasePdfInput) =>
       unwrapCommand(commands.exportPurchasePdf(input)),
+  });
+}
+
+export function useRcmSelfInvoice(purchaseBillId: string, enabled = true) {
+  return useQuery({
+    queryKey: ["purchases", "rcm-self-invoice", purchaseBillId],
+    queryFn: () =>
+      unwrapCommand(commands.findRcmSelfInvoiceForBill(purchaseBillId)),
+    enabled: enabled && purchaseBillId.length > 0,
+  });
+}
+
+export function useGenerateRcmSelfInvoice() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: GenerateRcmSelfInvoiceInput) =>
+      unwrapCommand(commands.generateRcmSelfInvoice(input, "user")),
+    onSuccess: (invoice) => {
+      void qc.invalidateQueries({
+        queryKey: ["purchases", "rcm-self-invoice", invoice.source_purchase_bill_id],
+      });
+      void qc.invalidateQueries({ queryKey: purchasesKeys.all });
+    },
+  });
+}
+
+export function useExportRcmSelfInvoiceJson() {
+  return useMutation({
+    mutationFn: (input: RcmSelfInvoiceExportInput) =>
+      unwrapCommand(commands.exportRcmSelfInvoiceJson(input)),
   });
 }

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Download, Printer, Share2, X, ZoomIn, ZoomOut } from "lucide-react";
 import {
   Dialog,
@@ -16,7 +17,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { normalizeHexColor } from "@/components/common/ColorWheelPicker";
-import { IpcError } from "@/lib/ipc";
+import { IpcError, unwrapCommand } from "@/lib/ipc";
 import type { QueryScope } from "@/lib/ipc/query-keys";
 import {
   useBusinessSettings,
@@ -66,9 +67,15 @@ import {
   buildUpiPaymentUri,
   generateUpiQrSvg,
 } from "@/features/sales/pdf/upi-qr";
-import type {
-  PurchaseBillDto,
-  SalesInvoiceDto,
+import {
+  einvoiceQrDataUrl,
+  generateEinvoiceQrSvg,
+} from "@/features/sales/pdf/einvoice-qr";
+import { EinvoicePrintBlock } from "@/features/sales/components/EinvoicePrintBlock";
+import {
+  commands,
+  type PurchaseBillDto,
+  type SalesInvoiceDto,
 } from "@/types/generated/bindings";
 
 const ZOOM_CURSOR = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath d='M14 14l6 6M5 9h8M9 5v8' stroke='white' stroke-width='4'/%3E%3Ccircle cx='9' cy='9' r='7' stroke='white' stroke-width='4'/%3E%3Cpath d='M14 14l6 6M6 9h6M9 6v6' stroke='black' stroke-width='2'/%3E%3Ccircle cx='9' cy='9' r='7' stroke='black' stroke-width='2'/%3E%3C/g%3E%3C/svg%3E") 9 9, zoom-in`;
@@ -127,6 +134,15 @@ export function InvoicePrintPreviewDialog({
   const statesQuery = useStates();
   const exportSalesMutation = useExportSalesInvoicePdf();
   const exportPurchaseMutation = useExportPurchasePdf();
+
+  // The imported IRP response is immutable and only needed for printing.
+  const einvoiceQuery = useQuery({
+    queryKey: ["einvoice-registration", invoice?.id ?? "none"],
+    queryFn: () =>
+      unwrapCommand(commands.getEinvoiceRegistration(invoice?.id ?? "")),
+    enabled: open && Boolean(invoice),
+  });
+  const einvoiceRegistration = invoice ? (einvoiceQuery.data ?? null) : null;
 
   const business = settingsQuery.data?.profile;
   const tplDesignData = templateDesignQuery.data;
@@ -417,6 +433,34 @@ export function InvoicePrintPreviewDialog({
   const upiQrSvg =
     open && upiUri && qrState?.uri === upiUri ? qrState.svg : null;
 
+  const [einvoiceQrState, setEinvoiceQrState] = useState<{
+    payload: string;
+    svg: string;
+  } | null>(null);
+  const signedEinvoiceQr = einvoiceRegistration?.signed_qr ?? null;
+
+  useEffect(() => {
+    if (!open || !signedEinvoiceQr) {
+      return;
+    }
+    let active = true;
+    void generateEinvoiceQrSvg(signedEinvoiceQr)
+      .then((svg) => {
+        if (active) setEinvoiceQrState({ payload: signedEinvoiceQr, svg });
+      })
+      .catch(() => {
+        if (active) setEinvoiceQrState(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [open, signedEinvoiceQr]);
+
+  const einvoiceQrSvg =
+    open && signedEinvoiceQr && einvoiceQrState?.payload === signedEinvoiceQr
+      ? einvoiceQrState.svg
+      : null;
+
   async function handleLogoFileChange(file: File) {
     setExportError(null);
     try {
@@ -448,7 +492,9 @@ export function InvoicePrintPreviewDialog({
   }
 
   const isBrandingLoading =
-    templateDesignQuery.isLoading || docConfigQuery.isLoading;
+    templateDesignQuery.isLoading ||
+    docConfigQuery.isLoading ||
+    (Boolean(invoice) && einvoiceQuery.isLoading);
 
   async function handleSaveTemplateChanges() {
     if (!docId || isBrandingLoading) return;
@@ -506,6 +552,7 @@ export function InvoicePrintPreviewDialog({
           logoDataUrl: effectiveLogoUrl,
           signatureDataUrl: effectiveSignatureUrl,
           meta: metaDraft,
+          einvoice: einvoiceRegistration,
         });
         const result = await exportSalesMutation.mutateAsync({
           invoice_id: invoice.id,
@@ -681,6 +728,12 @@ export function InvoicePrintPreviewDialog({
               setSignatureMode(mode);
               if (mode === "default") setCustomSignatureUrl(null);
             }}
+          />
+        )}
+        {invoice && (
+          <EinvoicePrintBlock
+            registration={einvoiceRegistration}
+            qrSrc={einvoiceQrSvg ? einvoiceQrDataUrl(einvoiceQrSvg) : null}
           />
         )}
       </div>

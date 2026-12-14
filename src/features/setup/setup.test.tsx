@@ -23,6 +23,7 @@ function validInput(): SetupWizardValues {
     trade_name: "Tectune",
     registration_type: "regular",
     einvoice_applicable: false,
+    turnover_10cr_or_more: false,
     gstin: "27AAPFU0939F1ZV",
     pan: "AAPFU0939F",
     address_line1: "Plot 42, MIDC",

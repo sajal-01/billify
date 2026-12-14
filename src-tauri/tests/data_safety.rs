@@ -14,6 +14,7 @@ use std::{
 use billify_lib::{
     db::{self, Database},
     services::{
+        catalog::{CreateHsnSacInput, ItemInput, create_hsn_sac, create_item},
         data_safety::{apply_pending_restore, backup_to_path, export_all_data, stage_restore},
         gst_preview::PreviewDiscount,
         inventory::{OpeningStockInput, set_opening_stock},
@@ -27,6 +28,7 @@ use billify_lib::{
         purchases::{
             PurchaseBillInput, PurchaseBillLineInput, create_purchase_draft, post_purchase_bill,
         },
+        rcm_self_invoice::{GenerateRcmSelfInvoiceInput, generate},
         reports::{ReportInput, ReportKind, get_operational_report},
         sales::{
             SalesInvoiceInput, SalesInvoiceLineInput, create_sales_draft, issue_sales_invoice,
@@ -55,6 +57,8 @@ const BUSINESS_TABLES: &[&str] = &[
     "sales_invoice_lines",
     "purchase_bills",
     "purchase_bill_lines",
+    "rcm_self_invoices",
+    "rcm_self_invoice_lines",
     "payments",
     "payment_allocations",
     "warehouses",
@@ -67,6 +71,8 @@ const BUSINESS_TABLES: &[&str] = &[
     "journal_entries",
     "journal_lines",
     "document_template_configs",
+    "einvoice_registrations",
+    "einvoice_portal_cancellations",
 ];
 
 fn seed_business(f: &Fixture) {
@@ -126,6 +132,83 @@ fn seed_business(f: &Fixture) {
     )
     .unwrap();
     post_purchase_bill(&f.db, purchase.id).unwrap();
+
+    // A posted reverse-charge bill plus its generated self-invoice, so backup
+    // coverage exercises the RCM tables as well.
+    let rcm_vendor = f.party("RCM Supplier", "vendor", "27", "", "0.00");
+    let rcm_hsn = create_hsn_sac(
+        &f.db,
+        CreateHsnSacInput {
+            code: "998314".into(),
+            description: "RCM service".into(),
+            item_type: "services".into(),
+            default_rate_id: Some("tr-18".into()),
+        },
+    )
+    .unwrap();
+    let rcm_service = create_item(
+        &f.db,
+        ItemInput {
+            name: "RCM service".into(),
+            sku: None,
+            hsn_sac_id: Some(rcm_hsn.id),
+            unit_code: "NOS".into(),
+            tax_rate_id: Some("tr-18".into()),
+            sale_price: "100.00".into(),
+            purchase_price: "100.00".into(),
+            is_service: true,
+            track_stock: false,
+            reorder_level: 0,
+            tax_inclusive: false,
+        },
+    )
+    .unwrap()
+    .id;
+    let rcm_purchase = create_purchase_draft(
+        &f.db,
+        PurchaseBillInput {
+            doc_type: "purchase_bill".into(),
+            linked_bill_id: None,
+            return_reason: None,
+            series_id: None,
+            vendor_invoice_no: "VB-RCM-1".into(),
+            vendor_invoice_date: "2026-04-06".into(),
+            bill_date: "2026-04-06".into(),
+            due_date: None,
+            financial_year_id: f.fy.clone(),
+            vendor_id: rcm_vendor,
+            supplier_registration_type: Some("unregistered".into()),
+            place_of_supply_state_code: Some("27".into()),
+            is_reverse_charge: true,
+            round_off_enabled: false,
+            notes: None,
+            idempotency_key: None,
+            client_expected_grand_total: None,
+            lines: vec![PurchaseBillLineInput {
+                vendor_part_code: None,
+                required_by_date: None,
+                item_id: rcm_service,
+                quantity: "1".into(),
+                unit_price: Some("100.00".into()),
+                discount: PreviewDiscount::None,
+                tax_inclusive: Some(false),
+                treatment: Some("taxable".into()),
+                itc_eligibility: "eligible".into(),
+                itc_reason: None,
+            }],
+        },
+    )
+    .unwrap();
+    post_purchase_bill(&f.db, rcm_purchase.id.clone()).unwrap();
+    generate(
+        &f.db,
+        GenerateRcmSelfInvoiceInput {
+            purchase_bill_id: rcm_purchase.id,
+            supply_type: "RCMDOM".into(),
+            origin_country_code: None,
+        },
+    )
+    .unwrap();
 
     let sale = create_sales_draft(
         &f.db,
@@ -450,6 +533,15 @@ fn staged_restore_applies_after_reopen_and_does_not_replay() {
         .unwrap();
     let expected = business_counts(&f.db);
     for (table, count) in &expected {
+        // The operational fixture does not exercise the IRN import path, so the
+        // e-invoice tables are exported and restored while empty. Their count
+        // parity is still checked below.
+        if matches!(
+            table.as_str(),
+            "einvoice_registrations" | "einvoice_portal_cancellations"
+        ) {
+            continue;
+        }
         assert!(*count > 0, "fixture did not populate {table}");
     }
     let expected_audit = audit_ids(&f.db);

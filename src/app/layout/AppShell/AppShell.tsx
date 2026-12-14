@@ -104,6 +104,7 @@ const sectionDestinations: Record<AppSection, SectionDestination[]> = {
   dashboard: [{ label: "Overview", to: "/" }],
   sales: [
     { label: "Sales invoices", to: "/sales" },
+    { label: "IRN pending", to: "/sales/irn-pending" },
     { label: "New invoice", to: "/sales/new" },
     { label: "Proforma invoice", to: "/sales/new?docType=proforma_invoice" },
     { label: "Quotations", to: "/sales/new?docType=quotation" },

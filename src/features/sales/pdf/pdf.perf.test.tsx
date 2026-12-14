@@ -18,6 +18,7 @@ const sampleBusiness: BusinessProfileDto = {
   pan: "AAPFU0939F",
   registration_type: "regular",
   einvoice_applicable: false,
+  turnover_10cr_or_more: false,
   address_line1: "Plot 42, MIDC Bhosari",
   address_line2: "Sector 7",
   city: "Pune",

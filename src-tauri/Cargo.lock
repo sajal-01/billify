@@ -452,6 +452,7 @@ dependencies = [
  "agent-core",
  "ai-runtime",
  "argon2",
+ "base64 0.22.1",
  "billing-core",
  "chrono",
  "getrandom 0.4.3",

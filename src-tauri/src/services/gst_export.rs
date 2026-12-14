@@ -14,7 +14,9 @@ use serde::Deserialize;
 use specta::Type;
 use uuid::Uuid;
 
-use super::{AppError, audit::record_audit, einvoice_snapshot, sales::query_invoice_by_id};
+use super::{
+    AppError, audit::record_audit, einvoice_snapshot, rcm_self_invoice, sales::query_invoice_by_id,
+};
 use crate::{db::Database, integrations::einvoice};
 
 #[derive(Deserialize, Type)]
@@ -211,6 +213,163 @@ fn save_on(
         Some(&device_id),
         None,
         Some(meta),
+        &device_id,
+    )
+    .map_err(|_| AppError::internal("gst_export_audit"))?;
+    write(&export.bytes)?;
+    tx.commit()
+        .map_err(|_| AppError::internal("gst_export_audit_commit"))
+}
+
+pub(crate) struct PreparedRcmExport {
+    input: rcm_self_invoice::RcmSelfInvoiceExportInput,
+    bytes: Vec<u8>,
+    prepared_on: NaiveDate,
+}
+
+impl PreparedRcmExport {
+    pub(crate) fn file_name(&self) -> &'static str {
+        "nic-einvoice-rcm.json"
+    }
+}
+
+fn check_rcm_scope(
+    conn: &Connection,
+    input: &rcm_self_invoice::RcmSelfInvoiceExportInput,
+) -> Result<rcm_self_invoice::RcmSelfInvoiceDto, AppError> {
+    let applicable: bool = conn
+        .query_row(
+            "SELECT einvoice_applicable FROM business_profile WHERE id = ?1 AND is_active = 1",
+            [&input.business_id],
+            |r| Ok(r.get::<_, i64>(0)? != 0),
+        )
+        .optional()
+        .map_err(|_| AppError::internal("rcm_export_applicability"))?
+        .unwrap_or(false);
+    if !applicable {
+        return Err(AppError {
+            code: "EINVOICE_NOT_APPLICABLE".into(),
+            message:
+                "Enable e-invoicing in the business profile before exporting an RCM self-invoice."
+                    .into(),
+            fields: None,
+        });
+    }
+    let invoice =
+        rcm_self_invoice::query_by_id(conn, &input.self_invoice_id)?.ok_or_else(|| AppError {
+            code: "GST_EXPORT_VALIDATION".into(),
+            message: "RCM self-invoice not found in the selected business and financial year."
+                .into(),
+            fields: None,
+        })?;
+    if invoice.business_id != input.business_id
+        || invoice.financial_year_id != input.financial_year_id
+        || invoice.status != "issued"
+    {
+        return Err(AppError {
+            code: "GST_EXPORT_VALIDATION".into(),
+            message: "RCM self-invoice not found in the selected business and financial year."
+                .into(),
+            fields: None,
+        });
+    }
+    Ok(invoice)
+}
+
+pub(crate) fn prepare_rcm(
+    db: &Database,
+    input: rcm_self_invoice::RcmSelfInvoiceExportInput,
+) -> Result<PreparedRcmExport, AppError> {
+    prepare_rcm_on(db, input, india_today())
+}
+
+fn prepare_rcm_on(
+    db: &Database,
+    input: rcm_self_invoice::RcmSelfInvoiceExportInput,
+    today: NaiveDate,
+) -> Result<PreparedRcmExport, AppError> {
+    if [
+        &input.self_invoice_id,
+        &input.business_id,
+        &input.financial_year_id,
+    ]
+    .into_iter()
+    .any(|id| id.len() != 36 || Uuid::parse_str(id).is_err())
+    {
+        return Err(AppError {
+            code: "GST_EXPORT_VALIDATION".into(),
+            message:
+                "Select an issued RCM self-invoice within a valid business and financial year."
+                    .into(),
+            fields: None,
+        });
+    }
+    let invoice = {
+        let conn =
+            db.0.lock()
+                .map_err(|_| AppError::internal("database_lock"))?;
+        check_rcm_scope(&conn, &input)?
+    };
+    let payload = einvoice::build_rcm(&invoice, today)?;
+    let bytes = serde_json::to_vec_pretty(&payload)
+        .map_err(|_| AppError::internal("gst_export_serialize"))?;
+    if bytes.len() > 2_000_000 {
+        return Err(AppError {
+            code: "GST_EXPORT_VALIDATION".into(),
+            message: "The JSON exceeds the NIC IRP bulk upload limit.".into(),
+            fields: None,
+        });
+    }
+    Ok(PreparedRcmExport {
+        input,
+        bytes,
+        prepared_on: today,
+    })
+}
+
+pub(crate) fn save_rcm(
+    db: &Database,
+    export: PreparedRcmExport,
+    write: impl FnOnce(&[u8]) -> Result<(), AppError>,
+) -> Result<(), AppError> {
+    save_rcm_on(db, export, india_today(), write)
+}
+
+fn save_rcm_on(
+    db: &Database,
+    export: PreparedRcmExport,
+    today: NaiveDate,
+    write: impl FnOnce(&[u8]) -> Result<(), AppError>,
+) -> Result<(), AppError> {
+    if today != export.prepared_on {
+        return Err(AppError {
+            code: "GST_EXPORT_VALIDATION".into(),
+            message: "The portal date changed while saving. Prepare the export again.".into(),
+            fields: None,
+        });
+    }
+    let mut conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let tx = conn
+        .transaction()
+        .map_err(|_| AppError::internal("gst_export_audit_begin"))?;
+    check_rcm_scope(&tx, &export.input)?;
+    let device_id: String = tx
+        .query_row(
+            "SELECT device_id FROM device_info WHERE singleton=1",
+            [],
+            |r| r.get(0),
+        )
+        .map_err(|_| AppError::internal("gst_export_device"))?;
+    record_audit(
+        &tx,
+        "rcm_self_invoices",
+        &export.input.self_invoice_id,
+        "update",
+        Some(&device_id),
+        None,
+        Some(r#"{"event":"export_rcm_self_invoice_json"}"#),
         &device_id,
     )
     .map_err(|_| AppError::internal("gst_export_audit"))?;

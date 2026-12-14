@@ -96,6 +96,7 @@ function mockEditorCommands() {
           pan: "AAPFU0939F",
           registration_type: "regular",
           einvoice_applicable: false,
+          turnover_10cr_or_more: false,
           address_line1: null,
           address_line2: null,
           city: null,
