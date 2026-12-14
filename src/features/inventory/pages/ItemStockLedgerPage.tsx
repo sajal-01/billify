@@ -24,6 +24,7 @@ import { useUIStore } from "@/stores/ui-store";
 import {
   useItemStockLedger,
   useUpdateItemTrackingFlags,
+  useWarehouses,
 } from "@/features/inventory/api/inventory-api";
 import { StockAdjustmentDialog } from "@/features/inventory/components/StockAdjustmentDialog";
 import type { StockMutationResult } from "@/types/generated/bindings";
@@ -74,13 +75,19 @@ export function ItemStockLedgerPage() {
   const [banner, setBanner] = useState<string | null>(null);
   const [warningBanner, setWarningBanner] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [warehouseId, setWarehouseId] = useState("");
+
+  const warehousesQuery = useWarehouses(scope);
+  const warehouses = warehousesQuery.data ?? [];
+  const showWarehouseSelect = warehouses.length > 1;
+  const selectedWarehouse = warehouses.find((wh) => wh.id === warehouseId);
 
   const ledgerQuery = useItemStockLedger(
     scope,
     itemId
       ? {
           item_id: itemId,
-          warehouse_id: null,
+          warehouse_id: showWarehouseSelect ? warehouseId || null : null,
           from_date: from || null,
           to_date: to || null,
           limit: PAGE_SIZE,
@@ -307,10 +314,36 @@ export function ItemStockLedgerPage() {
             />
           </div>
 
+          {showWarehouseSelect && (
+            <div className="diagnostic flex flex-wrap items-center gap-2">
+              <label htmlFor="ledger_warehouse" className="text-sm font-medium">
+                Godown:
+              </label>
+              <select
+                id="ledger_warehouse"
+                value={warehouseId}
+                onChange={(e) => {
+                  setWarehouseId(e.target.value);
+                  setOffset(0);
+                }}
+                className="min-h-11 max-w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              >
+                <option value="">Default godown</option>
+                {warehouses.map((wh) => (
+                  <option key={wh.id} value={wh.id}>
+                    {wh.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           {movements.length === 0 ? (
             <div className="diagnostic">
               <p className="m-0 text-muted-foreground">
-                No stock movements recorded yet for this item.
+                {selectedWarehouse
+                  ? `No stock movements recorded yet for this item in ${selectedWarehouse.name}.`
+                  : "No stock movements recorded yet for this item."}
               </p>
             </div>
           ) : (

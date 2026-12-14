@@ -4,7 +4,7 @@
 import { Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FormDatePickerInput } from "@/components/ui/date-picker-input";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useNavigate, useParams } from "react-router";
@@ -17,6 +17,7 @@ import {
   useProductionOrderDetail,
   useUpdateProductionOrderDraft,
 } from "@/features/production/api/production-api";
+import { useWarehouses } from "@/features/inventory/api/inventory-api";
 import { FeasibilityCalculatorPanel } from "@/features/production/components/FeasibilityCalculatorPanel";
 import {
   productionOrderSchema,
@@ -48,9 +49,11 @@ export function ProductionOrderEditorPage() {
   });
   const createDraft = useCreateProductionOrderDraft(scope);
   const updateDraft = useUpdateProductionOrderDraft(scope);
+  const warehousesQuery = useWarehouses(scope);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const activeBoms = bomsQuery.data?.items ?? [];
+  const godowns = (warehousesQuery.data ?? []).filter((wh) => wh.is_active);
 
   const {
     register,
@@ -65,6 +68,7 @@ export function ProductionOrderEditorPage() {
     defaultValues: {
       finished_item_id: "",
       bom_id: "",
+      warehouse_id: "",
       start_date: todayISO(),
       planned_qty: "",
       labour_cost: "",
@@ -79,6 +83,7 @@ export function ProductionOrderEditorPage() {
     reset({
       finished_item_id: o.finished_item_id,
       bom_id: o.bom_id,
+      warehouse_id: o.warehouse_id ?? "",
       start_date: o.start_date,
       planned_qty: o.planned_qty,
       labour_cost: o.labour_cost,
@@ -96,6 +101,23 @@ export function ProductionOrderEditorPage() {
   const matchedBom = activeBoms.find(
     (b) => b.finished_item_id === selectedFinishedId,
   );
+  const selectedGodownId = useWatch({ control, name: "warehouse_id" }) ?? "";
+  const godownSeeded = useRef(false);
+
+  // Seed the godown once the list resolves: the order's own godown when
+  // editing, otherwise the default godown, so the selector mirrors what the
+  // backend will use when warehouse_id is null. Never override a later choice.
+  useEffect(() => {
+    if (godownSeeded.current || godowns.length === 0) return;
+    godownSeeded.current = true;
+    if (selectedGodownId) return;
+    const fallback =
+      orderQuery.data?.warehouse_id ??
+      godowns.find((wh) => wh.is_default)?.id ??
+      godowns[0]?.id ??
+      "";
+    if (fallback) setValue("warehouse_id", fallback);
+  }, [selectedGodownId, godowns, orderQuery.data?.warehouse_id, setValue]);
 
   async function onSubmit(values: ProductionOrderFormValues) {
     if (!financialYearId) return;
@@ -108,6 +130,7 @@ export function ProductionOrderEditorPage() {
       bom_id: bomId,
       series_id: null,
       financial_year_id: financialYearId,
+      warehouse_id: values.warehouse_id?.trim() || null,
       planned_qty: values.planned_qty.trim(),
       start_date: values.start_date.trim(),
       labour_cost: values.labour_cost.trim() || "0.00",
@@ -272,6 +295,34 @@ export function ProductionOrderEditorPage() {
                 )}
               </div>
             </div>
+
+            {godowns.length > 1 && (
+              <div>
+                <label
+                  htmlFor="po_warehouse"
+                  className="block text-sm font-medium"
+                >
+                  Godown
+                </label>
+                <select
+                  id="po_warehouse"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                  {...register("warehouse_id")}
+                >
+                  <option value="">Default godown</option>
+                  {godowns.map((wh) => (
+                    <option key={wh.id} value={wh.id}>
+                      {wh.name}
+                      {wh.is_default ? " (default)" : ""}
+                    </option>
+                  ))}
+                </select>
+                <p className="m-0 mt-1 text-xs text-muted-foreground">
+                  Components are consumed from and finished goods received into
+                  this godown.
+                </p>
+              </div>
+            )}
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>

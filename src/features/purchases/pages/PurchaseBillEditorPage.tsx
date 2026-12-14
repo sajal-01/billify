@@ -49,6 +49,7 @@ import {
   useValidateAndEncodeImage,
 } from "@/features/setup/api/setup-api";
 import { usePartiesList } from "@/features/parties/api/parties-api";
+import { useWarehouses } from "@/features/inventory/api/inventory-api";
 import { useInvoicePreview } from "@/features/sales/api/sales-api";
 import {
   formatLastPoRateHint,
@@ -215,6 +216,14 @@ export function PurchaseBillEditorPage() {
     limit: 200,
     offset: 0,
   });
+  const warehousesQuery = useWarehouses(scope);
+  const warehouses = useMemo(() => {
+    const list = warehousesQuery.data ?? [];
+    return [
+      ...list.filter((warehouse) => warehouse.is_default),
+      ...list.filter((warehouse) => !warehouse.is_default),
+    ];
+  }, [warehousesQuery.data]);
 
   const queryTemplate = searchParams.get("template");
   const queryDocType = searchParams.get("docType");
@@ -273,6 +282,7 @@ export function PurchaseBillEditorPage() {
       vendor_invoice_date: todayISO(),
       bill_date: todayISO(),
       due_date: "",
+      warehouse_id: "",
       vendor_id: "",
       supplier_registration_type: "regular",
       place_of_supply_state_code: buyerStateCode,
@@ -312,6 +322,7 @@ export function PurchaseBillEditorPage() {
         vendor_invoice_date: d.vendor_invoice_date,
         bill_date: d.bill_date,
         due_date: d.due_date ?? "",
+        warehouse_id: d.warehouse_id ?? "",
         vendor_id: d.vendor_id,
         supplier_registration_type: toSupplierRegType(
           d.supplier_registration_type,
@@ -390,6 +401,7 @@ export function PurchaseBillEditorPage() {
         vendor_invoice_date: todayISO(),
         bill_date: todayISO(),
         due_date: "",
+        warehouse_id: src.warehouse_id ?? "",
         vendor_id: src.vendor_id,
         supplier_registration_type: toSupplierRegType(
           src.supplier_registration_type,
@@ -722,6 +734,7 @@ export function PurchaseBillEditorPage() {
       vendor_invoice_date: data.vendor_invoice_date.trim(),
       bill_date: data.bill_date.trim(),
       due_date: data.due_date?.trim() || null,
+      warehouse_id: data.warehouse_id?.trim() || null,
       financial_year_id: financialYearId,
       vendor_id: data.vendor_id,
       supplier_registration_type: data.supplier_registration_type,
@@ -1165,6 +1178,27 @@ export function PurchaseBillEditorPage() {
               </p>
             )}
           </div>
+
+          {warehouses.length > 1 && (
+            <div>
+              <label htmlFor="warehouse_id" className="block text-sm font-medium">
+                Godown
+              </label>
+              <select
+                id="warehouse_id"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                {...register("warehouse_id")}
+              >
+                <option value="">Default godown</option>
+                {warehouses.map((warehouse) => (
+                  <option key={warehouse.id} value={warehouse.id}>
+                    {warehouse.name}
+                    {warehouse.is_default ? " (default)" : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div className="flex items-center gap-4 pt-6 sm:col-span-2">
             <label className="flex min-h-11 items-center gap-2 text-sm">

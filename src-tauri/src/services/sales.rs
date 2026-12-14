@@ -105,6 +105,8 @@ pub struct SalesInvoiceInput {
     pub doc_date: String,
     pub due_date: Option<String>,
     pub financial_year_id: String,
+    /// Godown whose stock this document moves. NULL selects the default godown.
+    pub warehouse_id: Option<String>,
     pub party_id: String,
     /// `"registered"` | `"unregistered"` | `"export_with_payment"` | `"export_without_payment"` | `"sez_with_payment"` | `"sez_without_payment"`
     pub buyer_type: Option<String>,
@@ -188,6 +190,9 @@ pub struct SalesInvoiceDto {
     pub due_date: Option<String>,
     pub financial_year_id: String,
     pub business_id: String,
+    /// Resolved godown this document moves stock in (NULL for non-stock documents).
+    pub warehouse_id: Option<String>,
+    pub warehouse_name: Option<String>,
     pub party_id: String,
     pub buyer_type: String,
     pub supply_type: String,
@@ -1507,9 +1512,11 @@ pub(super) fn query_invoice_by_id(
                                        WHERE a.entity = 'sales_invoices' AND a.entity_id = si.id
                                          AND a.action IN ('create', 'update')
                                          AND (a.actor IS NULL OR a.actor NOT LIKE 'agent:%'))
-                    )
+                    ),
+                    si.warehouse_id, w.name
              FROM sales_invoices si
              LEFT JOIN sales_invoices linked ON linked.id = si.linked_invoice_id
+             LEFT JOIN warehouses w ON w.id = si.warehouse_id
              WHERE si.id = ?1",
             [id],
             |r| {
@@ -1527,6 +1534,8 @@ pub(super) fn query_invoice_by_id(
                     due_date: r.get(9)?,
                     financial_year_id: r.get(10)?,
                     business_id: r.get(11)?,
+                    warehouse_id: r.get(58)?,
+                    warehouse_name: r.get(59)?,
                     party_id: r.get(12)?,
                     buyer_type: r.get(13)?,
                     supply_type: r.get(46)?,
@@ -1815,6 +1824,11 @@ pub(crate) fn create_sales_draft_tx_as(
     let now = chrono::Utc::now().to_rfc3339();
     let due_date = opt_trimmed(input.due_date.clone());
     let notes = opt_trimmed(input.notes.clone());
+    let warehouse_id = crate::services::inventory::resolve_warehouse_pub(
+        conn,
+        opt_trimmed(input.warehouse_id.clone()).as_deref(),
+    )?
+    .0;
 
     conn.execute(
         "INSERT INTO sales_invoices (
@@ -1832,7 +1846,8 @@ pub(crate) fn create_sales_draft_tx_as(
             supply_type, place_of_supply_reason, customer_po_no, customer_po_date,
             challan_ref, payment_mode, declaration_text, jurisdiction_text, cheque_note,
             received_now_paise,
-            notes, status, idempotency_key, device_id, created_at, updated_at
+            notes, status, idempotency_key, device_id, created_at, updated_at,
+            warehouse_id
         ) VALUES (
             ?1, ?2, ?3, ?4, ?5, NULL,
             ?6, ?7, ?8, ?9, ?10, ?11,
@@ -1848,7 +1863,7 @@ pub(crate) fn create_sales_draft_tx_as(
             ?37, ?38, ?39, ?40,
             ?41, ?42, ?43, ?44, ?45,
             ?46,
-            ?47, 'draft', ?48, ?49, ?50, ?50
+            ?47, 'draft', ?48, ?49, ?50, ?50, ?51
         )",
         params![
             id,
@@ -1901,6 +1916,7 @@ pub(crate) fn create_sales_draft_tx_as(
             idempotency,
             dev_id,
             now,
+            warehouse_id,
         ],
     )
     .map_err(|_| AppError::internal("insert_sales_draft"))?;
@@ -1990,6 +2006,11 @@ pub(crate) fn update_sales_draft_as(
     let now = chrono::Utc::now().to_rfc3339();
     let due_date = opt_trimmed(input.due_date.clone());
     let notes = opt_trimmed(input.notes.clone());
+    let warehouse_id = crate::services::inventory::resolve_warehouse_pub(
+        &tx,
+        opt_trimmed(input.warehouse_id.clone()).as_deref(),
+    )?
+    .0;
 
     // A full draft rewrite replaces construction side tables too.
     crate::services::construction::delete_construction_tx(&tx, &id)?;
@@ -2017,7 +2038,8 @@ pub(crate) fn update_sales_draft_as(
             customer_po_date = ?39, challan_ref = ?40, payment_mode = ?41,
             declaration_text = ?42, jurisdiction_text = ?43, cheque_note = ?44,
             received_now_paise = ?45,
-            notes = ?46, updated_at = ?47
+            notes = ?46, updated_at = ?47,
+            warehouse_id = ?49
          WHERE id = ?48",
         params![
             computed.doc_type,
@@ -2068,6 +2090,7 @@ pub(crate) fn update_sales_draft_as(
             notes,
             now,
             id,
+            warehouse_id,
         ],
     )
     .map_err(|_| AppError::internal("update_sales_draft"))?;
@@ -2142,6 +2165,7 @@ pub fn issue_sales_invoice(db: &Database, id: String) -> Result<SalesInvoiceDto,
         doc_date: existing.doc_date.clone(),
         due_date: existing.due_date.clone(),
         financial_year_id: existing.financial_year_id.clone(),
+        warehouse_id: existing.warehouse_id.clone(),
         party_id: existing.party_id.clone(),
         buyer_type: Some(existing.buyer_type.clone()),
         supply_type: Some(existing.supply_type.clone()),
@@ -2567,6 +2591,7 @@ pub fn duplicate_sales_document_as_type(
         doc_date: target_doc_date,
         due_date: None,
         financial_year_id: target_financial_year_id,
+        warehouse_id: source.warehouse_id,
         party_id: source.party_id,
         buyer_type: Some(source.buyer_type),
         supply_type: Some(source.supply_type),

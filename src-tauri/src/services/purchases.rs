@@ -67,6 +67,8 @@ pub struct PurchaseBillInput {
     pub bill_date: String,
     pub due_date: Option<String>,
     pub financial_year_id: String,
+    /// Godown that receives this bill's stock. NULL selects the default godown.
+    pub warehouse_id: Option<String>,
     pub vendor_id: String,
     /// `"regular"` | `"composition"` | `"unregistered"`
     pub supplier_registration_type: Option<String>,
@@ -131,6 +133,9 @@ pub struct PurchaseBillDto {
     pub due_date: Option<String>,
     pub financial_year_id: String,
     pub business_id: String,
+    /// Resolved godown that receives this bill's stock.
+    pub warehouse_id: Option<String>,
+    pub warehouse_name: Option<String>,
     pub vendor_id: String,
     pub supplier_registration_type: String,
     pub vendor_name_snapshot: String,
@@ -1079,9 +1084,11 @@ pub(super) fn query_purchase_bill_by_id(
                     pb.total_tax_paise, pb.round_off_paise, pb.grand_total_paise, pb.vendor_payable_paise,
                     pb.eligible_itc_paise, pb.ineligible_itc_paise, pb.blocked_itc_17_5_paise,
                     pb.notes, pb.status, pb.posted_at, pb.cancelled_at, pb.cancel_reason,
-                    pb.created_at, pb.updated_at, pb.workflow_status
+                    pb.created_at, pb.updated_at, pb.workflow_status,
+                    pb.warehouse_id, w.name
              FROM purchase_bills pb
              LEFT JOIN purchase_bills linked ON linked.id = pb.linked_bill_id
+             LEFT JOIN warehouses w ON w.id = pb.warehouse_id
              WHERE pb.id = ?1",
             [id],
             |r| {
@@ -1100,6 +1107,8 @@ pub(super) fn query_purchase_bill_by_id(
                     due_date: r.get(10)?,
                     financial_year_id: r.get(11)?,
                     business_id: r.get(12)?,
+                    warehouse_id: r.get(48)?,
+                    warehouse_name: r.get(49)?,
                     vendor_id: r.get(13)?,
                     supplier_registration_type: r.get(14)?,
                     vendor_name_snapshot: r.get(15)?,
@@ -1273,6 +1282,11 @@ pub(crate) fn create_purchase_draft_tx(
     let dev_id = load_device_id(conn)?;
     let now = chrono::Utc::now().to_rfc3339();
     let bill_id = uuid::Uuid::now_v7().to_string();
+    let warehouse_id = crate::services::inventory::resolve_warehouse_pub(
+        conn,
+        opt_trimmed(input.warehouse_id.clone()).as_deref(),
+    )?
+    .0;
 
     conn.execute(
         "INSERT INTO purchase_bills (
@@ -1287,7 +1301,8 @@ pub(crate) fn create_purchase_draft_tx(
             total_cgst_paise, total_sgst_paise, total_igst_paise, total_cess_paise,
             total_tax_paise, round_off_paise, grand_total_paise, vendor_payable_paise,
             eligible_itc_paise, ineligible_itc_paise, blocked_itc_17_5_paise,
-            notes, status, idempotency_key, device_id, created_at, updated_at
+            notes, status, idempotency_key, device_id, created_at, updated_at,
+            warehouse_id
          ) VALUES (
             ?1, ?2, ?3, ?4, ?5, NULL,
             ?6, ?7, ?8, ?9,
@@ -1300,7 +1315,7 @@ pub(crate) fn create_purchase_draft_tx(
             ?28, ?29, ?30, ?31,
             ?32, ?33, ?34, ?35,
             ?36, ?37, ?38,
-            ?39, 'draft', ?40, ?41, ?42, ?43
+            ?39, 'draft', ?40, ?41, ?42, ?43, ?44
          )",
         params![
             bill_id,
@@ -1345,7 +1360,8 @@ pub(crate) fn create_purchase_draft_tx(
             opt_trimmed(input.idempotency_key),
             dev_id,
             now,
-            now
+            now,
+            warehouse_id
         ],
     )
     .map_err(|_| AppError::internal("insert_purchase_bill"))?;
@@ -1393,6 +1409,11 @@ pub fn update_purchase_draft(
     let computed = compute_authoritative_purchase(&conn, &input, Some(&id))?;
     let dev_id = load_device_id(&conn)?;
     let now = chrono::Utc::now().to_rfc3339();
+    let warehouse_id = crate::services::inventory::resolve_warehouse_pub(
+        &conn,
+        opt_trimmed(input.warehouse_id.clone()).as_deref(),
+    )?
+    .0;
 
     let tx = conn
         .transaction_with_behavior(TransactionBehavior::Immediate)
@@ -1414,7 +1435,8 @@ pub fn update_purchase_draft(
             total_cgst_paise = ?26, total_sgst_paise = ?27, total_igst_paise = ?28, total_cess_paise = ?29,
             total_tax_paise = ?30, round_off_paise = ?31, grand_total_paise = ?32, vendor_payable_paise = ?33,
             eligible_itc_paise = ?34, ineligible_itc_paise = ?35, blocked_itc_17_5_paise = ?36,
-            notes = ?37, updated_at = ?38
+            notes = ?37, updated_at = ?38,
+            warehouse_id = ?40
          WHERE id = ?39",
         params![
             computed.doc_type,
@@ -1455,7 +1477,8 @@ pub fn update_purchase_draft(
             computed.itc.blocked_17_5_total_paise,
             opt_trimmed(input.notes),
             now,
-            id
+            id,
+            warehouse_id
         ],
     )
     .map_err(|_| AppError::internal("update_purchase_draft"))?;
@@ -1757,6 +1780,7 @@ pub fn duplicate_purchase_as_doc_type(
             bill_date: target_bill_date,
             due_date: None,
             financial_year_id: target_financial_year_id,
+            warehouse_id: source.warehouse_id,
             vendor_id: source.vendor_id,
             supplier_registration_type: Some(source.supplier_registration_type),
             place_of_supply_state_code: Some(source.place_of_supply_state_code),

@@ -313,6 +313,70 @@ describe("salesInvoiceFormSchema and percent conversion", () => {
     ).toBe(false);
   });
 
+  it("treats warehouse_id as optional and accepts a godown id", () => {
+    const base = {
+      doc_type: "sales_invoice" as const,
+      doc_date: "2026-06-15",
+      due_date: "",
+      party_id: "party-1",
+      buyer_type: "registered" as const,
+      supply_type: "b2b" as const,
+      buyer_gstin: "27AAPFU0939F1ZV",
+      place_of_supply_state_code: "27",
+      customer_po_date: "",
+      payment_mode: "" as const,
+      received_now: "",
+      transport: {
+        transporter_name: "",
+        transporter_id: "",
+        transport_mode: "" as const,
+        vehicle_no: "",
+        vehicle_type: "" as const,
+        driver_name: "",
+        driver_mobile: "",
+        transport_doc_type: "" as const,
+        transport_doc_no: "",
+        transport_doc_date: "",
+        dispatch_from: "",
+        destination: "",
+        eway_bill_no: "",
+        eway_bill_valid_until: "",
+        supplier_ref: "",
+        other_ref: "",
+        distance_km: "",
+      },
+      is_reverse_charge: false,
+      round_off_enabled: true,
+      invoice_discount_pct: "",
+      construction: emptyConstructionFormValues(),
+      lines: [
+        {
+          item_id: "item-1",
+          item_name: "Router X",
+          hsn_sac: "8471",
+          unit_code: "NOS",
+          gst_rate_bps: 1800,
+          cess_bps: 0,
+          quantity: "1",
+          unit_price: "100.00",
+          discount_kind: "none" as const,
+          discount_value: "",
+          tax_inclusive: false,
+          treatment: "taxable" as const,
+          is_service: false,
+        },
+      ],
+    };
+    expect(salesInvoiceFormSchema.safeParse(base).success).toBe(true);
+    expect(
+      salesInvoiceFormSchema.safeParse({ ...base, warehouse_id: "" }).success,
+    ).toBe(true);
+    expect(
+      salesInvoiceFormSchema.safeParse({ ...base, warehouse_id: "wh-1" })
+        .success,
+    ).toBe(true);
+  });
+
   it("enforces supply type, GSTIN, B2C threshold, POS reason and received-now rules", () => {
     const base = {
       doc_type: "sales_invoice" as const,
@@ -866,6 +930,9 @@ describe("SalesPage, SalesInvoiceEditorPage, and SalesInvoiceDetailPage", () => 
           allowed_transitions: [],
           has_successor: false,
         };
+      }
+      if (command === "list_warehouses") {
+        return [];
       }
       if (command === "transition_document") {
         return {
@@ -1986,6 +2053,78 @@ describe("SalesPage, SalesInvoiceEditorPage, and SalesInvoiceDetailPage", () => 
         undefined,
       ),
     );
+  });
+
+  it("shows the Godown selector with the default godown first when several exist", async () => {
+    const user = userEvent.setup();
+    mockSalesCommands((cmd) =>
+      cmd === "list_warehouses"
+        ? [
+            {
+              id: "wh-2",
+              name: "Branch Godown",
+              code: "G2",
+              address: null,
+              gstin: null,
+              negative_stock_policy: null,
+              is_default: false,
+              is_active: true,
+            },
+            {
+              id: "wh-1",
+              name: "Main Godown",
+              code: "G1",
+              address: null,
+              gstin: null,
+              negative_stock_policy: null,
+              is_default: true,
+              is_active: true,
+            },
+          ]
+        : undefined,
+    );
+    mount("/sales/new");
+
+    const select = (await screen.findByLabelText("Godown")) as HTMLSelectElement;
+    expect(select.tagName).toBe("SELECT");
+    expect(select.value).toBe("");
+    const labels = Array.from(select.options).map((option) =>
+      option.textContent,
+    );
+    expect(labels).toEqual([
+      "Default godown",
+      "Main Godown (default)",
+      "Branch Godown",
+    ]);
+
+    await user.selectOptions(select, "wh-2");
+    expect(select.value).toBe("wh-2");
+  });
+
+  it("hides the Godown selector when there is only one godown", async () => {
+    mockSalesCommands((cmd) =>
+      cmd === "list_warehouses"
+        ? [
+            {
+              id: "wh-1",
+              name: "Main Godown",
+              code: "G1",
+              address: null,
+              gstin: null,
+              negative_stock_policy: null,
+              is_default: true,
+              is_active: true,
+            },
+          ]
+        : undefined,
+    );
+    mount("/sales/new");
+
+    expect(
+      await screen.findByRole("heading", { name: "New sales document" }),
+    ).toBeInTheDocument();
+    await screen.findByRole("option", { name: /Acme Traders/ });
+    expect(screen.queryByLabelText("Godown")).not.toBeInTheDocument();
   });
 
   it("opens the issue confirmation from the assistant deep link", async () => {

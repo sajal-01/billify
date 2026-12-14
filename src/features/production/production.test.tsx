@@ -20,6 +20,7 @@ import type {
   ItemDto,
   ProductionFeasibilityDto,
   ProductionOrderDto,
+  WarehouseDto,
 } from "@/types/generated/bindings";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
@@ -135,6 +136,29 @@ const sampleFeasibility: ProductionFeasibilityDto = {
   ],
 };
 
+const sampleWarehouses: WarehouseDto[] = [
+  {
+    id: "wh-main",
+    name: "Main Warehouse",
+    code: "MAIN",
+    address: null,
+    gstin: null,
+    negative_stock_policy: null,
+    is_default: true,
+    is_active: true,
+  },
+  {
+    id: "wh-branch",
+    name: "Branch Godown",
+    code: "BRN",
+    address: null,
+    gstin: null,
+    negative_stock_policy: null,
+    is_default: false,
+    is_active: true,
+  },
+];
+
 const sampleDraftOrder: ProductionOrderDto = {
   id: "po-1",
   series_id: "ser-prod",
@@ -147,6 +171,8 @@ const sampleDraftOrder: ProductionOrderDto = {
   finished_sku: "FG-PNL",
   finished_unit_code: "NOS",
   financial_year_id: "fy-1",
+  warehouse_id: "wh-main",
+  warehouse_name: "Main Warehouse",
   planned_qty: "2",
   produced_qty: null,
   start_date: "2026-06-15",
@@ -208,8 +234,20 @@ function setupMocks() {
           total_stock_value: "0.00",
           low_stock_count: 0,
         };
+      case "list_warehouses":
+        return sampleWarehouses;
       case "list_boms":
         return { items: [sampleBom], total: 1 };
+      case "create_production_order_draft": {
+        const input = (args as { input: ProductionOrderDto }).input;
+        orderState = {
+          ...sampleDraftOrder,
+          warehouse_id: input.warehouse_id,
+          warehouse_name:
+            input.warehouse_id === "wh-branch" ? "Branch Godown" : "Main Warehouse",
+        };
+        return orderState;
+      }
       case "create_bom":
         return sampleBom;
       case "check_production_feasibility":
@@ -511,6 +549,43 @@ describe("Production UI workflows", () => {
     await user.click(button);
     expect(heading).toHaveAttribute("aria-sort", "descending");
     expect(firstComponent()).toHaveTextContent("Steel Sheet");
+  });
+
+  it("shows the godown selector with two godowns and sends warehouse_id", async () => {
+    mountRoute("/production/orders/new");
+
+    const godownSelect = await screen.findByLabelText("Godown");
+    await waitFor(() => expect(godownSelect).toHaveValue("wh-main"));
+    expect(
+      screen.getByRole("option", { name: "Branch Godown" }),
+    ).toBeInTheDocument();
+
+    const user = userEvent.setup();
+    await user.selectOptions(godownSelect, "wh-branch");
+    expect(godownSelect).toHaveValue("wh-branch");
+    await user.selectOptions(
+      screen.getByLabelText("Finished item (active BOM) *"),
+      "fg-1",
+    );
+    await user.type(screen.getByLabelText(/Planned quantity/), "4");
+    const saveButton = screen.getByRole("button", {
+      name: "Save draft order",
+    });
+    await waitFor(() => expect(saveButton).toBeEnabled());
+    await user.click(saveButton);
+
+    await waitFor(() => {
+      expect(invoke).toHaveBeenCalledWith(
+        "create_production_order_draft",
+        expect.objectContaining({
+          input: expect.objectContaining({
+            finished_item_id: "fg-1",
+            warehouse_id: "wh-branch",
+          }),
+        }),
+        undefined,
+      );
+    });
   });
 
   it("requires shortage warning confirmation dialog before starting under warn policy", async () => {

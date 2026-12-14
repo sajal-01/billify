@@ -82,6 +82,11 @@ const ItemStockLedgerPage = lazy(() =>
     default: m.ItemStockLedgerPage,
   })),
 );
+const StockTransferPage = lazy(() =>
+  import("@/features/inventory/pages/StockTransferPage").then((m) => ({
+    default: m.StockTransferPage,
+  })),
+);
 const BomEditorPage = lazy(() =>
   import("@/features/production/pages/BomEditorPage").then((m) => ({
     default: m.BomEditorPage,
@@ -218,6 +223,10 @@ export const routes: RouteObject[] = [
           { path: "parties/:partyId", element: lazyElement(PartyDetailPage) },
           { path: "items", element: <CatalogPage /> },
           { path: "inventory", element: <StockSummaryPage /> },
+          {
+            path: "inventory/transfers",
+            element: lazyElement(StockTransferPage),
+          },
           {
             path: "inventory/:itemId",
             element: lazyElement(ItemStockLedgerPage),

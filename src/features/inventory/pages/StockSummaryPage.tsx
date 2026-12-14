@@ -22,16 +22,20 @@ import { formatDate, formatINR } from "@/lib/format";
 import { IpcError } from "@/lib/ipc";
 import { useUIStore } from "@/stores/ui-store";
 import {
+  useAllWarehouses,
   useNegativeStockPolicy,
   useSetNegativeStockPolicy,
+  useSetWarehouseActive,
   useStockSummary,
   useWarehouses,
   type StockSummaryFilters,
 } from "@/features/inventory/api/inventory-api";
+import { GodownFormDialog } from "@/features/inventory/components/GodownFormDialog";
 import { StockAdjustmentDialog } from "@/features/inventory/components/StockAdjustmentDialog";
 import type {
   StockMutationResult,
   StockSummaryItemDto,
+  WarehouseDto,
 } from "@/types/generated/bindings";
 
 const PAGE_SIZE = 100;
@@ -83,6 +87,10 @@ export function StockSummaryPage() {
   const [banner, setBanner] = useState<string | null>(null);
   const [warningBanner, setWarningBanner] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [godownDialog, setGodownDialog] = useState<{
+    open: boolean;
+    warehouse: WarehouseDto | null;
+  }>({ open: false, warehouse: null });
 
   useEffect(() => {
     if (searchInput === debouncedSearch) return;
@@ -106,12 +114,18 @@ export function StockSummaryPage() {
   );
 
   const warehousesQuery = useWarehouses(scope);
+  const allWarehousesQuery = useAllWarehouses(scope);
   const summaryQuery = useStockSummary(scope, filters);
   const policyQuery = useNegativeStockPolicy(scope);
   const setPolicyMutation = useSetNegativeStockPolicy(scope);
+  const setWarehouseActiveMutation = useSetWarehouseActive(scope);
 
   const warehouses = warehousesQuery.data ?? [];
-  const warehouseSelection = useTableSelection(warehouses, (row) => row.id);
+  const allWarehouses = allWarehousesQuery.data ?? [];
+  const warehouseSelection = useTableSelection(
+    allWarehouses,
+    (row) => row.id,
+  );
   const items = summaryQuery.data?.items ?? [];
   const stockSelection = useTableSelection(items, (row) => row.item_id);
   const sortedItems = sort
@@ -151,6 +165,35 @@ export function StockSummaryPage() {
       `Stock updated for ${res.movement.item_name}: balance ${res.movement.running_stock} ${res.movement.unit_code} (WAC ${formatINR(res.movement.running_wac)}).`,
     );
     setWarningBanner(res.warning ?? null);
+  }
+
+  function handleGodownSaved(saved: WarehouseDto) {
+    setErrorBanner(null);
+    setBanner(
+      saved.is_default
+        ? `Godown "${saved.name}" saved as the default location.`
+        : `Godown "${saved.name}" saved.`,
+    );
+  }
+
+  async function handleToggleGodownActive(wh: WarehouseDto) {
+    setErrorBanner(null);
+    setBanner(null);
+    try {
+      await setWarehouseActiveMutation.mutateAsync({
+        id: wh.id,
+        isActive: !wh.is_active,
+      });
+      setBanner(
+        `Godown "${wh.name}" ${wh.is_active ? "deactivated" : "activated"}.`,
+      );
+    } catch (err: unknown) {
+      setErrorBanner(
+        err instanceof IpcError
+          ? err.message
+          : "Unable to update godown status.",
+      );
+    }
   }
 
   return (
@@ -314,9 +357,39 @@ export function StockSummaryPage() {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="warehouses">
-          {warehousesQuery.isPending ? (
+        <TabsContent value="warehouses" className="space-y-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                setGodownDialog({ open: true, warehouse: null })
+              }
+              className="min-h-11 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
+            >
+              New godown
+            </button>
+          </div>
+          {allWarehousesQuery.isPending ? (
             <p role="status">Loading warehouses…</p>
+          ) : allWarehousesQuery.isError ? (
+            <div role="alert" className="diagnostic">
+              <p>Unable to load godowns.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  void allWarehousesQuery.refetch();
+                }}
+              >
+                Retry
+              </button>
+            </div>
+          ) : allWarehouses.length === 0 ? (
+            <div className="diagnostic">
+              <p className="m-0 text-muted-foreground">
+                No godowns yet. Add one to track stock in more than one
+                location.
+              </p>
+            </div>
           ) : (
             <div tabIndex={0} className="table-scroll overflow-x-auto rounded-lg border border-border">
               <table className="w-full text-left text-sm">
@@ -324,29 +397,75 @@ export function StockSummaryPage() {
                   <tr>
                     <TableSelectAll selection={warehouseSelection} />
                     <th className="p-2">Code</th>
-                    <th className="p-2">Warehouse Name</th>
+                    <th className="p-2">Name</th>
+                    <th className="p-2">GSTIN</th>
+                    <th className="p-2">Policy</th>
                     <th className="p-2">Default</th>
                     <th className="p-2">Status</th>
+                    <th className="p-2 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {warehouses.map((wh) => (
-                    <tr key={wh.id} className="border-b">
-                      <TableSelectRow
-                        selection={warehouseSelection}
-                        rowId={wh.id}
-                        label={wh.name}
-                      />
-                      <td className="p-2 font-mono font-medium">{wh.code}</td>
-                      <td className="p-2">{wh.name}</td>
-                      <td className="p-2">
-                        {wh.is_default ? "Default location" : "Secondary"}
-                      </td>
-                      <td className="p-2">
-                        {wh.is_active ? "Active" : "Inactive"}
-                      </td>
-                    </tr>
-                  ))}
+                  {allWarehouses.map((wh) => {
+                    const deactivateBlocked = wh.is_default && wh.is_active;
+                    return (
+                      <tr key={wh.id} className="border-b">
+                        <TableSelectRow
+                          selection={warehouseSelection}
+                          rowId={wh.id}
+                          label={wh.name}
+                        />
+                        <td className="p-2 font-mono font-medium">{wh.code}</td>
+                        <td className="p-2">{wh.name}</td>
+                        <td className="p-2 font-mono text-xs">
+                          {wh.gstin ?? "—"}
+                        </td>
+                        <td className="p-2">
+                          {wh.negative_stock_policy
+                            ? wh.negative_stock_policy[0]?.toUpperCase() +
+                              wh.negative_stock_policy.slice(1)
+                            : "Inherit"}
+                        </td>
+                        <td className="p-2">
+                          {wh.is_default ? "Default location" : "Secondary"}
+                        </td>
+                        <td className="p-2">
+                          {wh.is_active ? "Active" : "Inactive"}
+                        </td>
+                        <td className="p-2 text-right">
+                          <div className="flex justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setGodownDialog({ open: true, warehouse: wh })
+                              }
+                              className="min-h-11 rounded-md border border-border px-3 text-xs font-medium"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              disabled={
+                                deactivateBlocked ||
+                                setWarehouseActiveMutation.isPending
+                              }
+                              title={
+                                deactivateBlocked
+                                  ? "The default godown cannot be deactivated. Set another godown as default first."
+                                  : undefined
+                              }
+                              onClick={() => {
+                                void handleToggleGodownActive(wh);
+                              }}
+                              className="min-h-11 rounded-md border border-border px-3 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              {wh.is_active ? "Deactivate" : "Activate"}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -540,6 +659,15 @@ export function StockSummaryPage() {
         item={dialogState.item}
         onOpenChange={(open) => setDialogState((prev) => ({ ...prev, open }))}
         onSuccess={handleMutationSuccess}
+      />
+
+      <GodownFormDialog
+        open={godownDialog.open}
+        warehouse={godownDialog.warehouse}
+        onOpenChange={(open) =>
+          setGodownDialog((prev) => ({ ...prev, open }))
+        }
+        onSaved={handleGodownSaved}
       />
     </section>
   );

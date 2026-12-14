@@ -127,6 +127,10 @@ export const commands = {
 	exportPurchasePdf: (input: ExportPurchasePdfInput, options?: InvokeOptions) => typedError<ExportedPdfResult, AppError_Serialize>(__TAURI_INVOKE("export_purchase_pdf", { input }, options)),
 	checkVendorInvoiceDuplicate: (vendorId: string, financialYearId: string, vendorInvoiceNo: string, docType: string, excludeId: string | null, options?: InvokeOptions) => typedError<boolean, AppError_Serialize>(__TAURI_INVOKE("check_vendor_invoice_duplicate", { vendorId, financialYearId, vendorInvoiceNo, docType, excludeId }, options)),
 	listWarehouses: (options?: InvokeOptions) => typedError<WarehouseDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_warehouses", undefined, options)),
+	listAllWarehouses: (options?: InvokeOptions) => typedError<WarehouseDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_all_warehouses", undefined, options)),
+	createWarehouse: (input: WarehouseInput_Deserialize, options?: InvokeOptions) => typedError<WarehouseDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_warehouse", { input }, options)),
+	updateWarehouse: (id: string, input: WarehouseInput_Deserialize, options?: InvokeOptions) => typedError<WarehouseDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_warehouse", { id, input }, options)),
+	setWarehouseActive: (id: string, isActive: boolean, options?: InvokeOptions) => typedError<WarehouseDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("set_warehouse_active", { id, isActive }, options)),
 	getStockSummary: (input: ListStockSummaryInput_Deserialize, options?: InvokeOptions) => typedError<ListStockSummaryResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_stock_summary", { input }, options)),
 	getLowStockItems: (warehouseId: string | null, options?: InvokeOptions) => typedError<StockSummaryItemDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("get_low_stock_items", { warehouseId }, options)),
 	getItemStockLedger: (input: ItemStockLedgerInput_Deserialize, options?: InvokeOptions) => typedError<ItemStockLedgerResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_item_stock_ledger", { input }, options)),
@@ -135,6 +139,10 @@ export const commands = {
 	getNegativeStockPolicy: (options?: InvokeOptions) => typedError<NegativeStockPolicyDto, AppError_Serialize>(__TAURI_INVOKE("get_negative_stock_policy", undefined, options)),
 	setNegativeStockPolicy: (policy: string, options?: InvokeOptions) => typedError<NegativeStockPolicyDto, AppError_Serialize>(__TAURI_INVOKE("set_negative_stock_policy", { policy }, options)),
 	updateItemTrackingFlags: (input: UpdateItemTrackingFlagsInput, options?: InvokeOptions) => typedError<StockSummaryItemDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_item_tracking_flags", { input }, options)),
+	createStockTransfer: (input: StockTransferInput_Deserialize, caller: string | null, options?: InvokeOptions) => typedError<StockTransferDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_stock_transfer", { input, caller }, options)),
+	getStockTransfer: (id: string, options?: InvokeOptions) => typedError<StockTransferDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_stock_transfer", { id }, options)),
+	listStockTransfers: (input: ListStockTransfersInput_Deserialize, options?: InvokeOptions) => typedError<ListStockTransfersResult, AppError_Serialize>(__TAURI_INVOKE("list_stock_transfers", { input }, options)),
+	cancelStockTransfer: (id: string, reason: string, caller: string | null, options?: InvokeOptions) => typedError<StockTransferDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("cancel_stock_transfer", { id, reason, caller }, options)),
 	createBom: (input: BomInput_Deserialize, options?: InvokeOptions) => typedError<BomDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_bom", { input }, options)),
 	updateBom: (id: string, input: BomInput_Deserialize, options?: InvokeOptions) => typedError<BomDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_bom", { id, input }, options)),
 	setBomActive: (id: string, isActive: boolean, options?: InvokeOptions) => typedError<BomDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("set_bom_active", { id, isActive }, options)),
@@ -2653,6 +2661,29 @@ export type ListStockSummaryResult_Serialize = {
 	low_stock_count: number,
 };
 
+export type ListStockTransfersInput = ListStockTransfersInput_Serialize | ListStockTransfersInput_Deserialize;
+
+export type ListStockTransfersInput_Deserialize = {
+	financial_year_id?: string | null,
+	warehouse_id?: string | null,
+	status?: string | null,
+	limit?: number | null,
+	offset?: number | null,
+};
+
+export type ListStockTransfersInput_Serialize = {
+	financial_year_id: string | null,
+	warehouse_id: string | null,
+	status: string | null,
+	limit: number | null,
+	offset: number | null,
+};
+
+export type ListStockTransfersResult = {
+	transfers: StockTransferSummaryDto[],
+	total: number,
+};
+
 export type ListWorkOrdersInput = ListWorkOrdersInput_Serialize | ListWorkOrdersInput_Deserialize;
 
 export type ListWorkOrdersInput_Deserialize = {
@@ -3542,6 +3573,8 @@ export type ProductionOrderDto_Deserialize = {
 	finished_sku?: string | null,
 	finished_unit_code: string,
 	financial_year_id: string,
+	warehouse_id?: string | null,
+	warehouse_name?: string | null,
 	planned_qty: string,
 	produced_qty?: string | null,
 	start_date: string,
@@ -3576,6 +3609,8 @@ export type ProductionOrderDto_Serialize = {
 	finished_sku: string | null,
 	finished_unit_code: string,
 	financial_year_id: string,
+	warehouse_id: string | null,
+	warehouse_name: string | null,
 	planned_qty: string,
 	produced_qty: string | null,
 	start_date: string,
@@ -3605,6 +3640,11 @@ export type ProductionOrderInput_Deserialize = {
 	bom_id?: string | null,
 	series_id?: string | null,
 	financial_year_id: string,
+	/**
+	 *  Godown that consumes components and receives finished goods. NULL selects
+	 *  the default godown.
+	 */
+	warehouse_id?: string | null,
 	planned_qty: string,
 	start_date: string,
 	labour_cost: string,
@@ -3618,6 +3658,11 @@ export type ProductionOrderInput_Serialize = {
 	bom_id: string | null,
 	series_id: string | null,
 	financial_year_id: string,
+	/**
+	 *  Godown that consumes components and receives finished goods. NULL selects
+	 *  the default godown.
+	 */
+	warehouse_id: string | null,
 	planned_qty: string,
 	start_date: string,
 	labour_cost: string,
@@ -3735,6 +3780,9 @@ export type PurchaseBillDto_Deserialize = {
 	due_date?: string | null,
 	financial_year_id: string,
 	business_id: string,
+	/**  Resolved godown that receives this bill's stock. */
+	warehouse_id?: string | null,
+	warehouse_name?: string | null,
 	vendor_id: string,
 	supplier_registration_type: string,
 	vendor_name_snapshot: string,
@@ -3792,6 +3840,9 @@ export type PurchaseBillDto_Serialize = {
 	due_date: string | null,
 	financial_year_id: string,
 	business_id: string,
+	/**  Resolved godown that receives this bill's stock. */
+	warehouse_id: string | null,
+	warehouse_name: string | null,
 	vendor_id: string,
 	supplier_registration_type: string,
 	vendor_name_snapshot: string,
@@ -3851,6 +3902,8 @@ export type PurchaseBillInput_Deserialize = {
 	bill_date: string,
 	due_date?: string | null,
 	financial_year_id: string,
+	/**  Godown that receives this bill's stock. NULL selects the default godown. */
+	warehouse_id?: string | null,
 	vendor_id: string,
 	/**  `"regular"` | `"composition"` | `"unregistered"` */
 	supplier_registration_type?: string | null,
@@ -3877,6 +3930,8 @@ export type PurchaseBillInput_Serialize = {
 	bill_date: string,
 	due_date: string | null,
 	financial_year_id: string,
+	/**  Godown that receives this bill's stock. NULL selects the default godown. */
+	warehouse_id: string | null,
 	vendor_id: string,
 	/**  `"regular"` | `"composition"` | `"unregistered"` */
 	supplier_registration_type: string | null,
@@ -4450,6 +4505,9 @@ export type SalesInvoiceDto_Deserialize = {
 	due_date?: string | null,
 	financial_year_id: string,
 	business_id: string,
+	/**  Resolved godown this document moves stock in (NULL for non-stock documents). */
+	warehouse_id?: string | null,
+	warehouse_name?: string | null,
 	party_id: string,
 	buyer_type: string,
 	supply_type: string,
@@ -4537,6 +4595,9 @@ export type SalesInvoiceDto_Serialize = {
 	due_date: string | null,
 	financial_year_id: string,
 	business_id: string,
+	/**  Resolved godown this document moves stock in (NULL for non-stock documents). */
+	warehouse_id: string | null,
+	warehouse_name: string | null,
 	party_id: string,
 	buyer_type: string,
 	supply_type: string,
@@ -4623,6 +4684,8 @@ export type SalesInvoiceInput_Deserialize = {
 	doc_date: string,
 	due_date?: string | null,
 	financial_year_id: string,
+	/**  Godown whose stock this document moves. NULL selects the default godown. */
+	warehouse_id?: string | null,
 	party_id: string,
 	/**  `"registered"` | `"unregistered"` | `"export_with_payment"` | `"export_without_payment"` | `"sez_with_payment"` | `"sez_without_payment"` */
 	buyer_type?: string | null,
@@ -4660,6 +4723,8 @@ export type SalesInvoiceInput_Serialize = {
 	doc_date: string,
 	due_date: string | null,
 	financial_year_id: string,
+	/**  Godown whose stock this document moves. NULL selects the default godown. */
+	warehouse_id: string | null,
 	party_id: string,
 	/**  `"registered"` | `"unregistered"` | `"export_with_payment"` | `"export_without_payment"` | `"sez_with_payment"` | `"sez_without_payment"` */
 	buyer_type: string | null,
@@ -5126,6 +5191,99 @@ export type StockSummaryItemDto_Serialize = {
 	last_movement_date: string | null,
 };
 
+export type StockTransferDto = StockTransferDto_Serialize | StockTransferDto_Deserialize;
+
+export type StockTransferDto_Deserialize = {
+	id: string,
+	transfer_no: string,
+	transfer_date: string,
+	financial_year_id: string,
+	from_warehouse_id: string,
+	from_warehouse_name: string,
+	to_warehouse_id: string,
+	to_warehouse_name: string,
+	status: string,
+	notes?: string | null,
+	cancel_reason?: string | null,
+	cancelled_at?: string | null,
+	created_at: string,
+	lines: StockTransferLineDto[],
+};
+
+export type StockTransferDto_Serialize = {
+	id: string,
+	transfer_no: string,
+	transfer_date: string,
+	financial_year_id: string,
+	from_warehouse_id: string,
+	from_warehouse_name: string,
+	to_warehouse_id: string,
+	to_warehouse_name: string,
+	status: string,
+	notes: string | null,
+	cancel_reason: string | null,
+	cancelled_at: string | null,
+	created_at: string,
+	lines: StockTransferLineDto[],
+};
+
+export type StockTransferInput = StockTransferInput_Serialize | StockTransferInput_Deserialize;
+
+export type StockTransferInput_Deserialize = {
+	transfer_date: string,
+	financial_year_id: string,
+	from_warehouse_id: string,
+	to_warehouse_id: string,
+	notes?: string | null,
+	lines: StockTransferLineInput_Deserialize[],
+};
+
+export type StockTransferInput_Serialize = {
+	transfer_date: string,
+	financial_year_id: string,
+	from_warehouse_id: string,
+	to_warehouse_id: string,
+	notes: string | null,
+	lines: StockTransferLineInput_Serialize[],
+};
+
+export type StockTransferLineDto = {
+	id: string,
+	line_no: number,
+	item_id: string,
+	item_name_snapshot: string,
+	unit_code_snapshot: string,
+	quantity: string,
+	/**  Quantity expressed in the item base unit, in thousandths. */
+	base_quantity_thousandths: number,
+};
+
+export type StockTransferLineInput = StockTransferLineInput_Serialize | StockTransferLineInput_Deserialize;
+
+export type StockTransferLineInput_Deserialize = {
+	item_id: string,
+	quantity: string,
+	/**  Optional alternate unit; the base unit when omitted. */
+	unit_code?: string | null,
+};
+
+export type StockTransferLineInput_Serialize = {
+	item_id: string,
+	quantity: string,
+	/**  Optional alternate unit; the base unit when omitted. */
+	unit_code: string | null,
+};
+
+export type StockTransferSummaryDto = {
+	id: string,
+	transfer_no: string,
+	transfer_date: string,
+	from_warehouse_name: string,
+	to_warehouse_name: string,
+	status: string,
+	line_count: number,
+};
+
 export type SystemStats = {
 	/**  Whole-machine CPU utilisation, 0–100 (rounded). */
 	cpu_percent: number,
@@ -5426,6 +5584,10 @@ export type WarehouseDto_Deserialize = {
 	name: string,
 	code: string,
 	address?: string | null,
+	/**  GSTIN of the godown when it belongs to a different registration. */
+	gstin?: string | null,
+	/**  `block` | `warn` | `allow`; NULL inherits the business profile. */
+	negative_stock_policy?: string | null,
 	is_default: boolean,
 	is_active: boolean,
 };
@@ -5435,8 +5597,34 @@ export type WarehouseDto_Serialize = {
 	name: string,
 	code: string,
 	address: string | null,
+	/**  GSTIN of the godown when it belongs to a different registration. */
+	gstin: string | null,
+	/**  `block` | `warn` | `allow`; NULL inherits the business profile. */
+	negative_stock_policy: string | null,
 	is_default: boolean,
 	is_active: boolean,
+};
+
+export type WarehouseInput = WarehouseInput_Serialize | WarehouseInput_Deserialize;
+
+export type WarehouseInput_Deserialize = {
+	name: string,
+	code: string,
+	address?: string | null,
+	gstin?: string | null,
+	/**  `block` | `warn` | `allow`; empty/None inherits the business policy. */
+	negative_stock_policy?: string | null,
+	is_default: boolean,
+};
+
+export type WarehouseInput_Serialize = {
+	name: string,
+	code: string,
+	address: string | null,
+	gstin: string | null,
+	/**  `block` | `warn` | `allow`; empty/None inherits the business policy. */
+	negative_stock_policy: string | null,
+	is_default: boolean,
 };
 
 export type WorkOrderDto = WorkOrderDto_Serialize | WorkOrderDto_Deserialize;

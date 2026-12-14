@@ -408,6 +408,23 @@ pub(crate) fn resolve_warehouse_pub(
     resolve_warehouse(conn, warehouse_id)
 }
 
+/// Resolves a document's godown from its header column, falling back to the
+/// default godown when the document predates the godown selector or left it
+/// blank. Returns the godown id and, when the document row exists, its stored id.
+pub(crate) fn resolve_warehouse_for_document(
+    conn: &Connection,
+    table: &str,
+    document_id: &str,
+) -> Result<(String, String), AppError> {
+    let sql = format!("SELECT warehouse_id FROM {table} WHERE id = ?1");
+    let stored: Option<Option<String>> = conn
+        .query_row(&sql, [document_id], |r| r.get(0))
+        .optional()
+        .map_err(|_| AppError::internal("document_warehouse"))?;
+    let chosen = stored.flatten();
+    resolve_warehouse(conn, chosen.as_deref())
+}
+
 /// Resolves the policy for one godown, falling back to the business profile.
 pub(crate) fn load_negative_stock_policy_for(
     conn: &Connection,
@@ -421,10 +438,10 @@ pub(crate) fn load_negative_stock_policy_for(
         )
         .optional()
         .map_err(|_| AppError::internal("load_godown_neg_stock_policy"))?;
-    if let Some(Some(raw)) = override_policy {
-        if let Some(policy) = NegativeStockPolicy::from_str_policy(&raw) {
-            return Ok(policy);
-        }
+    if let Some(Some(raw)) = override_policy
+        && let Some(policy) = NegativeStockPolicy::from_str_policy(&raw)
+    {
+        return Ok(policy);
     }
     load_negative_stock_policy(conn)
 }
@@ -482,6 +499,28 @@ pub fn get_stock_on_hand(tx: &Connection, item_id: &str) -> Result<i64, AppError
     let (wh_id, _) = resolve_warehouse(tx, None)?;
     let (stock_thou, _) = load_current_stock_and_wac(tx, item_id.trim(), &wh_id)?;
     Ok(stock_thou)
+}
+
+/// Stock on hand in a specific godown. `warehouse_id = None` keeps the default.
+pub(crate) fn get_stock_on_hand_in(
+    conn: &Connection,
+    item_id: &str,
+    warehouse_id: Option<&str>,
+) -> Result<i64, AppError> {
+    let (wh_id, _) = resolve_warehouse(conn, warehouse_id)?;
+    let (stock_thou, _) = load_current_stock_and_wac(conn, item_id.trim(), &wh_id)?;
+    Ok(stock_thou)
+}
+
+/// Weighted average cost per base unit in a specific godown.
+pub(crate) fn get_current_wac_in(
+    conn: &Connection,
+    item_id: &str,
+    warehouse_id: Option<&str>,
+) -> Result<i64, AppError> {
+    let (wh_id, _) = resolve_warehouse(conn, warehouse_id)?;
+    let (_, wac_paise) = load_current_stock_and_wac(conn, item_id.trim(), &wh_id)?;
+    Ok(wac_paise)
 }
 
 /// Query current weighted average cost (integer paise per unit) for an item in the active default
@@ -795,7 +834,7 @@ pub fn apply_sales_stock_hook(
                     StockDirection::Out
                 };
 
-                let (wh_id, _) = resolve_warehouse(tx, None)?;
+                let (wh_id, _) = resolve_warehouse_for_document(tx, "sales_invoices", invoice_id)?;
                 let (_, current_wac) = load_current_stock_and_wac(tx, &item_id, &wh_id)?;
                 let inward_cost = if current_wac > 0 {
                     current_wac
@@ -933,6 +972,8 @@ pub fn apply_purchase_stock_hook(
                 )
                 .map_err(|_| AppError::internal("purchase_stock_lines"))?;
 
+            let (bill_wh, _) = resolve_warehouse_for_document(tx, "purchase_bills", bill_id)?;
+
             struct PurchaseHookLine {
                 line_id: String,
                 item_id: String,
@@ -1003,7 +1044,7 @@ pub fn apply_purchase_stock_hook(
                     tx,
                     RecordStockMovementParams {
                         item_id: &line.item_id,
-                        warehouse_id: None,
+                        warehouse_id: Some(&bill_wh),
                         movement_date: bill_date,
                         direction,
                         quantity_thousandths: qty_thou,
@@ -1150,11 +1191,32 @@ pub fn list_warehouses(db: &Database) -> Result<Vec<WarehouseDto>, AppError> {
     let conn =
         db.0.lock()
             .map_err(|_| AppError::internal("database_lock"))?;
+    list_warehouses_conn(&conn, true)
+}
+
+/// Lists godowns, optionally including inactive ones, for the master screen.
+pub fn list_warehouses_conn_pub(
+    conn: &Connection,
+    active_only: bool,
+) -> Result<Vec<WarehouseDto>, AppError> {
+    list_warehouses_conn(conn, active_only)
+}
+
+fn list_warehouses_conn(
+    conn: &Connection,
+    active_only: bool,
+) -> Result<Vec<WarehouseDto>, AppError> {
+    let filter = if active_only {
+        "WHERE is_active = 1"
+    } else {
+        ""
+    };
+    let sql = format!(
+        "SELECT id, name, code, address, gstin, negative_stock_policy, is_default, is_active
+         FROM warehouses {filter} ORDER BY is_default DESC, name ASC"
+    );
     let mut stmt = conn
-        .prepare(
-            "SELECT id, name, code, address, is_default, is_active
-             FROM warehouses WHERE is_active = 1 ORDER BY is_default DESC, name ASC",
-        )
+        .prepare(&sql)
         .map_err(|_| AppError::internal("list_warehouses"))?;
     let rows = stmt
         .query_map([], |r| {
@@ -1163,14 +1225,280 @@ pub fn list_warehouses(db: &Database) -> Result<Vec<WarehouseDto>, AppError> {
                 name: r.get(1)?,
                 code: r.get(2)?,
                 address: r.get(3)?,
-                is_default: r.get::<_, i64>(4)? != 0,
-                is_active: r.get::<_, i64>(5)? != 0,
+                gstin: r.get(4)?,
+                negative_stock_policy: r.get(5)?,
+                is_default: r.get::<_, i64>(6)? != 0,
+                is_active: r.get::<_, i64>(7)? != 0,
             })
         })
         .map_err(|_| AppError::internal("list_warehouses_map"))?
         .collect::<Result<Vec<_>, _>>()
         .map_err(|_| AppError::internal("list_warehouses_collect"))?;
     Ok(rows)
+}
+
+/// Normalized godown fields: name, code, address, GSTIN, negative-stock policy.
+type NormalizedGodown = (
+    String,
+    String,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+);
+
+fn normalize_godown_input(input: &WarehouseInput) -> Result<NormalizedGodown, AppError> {
+    let name = input.name.trim().to_owned();
+    if name.is_empty() {
+        return Err(field_err("name", "Godown name is required."));
+    }
+    let code = input.code.trim().to_uppercase();
+    if code.is_empty() {
+        return Err(field_err("code", "Godown code is required."));
+    }
+    let address = opt_trimmed(input.address.clone());
+    let gstin = match opt_trimmed(input.gstin.clone()) {
+        Some(g) => {
+            let upper = g.to_uppercase();
+            billing_core::gstin::validate_gstin(&upper)
+                .map_err(|_| field_err("gstin", "Enter a valid GSTIN."))?;
+            Some(upper)
+        }
+        None => None,
+    };
+    let policy = match opt_trimmed(input.negative_stock_policy.clone()) {
+        Some(p) => {
+            if NegativeStockPolicy::from_str_policy(&p).is_none() {
+                return Err(field_err(
+                    "negative_stock_policy",
+                    "Policy must be 'block', 'warn', 'allow', or empty to inherit.",
+                ));
+            }
+            Some(p)
+        }
+        None => None,
+    };
+    Ok((name, code, address, gstin, policy))
+}
+
+pub fn create_warehouse(db: &Database, input: WarehouseInput) -> Result<WarehouseDto, AppError> {
+    let (name, code, address, gstin, policy) = normalize_godown_input(&input)?;
+    let mut conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let dev_id = load_device_id(&conn)?;
+    let now = chrono::Utc::now().to_rfc3339();
+    let tx = conn
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(|_| AppError::internal("create_godown_tx"))?;
+
+    if input.is_default {
+        tx.execute(
+            "UPDATE warehouses SET is_default = 0, updated_at = ?1 WHERE is_default = 1",
+            [&now],
+        )
+        .map_err(|_| AppError::internal("clear_default_godown"))?;
+    }
+
+    let id = uuid::Uuid::now_v7().to_string();
+    tx.execute(
+        "INSERT INTO warehouses (
+            id, name, code, address, gstin, negative_stock_policy,
+            is_default, is_active, device_id, created_at, updated_at
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1, ?8, ?9, ?9)",
+        params![
+            id,
+            name,
+            code,
+            address,
+            gstin,
+            policy,
+            i64::from(input.is_default),
+            dev_id,
+            now,
+        ],
+    )
+    .map_err(|e| {
+        if e.to_string().contains("UNIQUE") {
+            field_err("code", "Godown name or code is already in use.")
+        } else {
+            AppError::internal("insert_godown")
+        }
+    })?;
+
+    record_audit(
+        &tx,
+        "warehouses",
+        &id,
+        "create",
+        Some(&dev_id),
+        None,
+        Some(
+            &serde_json::json!({ "name": name, "code": code, "is_default": input.is_default })
+                .to_string(),
+        ),
+        &dev_id,
+    )
+    .map_err(|_| AppError::internal("audit_create_godown"))?;
+
+    tx.commit()
+        .map_err(|_| AppError::internal("create_godown_commit"))?;
+    let all = list_warehouses_conn(&conn, false)?;
+    all.into_iter()
+        .find(|w| w.id == id)
+        .ok_or_else(|| AppError::internal("created_godown_not_found"))
+}
+
+pub fn update_warehouse(
+    db: &Database,
+    id: String,
+    input: WarehouseInput,
+) -> Result<WarehouseDto, AppError> {
+    let (name, code, address, gstin, policy) = normalize_godown_input(&input)?;
+    let mut conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let dev_id = load_device_id(&conn)?;
+    let now = chrono::Utc::now().to_rfc3339();
+    let tx = conn
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(|_| AppError::internal("update_godown_tx"))?;
+
+    let existing: Option<(i64, i64)> = tx
+        .query_row(
+            "SELECT is_default, is_active FROM warehouses WHERE id = ?1",
+            [&id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .map_err(|_| AppError::internal("load_godown"))?;
+    let (was_default, was_active) = existing.ok_or_else(|| field_err("id", "Godown not found."))?;
+    let was_default = was_default != 0;
+
+    if was_default && !input.is_default {
+        return Err(field_err(
+            "is_default",
+            "Select another godown as the default before clearing this one.",
+        ));
+    }
+    if input.is_default && was_active == 0 {
+        return Err(field_err(
+            "is_default",
+            "An inactive godown cannot be the default.",
+        ));
+    }
+    if input.is_default && !was_default {
+        tx.execute(
+            "UPDATE warehouses SET is_default = 0, updated_at = ?1 WHERE is_default = 1",
+            [&now],
+        )
+        .map_err(|_| AppError::internal("clear_default_godown"))?;
+    }
+
+    tx.execute(
+        "UPDATE warehouses SET name = ?1, code = ?2, address = ?3, gstin = ?4,
+            negative_stock_policy = ?5, is_default = ?6, updated_at = ?7
+         WHERE id = ?8",
+        params![
+            name,
+            code,
+            address,
+            gstin,
+            policy,
+            i64::from(input.is_default),
+            now,
+            id,
+        ],
+    )
+    .map_err(|e| {
+        if e.to_string().contains("UNIQUE") {
+            field_err("code", "Godown name or code is already in use.")
+        } else {
+            AppError::internal("update_godown")
+        }
+    })?;
+
+    record_audit(
+        &tx,
+        "warehouses",
+        &id,
+        "update",
+        Some(&dev_id),
+        Some(&serde_json::json!({ "is_default": was_default }).to_string()),
+        Some(
+            &serde_json::json!({
+                "name": name, "code": code, "is_default": input.is_default
+            })
+            .to_string(),
+        ),
+        &dev_id,
+    )
+    .map_err(|_| AppError::internal("audit_update_godown"))?;
+
+    tx.commit()
+        .map_err(|_| AppError::internal("update_godown_commit"))?;
+    let all = list_warehouses_conn(&conn, false)?;
+    all.into_iter()
+        .find(|w| w.id == id)
+        .ok_or_else(|| AppError::internal("updated_godown_not_found"))
+}
+
+/// Deactivates a godown. The default godown cannot be deactivated because every
+/// document without an explicit godown resolves to it. Hard delete stays blocked
+/// by the `warehouses_no_delete` trigger.
+pub fn set_warehouse_active(
+    db: &Database,
+    id: String,
+    is_active: bool,
+) -> Result<WarehouseDto, AppError> {
+    let mut conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let dev_id = load_device_id(&conn)?;
+    let now = chrono::Utc::now().to_rfc3339();
+    let tx = conn
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(|_| AppError::internal("godown_active_tx"))?;
+
+    let existing: Option<(i64, i64)> = tx
+        .query_row(
+            "SELECT is_default, is_active FROM warehouses WHERE id = ?1",
+            [&id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .map_err(|_| AppError::internal("load_godown"))?;
+    let (is_default, prev_active) = existing.ok_or_else(|| field_err("id", "Godown not found."))?;
+    if is_default != 0 && !is_active {
+        return Err(field_err(
+            "is_active",
+            "The default godown cannot be deactivated. Set another godown as default first.",
+        ));
+    }
+
+    tx.execute(
+        "UPDATE warehouses SET is_active = ?1, updated_at = ?2 WHERE id = ?3",
+        params![i64::from(is_active), now, id],
+    )
+    .map_err(|_| AppError::internal("godown_active_update"))?;
+
+    record_audit(
+        &tx,
+        "warehouses",
+        &id,
+        "update",
+        Some(&dev_id),
+        Some(&serde_json::json!({ "is_active": prev_active != 0 }).to_string()),
+        Some(&serde_json::json!({ "is_active": is_active }).to_string()),
+        &dev_id,
+    )
+    .map_err(|_| AppError::internal("audit_godown_active"))?;
+
+    tx.commit()
+        .map_err(|_| AppError::internal("godown_active_commit"))?;
+    let all = list_warehouses_conn(&conn, false)?;
+    all.into_iter()
+        .find(|w| w.id == id)
+        .ok_or_else(|| AppError::internal("updated_godown_not_found"))
 }
 
 pub fn get_stock_summary(
@@ -1850,4 +2178,489 @@ pub fn update_item_tracking_flags(
         },
     )?;
     Ok(ledger.item)
+}
+
+// ============================================================================
+// Stock transfers between godowns (B04)
+// ============================================================================
+
+/// The GSTIN a godown files under. A godown without its own GSTIN inherits the
+/// active business registration.
+fn effective_gstin(conn: &Connection, warehouse_id: &str) -> Result<Option<String>, AppError> {
+    let own: Option<Option<String>> = conn
+        .query_row(
+            "SELECT gstin FROM warehouses WHERE id = ?1",
+            [warehouse_id],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(|_| AppError::internal("godown_gstin"))?;
+    if let Some(Some(g)) = own {
+        return Ok(Some(g));
+    }
+    conn.query_row(
+        "SELECT gstin FROM business_profile WHERE is_active = 1 LIMIT 1",
+        [],
+        |r| r.get(0),
+    )
+    .optional()
+    .map_err(|_| AppError::internal("business_gstin"))
+    .map(|v| v.flatten())
+}
+
+fn next_transfer_no(conn: &Connection, financial_year_id: &str) -> Result<String, AppError> {
+    let last: i64 = conn
+        .query_row(
+            "SELECT COALESCE(MAX(CAST(substr(transfer_no, 5) AS INTEGER)), 0)
+             FROM stock_transfers WHERE financial_year_id = ?1",
+            [financial_year_id],
+            |r| r.get(0),
+        )
+        .map_err(|_| AppError::internal("transfer_number"))?;
+    Ok(format!("TRF-{:04}", last + 1))
+}
+
+pub fn create_stock_transfer(
+    db: &Database,
+    input: StockTransferInput,
+) -> Result<StockTransferDto, AppError> {
+    let from_id = input.from_warehouse_id.trim().to_owned();
+    let to_id = input.to_warehouse_id.trim().to_owned();
+    if from_id.is_empty() || to_id.is_empty() {
+        return Err(field_err(
+            "from_warehouse_id",
+            "Select both the source and destination godown.",
+        ));
+    }
+    if from_id == to_id {
+        return Err(field_err(
+            "to_warehouse_id",
+            "Source and destination godown must be different.",
+        ));
+    }
+    if input.lines.is_empty() {
+        return Err(field_err("lines", "Add at least one item to transfer."));
+    }
+    validate_iso_date(input.transfer_date.trim())
+        .map_err(|_| field_err("transfer_date", "Enter date in YYYY-MM-DD format."))?;
+
+    let mut conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let dev_id = load_device_id(&conn)?;
+    let now = chrono::Utc::now().to_rfc3339();
+    let tx = conn
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(|_| AppError::internal("transfer_tx"))?;
+
+    resolve_warehouse(&tx, Some(&from_id))?;
+    resolve_warehouse(&tx, Some(&to_id))?;
+    let from_gstin = effective_gstin(&tx, &from_id)?;
+    let to_gstin = effective_gstin(&tx, &to_id)?;
+    if from_gstin != to_gstin {
+        return Err(AppError {
+            code: "VALIDATION_ERROR".into(),
+            message: "Stock transfers between godowns with different GSTINs are not supported. Use a delivery challan and a purchase bill instead.".into(),
+            fields: None,
+        });
+    }
+
+    let transfer_no = next_transfer_no(&tx, input.financial_year_id.trim())?;
+    let transfer_id = uuid::Uuid::now_v7().to_string();
+    tx.execute(
+        "INSERT INTO stock_transfers (
+            id, transfer_no, transfer_date, financial_year_id,
+            from_warehouse_id, to_warehouse_id, status, notes,
+            device_id, created_at, updated_at
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'posted', ?7, ?8, ?9, ?9)",
+        params![
+            transfer_id,
+            transfer_no,
+            input.transfer_date.trim(),
+            input.financial_year_id.trim(),
+            from_id,
+            to_id,
+            opt_trimmed(input.notes),
+            dev_id,
+            now,
+        ],
+    )
+    .map_err(|_| AppError::internal("insert_stock_transfer"))?;
+
+    for (idx, line) in input.lines.iter().enumerate() {
+        let qty_thou = parse_quantity_thousandths(&line.quantity)
+            .map_err(|e| field_err("quantity", &e.to_string()))?;
+        if qty_thou <= 0 {
+            return Err(field_err("quantity", "Quantity must be greater than zero."));
+        }
+        let item_meta: Option<(String, String)> = tx
+            .query_row(
+                "SELECT name, unit_code FROM items WHERE id = ?1 AND is_active = 1 AND track_stock = 1",
+                [line.item_id.trim()],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()
+            .map_err(|_| AppError::internal("transfer_item_lookup"))?;
+        let (item_name, unit_code) = item_meta
+            .ok_or_else(|| field_err("item_id", "Select an active stock-tracked item."))?;
+
+        let (_, source_wac) = load_current_stock_and_wac(&tx, line.item_id.trim(), &from_id)?;
+
+        let line_id = uuid::Uuid::now_v7().to_string();
+        tx.execute(
+            "INSERT INTO stock_transfer_lines (
+                id, transfer_id, line_no, item_id, item_name_snapshot,
+                unit_code_snapshot, quantity_str, quantity_thousandths,
+                device_id, created_at, updated_at
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10)",
+            params![
+                line_id,
+                transfer_id,
+                i64::try_from(idx + 1).unwrap_or(1),
+                line.item_id.trim(),
+                item_name,
+                unit_code,
+                line.quantity.trim(),
+                qty_thou,
+                dev_id,
+                now,
+            ],
+        )
+        .map_err(|_| AppError::internal("insert_transfer_line"))?;
+
+        record_stock_movement_tx(
+            &tx,
+            RecordStockMovementParams {
+                item_id: line.item_id.trim(),
+                warehouse_id: Some(&from_id),
+                movement_date: input.transfer_date.trim(),
+                direction: StockDirection::Out,
+                quantity_thousandths: qty_thou,
+                source_doc_type: "stock_transfer",
+                source_doc_id: Some(&transfer_id),
+                source_line_id: Some(&line_id),
+                unit_cost_paise: source_wac.max(0),
+                outward_cost_mode: OutwardCostMode::IssueAtCurrentWac,
+                reason: Some(&format!("Transfer {transfer_no}")),
+                batch_no: None,
+                serial_no: None,
+                expiry_date: None,
+                idempotency_key: None,
+                device_id: &dev_id,
+                now: &now,
+            },
+        )?;
+        record_stock_movement_tx(
+            &tx,
+            RecordStockMovementParams {
+                item_id: line.item_id.trim(),
+                warehouse_id: Some(&to_id),
+                movement_date: input.transfer_date.trim(),
+                direction: StockDirection::In,
+                quantity_thousandths: qty_thou,
+                source_doc_type: "stock_transfer",
+                source_doc_id: Some(&transfer_id),
+                source_line_id: Some(&line_id),
+                unit_cost_paise: source_wac.max(0),
+                outward_cost_mode: OutwardCostMode::IssueAtCurrentWac,
+                reason: Some(&format!("Transfer {transfer_no}")),
+                batch_no: None,
+                serial_no: None,
+                expiry_date: None,
+                idempotency_key: None,
+                device_id: &dev_id,
+                now: &now,
+            },
+        )?;
+    }
+
+    record_audit(
+        &tx,
+        "stock_transfers",
+        &transfer_id,
+        "create",
+        Some(&dev_id),
+        None,
+        Some(
+            &serde_json::json!({
+                "transfer_no": transfer_no,
+                "from": from_id,
+                "to": to_id,
+                "lines": input.lines.len(),
+            })
+            .to_string(),
+        ),
+        &dev_id,
+    )
+    .map_err(|_| AppError::internal("audit_stock_transfer"))?;
+
+    tx.commit()
+        .map_err(|_| AppError::internal("transfer_commit"))?;
+    // The connection lock is held for the whole function; query the committed
+    // row through a connection-scoped helper instead of re-locking `db`.
+    query_stock_transfer(&conn, &transfer_id)
+}
+
+pub fn get_stock_transfer(db: &Database, id: String) -> Result<StockTransferDto, AppError> {
+    let conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    query_stock_transfer(&conn, &id)
+}
+
+fn query_stock_transfer(conn: &Connection, id: &str) -> Result<StockTransferDto, AppError> {
+    let header: Option<StockTransferDto> = conn
+        .query_row(
+            "SELECT t.id, t.transfer_no, t.transfer_date, t.financial_year_id,
+                    t.from_warehouse_id, fw.name, t.to_warehouse_id, tw.name,
+                    t.status, t.notes, t.cancel_reason, t.cancelled_at, t.created_at
+             FROM stock_transfers t
+             JOIN warehouses fw ON fw.id = t.from_warehouse_id
+             JOIN warehouses tw ON tw.id = t.to_warehouse_id
+             WHERE t.id = ?1",
+            [&id],
+            |r| {
+                Ok(StockTransferDto {
+                    id: r.get(0)?,
+                    transfer_no: r.get(1)?,
+                    transfer_date: r.get(2)?,
+                    financial_year_id: r.get(3)?,
+                    from_warehouse_id: r.get(4)?,
+                    from_warehouse_name: r.get(5)?,
+                    to_warehouse_id: r.get(6)?,
+                    to_warehouse_name: r.get(7)?,
+                    status: r.get(8)?,
+                    notes: r.get(9)?,
+                    cancel_reason: r.get(10)?,
+                    cancelled_at: r.get(11)?,
+                    created_at: r.get(12)?,
+                    lines: vec![],
+                })
+            },
+        )
+        .optional()
+        .map_err(|_| AppError::internal("load_stock_transfer"))?;
+    let mut header = header.ok_or_else(|| AppError {
+        code: "NOT_FOUND".into(),
+        message: "Stock transfer not found.".into(),
+        fields: None,
+    })?;
+
+    let mut stmt = conn
+        .prepare(
+            "SELECT id, line_no, item_id, item_name_snapshot, unit_code_snapshot,
+                    quantity_str, quantity_thousandths
+             FROM stock_transfer_lines WHERE transfer_id = ?1 ORDER BY line_no",
+        )
+        .map_err(|_| AppError::internal("transfer_lines_prepare"))?;
+    header.lines = stmt
+        .query_map([&id], |r| {
+            Ok(StockTransferLineDto {
+                id: r.get(0)?,
+                line_no: u32::try_from(r.get::<_, i64>(1)?).unwrap_or(1),
+                item_id: r.get(2)?,
+                item_name_snapshot: r.get(3)?,
+                unit_code_snapshot: r.get(4)?,
+                quantity: r.get(5)?,
+                base_quantity_thousandths: u32::try_from(r.get::<_, i64>(6)?).unwrap_or(0),
+            })
+        })
+        .map_err(|_| AppError::internal("transfer_lines_map"))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| AppError::internal("transfer_lines_collect"))?;
+    Ok(header)
+}
+
+pub fn list_stock_transfers(
+    db: &Database,
+    input: ListStockTransfersInput,
+) -> Result<ListStockTransfersResult, AppError> {
+    let conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let mut clauses: Vec<String> = Vec::new();
+    let mut values: Vec<Value> = Vec::new();
+    if let Some(fy) = opt_trimmed(input.financial_year_id) {
+        values.push(Value::Text(fy));
+        clauses.push(format!("t.financial_year_id = ?{}", values.len()));
+    }
+    if let Some(wh) = opt_trimmed(input.warehouse_id) {
+        values.push(Value::Text(wh.clone()));
+        let a = values.len();
+        values.push(Value::Text(wh));
+        let b = values.len();
+        clauses.push(format!(
+            "(t.from_warehouse_id = ?{a} OR t.to_warehouse_id = ?{b})"
+        ));
+    }
+    if let Some(status) = opt_trimmed(input.status) {
+        values.push(Value::Text(status));
+        clauses.push(format!("t.status = ?{}", values.len()));
+    }
+    let where_sql = if clauses.is_empty() {
+        String::new()
+    } else {
+        format!("WHERE {}", clauses.join(" AND "))
+    };
+
+    let total: u32 = conn
+        .query_row(
+            &format!("SELECT COUNT(*) FROM stock_transfers t {where_sql}"),
+            rusqlite::params_from_iter(values.iter()),
+            |r| r.get(0),
+        )
+        .map_err(|_| AppError::internal("count_stock_transfers"))?;
+
+    let limit = i64::from(input.limit.unwrap_or(50).clamp(1, 200));
+    let offset = i64::from(input.offset.unwrap_or(0));
+    values.push(Value::Integer(limit));
+    let limit_idx = values.len();
+    values.push(Value::Integer(offset));
+    let offset_idx = values.len();
+
+    let mut stmt = conn
+        .prepare(&format!(
+            "SELECT t.id, t.transfer_no, t.transfer_date, fw.name, tw.name, t.status,
+                    (SELECT COUNT(*) FROM stock_transfer_lines l WHERE l.transfer_id = t.id)
+             FROM stock_transfers t
+             JOIN warehouses fw ON fw.id = t.from_warehouse_id
+             JOIN warehouses tw ON tw.id = t.to_warehouse_id
+             {where_sql}
+             ORDER BY t.transfer_date DESC, t.created_at DESC
+             LIMIT ?{limit_idx} OFFSET ?{offset_idx}"
+        ))
+        .map_err(|_| AppError::internal("list_stock_transfers_prepare"))?;
+    let transfers = stmt
+        .query_map(rusqlite::params_from_iter(values.iter()), |r| {
+            Ok(StockTransferSummaryDto {
+                id: r.get(0)?,
+                transfer_no: r.get(1)?,
+                transfer_date: r.get(2)?,
+                from_warehouse_name: r.get(3)?,
+                to_warehouse_name: r.get(4)?,
+                status: r.get(5)?,
+                line_count: u32::try_from(r.get::<_, i64>(6)?).unwrap_or(0),
+            })
+        })
+        .map_err(|_| AppError::internal("list_stock_transfers_map"))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| AppError::internal("list_stock_transfers_collect"))?;
+
+    Ok(ListStockTransfersResult { transfers, total })
+}
+
+pub fn cancel_stock_transfer(
+    db: &Database,
+    id: String,
+    reason: String,
+) -> Result<StockTransferDto, AppError> {
+    let cancel_reason = reason.trim().to_owned();
+    if cancel_reason.is_empty() {
+        return Err(field_err("reason", "Cancellation reason is required."));
+    }
+    let mut conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let dev_id = load_device_id(&conn)?;
+    let now = chrono::Utc::now().to_rfc3339();
+
+    let tx = conn
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(|_| AppError::internal("cancel_transfer_tx"))?;
+
+    let header: Option<(String, String)> = tx
+        .query_row(
+            "SELECT status, transfer_date FROM stock_transfers WHERE id = ?1",
+            [&id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .map_err(|_| AppError::internal("load_transfer_for_cancel"))?;
+    let (status, transfer_date) =
+        header.ok_or_else(|| field_err("id", "Stock transfer not found."))?;
+    if status != "posted" {
+        return Err(AppError {
+            code: "INVALID_STATE".into(),
+            message: "Only a posted stock transfer can be cancelled.".into(),
+            fields: None,
+        });
+    }
+
+    let mut stmt = tx
+        .prepare(
+            "SELECT item_id, warehouse_id, direction, quantity_thousandths,
+                    source_line_id, unit_cost_paise
+             FROM stock_movements
+             WHERE source_doc_type = 'stock_transfer' AND source_doc_id = ?1
+             ORDER BY rowid",
+        )
+        .map_err(|_| AppError::internal("transfer_movements_prepare"))?;
+    let originals: Vec<(String, String, String, i64, Option<String>, i64)> = stmt
+        .query_map([&id], |r| {
+            Ok((
+                r.get(0)?,
+                r.get(1)?,
+                r.get(2)?,
+                r.get(3)?,
+                r.get(4)?,
+                r.get(5)?,
+            ))
+        })
+        .map_err(|_| AppError::internal("transfer_movements_map"))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| AppError::internal("transfer_movements_collect"))?;
+    drop(stmt);
+
+    for (item_id, warehouse_id, direction, qty_thou, line_id, unit_cost_paise) in originals {
+        let (reverse_dir, mode) = if direction == "out" {
+            (StockDirection::In, OutwardCostMode::ReverseReceipt)
+        } else {
+            (StockDirection::Out, OutwardCostMode::IssueAtCurrentWac)
+        };
+        record_stock_movement_tx(
+            &tx,
+            RecordStockMovementParams {
+                item_id: &item_id,
+                warehouse_id: Some(&warehouse_id),
+                movement_date: &transfer_date,
+                direction: reverse_dir,
+                quantity_thousandths: qty_thou,
+                source_doc_type: "stock_transfer_cancel",
+                source_doc_id: Some(&id),
+                source_line_id: line_id.as_deref(),
+                unit_cost_paise,
+                outward_cost_mode: mode,
+                reason: Some(&cancel_reason),
+                batch_no: None,
+                serial_no: None,
+                expiry_date: None,
+                idempotency_key: None,
+                device_id: &dev_id,
+                now: &now,
+            },
+        )?;
+    }
+
+    tx.execute(
+        "UPDATE stock_transfers SET status = 'cancelled', cancel_reason = ?1,
+            cancelled_at = ?2, updated_at = ?2 WHERE id = ?3",
+        params![cancel_reason, now, id],
+    )
+    .map_err(|_| AppError::internal("mark_transfer_cancelled"))?;
+
+    record_audit(
+        &tx,
+        "stock_transfers",
+        &id,
+        "update",
+        Some(&dev_id),
+        Some(&serde_json::json!({ "status": "posted" }).to_string()),
+        Some(&serde_json::json!({ "status": "cancelled", "reason": cancel_reason }).to_string()),
+        &dev_id,
+    )
+    .map_err(|_| AppError::internal("audit_cancel_transfer"))?;
+
+    tx.commit()
+        .map_err(|_| AppError::internal("cancel_transfer_commit"))?;
+    query_stock_transfer(&conn, &id)
 }

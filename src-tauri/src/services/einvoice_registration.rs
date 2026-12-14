@@ -989,6 +989,7 @@ mod tests {
                 doc_date: doc_date.into(),
                 due_date: None,
                 financial_year_id: self.fy_id.clone(),
+                warehouse_id: None,
                 party_id: self.party_id.clone(),
                 buyer_type: Some("registered".into()),
                 supply_type: None,

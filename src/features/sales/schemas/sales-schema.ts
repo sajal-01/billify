@@ -455,6 +455,8 @@ export const salesInvoiceFormSchema = z
       .string()
       .trim()
       .refine((v) => v === "" || DATE_REGEX.test(v), "Use YYYY-MM-DD format."),
+    /** Optional godown; empty lets the backend resolve the default godown. */
+    warehouse_id: z.string().trim().optional().or(z.literal("")),
     party_id: z.string().trim().min(1, "Select a customer/party."),
     buyer_type: z.enum(buyerTypes),
     supply_type: z.enum(supplyTypes),

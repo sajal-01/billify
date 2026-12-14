@@ -104,6 +104,8 @@ export const purchaseBillFormSchema = z
       .string()
       .trim()
       .refine((v) => v === "" || DATE_REGEX.test(v), "Use YYYY-MM-DD format."),
+    /** Optional godown; empty lets the backend resolve the default godown. */
+    warehouse_id: z.string().trim().optional().or(z.literal("")),
     vendor_id: z.string().trim().min(1, "Select a vendor."),
     supplier_registration_type: z.enum(supplierRegistrationTypes),
     place_of_supply_state_code: z

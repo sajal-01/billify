@@ -469,6 +469,7 @@ mod tests {
                 doc_date: "2026-06-01".into(),
                 due_date: None,
                 financial_year_id: fy_id,
+                warehouse_id: None,
                 party_id: party.id,
                 buyer_type: Some("registered".into()),
                 supply_type: None,

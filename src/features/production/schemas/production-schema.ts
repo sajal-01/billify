@@ -93,6 +93,7 @@ export const bomFormSchema = z
 export const productionOrderSchema = z.object({
   finished_item_id: z.string().trim().min(1, "Select a finished item."),
   bom_id: z.string().trim().optional().or(z.literal("")),
+  warehouse_id: z.string().trim().optional().or(z.literal("")),
   start_date: z
     .string()
     .trim()

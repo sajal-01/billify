@@ -14,10 +14,13 @@ import {
   commands,
   type ItemStockLedgerInput,
   type ListStockSummaryInput,
+  type ListStockTransfersInput,
   type OpeningStockInput,
   type StockAdjustmentInput,
   type StockSummaryItemDto,
+  type StockTransferInput,
   type UpdateItemTrackingFlagsInput,
+  type WarehouseInput,
 } from "@/types/generated/bindings";
 import { inventoryKeys } from "@/features/inventory/api/query-keys";
 import { catalogKeys } from "@/features/catalog/api/query-keys";
@@ -54,6 +57,56 @@ export function useWarehouses(scope: QueryScope | null) {
   });
 }
 
+/** All godowns, including inactive ones, for the master tab. */
+export function useAllWarehouses(scope: QueryScope | null) {
+  return useQuery({
+    queryKey: scope
+      ? [...inventoryKeys.scope(scope), "warehouses", "all"]
+      : ["inventory", "warehouses", "all", "disabled"],
+    queryFn: () => unwrapCommand(commands.listAllWarehouses()),
+    enabled: scope !== null,
+  });
+}
+
+export function useCreateWarehouse(scope: QueryScope | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: WarehouseInput) =>
+      unwrapCommand(commands.createWarehouse(input)),
+    onSuccess: () => {
+      if (scope) {
+        void qc.invalidateQueries({ queryKey: inventoryKeys.scope(scope) });
+      }
+    },
+  });
+}
+
+export function useUpdateWarehouse(scope: QueryScope | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: WarehouseInput }) =>
+      unwrapCommand(commands.updateWarehouse(id, input)),
+    onSuccess: () => {
+      if (scope) {
+        void qc.invalidateQueries({ queryKey: inventoryKeys.scope(scope) });
+      }
+    },
+  });
+}
+
+export function useSetWarehouseActive(scope: QueryScope | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
+      unwrapCommand(commands.setWarehouseActive(id, isActive)),
+    onSuccess: () => {
+      if (scope) {
+        void qc.invalidateQueries({ queryKey: inventoryKeys.scope(scope) });
+      }
+    },
+  });
+}
+
 export function useStockSummary(
   scope: QueryScope | null,
   filters: StockSummaryFilters,
@@ -70,9 +123,7 @@ export function useStockSummary(
         })
       : ["inventory", "disabled"],
     queryFn: () =>
-      unwrapCommand(
-        commands.getStockSummary(toListStockSummaryInput(filters)),
-      ),
+      unwrapCommand(commands.getStockSummary(toListStockSummaryInput(filters))),
     enabled: scope !== null,
     placeholderData: keepPreviousData,
   });
@@ -196,6 +247,56 @@ export function useUpdateItemTrackingFlags(scope: QueryScope | null) {
   return useMutation({
     mutationFn: (input: UpdateItemTrackingFlagsInput) =>
       unwrapCommand(commands.updateItemTrackingFlags(input)),
+    onSuccess: () => {
+      if (scope) {
+        void qc.invalidateQueries({ queryKey: inventoryKeys.scope(scope) });
+        void qc.invalidateQueries({ queryKey: catalogKeys.scope(scope) });
+      }
+    },
+  });
+}
+
+export function useStockTransfers(
+  scope: QueryScope | null,
+  input: ListStockTransfersInput,
+) {
+  return useQuery({
+    queryKey: scope
+      ? [
+          ...inventoryKeys.lists(scope),
+          "transfers",
+          input.financial_year_id ?? "",
+          input.warehouse_id ?? "",
+          input.status ?? "",
+          input.limit ?? 50,
+          input.offset ?? 0,
+        ]
+      : ["inventory", "transfers", "disabled"],
+    queryFn: () => unwrapCommand(commands.listStockTransfers(input)),
+    enabled: scope !== null,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useCreateStockTransfer(scope: QueryScope | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: StockTransferInput) =>
+      unwrapCommand(commands.createStockTransfer(input, null)),
+    onSuccess: () => {
+      if (scope) {
+        void qc.invalidateQueries({ queryKey: inventoryKeys.scope(scope) });
+        void qc.invalidateQueries({ queryKey: catalogKeys.scope(scope) });
+      }
+    },
+  });
+}
+
+export function useCancelStockTransfer(scope: QueryScope | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
+      unwrapCommand(commands.cancelStockTransfer(id, reason, null)),
     onSuccess: () => {
       if (scope) {
         void qc.invalidateQueries({ queryKey: inventoryKeys.scope(scope) });

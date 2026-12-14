@@ -135,6 +135,7 @@ fn seed_party_and_invoices(db: &Database) -> (String, String, String, String) {
                 doc_date: doc_date.into(),
                 due_date: Some(due_date.into()),
                 financial_year_id: fy_id.clone(),
+                warehouse_id: None,
                 party_id: party.id.clone(),
                 buyer_type: Some("registered".into()),
                 supply_type: None,

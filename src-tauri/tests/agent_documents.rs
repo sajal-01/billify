@@ -278,6 +278,7 @@ fn input_from_dto(dto: &SalesInvoiceDto) -> SalesInvoiceInput {
         doc_date: dto.doc_date.clone(),
         due_date: dto.due_date.clone(),
         financial_year_id: dto.financial_year_id.clone(),
+        warehouse_id: None,
         party_id: dto.party_id.clone(),
         buyer_type: Some(dto.buyer_type.clone()),
         supply_type: Some(dto.supply_type.clone()),

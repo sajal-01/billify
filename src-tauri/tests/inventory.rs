@@ -304,6 +304,7 @@ fn ledger_reconciliation_sales_purchases_returns_and_cancel_flows() {
             bill_date: "2026-04-10".into(),
             due_date: None,
             financial_year_id: s.fy_id.clone(),
+            warehouse_id: None,
             vendor_id: s.vendor_id.clone(),
             supplier_registration_type: Some("regular".into()),
             place_of_supply_state_code: Some("27".into()),
@@ -374,6 +375,7 @@ fn ledger_reconciliation_sales_purchases_returns_and_cancel_flows() {
             doc_date: "2026-04-15".into(),
             due_date: None,
             financial_year_id: s.fy_id.clone(),
+            warehouse_id: None,
             party_id: s.customer_id.clone(),
             buyer_type: Some("registered".into()),
             supply_type: None,
@@ -479,6 +481,7 @@ fn ledger_reconciliation_sales_purchases_returns_and_cancel_flows() {
             bill_date: "2026-04-16".into(),
             due_date: None,
             financial_year_id: s.fy_id.clone(),
+            warehouse_id: None,
             vendor_id: s.vendor_id.clone(),
             supplier_registration_type: Some("regular".into()),
             place_of_supply_state_code: Some("27".into()),
@@ -548,6 +551,7 @@ fn ledger_reconciliation_sales_purchases_returns_and_cancel_flows() {
             bill_date: "2026-04-18".into(),
             due_date: None,
             financial_year_id: s.fy_id.clone(),
+            warehouse_id: None,
             vendor_id: s.vendor_id.clone(),
             supplier_registration_type: Some("regular".into()),
             place_of_supply_state_code: Some("27".into()),
@@ -585,6 +589,7 @@ fn ledger_reconciliation_sales_purchases_returns_and_cancel_flows() {
             doc_date: "2026-04-20".into(),
             due_date: None,
             financial_year_id: s.fy_id.clone(),
+            warehouse_id: None,
             party_id: s.customer_id.clone(),
             buyer_type: Some("registered".into()),
             supply_type: None,
@@ -636,6 +641,7 @@ fn ledger_reconciliation_sales_purchases_returns_and_cancel_flows() {
             doc_date: "2026-04-21".into(),
             due_date: None,
             financial_year_id: s.fy_id,
+            warehouse_id: None,
             party_id: s.customer_id,
             buyer_type: Some("registered".into()),
             supply_type: None,
@@ -803,6 +809,7 @@ fn negative_stock_policy_block_warn_and_allow() {
             doc_date: "2026-04-05".into(),
             due_date: None,
             financial_year_id: s.fy_id,
+            warehouse_id: None,
             party_id: s.customer_id,
             buyer_type: Some("registered".into()),
             supply_type: None,
@@ -1104,6 +1111,7 @@ fn transactional_helpers_unit_costs_fy_lock_and_audit_log() {
             doc_date: "2026-04-10".into(),
             due_date: None,
             financial_year_id: s.fy_id.clone(),
+            warehouse_id: None,
             party_id: s.customer_id,
             buyer_type: Some("registered".into()),
             supply_type: None,
@@ -1297,6 +1305,7 @@ fn carton_to_piece_issue_reconciles_in_base_units_and_keeps_old_rate() {
             bill_date: "2026-04-10".into(),
             due_date: None,
             financial_year_id: s.fy_id.clone(),
+            warehouse_id: None,
             vendor_id: s.vendor_id.clone(),
             supplier_registration_type: Some("regular".into()),
             place_of_supply_state_code: Some("27".into()),
@@ -1339,6 +1348,7 @@ fn carton_to_piece_issue_reconciles_in_base_units_and_keeps_old_rate() {
             doc_date: "2026-05-01".into(),
             due_date: None,
             financial_year_id: s.fy_id.clone(),
+            warehouse_id: None,
             party_id: s.customer_id.clone(),
             buyer_type: Some("registered".into()),
             supply_type: None,
@@ -1404,4 +1414,443 @@ fn carton_to_piece_issue_reconciles_in_base_units_and_keeps_old_rate() {
         rate_after, 1800,
         "an issued line keeps its original GST rate"
     );
+}
+
+// ============================================================================
+// B04: multiple godowns and transfers
+// ============================================================================
+
+use billify_lib::services::inventory::{
+    ListStockTransfersInput, StockTransferInput, StockTransferLineInput, WarehouseInput,
+    cancel_stock_transfer, create_stock_transfer, create_warehouse, list_stock_transfers,
+    set_warehouse_active, update_warehouse,
+};
+
+fn create_test_godown(db: &Database, code: &str, policy: Option<&str>) -> String {
+    create_warehouse(
+        db,
+        WarehouseInput {
+            name: format!("Godown {code}"),
+            code: code.into(),
+            address: None,
+            gstin: None,
+            negative_stock_policy: policy.map(str::to_owned),
+            is_default: false,
+        },
+    )
+    .unwrap()
+    .id
+}
+
+#[test]
+fn godown_master_validates_and_blocks_default_deactivation() {
+    let temp = tempfile::tempdir().unwrap();
+    let db = db::open(&temp.path().join("billing.sqlite")).unwrap();
+    let _ = seed_all(&db);
+
+    let wh_a = create_test_godown(&db, "BLR", Some("block"));
+    let created = list_warehouses(&db).unwrap();
+    let row = created.iter().find(|w| w.id == wh_a).unwrap();
+    assert_eq!(row.negative_stock_policy.as_deref(), Some("block"));
+
+    // Invalid policy and GSTIN are rejected with human-readable field errors.
+    let bad_policy = create_warehouse(
+        &db,
+        WarehouseInput {
+            name: "Bad".into(),
+            code: "BAD".into(),
+            address: None,
+            gstin: None,
+            negative_stock_policy: Some("nonsense".into()),
+            is_default: false,
+        },
+    )
+    .unwrap_err();
+    assert_eq!(bad_policy.code, "VALIDATION_ERROR");
+
+    let bad_gstin = create_warehouse(
+        &db,
+        WarehouseInput {
+            name: "Bad GSTIN".into(),
+            code: "BADG".into(),
+            address: None,
+            gstin: Some("27AAAAA0000A1Z0".into()),
+            negative_stock_policy: None,
+            is_default: false,
+        },
+    )
+    .unwrap_err();
+    assert_eq!(bad_gstin.code, "VALIDATION_ERROR");
+
+    // Renaming keeps the godown but the default cannot be deactivated.
+    let renamed = update_warehouse(
+        &db,
+        wh_a.clone(),
+        WarehouseInput {
+            name: "Bengaluru Branch".into(),
+            code: "BLR".into(),
+            address: Some("Whitefield".into()),
+            gstin: None,
+            negative_stock_policy: Some("warn".into()),
+            is_default: false,
+        },
+    )
+    .unwrap();
+    assert_eq!(renamed.name, "Bengaluru Branch");
+
+    let default_id = list_warehouses(&db)
+        .unwrap()
+        .into_iter()
+        .find(|w| w.is_default)
+        .unwrap()
+        .id;
+    let deactivate = set_warehouse_active(&db, default_id, false).unwrap_err();
+    assert_eq!(deactivate.code, "VALIDATION_ERROR");
+
+    set_warehouse_active(&db, wh_a, false).unwrap();
+    let after = list_warehouses(&db).unwrap();
+    assert!(
+        !after.iter().any(|w| w.code == "BLR"),
+        "inactive godown is hidden"
+    );
+}
+
+#[test]
+fn per_godown_negative_stock_policy_overrides_business_setting() {
+    let temp = tempfile::tempdir().unwrap();
+    let db = db::open(&temp.path().join("billing.sqlite")).unwrap();
+    let s = seed_all(&db);
+    // Business policy allows negative stock by default in the seeded settings.
+    set_negative_stock_policy(&db, "allow".into()).unwrap();
+    let strict = create_test_godown(&db, "STRICT", Some("block"));
+
+    let opening = set_opening_stock(
+        &db,
+        OpeningStockInput {
+            item_id: s.tracked_item_id.clone(),
+            warehouse_id: Some(strict.clone()),
+            as_of_date: "2026-04-01".into(),
+            quantity: "2".into(),
+            unit_cost: Some("100.00".into()),
+            notes: None,
+            batch_no: None,
+            serial_no: None,
+            expiry_date: None,
+            idempotency_key: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(opening.movement.warehouse_id, strict);
+
+    // The strict godown blocks the overdraft even though the business allows it.
+    let blocked = create_stock_adjustment(
+        &db,
+        StockAdjustmentInput {
+            item_id: s.tracked_item_id.clone(),
+            warehouse_id: Some(strict.clone()),
+            movement_date: "2026-04-02".into(),
+            direction: "out".into(),
+            quantity: "5".into(),
+            unit_cost: None,
+            reason: "Overdraw".into(),
+            batch_no: None,
+            serial_no: None,
+            expiry_date: None,
+            idempotency_key: None,
+        },
+    )
+    .unwrap_err();
+    assert_eq!(blocked.code, "INSUFFICIENT_STOCK");
+
+    // The same item in the permissive default godown can go negative.
+    let default_overdraw = create_stock_adjustment(
+        &db,
+        StockAdjustmentInput {
+            item_id: s.tracked_item_id.clone(),
+            warehouse_id: None,
+            movement_date: "2026-04-02".into(),
+            direction: "out".into(),
+            quantity: "1".into(),
+            unit_cost: None,
+            reason: "Default overdraw".into(),
+            batch_no: None,
+            serial_no: None,
+            expiry_date: None,
+            idempotency_key: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(default_overdraw.movement.running_stock, "-1");
+}
+
+#[test]
+fn stock_transfer_moves_between_godowns_and_reverses_on_cancel() {
+    let temp = tempfile::tempdir().unwrap();
+    let db = db::open(&temp.path().join("billing.sqlite")).unwrap();
+    let s = seed_all(&db);
+
+    // 10 units @ 100.00 in the default godown.
+    set_opening_stock(
+        &db,
+        OpeningStockInput {
+            item_id: s.tracked_item_id.clone(),
+            warehouse_id: None,
+            as_of_date: "2026-04-01".into(),
+            quantity: "10".into(),
+            unit_cost: Some("100.00".into()),
+            notes: None,
+            batch_no: None,
+            serial_no: None,
+            expiry_date: None,
+            idempotency_key: None,
+        },
+    )
+    .unwrap();
+    let default_id = list_warehouses(&db)
+        .unwrap()
+        .into_iter()
+        .find(|w| w.is_default)
+        .unwrap()
+        .id;
+    let dest = create_test_godown(&db, "DEST", None);
+
+    let valuation_before: i64 = {
+        let conn = db.0.lock().unwrap();
+        conn.query_row(
+            "SELECT SUM(CASE WHEN direction='in' THEN 1 ELSE -1 END * quantity_thousandths * unit_cost_paise) FROM stock_movements",
+            [],
+            |r| r.get::<_, Option<i64>>(0),
+        )
+        .unwrap()
+        .unwrap_or(0)
+    };
+
+    let transfer = create_stock_transfer(
+        &db,
+        StockTransferInput {
+            transfer_date: "2026-04-05".into(),
+            financial_year_id: s.fy_id.clone(),
+            from_warehouse_id: default_id.clone(),
+            to_warehouse_id: dest.clone(),
+            notes: Some("Move to branch".into()),
+            lines: vec![StockTransferLineInput {
+                item_id: s.tracked_item_id.clone(),
+                quantity: "4".into(),
+                unit_code: None,
+            }],
+        },
+    )
+    .unwrap();
+    assert_eq!(transfer.status, "posted");
+    assert_eq!(transfer.transfer_no, "TRF-0001");
+    assert_eq!(transfer.lines.len(), 1);
+
+    let summary = get_stock_summary(
+        &db,
+        ListStockSummaryInput {
+            search: None,
+            warehouse_id: Some(default_id.clone()),
+            low_stock_only: None,
+            include_untracked: None,
+            limit: Some(50),
+            offset: None,
+        },
+    )
+    .unwrap();
+    let src_row = summary
+        .items
+        .iter()
+        .find(|i| i.item_id == s.tracked_item_id)
+        .unwrap();
+    assert_eq!(src_row.current_stock, "6");
+
+    let dest_summary = get_stock_summary(
+        &db,
+        ListStockSummaryInput {
+            search: None,
+            warehouse_id: Some(dest.clone()),
+            low_stock_only: None,
+            include_untracked: None,
+            limit: Some(50),
+            offset: None,
+        },
+    )
+    .unwrap();
+    let dest_row = dest_summary
+        .items
+        .iter()
+        .find(|i| i.item_id == s.tracked_item_id)
+        .unwrap();
+    assert_eq!(dest_row.current_stock, "4");
+
+    // Total godown quantity is conserved and valuation does not change.
+    let listed = list_stock_transfers(
+        &db,
+        ListStockTransfersInput {
+            financial_year_id: Some(s.fy_id.clone()),
+            warehouse_id: None,
+            status: None,
+            limit: None,
+            offset: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(listed.total, 1);
+
+    let valuation_after: i64 = {
+        let conn = db.0.lock().unwrap();
+        conn.query_row(
+            "SELECT SUM(CASE WHEN direction='in' THEN 1 ELSE -1 END * quantity_thousandths * unit_cost_paise) FROM stock_movements",
+            [],
+            |r| r.get::<_, Option<i64>>(0),
+        )
+        .unwrap()
+        .unwrap_or(0)
+    };
+    // A transfer carries the source WAC, so the signed sum of costed quantity is
+    // unchanged (out at 100.00 + in at 100.00 net to zero).
+    assert_eq!(valuation_after, valuation_before);
+
+    let cancelled = cancel_stock_transfer(&db, transfer.id.clone(), "Wrong godown".into()).unwrap();
+    assert_eq!(cancelled.status, "cancelled");
+
+    let restored = get_stock_summary(
+        &db,
+        ListStockSummaryInput {
+            search: None,
+            warehouse_id: Some(default_id),
+            low_stock_only: None,
+            include_untracked: None,
+            limit: Some(50),
+            offset: None,
+        },
+    )
+    .unwrap();
+    let restored_row = restored
+        .items
+        .iter()
+        .find(|i| i.item_id == s.tracked_item_id)
+        .unwrap();
+    assert_eq!(
+        restored_row.current_stock, "10",
+        "cancel restores source stock"
+    );
+
+    // A cancelled transfer cannot be cancelled twice.
+    match cancel_stock_transfer(&db, transfer.id.clone(), "again".into()) {
+        Err(e) => assert_eq!(e.code, "INVALID_STATE"),
+        Ok(_) => panic!("double cancel must fail"),
+    }
+}
+
+#[test]
+fn stock_transfer_across_gstin_godowns_is_blocked() {
+    let temp = tempfile::tempdir().unwrap();
+    let db = db::open(&temp.path().join("billing.sqlite")).unwrap();
+    let s = seed_all(&db);
+    let other_gstin = valid_gstin("29", "AAPFU0939F");
+    let foreign = create_warehouse(
+        &db,
+        WarehouseInput {
+            name: "Karnataka godown".into(),
+            code: "KA".into(),
+            address: None,
+            gstin: Some(other_gstin),
+            negative_stock_policy: None,
+            is_default: false,
+        },
+    )
+    .unwrap()
+    .id;
+    let default_id = list_warehouses(&db)
+        .unwrap()
+        .into_iter()
+        .find(|w| w.is_default)
+        .unwrap()
+        .id;
+
+    let err = create_stock_transfer(
+        &db,
+        StockTransferInput {
+            transfer_date: "2026-04-05".into(),
+            financial_year_id: s.fy_id.clone(),
+            from_warehouse_id: default_id,
+            to_warehouse_id: foreign,
+            notes: None,
+            lines: vec![StockTransferLineInput {
+                item_id: s.tracked_item_id,
+                quantity: "1".into(),
+                unit_code: None,
+            }],
+        },
+    )
+    .unwrap_err();
+    assert_eq!(err.code, "VALIDATION_ERROR");
+    assert!(err.message.contains("different GSTIN"));
+}
+
+#[test]
+fn godown_quantities_sum_to_total_stock() {
+    let temp = tempfile::tempdir().unwrap();
+    let db = db::open(&temp.path().join("billing.sqlite")).unwrap();
+    let s = seed_all(&db);
+    let default_id = list_warehouses(&db)
+        .unwrap()
+        .into_iter()
+        .find(|w| w.is_default)
+        .unwrap()
+        .id;
+    let second = create_test_godown(&db, "SECOND", None);
+
+    for (wh, qty) in [(None, "7"), (Some(second.clone()), "3")] {
+        set_opening_stock(
+            &db,
+            OpeningStockInput {
+                item_id: s.tracked_item_id.clone(),
+                warehouse_id: wh,
+                as_of_date: "2026-04-01".into(),
+                quantity: qty.into(),
+                unit_cost: Some("100.00".into()),
+                notes: None,
+                batch_no: None,
+                serial_no: None,
+                expiry_date: None,
+                idempotency_key: None,
+            },
+        )
+        .unwrap();
+    }
+
+    let per_godown = |wh: &str| -> i64 {
+        get_stock_summary(
+            &db,
+            ListStockSummaryInput {
+                search: None,
+                warehouse_id: Some(wh.into()),
+                low_stock_only: None,
+                include_untracked: None,
+                limit: Some(50),
+                offset: None,
+            },
+        )
+        .unwrap()
+        .items
+        .iter()
+        .find(|i| i.item_id == s.tracked_item_id)
+        .unwrap()
+        .current_stock
+        .parse::<f64>()
+        .unwrap() as i64
+    };
+    let total: i64 = {
+        let conn = db.0.lock().unwrap();
+        conn.query_row(
+            "SELECT SUM(CASE WHEN direction='in' THEN quantity_thousandths ELSE -quantity_thousandths END) FROM stock_movements WHERE item_id = ?1",
+            [&s.tracked_item_id],
+            |r| r.get::<_, i64>(0),
+        )
+        .unwrap()
+    };
+    assert_eq!(per_godown(&default_id) + per_godown(&second), 10);
+    assert_eq!(total, 10_000);
 }

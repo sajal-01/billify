@@ -38,9 +38,10 @@ use crate::{
         gst_preview::{InvoicePreviewInput, InvoicePreviewResult},
         inventory::{
             ItemStockLedgerInput, ItemStockLedgerResult, ListStockSummaryInput,
-            ListStockSummaryResult, NegativeStockPolicyDto, OpeningStockInput,
-            StockAdjustmentInput, StockMutationResult, StockSummaryItemDto,
-            UpdateItemTrackingFlagsInput, WarehouseDto,
+            ListStockSummaryResult, ListStockTransfersInput, ListStockTransfersResult,
+            NegativeStockPolicyDto, OpeningStockInput, StockAdjustmentInput, StockMutationResult,
+            StockSummaryItemDto, StockTransferDto, StockTransferInput,
+            UpdateItemTrackingFlagsInput, WarehouseDto, WarehouseInput,
         },
         invoice_templates::{
             DocumentTemplateConfigDto, LayoutDefaultOwner, LayoutId,
@@ -1974,6 +1975,123 @@ pub async fn update_item_tracking_flags(
     let db = Arc::clone(&db);
     tauri::async_runtime::spawn_blocking(move || {
         services::inventory::update_item_tracking_flags(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_all_warehouses(
+    db: tauri::State<'_, Arc<Database>>,
+) -> Result<Vec<WarehouseDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        let conn =
+            db.0.lock()
+                .map_err(|_| AppError::internal("database_lock"))?;
+        services::inventory::list_warehouses_conn_pub(&conn, false)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_warehouse(
+    db: tauri::State<'_, Arc<Database>>,
+    input: WarehouseInput,
+) -> Result<WarehouseDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::inventory::create_warehouse(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn update_warehouse(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+    input: WarehouseInput,
+) -> Result<WarehouseDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::inventory::update_warehouse(&db, id, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_warehouse_active(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+    is_active: bool,
+) -> Result<WarehouseDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::inventory::set_warehouse_active(&db, id, is_active)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_stock_transfer(
+    db: tauri::State<'_, Arc<Database>>,
+    input: StockTransferInput,
+    caller: Option<String>,
+) -> Result<StockTransferDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::inventory::create_stock_transfer(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_stock_transfer(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+) -> Result<StockTransferDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::inventory::get_stock_transfer(&db, id))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_stock_transfers(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ListStockTransfersInput,
+) -> Result<ListStockTransfersResult, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::inventory::list_stock_transfers(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn cancel_stock_transfer(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+    reason: String,
+    caller: Option<String>,
+) -> Result<StockTransferDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::inventory::cancel_stock_transfer(&db, id, reason)
     })
     .await
     .map_err(|_| AppError::internal("database_worker"))?

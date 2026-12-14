@@ -12,7 +12,7 @@ use crate::{
         audit::record_audit,
         inventory::{
             OutwardCostMode, RecordStockMovementParams, get_current_wac, get_stock_on_hand,
-            load_negative_stock_policy, post_stock_movements,
+            post_stock_movements,
         },
     },
 };
@@ -135,6 +135,9 @@ pub struct ProductionOrderInput {
     pub bom_id: Option<String>,
     pub series_id: Option<String>,
     pub financial_year_id: String,
+    /// Godown that consumes components and receives finished goods. NULL selects
+    /// the default godown.
+    pub warehouse_id: Option<String>,
     pub planned_qty: String,
     pub start_date: String,
     pub labour_cost: String,
@@ -231,6 +234,8 @@ pub struct ProductionOrderDto {
     pub finished_sku: Option<String>,
     pub finished_unit_code: String,
     pub financial_year_id: String,
+    pub warehouse_id: Option<String>,
+    pub warehouse_name: Option<String>,
     pub planned_qty: String,
     pub produced_qty: Option<String>,
     pub start_date: String,
@@ -963,6 +968,15 @@ fn compute_feasibility_for_bom(
     bom_id: &str,
     qty_thou: i64,
 ) -> Result<ProductionFeasibilityDto, AppError> {
+    compute_feasibility_for_bom_in(conn, bom_id, qty_thou, None)
+}
+
+fn compute_feasibility_for_bom_in(
+    conn: &Connection,
+    bom_id: &str,
+    qty_thou: i64,
+    warehouse_id: Option<&str>,
+) -> Result<ProductionFeasibilityDto, AppError> {
     let bom_hdr: Option<(String, String, String, u32)> = conn
         .query_row(
             "SELECT b.finished_item_id, i.name, i.unit_code, b.version
@@ -984,8 +998,12 @@ fn compute_feasibility_for_bom(
     let (finished_item_id, finished_item_name, finished_unit_code, bom_version) =
         bom_hdr.ok_or_else(|| field_err("bom_id", "BOM not found."))?;
 
-    let policy = load_negative_stock_policy(conn)?;
-    let metas = load_bom_components_meta(conn, bom_id)?;
+    let (policy, metas) = {
+        let (wh, _) = crate::services::inventory::resolve_warehouse_pub(conn, warehouse_id)?;
+        let policy = crate::services::inventory::load_negative_stock_policy_for(conn, &wh)?;
+        let metas = load_bom_components_meta(conn, bom_id)?;
+        (policy, metas)
+    };
 
     let mut has_shortage = false;
     let mut cost_estimated = false;
@@ -1000,13 +1018,21 @@ fn compute_feasibility_for_bom(
                 message: e.to_string(),
                 fields: None,
             })?;
-        let avail_thou = get_stock_on_hand(conn, &meta.component_item_id)?;
+        let avail_thou = crate::services::inventory::get_stock_on_hand_in(
+            conn,
+            &meta.component_item_id,
+            warehouse_id,
+        )?;
         let shortfall_thou = (req_thou - avail_thou).max(0);
         if shortfall_thou > 0 {
             has_shortage = true;
         }
 
-        let wac_paise = get_current_wac(conn, &meta.component_item_id)?;
+        let wac_paise = crate::services::inventory::get_current_wac_in(
+            conn,
+            &meta.component_item_id,
+            warehouse_id,
+        )?;
         let (unit_cost_paise, is_est, zero_cost) = if wac_paise > 0 {
             (wac_paise, false, false)
         } else if meta.purchase_price_paise > 0 {
@@ -1139,6 +1165,8 @@ fn query_production_order_by_id(
         cancelled_at: Option<String>,
         created_at: String,
         updated_at: String,
+        warehouse_id: Option<String>,
+        warehouse_name: Option<String>,
     }
 
     let row: Option<OrderRow> = conn
@@ -1150,9 +1178,11 @@ fn query_production_order_by_id(
                     po.total_cost_paise, po.unit_cost_paise, po.rounding_remainder_paise,
                     po.cost_estimated, po.wastage_qty_thousandths, po.wastage_notes,
                     po.notes, po.cancel_reason, po.started_at, po.completed_at,
-                    po.cancelled_at, po.created_at, po.updated_at
+                    po.cancelled_at, po.created_at, po.updated_at,
+                    po.warehouse_id, w.name
              FROM production_orders po
              JOIN items i ON i.id = po.finished_item_id
+             LEFT JOIN warehouses w ON w.id = po.warehouse_id
              WHERE po.id = ?1",
             [order_id],
             |r| {
@@ -1187,6 +1217,8 @@ fn query_production_order_by_id(
                     cancelled_at: r.get(27)?,
                     created_at: r.get(28)?,
                     updated_at: r.get(29)?,
+                    warehouse_id: r.get(30)?,
+                    warehouse_name: r.get(31)?,
                 })
             },
         )
@@ -1233,7 +1265,12 @@ fn query_production_order_by_id(
 
     // For draft/in_progress orders (before completion snapshot exists), derive expected preview lines from the BOM
     if components.is_empty() {
-        let feas = compute_feasibility_for_bom(conn, &o.bom_id, o.planned_qty_thou)?;
+        let feas = compute_feasibility_for_bom_in(
+            conn,
+            &o.bom_id,
+            o.planned_qty_thou,
+            o.warehouse_id.as_deref(),
+        )?;
         components = feas
             .components
             .into_iter()
@@ -1286,6 +1323,8 @@ fn query_production_order_by_id(
         cancelled_at: o.cancelled_at,
         created_at: o.created_at,
         updated_at: o.updated_at,
+        warehouse_id: o.warehouse_id,
+        warehouse_name: o.warehouse_name,
         components,
     })
 }
@@ -1299,6 +1338,7 @@ struct ValidatedOrderDraft {
     labour_paise: i64,
     overhead_paise: i64,
     notes: Option<String>,
+    warehouse_id: String,
 }
 
 fn validate_production_draft(
@@ -1393,6 +1433,11 @@ fn validate_production_draft(
         &input.financial_year_id,
     )?;
 
+    let (warehouse_id, _) = crate::services::inventory::resolve_warehouse_pub(
+        conn,
+        opt_trimmed(input.warehouse_id.clone()).as_deref(),
+    )?;
+
     Ok(ValidatedOrderDraft {
         series_id,
         bom_id,
@@ -1402,6 +1447,7 @@ fn validate_production_draft(
         labour_paise,
         overhead_paise,
         notes: opt_trimmed(input.notes.clone()),
+        warehouse_id,
     })
 }
 
@@ -1440,8 +1486,8 @@ pub fn create_production_order_draft(
         "INSERT INTO production_orders (
             id, series_id, status, bom_id, bom_version, finished_item_id, financial_year_id,
             planned_qty_thousandths, start_date, labour_cost_paise, overhead_cost_paise,
-            notes, idempotency_key, device_id, created_at, updated_at
-         ) VALUES (?1, ?2, 'draft', ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?14)",
+            notes, idempotency_key, device_id, created_at, updated_at, warehouse_id
+         ) VALUES (?1, ?2, 'draft', ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?14, ?15)",
         params![
             id,
             v.series_id,
@@ -1457,6 +1503,7 @@ pub fn create_production_order_draft(
             idem,
             dev_id,
             now,
+            v.warehouse_id,
         ],
     )
     .map_err(|_| AppError::internal("insert_po_draft"))?;
@@ -1513,7 +1560,8 @@ pub fn update_production_order_draft(
         "UPDATE production_orders SET
             series_id = ?1, bom_id = ?2, bom_version = ?3, finished_item_id = ?4,
             financial_year_id = ?5, planned_qty_thousandths = ?6, start_date = ?7,
-            labour_cost_paise = ?8, overhead_cost_paise = ?9, notes = ?10, updated_at = ?11
+            labour_cost_paise = ?8, overhead_cost_paise = ?9, notes = ?10, updated_at = ?11,
+            warehouse_id = ?13
          WHERE id = ?12",
         params![
             v.series_id,
@@ -1528,6 +1576,7 @@ pub fn update_production_order_draft(
             v.notes,
             now,
             id,
+            v.warehouse_id,
         ],
     )
     .map_err(|_| AppError::internal("update_po_exec"))?;
@@ -1608,7 +1657,12 @@ pub fn start_production_order(
 
     let planned_thou = parse_quantity_thousandths(&existing.planned_qty)
         .map_err(|_| AppError::internal("start_po_qty"))?;
-    let feas = compute_feasibility_for_bom(&conn, &existing.bom_id, planned_thou)?;
+    let feas = compute_feasibility_for_bom_in(
+        &conn,
+        &existing.bom_id,
+        planned_thou,
+        existing.warehouse_id.as_deref(),
+    )?;
     check_shortage_policy_gate(&feas, input.allow_negative_stock_warning)?;
 
     let now = chrono::Utc::now().to_rfc3339();
@@ -1738,14 +1792,24 @@ pub fn complete_production_order_with_hook(
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(|_| AppError::internal("complete_po_tx"))?;
 
-    let policy = load_negative_stock_policy(&tx)?;
+    let (order_wh, _) =
+        crate::services::inventory::resolve_warehouse_pub(&tx, existing.warehouse_id.as_deref())?;
+    let policy = crate::services::inventory::load_negative_stock_policy_for(&tx, &order_wh)?;
     let metas = load_bom_components_meta(&tx, &existing.bom_id)?;
     let mut cost_inputs = Vec::with_capacity(metas.len());
     let mut available_by_comp = Vec::with_capacity(metas.len());
 
     for meta in &metas {
-        let avail = get_stock_on_hand(&tx, &meta.component_item_id)?;
-        let wac = get_current_wac(&tx, &meta.component_item_id)?;
+        let avail = crate::services::inventory::get_stock_on_hand_in(
+            &tx,
+            &meta.component_item_id,
+            Some(&order_wh),
+        )?;
+        let wac = crate::services::inventory::get_current_wac_in(
+            &tx,
+            &meta.component_item_id,
+            Some(&order_wh),
+        )?;
         available_by_comp.push(avail);
         cost_inputs.push(BomCostComponentInput {
             bom_qty_thou: meta.bom_qty_thou,
@@ -1839,7 +1903,7 @@ pub fn complete_production_order_with_hook(
     for (idx, meta) in metas.iter().enumerate() {
         movements.push(RecordStockMovementParams {
             item_id: &meta.component_item_id,
-            warehouse_id: None,
+            warehouse_id: Some(&order_wh),
             movement_date: &comp_date,
             direction: StockDirection::Out,
             quantity_thousandths: rollup.lines[idx].consumed_qty_thou,
@@ -1861,7 +1925,7 @@ pub fn complete_production_order_with_hook(
     // Output finished goods into stock at calculated finished-goods unit cost
     movements.push(RecordStockMovementParams {
         item_id: &existing.finished_item_id,
-        warehouse_id: None,
+        warehouse_id: Some(&order_wh),
         movement_date: &comp_date,
         direction: StockDirection::In,
         quantity_thousandths: produced_thou,
@@ -2015,10 +2079,20 @@ pub fn cancel_production_order(
             .collect::<Result<Vec<_>, _>>()
             .map_err(|_| AppError::internal("po_cancel_mov_collect"))?;
 
-        let policy = load_negative_stock_policy(&tx)?;
+        let (order_wh, _) = crate::services::inventory::resolve_warehouse_pub(
+            &tx,
+            existing.warehouse_id.as_deref(),
+        )?;
+        let policy = crate::services::inventory::load_negative_stock_policy_for(&tx, &order_wh)?;
         if policy == NegativeStockPolicy::Warn && !input.allow_negative_stock_warning {
             for m in &orig {
-                if m.direction == "in" && get_stock_on_hand(&tx, &m.item_id)? < m.qty_thou {
+                if m.direction == "in"
+                    && crate::services::inventory::get_stock_on_hand_in(
+                        &tx,
+                        &m.item_id,
+                        Some(&order_wh),
+                    )? < m.qty_thou
+                {
                     return Err(AppError {
                         code: "NEGATIVE_STOCK_WARNING".into(),
                         message: "Cancelling this completed order will drop finished-goods stock below zero because units were already consumed or sold. Confirm to proceed.".into(),
@@ -2037,7 +2111,7 @@ pub fn cancel_production_order(
             };
             rev_moves.push(RecordStockMovementParams {
                 item_id: &m.item_id,
-                warehouse_id: None,
+                warehouse_id: Some(&order_wh),
                 movement_date: &cancel_date,
                 direction: reverse_dir,
                 quantity_thousandths: m.qty_thou,

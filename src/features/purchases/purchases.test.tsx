@@ -341,6 +341,69 @@ describe("purchase-schema and decimal safety", () => {
     expect(returnNoLink.success).toBe(false);
   });
 
+  it("treats warehouse_id as optional and accepts a godown id", () => {
+    const base = {
+      doc_type: "purchase_bill",
+      linked_bill_id: "",
+      return_reason: "",
+      vendor_invoice_no: "SUPP-01",
+      vendor_invoice_date: "2026-07-01",
+      bill_date: "2026-07-02",
+      due_date: "",
+      vendor_id: "vendor-1",
+      supplier_registration_type: "regular",
+      place_of_supply_state_code: "27",
+      is_reverse_charge: false,
+      round_off_enabled: true,
+      bill_discount_pct: "",
+      notes: "",
+      delivery_location: "",
+      expected_delivery_date: "",
+      vendor_quote_ref: "",
+      vendor_quote_date: "",
+      indent_no: "",
+      cost_centre: "",
+      advance_percent: "",
+      net_days: "",
+      freight_paid_by: "" as const,
+      packing_terms: "",
+      insurance_terms: "",
+      quality_requirements: "",
+      test_certificate_required: false,
+      approved_by: "",
+      approved_on: "",
+      lines: [
+        {
+          item_id: "item-1",
+          item_name: "Steel Sheet 2mm",
+          hsn_sac: "7208",
+          unit_code: "KGS",
+          gst_rate_bps: 1800,
+          cess_bps: 0,
+          quantity: "1",
+          unit_price: "100.00",
+          discount_kind: "none",
+          discount_value: "",
+          tax_inclusive: false,
+          treatment: "taxable",
+          is_service: false,
+          itc_eligibility: "eligible",
+          itc_reason: "",
+          vendor_part_code: "",
+          required_by_date: "",
+        },
+      ],
+    };
+    expect(purchaseBillFormSchema.safeParse(base).success).toBe(true);
+    expect(
+      purchaseBillFormSchema.safeParse({ ...base, warehouse_id: "" }).success,
+    ).toBe(true);
+    expect(
+      purchaseBillFormSchema.safeParse({ ...base, warehouse_id: "wh-1" })
+        .success,
+    ).toBe(true);
+  });
+
   it("never uses parseFloat() or Number() in features/purchases or DocumentLineItemsSection", () => {
     const rawModules = {
       ...import.meta.glob<string>("/src/features/purchases/**/*.{ts,tsx}", {
@@ -452,6 +515,8 @@ describe("Purchases pages & vendor workflows", () => {
           return { ok: true, sqlite_version: "3.46.0" };
         case "list_parties":
           return { items: [sampleVendor], total: 1 };
+        case "list_warehouses":
+          return [];
         case "list_items":
           return { items: [sampleItem], total: 1 };
         case "list_purchase_bills":
@@ -844,6 +909,80 @@ describe("Purchases pages & vendor workflows", () => {
     expect(
       await screen.findByText(/Entered in wrong GSTIN/i),
     ).toBeInTheDocument();
+  });
+
+  it("shows the Godown selector with the default godown first when several exist", async () => {
+    const user = userEvent.setup();
+    mockCommands((cmd) =>
+      cmd === "list_warehouses"
+        ? [
+            {
+              id: "wh-2",
+              name: "Branch Godown",
+              code: "G2",
+              address: null,
+              gstin: null,
+              negative_stock_policy: null,
+              is_default: false,
+              is_active: true,
+            },
+            {
+              id: "wh-1",
+              name: "Main Godown",
+              code: "G1",
+              address: null,
+              gstin: null,
+              negative_stock_policy: null,
+              is_default: true,
+              is_active: true,
+            },
+          ]
+        : undefined,
+    );
+    renderAt("/purchases/new");
+
+    const select = (await screen.findByLabelText("Godown")) as HTMLSelectElement;
+    expect(select.tagName).toBe("SELECT");
+    expect(select.value).toBe("");
+    const labels = Array.from(select.options).map((option) =>
+      option.textContent,
+    );
+    expect(labels).toEqual([
+      "Default godown",
+      "Main Godown (default)",
+      "Branch Godown",
+    ]);
+
+    await user.selectOptions(select, "wh-2");
+    expect(select.value).toBe("wh-2");
+  });
+
+  it("hides the Godown selector when there is only one godown", async () => {
+    mockCommands((cmd) =>
+      cmd === "list_warehouses"
+        ? [
+            {
+              id: "wh-1",
+              name: "Main Godown",
+              code: "G1",
+              address: null,
+              gstin: null,
+              negative_stock_policy: null,
+              is_default: true,
+              is_active: true,
+            },
+          ]
+        : undefined,
+    );
+    renderAt("/purchases/new");
+
+    expect(
+      await screen.findByRole("heading", { name: "Record purchase bill" }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByLabelText(/Vendor invoice \/ bill no/i),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Godown")).not.toBeInTheDocument();
   });
 
   it("places Quick add vendor as the first option in the Vendor dropdown without an external button", async () => {

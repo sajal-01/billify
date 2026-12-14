@@ -1,7 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -12,7 +12,9 @@ import { ItemPicker } from "@/components/common/ItemPicker";
 import {
   openingStockSchema,
   stockAdjustmentSchema,
+  warehouseSchema,
 } from "@/features/inventory/schemas/inventory-schema";
+import { GodownFormDialog } from "@/features/inventory/components/GodownFormDialog";
 import { useUIStore } from "@/stores/ui-store";
 import type {
   ItemDto,
@@ -28,8 +30,21 @@ const sampleWarehouse: WarehouseDto = {
   name: "Main Warehouse",
   code: "MAIN",
   address: null,
+  gstin: null,
+  negative_stock_policy: null,
   is_default: true,
   is_active: true,
+};
+
+const secondWarehouse: WarehouseDto = {
+  id: "wh-back",
+  name: "Back Godown",
+  code: "BACK",
+  address: "Plot 7, Industrial Estate",
+  gstin: null,
+  negative_stock_policy: "block",
+  is_default: false,
+  is_active: false,
 };
 
 const sampleStockItem: StockSummaryItemDto = {
@@ -120,6 +135,39 @@ function setupDefaultMocks() {
         };
       case "list_warehouses":
         return [sampleWarehouse];
+      case "list_all_warehouses":
+        return [sampleWarehouse];
+      case "create_warehouse": {
+        const payload = args as { input: { name: string; code: string } };
+        return {
+          ...sampleWarehouse,
+          id: "wh-new",
+          name: payload.input.name,
+          code: payload.input.code,
+          is_default: false,
+        };
+      }
+      case "update_warehouse": {
+        const payload = args as {
+          id: string;
+          input: { name: string; code: string };
+        };
+        return {
+          ...sampleWarehouse,
+          id: payload.id,
+          name: payload.input.name,
+          code: payload.input.code,
+        };
+      }
+      case "set_warehouse_active": {
+        const payload = args as { id: string; isActive: boolean };
+        return {
+          ...sampleWarehouse,
+          id: payload.id,
+          is_active: payload.isActive,
+          is_default: false,
+        };
+      }
       case "get_negative_stock_policy":
         return { policy: "warn" };
       case "set_negative_stock_policy": {
@@ -394,5 +442,142 @@ describe("Inventory UI flows", () => {
     expect(
       await screen.findByText("KGS · Stock: 4.5 KGS (Low)"),
     ).toBeInTheDocument();
+  });
+});
+
+describe("godown master schema", () => {
+  const validGodown = {
+    name: "Main Warehouse",
+    code: "MAIN",
+    address: "",
+    gstin: "",
+    negative_stock_policy: "" as const,
+    is_default: false,
+  };
+
+  it("accepts a valid godown with and without GSTIN", () => {
+    expect(warehouseSchema.safeParse(validGodown).success).toBe(true);
+    expect(
+      warehouseSchema.safeParse({
+        ...validGodown,
+        gstin: "27AAPFU0939F1ZV",
+        negative_stock_policy: "block",
+        is_default: true,
+      }).success,
+    ).toBe(true);
+  });
+
+  it("rejects a bad GSTIN", () => {
+    const result = warehouseSchema.safeParse({
+      ...validGodown,
+      gstin: "27AAPFU0939F1Z",
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0]?.message).toMatch(/GSTIN/i);
+    }
+  });
+
+  it("rejects an empty name and an unknown policy", () => {
+    expect(
+      warehouseSchema.safeParse({ ...validGodown, name: "   " }).success,
+    ).toBe(false);
+    expect(
+      warehouseSchema.safeParse({
+        ...validGodown,
+        negative_stock_policy: "panic",
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe("GodownFormDialog", () => {
+  it("validates and submits a new godown through create_warehouse", async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+    render(
+      <AppProviders>
+        <GodownFormDialog
+          open
+          warehouse={null}
+          onOpenChange={vi.fn()}
+          onSaved={onSaved}
+        />
+      </AppProviders>,
+    );
+
+    // Empty name triggers client validation before any IPC.
+    await user.click(screen.getByRole("button", { name: "Create godown" }));
+    expect(
+      await screen.findByText("Godown name is required."),
+    ).toBeInTheDocument();
+    expect(invoke).not.toHaveBeenCalledWith(
+      "create_warehouse",
+      expect.anything(),
+      expect.anything(),
+    );
+
+    await user.type(screen.getByLabelText("Godown name *"), "Back Godown");
+    await user.type(screen.getByLabelText("Code *"), "back");
+    await user.click(screen.getByRole("button", { name: "Create godown" }));
+
+    await waitFor(() => {
+      expect(invoke).toHaveBeenCalledWith(
+        "create_warehouse",
+        {
+          input: expect.objectContaining({
+            name: "Back Godown",
+            code: "BACK",
+            is_default: false,
+          }),
+        },
+        undefined,
+      );
+    });
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  });
+});
+
+describe("StockSummaryPage godown master tab", () => {
+  it("lists godowns including inactive ones and saves edits", async () => {
+    const user = userEvent.setup();
+    const mock = vi.mocked(invoke).getMockImplementation()!;
+    vi.mocked(invoke).mockImplementation(async (command, ...args) => {
+      if (command !== "list_all_warehouses") return mock(command, ...args);
+      return [sampleWarehouse, secondWarehouse];
+    });
+    mountRoute("/inventory");
+
+    await user.click(await screen.findByRole("tab", { name: "Warehouses" }));
+
+    expect(await screen.findByText("Back Godown")).toBeInTheDocument();
+    expect(screen.getByText("Inactive")).toBeInTheDocument();
+    expect(screen.getByText("Block")).toBeInTheDocument();
+
+    // Default godown cannot be deactivated.
+    const defaultRow = screen.getByText("Main Warehouse").closest("tr")!;
+    expect(
+      within(defaultRow).getByRole("button", { name: "Deactivate" }),
+    ).toBeDisabled();
+
+    // Inactive godown can be activated.
+    const inactiveRow = screen.getByText("Back Godown").closest("tr")!;
+    await user.click(
+      within(inactiveRow).getByRole("button", { name: "Activate" }),
+    );
+    await waitFor(() => {
+      expect(invoke).toHaveBeenCalledWith(
+        "set_warehouse_active",
+        { id: "wh-back", isActive: true },
+        undefined,
+      );
+    });
+
+    // Edit opens the godown dialog pre-filled.
+    await user.click(within(inactiveRow).getByRole("button", { name: "Edit" }));
+    expect(
+      await screen.findByRole("heading", { name: "Edit Godown" }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Godown name *")).toHaveValue("Back Godown");
   });
 });

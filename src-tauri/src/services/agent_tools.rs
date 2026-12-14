@@ -783,6 +783,7 @@ fn build_sales_input(
         doc_date,
         due_date,
         financial_year_id,
+        warehouse_id: existing.and_then(|doc| doc.warehouse_id.clone()),
         party_id,
         buyer_type,
         supply_type: existing.map(|doc| doc.supply_type.clone()),

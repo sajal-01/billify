@@ -211,6 +211,7 @@ fn draft_input(fy_id: &str, party_id: &str, item_id: &str) -> SalesInvoiceInput 
         doc_date: "2026-06-15".into(),
         due_date: Some("2026-07-15".into()),
         financial_year_id: fy_id.to_owned(),
+        warehouse_id: None,
         party_id: party_id.to_owned(),
         buyer_type: None,
         supply_type: None,
@@ -377,7 +378,7 @@ fn upgrade_from_v9_preserves_issued_sales_and_freezes_new_addresses() {
 
     {
         let conn = upgraded.0.lock().unwrap();
-        assert_eq!(schema(&conn), 27);
+        assert_eq!(schema(&conn), 28);
         assert_eq!(legacy_state(&conn), legacy_state(&backup));
         assert_eq!(
             conn.query_row("SELECT count(*) FROM einvoice_address_snapshots", [], |r| r
@@ -831,7 +832,7 @@ fn upgrade_from_schema_v3_with_data_preserves_master_data_and_takes_backup() {
         let ver: u32 = conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(ver, 27);
+        assert_eq!(ver, 28);
         let dev: String = conn
             .query_row(
                 "SELECT device_id FROM device_info WHERE singleton=1",

@@ -60,6 +60,7 @@ import {
   useValidateAndEncodeImage,
 } from "@/features/setup/api/setup-api";
 import { usePartiesList } from "@/features/parties/api/parties-api";
+import { useWarehouses } from "@/features/inventory/api/inventory-api";
 import {
   useCreateSalesDraft,
   useInvoicePreview,
@@ -415,6 +416,14 @@ export function SalesInvoiceEditorPage() {
     limit: 500,
     offset: 0,
   });
+  const warehousesQuery = useWarehouses(scope);
+  const warehouses = useMemo(() => {
+    const list = warehousesQuery.data ?? [];
+    return [
+      ...list.filter((warehouse) => warehouse.is_default),
+      ...list.filter((warehouse) => !warehouse.is_default),
+    ];
+  }, [warehousesQuery.data]);
 
   const existingDraftQuery = useSalesInvoiceDetail(scope, invoiceId);
   const linkedInvoiceQuery = useSalesInvoiceDetail(
@@ -477,6 +486,7 @@ export function SalesInvoiceEditorPage() {
       note_reason: "",
       doc_date: todayISO(),
       due_date: "",
+      warehouse_id: "",
       party_id: "",
       buyer_type: "registered",
       supply_type: "b2b",
@@ -527,6 +537,7 @@ export function SalesInvoiceEditorPage() {
         note_reason: d.note_reason ?? "",
         doc_date: d.doc_date,
         due_date: d.due_date ?? "",
+        warehouse_id: d.warehouse_id ?? "",
         party_id: d.party_id,
         buyer_type: toBuyerType(d.buyer_type),
         supply_type: d.supply_type as SalesInvoiceFormValues["supply_type"],
@@ -634,6 +645,7 @@ export function SalesInvoiceEditorPage() {
         note_reason: "",
         doc_date: todayISO(),
         due_date: "",
+        warehouse_id: src.warehouse_id ?? "",
         party_id: src.party_id,
         buyer_type: toBuyerType(src.buyer_type),
         supply_type: src.supply_type as SalesInvoiceFormValues["supply_type"],
@@ -1062,6 +1074,7 @@ export function SalesInvoiceEditorPage() {
       series_id: null,
       doc_date: data.doc_date.trim(),
       due_date: data.due_date?.trim() || null,
+      warehouse_id: data.warehouse_id?.trim() || null,
       financial_year_id: financialYearId,
       party_id: data.party_id,
       buyer_type: data.buyer_type,
@@ -1681,6 +1694,27 @@ export function SalesInvoiceEditorPage() {
               </p>
             )}
           </div>
+
+          {warehouses.length > 1 && (
+            <div>
+              <label htmlFor="warehouse_id" className="block text-sm font-medium">
+                Godown
+              </label>
+              <select
+                id="warehouse_id"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                {...register("warehouse_id")}
+              >
+                <option value="">Default godown</option>
+                {warehouses.map((warehouse) => (
+                  <option key={warehouse.id} value={warehouse.id}>
+                    {warehouse.name}
+                    {warehouse.is_default ? " (default)" : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div>
             <label htmlFor="supply_type" className="block text-sm font-medium">
