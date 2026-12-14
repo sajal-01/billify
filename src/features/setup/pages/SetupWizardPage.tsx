@@ -97,6 +97,7 @@ export function SetupWizardPage() {
       invoice_footer: "",
       einvoice_applicable: false,
       turnover_10cr_or_more: false,
+      hsn_min_digits: 4,
       fy_label: "2026-27",
       fy_start_date: "2026-04-01",
       fy_end_date: "2027-03-31",

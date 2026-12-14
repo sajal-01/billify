@@ -34,8 +34,97 @@ pub struct WarehouseDto {
     pub name: String,
     pub code: String,
     pub address: Option<String>,
+    /// GSTIN of the godown when it belongs to a different registration.
+    pub gstin: Option<String>,
+    /// `block` | `warn` | `allow`; NULL inherits the business profile.
+    pub negative_stock_policy: Option<String>,
     pub is_default: bool,
     pub is_active: bool,
+}
+
+#[derive(Debug, Clone, Deserialize, Type)]
+pub struct WarehouseInput {
+    pub name: String,
+    pub code: String,
+    pub address: Option<String>,
+    pub gstin: Option<String>,
+    /// `block` | `warn` | `allow`; empty/None inherits the business policy.
+    pub negative_stock_policy: Option<String>,
+    pub is_default: bool,
+}
+
+#[derive(Debug, Clone, Deserialize, Type)]
+pub struct StockTransferLineInput {
+    pub item_id: String,
+    pub quantity: String,
+    /// Optional alternate unit; the base unit when omitted.
+    pub unit_code: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, Type)]
+pub struct StockTransferInput {
+    pub transfer_date: String,
+    pub financial_year_id: String,
+    pub from_warehouse_id: String,
+    pub to_warehouse_id: String,
+    pub notes: Option<String>,
+    pub lines: Vec<StockTransferLineInput>,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct StockTransferLineDto {
+    pub id: String,
+    pub line_no: u32,
+    pub item_id: String,
+    pub item_name_snapshot: String,
+    pub unit_code_snapshot: String,
+    pub quantity: String,
+    /// Quantity expressed in the item base unit, in thousandths.
+    pub base_quantity_thousandths: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct StockTransferDto {
+    pub id: String,
+    pub transfer_no: String,
+    pub transfer_date: String,
+    pub financial_year_id: String,
+    pub from_warehouse_id: String,
+    pub from_warehouse_name: String,
+    pub to_warehouse_id: String,
+    pub to_warehouse_name: String,
+    pub status: String,
+    pub notes: Option<String>,
+    pub cancel_reason: Option<String>,
+    pub cancelled_at: Option<String>,
+    pub created_at: String,
+    pub lines: Vec<StockTransferLineDto>,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct StockTransferSummaryDto {
+    pub id: String,
+    pub transfer_no: String,
+    pub transfer_date: String,
+    pub from_warehouse_name: String,
+    pub to_warehouse_name: String,
+    pub status: String,
+    pub line_count: u32,
+}
+
+#[derive(Debug, Clone, Deserialize, Type)]
+pub struct ListStockTransfersInput {
+    pub financial_year_id: Option<String>,
+    pub warehouse_id: Option<String>,
+    pub status: Option<String>,
+    pub limit: Option<u32>,
+    pub offset: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct ListStockTransfersResult {
+    pub transfers: Vec<StockTransferSummaryDto>,
+    pub total: u32,
 }
 
 #[derive(Debug, Clone, Serialize, Type)]
@@ -319,6 +408,27 @@ pub(crate) fn resolve_warehouse_pub(
     resolve_warehouse(conn, warehouse_id)
 }
 
+/// Resolves the policy for one godown, falling back to the business profile.
+pub(crate) fn load_negative_stock_policy_for(
+    conn: &Connection,
+    warehouse_id: &str,
+) -> Result<NegativeStockPolicy, AppError> {
+    let override_policy: Option<Option<String>> = conn
+        .query_row(
+            "SELECT negative_stock_policy FROM warehouses WHERE id = ?1",
+            [warehouse_id],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(|_| AppError::internal("load_godown_neg_stock_policy"))?;
+    if let Some(Some(raw)) = override_policy {
+        if let Some(policy) = NegativeStockPolicy::from_str_policy(&raw) {
+            return Ok(policy);
+        }
+    }
+    load_negative_stock_policy(conn)
+}
+
 pub fn load_negative_stock_policy(conn: &Connection) -> Result<NegativeStockPolicy, AppError> {
     let raw: Option<String> = conn
         .query_row(
@@ -460,7 +570,7 @@ pub fn record_stock_movement_tx(
     let (warehouse_id, _wh_name) = resolve_warehouse(tx, params.warehouse_id)?;
     let (current_stock, current_wac) =
         load_current_stock_and_wac(tx, params.item_id, &warehouse_id)?;
-    let policy = load_negative_stock_policy(tx)?;
+    let policy = load_negative_stock_policy_for(tx, &warehouse_id)?;
 
     let (effective_unit_cost, new_stock, new_wac, warning) = match params.direction {
         StockDirection::In => {
@@ -623,7 +733,8 @@ pub fn apply_sales_stock_hook(
             let mut stmt = tx
                 .prepare(
                     "SELECT l.id, l.item_id, l.quantity_str, l.is_service_snapshot,
-                            i.track_stock, i.purchase_price_paise
+                            i.track_stock, i.purchase_price_paise,
+                            l.base_quantity_thousandths, l.unit_conversion_ratio_thousandths
                      FROM sales_invoice_lines l
                      JOIN items i ON i.id = l.item_id
                      WHERE l.invoice_id = ?1
@@ -631,7 +742,8 @@ pub fn apply_sales_stock_hook(
                 )
                 .map_err(|_| AppError::internal("sales_stock_lines"))?;
 
-            let lines: Vec<(String, String, String, i64, i64, i64)> = stmt
+            type SalesLineTuple = (String, String, String, i64, i64, i64, i64, i64);
+            let lines: Vec<SalesLineTuple> = stmt
                 .query_map([invoice_id], |r| {
                     Ok((
                         r.get(0)?,
@@ -640,19 +752,42 @@ pub fn apply_sales_stock_hook(
                         r.get(3)?,
                         r.get(4)?,
                         r.get(5)?,
+                        r.get(6)?,
+                        r.get(7)?,
                     ))
                 })
                 .map_err(|_| AppError::internal("sales_stock_lines_map"))?
                 .collect::<Result<Vec<_>, _>>()
                 .map_err(|_| AppError::internal("sales_stock_lines_collect"))?;
 
-            for (line_id, item_id, qty_str, is_service, track_stock, purchase_price_paise) in lines
+            for (
+                line_id,
+                item_id,
+                qty_str,
+                is_service,
+                track_stock,
+                purchase_price_paise,
+                base_qty_thousandths,
+                ratio_thousandths,
+            ) in lines
             {
                 if is_service != 0 || track_stock == 0 {
                     continue;
                 }
-                let qty_thou = parse_quantity_thousandths(&qty_str)
-                    .map_err(|_| AppError::internal("sales_line_qty_parse"))?;
+                // Stock is held in the item's base unit. Issued lines store the
+                // exact base quantity; legacy rows fall back to quantity × ratio.
+                let qty_thou = if base_qty_thousandths > 0 {
+                    base_qty_thousandths
+                } else {
+                    let qty = parse_quantity_thousandths(&qty_str)
+                        .map_err(|_| AppError::internal("sales_line_qty_parse"))?;
+                    let ratio = if ratio_thousandths > 0 {
+                        ratio_thousandths
+                    } else {
+                        1000
+                    };
+                    (i128::from(qty) * i128::from(ratio) / 1000) as i64
+                };
 
                 let direction = if doc_type == "credit_note" {
                     StockDirection::In
@@ -789,7 +924,8 @@ pub fn apply_purchase_stock_hook(
                 .prepare(
                     "SELECT l.id, l.item_id, l.quantity_str, l.is_service_snapshot,
                             l.taxable_value_paise, l.total_tax_paise, l.itc_eligibility,
-                            i.track_stock
+                            i.track_stock, l.base_quantity_thousandths,
+                            l.unit_conversion_ratio_thousandths
                      FROM purchase_bill_lines l
                      JOIN items i ON i.id = l.item_id
                      WHERE l.bill_id = ?1
@@ -806,6 +942,8 @@ pub fn apply_purchase_stock_hook(
                 total_tax_paise: i64,
                 itc_elig: String,
                 track_stock: i64,
+                base_qty_thousandths: i64,
+                ratio_thousandths: i64,
             }
 
             let lines: Vec<PurchaseHookLine> = stmt
@@ -819,6 +957,8 @@ pub fn apply_purchase_stock_hook(
                         total_tax_paise: r.get(5)?,
                         itc_elig: r.get(6)?,
                         track_stock: r.get(7)?,
+                        base_qty_thousandths: r.get(8)?,
+                        ratio_thousandths: r.get(9)?,
                     })
                 })
                 .map_err(|_| AppError::internal("purchase_stock_lines_map"))?
@@ -829,8 +969,18 @@ pub fn apply_purchase_stock_hook(
                 if line.is_service != 0 || line.track_stock == 0 {
                     continue;
                 }
-                let qty_thou = parse_quantity_thousandths(&line.qty_str)
-                    .map_err(|_| AppError::internal("purchase_line_qty_parse"))?;
+                let qty_thou = if line.base_qty_thousandths > 0 {
+                    line.base_qty_thousandths
+                } else {
+                    let qty = parse_quantity_thousandths(&line.qty_str)
+                        .map_err(|_| AppError::internal("purchase_line_qty_parse"))?;
+                    let ratio = if line.ratio_thousandths > 0 {
+                        line.ratio_thousandths
+                    } else {
+                        1000
+                    };
+                    (i128::from(qty) * i128::from(ratio) / 1000) as i64
+                };
 
                 // Non-creditable tax becomes part of inventory landed cost; recoverable ITC does not.
                 let effective_cost_paise = if line.itc_elig == "eligible" {

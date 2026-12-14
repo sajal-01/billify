@@ -5,6 +5,7 @@ import { z } from "zod";
 
 const MONEY_REGEX = /^(0|[1-9]\d*)(\.\d{1,2})?$/;
 const HSN_REGEX = /^\d{4,8}$/;
+const BARCODE_REGEX = /^[\x20-\x7E]{1,64}$/;
 const UNIT_REGEX = /^[A-Z0-9]{2,8}$/;
 
 export const itemFormSchema = z
@@ -36,6 +37,39 @@ export const itemFormSchema = z
       .min(0, "Reorder level cannot be negative.")
       .optional(),
     tax_inclusive: z.boolean(),
+    category: z.string().trim().max(80, "Category is too long.").optional(),
+    brand: z.string().trim().max(80, "Brand is too long.").optional(),
+    mrp: z
+      .string()
+      .trim()
+      .refine(
+        (v) => v === "" || MONEY_REGEX.test(v),
+        "Enter a valid decimal amount (e.g. 599.00).",
+      )
+      .optional(),
+    mrp_inclusive: z.boolean().optional(),
+    alternate_units: z
+      .array(
+        z.object({
+          unit_code: z.string().trim(),
+          conversion_ratio_thousandths: z
+            .number()
+            .int()
+            .positive("Conversion ratio must be greater than zero."),
+        }),
+      )
+      .max(2, "An item supports at most two alternate units.")
+      .optional(),
+    barcodes: z
+      .array(
+        z.object({
+          barcode: z
+            .string()
+            .trim()
+            .regex(BARCODE_REGEX, "Barcode must be 1–64 characters."),
+        }),
+      )
+      .optional(),
   })
   .superRefine((data, ctx) => {
     if (data.is_service && data.track_stock) {
@@ -45,6 +79,45 @@ export const itemFormSchema = z
         message: "Services cannot track physical stock.",
       });
     }
+    const seenUnits = new Set<string>();
+    data.alternate_units?.forEach((alt, index) => {
+      const code = alt.unit_code.trim().toUpperCase();
+      if (!code) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["alternate_units", index, "unit_code"],
+          message: "Select an alternate unit.",
+        });
+        return;
+      }
+      if (code === data.unit_code.trim().toUpperCase()) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["alternate_units", index, "unit_code"],
+          message: "The base unit cannot also be an alternate.",
+        });
+      }
+      if (seenUnits.has(code)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["alternate_units", index, "unit_code"],
+          message: "Duplicate alternate unit.",
+        });
+      }
+      seenUnits.add(code);
+    });
+    const seenBarcodes = new Set<string>();
+    data.barcodes?.forEach((entry, index) => {
+      const code = entry.barcode.trim();
+      if (seenBarcodes.has(code)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["barcodes", index, "barcode"],
+          message: "Duplicate barcode.",
+        });
+      }
+      seenBarcodes.add(code);
+    });
   });
 
 export const hsnCreateSchema = z.object({

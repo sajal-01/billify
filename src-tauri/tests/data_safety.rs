@@ -52,6 +52,9 @@ const BUSINESS_TABLES: &[&str] = &[
     "financial_years",
     "document_series",
     "items",
+    "item_units",
+    "item_barcodes",
+    "hsn_rate_history",
     "parties",
     "sales_invoices",
     "sales_invoice_lines",
@@ -127,6 +130,7 @@ fn seed_business(f: &Fixture) {
                 treatment: Some("taxable".into()),
                 itc_eligibility: "eligible".into(),
                 itc_reason: None,
+                unit_code: None,
             }],
         },
     )
@@ -160,6 +164,12 @@ fn seed_business(f: &Fixture) {
             track_stock: false,
             reorder_level: 0,
             tax_inclusive: false,
+            category: None,
+            brand: None,
+            mrp: None,
+            mrp_inclusive: None,
+            alternate_units: None,
+            barcodes: None,
         },
     )
     .unwrap()
@@ -195,6 +205,7 @@ fn seed_business(f: &Fixture) {
                 treatment: Some("taxable".into()),
                 itc_eligibility: "eligible".into(),
                 itc_reason: None,
+                unit_code: None,
             }],
         },
     )
@@ -254,6 +265,7 @@ fn seed_business(f: &Fixture) {
                 discount: PreviewDiscount::None,
                 tax_inclusive: Some(false),
                 treatment: Some("taxable".into()),
+                unit_code: None,
             }],
         },
     )
@@ -538,7 +550,11 @@ fn staged_restore_applies_after_reopen_and_does_not_replay() {
         // parity is still checked below.
         if matches!(
             table.as_str(),
-            "einvoice_registrations" | "einvoice_portal_cancellations"
+            "einvoice_registrations"
+                | "einvoice_portal_cancellations"
+                | "item_units"
+                | "item_barcodes"
+                | "hsn_rate_history"
         ) {
             continue;
         }

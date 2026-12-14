@@ -76,7 +76,7 @@ fn migrations_are_idempotent_and_pragmas_are_per_connection() {
             ("foreign_keys", 1),
             ("busy_timeout", 5000),
             ("synchronous", 2),
-            ("user_version", 26),
+            ("user_version", 27),
         ] {
             let actual: u32 = conn
                 .query_row(&format!("PRAGMA {pragma}"), [], |r| r.get(0))
@@ -253,7 +253,7 @@ fn upgrade_from_v7_preserves_stock_movements_triggers_and_series() {
     assert_eq!(
         conn.query_row("PRAGMA user_version", [], |r| r.get::<_, u32>(0))
             .unwrap(),
-        26
+        27
     );
 
     // Existing stock_movements row survives & triggers stay active
@@ -351,7 +351,7 @@ fn assert_schema_version(conn: &Connection, version: u32) {
 }
 
 fn assert_backfilled_opening(conn: &Connection) -> (String, String) {
-    assert_schema_version(conn, 26);
+    assert_schema_version(conn, 27);
     let entry_id: String = conn
         .query_one(
             "SELECT id FROM journal_entries WHERE source_doc_type = 'party_opening' AND source_doc_id = 'p-1'
@@ -557,7 +557,7 @@ fn migration_0026_adds_irn_evidence_and_immutable_portal_cancellations() {
     let temp = tempfile::tempdir().unwrap();
     let database = db::open(&temp.path().join("billing.sqlite")).unwrap();
     let conn = database.0.lock().unwrap();
-    assert_schema_version(&conn, 26);
+    assert_schema_version(&conn, 27);
 
     // The 30-day reporting-limit setting lives on the business profile.
     let turnover_columns: i64 = conn
@@ -626,4 +626,92 @@ fn migration_0026_adds_irn_evidence_and_immutable_portal_cancellations() {
             .unwrap();
         assert_eq!(found, 1, "missing trigger {trigger}");
     }
+}
+
+#[test]
+fn migration_0027_adds_item_master_depth_and_effective_rates() {
+    let temp = tempfile::tempdir().unwrap();
+    let database = db::open(&temp.path().join("billing.sqlite")).unwrap();
+    let conn = database.0.lock().unwrap();
+    assert_schema_version(&conn, 27);
+
+    // Item master attributes.
+    for column in ["category", "brand", "mrp_paise", "mrp_inclusive"] {
+        let found: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM pragma_table_info('items') WHERE name = ?1",
+                [column],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(found, 1, "missing items.{column}");
+    }
+
+    // Alternate units, barcodes and HSN rate history.
+    for table in ["item_units", "item_barcodes", "hsn_rate_history"] {
+        let found: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_schema WHERE type='table' AND name=?1",
+                [table],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(found, 1, "missing {table} table");
+    }
+
+    // The HSN minimum-digit setting gates the finder.
+    let digits: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('business_profile') WHERE name='hsn_min_digits'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(digits, 1, "missing business_profile.hsn_min_digits");
+
+    // Line snapshots for unit ratio and base quantity.
+    for (table, column) in [
+        ("sales_invoice_lines", "unit_conversion_ratio_thousandths"),
+        ("sales_invoice_lines", "base_quantity_thousandths"),
+        ("purchase_bill_lines", "unit_conversion_ratio_thousandths"),
+        ("purchase_bill_lines", "base_quantity_thousandths"),
+    ] {
+        let found: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM pragma_table_info(?1) WHERE name=?2",
+                [table, column],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(found, 1, "missing {table}.{column}");
+    }
+
+    // A barcode is unique among active rows only: an inactive duplicate is fine.
+    conn.execute(
+        "INSERT INTO items (id, name, unit_code, is_active, device_id, created_at, updated_at)
+         VALUES ('itm-1', 'Carton item', 'NOS', 1, 'dev', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+        [],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO item_barcodes (id, item_id, barcode, is_active, device_id, created_at, updated_at)
+         VALUES ('bc-1', 'itm-1', '8901234567890', 1, 'dev', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+        [],
+    )
+    .unwrap();
+    let dup_active = conn.execute(
+        "INSERT INTO item_barcodes (id, item_id, barcode, is_active, device_id, created_at, updated_at)
+         VALUES ('bc-2', 'itm-1', '8901234567890', 1, 'dev', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+        [],
+    );
+    assert!(
+        dup_active.is_err(),
+        "active duplicate barcode must be rejected"
+    );
+    conn.execute(
+        "INSERT INTO item_barcodes (id, item_id, barcode, is_active, device_id, created_at, updated_at)
+         VALUES ('bc-3', 'itm-1', '8901234567890', 0, 'dev', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+        [],
+    )
+    .unwrap();
 }

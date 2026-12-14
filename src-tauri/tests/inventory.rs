@@ -4,7 +4,9 @@
 use billify_lib::{
     db::{self, Database},
     services::{
-        catalog::{ItemInput, create_item, search_hsn_sac},
+        catalog::{
+            ItemInput, ItemUnitInput, SetHsnRateInput, create_item, search_hsn_sac, set_hsn_rate,
+        },
         gst_preview::PreviewDiscount,
         inventory::{
             ItemStockLedgerInput, ListStockSummaryInput, OpeningStockInput, OutwardCostMode,
@@ -165,6 +167,12 @@ fn seed_all(db: &Database) -> Seeded {
             track_stock: true,
             reorder_level: 5,
             tax_inclusive: false,
+            category: None,
+            brand: None,
+            mrp: None,
+            mrp_inclusive: None,
+            alternate_units: None,
+            barcodes: None,
         },
     )
     .unwrap();
@@ -183,6 +191,12 @@ fn seed_all(db: &Database) -> Seeded {
             track_stock: false,
             reorder_level: 0,
             tax_inclusive: false,
+            category: None,
+            brand: None,
+            mrp: None,
+            mrp_inclusive: None,
+            alternate_units: None,
+            barcodes: None,
         },
     )
     .unwrap();
@@ -201,6 +215,12 @@ fn seed_all(db: &Database) -> Seeded {
             track_stock: false,
             reorder_level: 0,
             tax_inclusive: false,
+            category: None,
+            brand: None,
+            mrp: None,
+            mrp_inclusive: None,
+            alternate_units: None,
+            barcodes: None,
         },
     )
     .unwrap();
@@ -304,6 +324,7 @@ fn ledger_reconciliation_sales_purchases_returns_and_cancel_flows() {
                     treatment: Some("taxable".into()),
                     itc_eligibility: "eligible".into(),
                     itc_reason: None,
+                    unit_code: None,
                 },
                 PurchaseBillLineInput {
                     vendor_part_code: None,
@@ -316,6 +337,7 @@ fn ledger_reconciliation_sales_purchases_returns_and_cancel_flows() {
                     treatment: Some("taxable".into()),
                     itc_eligibility: "eligible".into(),
                     itc_reason: None,
+                    unit_code: None,
                 },
             ],
         },
@@ -387,6 +409,7 @@ fn ledger_reconciliation_sales_purchases_returns_and_cancel_flows() {
                     discount: PreviewDiscount::None,
                     tax_inclusive: None,
                     treatment: None,
+                    unit_code: None,
                 },
                 SalesInvoiceLineInput {
                     is_optional: None,
@@ -403,6 +426,7 @@ fn ledger_reconciliation_sales_purchases_returns_and_cancel_flows() {
                     discount: PreviewDiscount::None,
                     tax_inclusive: None,
                     treatment: None,
+                    unit_code: None,
                 },
             ],
         },
@@ -474,6 +498,7 @@ fn ledger_reconciliation_sales_purchases_returns_and_cancel_flows() {
                 treatment: Some("taxable".into()),
                 itc_eligibility: "eligible".into(),
                 itc_reason: None,
+                unit_code: None,
             }],
         },
     )
@@ -542,6 +567,7 @@ fn ledger_reconciliation_sales_purchases_returns_and_cancel_flows() {
                 treatment: Some("taxable".into()),
                 itc_eligibility: "eligible".into(),
                 itc_reason: None,
+                unit_code: None,
             }],
         },
     )
@@ -593,6 +619,7 @@ fn ledger_reconciliation_sales_purchases_returns_and_cancel_flows() {
                 discount: PreviewDiscount::None,
                 tax_inclusive: None,
                 treatment: None,
+                unit_code: None,
             }],
         },
     )
@@ -643,6 +670,7 @@ fn ledger_reconciliation_sales_purchases_returns_and_cancel_flows() {
                 discount: PreviewDiscount::None,
                 tax_inclusive: None,
                 treatment: None,
+                unit_code: None,
             }],
         },
     )
@@ -809,6 +837,7 @@ fn negative_stock_policy_block_warn_and_allow() {
                 discount: PreviewDiscount::None,
                 tax_inclusive: None,
                 treatment: None,
+                unit_code: None,
             }],
         },
     )
@@ -1109,6 +1138,7 @@ fn transactional_helpers_unit_costs_fy_lock_and_audit_log() {
                 discount: PreviewDiscount::None,
                 tax_inclusive: None,
                 treatment: None,
+                unit_code: None,
             }],
         },
     )
@@ -1153,6 +1183,12 @@ fn transactional_helpers_unit_costs_fy_lock_and_audit_log() {
             track_stock: true,
             reorder_level: 1,
             tax_inclusive: false,
+            category: None,
+            brand: None,
+            mrp: None,
+            mrp_inclusive: None,
+            alternate_units: None,
+            barcodes: None,
         },
     )
     .unwrap();
@@ -1193,4 +1229,179 @@ fn transactional_helpers_unit_costs_fy_lock_and_audit_log() {
     )
     .unwrap_err();
     assert_eq!(locked_opening.code, "FY_LOCKED");
+}
+
+#[test]
+fn carton_to_piece_issue_reconciles_in_base_units_and_keeps_old_rate() {
+    let temp = tempfile::tempdir().unwrap();
+    let db = db::open(&temp.path().join("billing.sqlite")).unwrap();
+    let s = seed_all(&db);
+
+    // Base unit PCS; 1 CTN = 24 PCS.
+    let mut input = ItemInput {
+        name: "Carton Item".into(),
+        sku: Some("CTN-01".into()),
+        hsn_sac_id: Some(
+            search_hsn_sac(&db, Some("8471".into()), Some("goods".into())).unwrap()[0]
+                .id
+                .clone(),
+        ),
+        unit_code: "PCS".into(),
+        tax_rate_id: Some("tr-18".into()),
+        sale_price: "10.00".into(),
+        purchase_price: "8.00".into(),
+        is_service: false,
+        track_stock: true,
+        reorder_level: 0,
+        tax_inclusive: false,
+        category: None,
+        brand: None,
+        mrp: None,
+        mrp_inclusive: None,
+        alternate_units: Some(vec![ItemUnitInput {
+            unit_code: "CTN".into(),
+            conversion_ratio_thousandths: 24_000,
+        }]),
+        barcodes: None,
+    };
+    input.sku = Some("CTN-01".into());
+    let carton_item = create_item(&db, input).unwrap();
+
+    // Buy 5 cartons -> 120 pieces on hand.
+    let line = |qty: &str, unit: &str| SalesInvoiceLineInput {
+        item_id: carton_item.id.clone(),
+        quantity: qty.into(),
+        unit_code: Some(unit.into()),
+        unit_price: None,
+        discount: PreviewDiscount::None,
+        tax_inclusive: None,
+        treatment: None,
+        is_optional: None,
+        packages: None,
+        gross_weight: None,
+        net_weight: None,
+        batch_no: None,
+        serial_no: None,
+        expiry_date: None,
+        condition_note: None,
+    };
+    let purchase = create_purchase_draft(
+        &db,
+        PurchaseBillInput {
+            doc_type: "purchase_bill".into(),
+            linked_bill_id: None,
+            return_reason: None,
+            series_id: None,
+            vendor_invoice_no: "CTN-BUY-1".into(),
+            vendor_invoice_date: "2026-04-10".into(),
+            bill_date: "2026-04-10".into(),
+            due_date: None,
+            financial_year_id: s.fy_id.clone(),
+            vendor_id: s.vendor_id.clone(),
+            supplier_registration_type: Some("regular".into()),
+            place_of_supply_state_code: Some("27".into()),
+            is_reverse_charge: false,
+            round_off_enabled: false,
+            notes: None,
+            idempotency_key: None,
+            client_expected_grand_total: None,
+            lines: vec![PurchaseBillLineInput {
+                item_id: carton_item.id.clone(),
+                quantity: "5".into(),
+                unit_code: Some("CTN".into()),
+                unit_price: None,
+                discount: PreviewDiscount::None,
+                tax_inclusive: None,
+                treatment: None,
+                itc_eligibility: "eligible".into(),
+                itc_reason: None,
+                vendor_part_code: None,
+                required_by_date: None,
+            }],
+        },
+    )
+    .unwrap();
+    post_purchase_bill(&db, purchase.id).unwrap();
+    assert_eq!(
+        get_stock_on_hand(&db.0.lock().unwrap(), &carton_item.id).unwrap(),
+        120_000,
+        "5 cartons must be 120 pieces in base units"
+    );
+
+    // Sell 2 cartons and 7 pieces.
+    let draft = create_sales_draft(
+        &db,
+        SalesInvoiceInput {
+            doc_type: "sales_invoice".into(),
+            linked_invoice_id: None,
+            note_reason: None,
+            series_id: None,
+            doc_date: "2026-05-01".into(),
+            due_date: None,
+            financial_year_id: s.fy_id.clone(),
+            party_id: s.customer_id.clone(),
+            buyer_type: Some("registered".into()),
+            supply_type: None,
+            place_of_supply_reason: None,
+            customer_po_no: None,
+            customer_po_date: None,
+            challan_ref: None,
+            payment_mode: None,
+            declaration_text: None,
+            jurisdiction_text: None,
+            cheque_note: None,
+            received_now: None,
+            transport: None,
+            place_of_supply_state_code: Some("27".into()),
+            is_reverse_charge: false,
+            round_off_enabled: false,
+            notes: None,
+            idempotency_key: None,
+            client_expected_grand_total: None,
+            lines: vec![line("2", "CTN"), line("7", "PCS")],
+        },
+    )
+    .unwrap();
+    let issued = issue_sales_invoice(&db, draft.id).unwrap();
+    let line_ratio: (String, i64, i64) = {
+        let conn = db.0.lock().unwrap();
+        conn.query_row(
+            "SELECT unit_code_snapshot, unit_conversion_ratio_thousandths, base_quantity_thousandths
+             FROM sales_invoice_lines WHERE invoice_id = ?1 AND line_no = 1",
+            [&issued.id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .unwrap()
+    };
+    assert_eq!(line_ratio, ("CTN".to_string(), 24_000, 48_000));
+
+    // 120 - 48 - 7 = 65 pieces remain, with no rounding drift.
+    assert_eq!(
+        get_stock_on_hand(&db.0.lock().unwrap(), &carton_item.id).unwrap(),
+        65_000
+    );
+
+    // A later GST rate change must not rewrite the issued line's snapshot.
+    set_hsn_rate(
+        &db,
+        SetHsnRateInput {
+            hsn_sac_id: carton_item.hsn_sac_id.clone().unwrap(),
+            tax_rate_id: "tr-5".into(),
+            effective_from: "2026-06-01".into(),
+        },
+    )
+    .unwrap();
+    let rate_after: i64 = {
+        let conn = db.0.lock().unwrap();
+        conn.query_row(
+            "SELECT gst_rate_bps FROM sales_invoice_lines WHERE invoice_id = ?1",
+            [&issued.id],
+            |r| r.get(0),
+        )
+        .unwrap()
+    };
+    assert_eq!(
+        rate_after, 1800,
+        "an issued line keeps its original GST rate"
+    );
 }

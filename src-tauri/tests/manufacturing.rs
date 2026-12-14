@@ -166,6 +166,12 @@ fn seed_mfg(db: &Database) -> MfgSeed {
             track_stock: true,
             reorder_level: 2,
             tax_inclusive: false,
+            category: None,
+            brand: None,
+            mrp: None,
+            mrp_inclusive: None,
+            alternate_units: None,
+            barcodes: None,
         },
     )
     .unwrap();
@@ -184,6 +190,12 @@ fn seed_mfg(db: &Database) -> MfgSeed {
             track_stock: true,
             reorder_level: 5,
             tax_inclusive: false,
+            category: None,
+            brand: None,
+            mrp: None,
+            mrp_inclusive: None,
+            alternate_units: None,
+            barcodes: None,
         },
     )
     .unwrap();
@@ -202,6 +214,12 @@ fn seed_mfg(db: &Database) -> MfgSeed {
             track_stock: true,
             reorder_level: 5,
             tax_inclusive: false,
+            category: None,
+            brand: None,
+            mrp: None,
+            mrp_inclusive: None,
+            alternate_units: None,
+            barcodes: None,
         },
     )
     .unwrap();
@@ -220,6 +238,12 @@ fn seed_mfg(db: &Database) -> MfgSeed {
             track_stock: true,
             reorder_level: 0,
             tax_inclusive: false,
+            category: None,
+            brand: None,
+            mrp: None,
+            mrp_inclusive: None,
+            alternate_units: None,
+            barcodes: None,
         },
     )
     .unwrap();
@@ -883,6 +907,7 @@ fn negative_stock_policy_start_complete_cancel_and_fy_lock() {
                 discount: PreviewDiscount::None,
                 tax_inclusive: None,
                 treatment: None,
+                unit_code: None,
             }],
         },
     )
@@ -1081,6 +1106,7 @@ proptest! {
                                 treatment: Some("taxable".into()),
                                 itc_eligibility: "eligible".into(),
                                 itc_reason: None,
+    unit_code: None,
                             }],
                         },
                     ).unwrap();
@@ -1179,6 +1205,7 @@ proptest! {
                                 discount: PreviewDiscount::None,
                                 tax_inclusive: None,
                                 treatment: None,
+    unit_code: None,
                             }],
                         },
                     ).unwrap();

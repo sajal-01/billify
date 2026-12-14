@@ -30,7 +30,9 @@ export const sampleBusiness: BusinessProfileDto = {
   invoice_terms:
     "1. Goods once sold will not be taken back. 2. Subject to Pune jurisdiction.",
   invoice_footer: "This is a computer-generated invoice.",
-};
+
+  hsn_min_digits: 4,
+  };
 
 export const sampleInvoice: SalesInvoiceDto = {
   id: "inv-pdf-1",
@@ -133,7 +135,10 @@ export const sampleInvoice: SalesInvoiceDto = {
       serial_no: null,
       expiry_date: null,
       condition_note: null,
-    },
+    
+      unit_conversion_ratio_thousandths: 1000,
+      base_quantity_thousandths: 0,
+      },
   ],
   construction: null,
   workflow_status: "issued",

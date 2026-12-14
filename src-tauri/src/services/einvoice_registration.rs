@@ -957,6 +957,12 @@ mod tests {
                     track_stock: true,
                     reorder_level: 0,
                     tax_inclusive: false,
+                    category: None,
+                    brand: None,
+                    mrp: None,
+                    mrp_inclusive: None,
+                    alternate_units: None,
+                    barcodes: None,
                 },
             )
             .unwrap()
@@ -1013,6 +1019,7 @@ mod tests {
                     condition_note: None,
                     item_id: self.item_id.clone(),
                     quantity: "1".into(),
+                    unit_code: None,
                     unit_price: Some("100.00".into()),
                     discount: PreviewDiscount::None,
                     tax_inclusive: Some(false),

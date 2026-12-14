@@ -317,6 +317,7 @@ function emptyLine(): SalesLineFormValues {
     item_name: "",
     hsn_sac: "",
     unit_code: "NOS",
+    unit_options: [],
     gst_rate_bps: 0,
     cess_bps: 0,
     quantity: "",
@@ -555,6 +556,13 @@ export function SalesInvoiceEditorPage() {
                 item_name: l.item_name_snapshot,
                 hsn_sac: l.hsn_sac_snapshot,
                 unit_code: l.unit_code_snapshot,
+                unit_options: [
+                  {
+                    unit_code: l.unit_code_snapshot,
+                    conversion_ratio_thousandths:
+                      l.unit_conversion_ratio_thousandths || 1000,
+                  },
+                ],
                 gst_rate_bps: l.gst_rate_bps,
                 cess_bps: l.cess_bps,
                 quantity: l.quantity,
@@ -653,6 +661,13 @@ export function SalesInvoiceEditorPage() {
           item_name: l.item_name_snapshot,
           hsn_sac: l.hsn_sac_snapshot,
           unit_code: l.unit_code_snapshot,
+          unit_options: [
+            {
+              unit_code: l.unit_code_snapshot,
+              conversion_ratio_thousandths:
+                l.unit_conversion_ratio_thousandths || 1000,
+            },
+          ],
           gst_rate_bps: l.gst_rate_bps,
           cess_bps: l.cess_bps,
           quantity: l.quantity,
@@ -1070,6 +1085,7 @@ export function SalesInvoiceEditorPage() {
       lines: data.lines.map((l) => ({
         item_id: l.item_id,
         quantity: l.quantity.trim(),
+        unit_code: l.unit_code.trim() || null,
         unit_price: l.unit_price.trim(),
         discount: toPreviewDiscount(l),
         tax_inclusive: l.tax_inclusive,
@@ -1204,6 +1220,18 @@ export function SalesInvoiceEditorPage() {
       shouldDirty: true,
     });
     setValue(`lines.${idx}.unit_code`, item.unit_code, { shouldDirty: true });
+    setValue(
+      `lines.${idx}.unit_options`,
+      [
+        { unit_code: item.unit_code, conversion_ratio_thousandths: 1000 },
+        ...item.alternate_units.map((alt) => ({
+          unit_code: alt.unit_code,
+          unit_description: alt.unit_description,
+          conversion_ratio_thousandths: alt.conversion_ratio_thousandths,
+        })),
+      ],
+      { shouldDirty: true },
+    );
     setValue(`lines.${idx}.gst_rate_bps`, item.tax_rate_bps ?? 0, {
       shouldDirty: true,
     });
@@ -2065,6 +2093,12 @@ export function SalesInvoiceEditorPage() {
           onRemoveLine={remove}
           onPickItem={(idx) => setPickingLineIndex(idx)}
           registerQuantity={(idx) => register(`lines.${idx}.quantity`)}
+          registerUnit={(idx) => register(`lines.${idx}.unit_code`)}
+          unitOptions={(idx) =>
+            (watched.lines?.[idx]?.unit_options ?? [])
+              .filter((option) => Boolean(option.unit_code))
+              .map((option) => ({ unit_code: option.unit_code as string }))
+          }
           onQtyRef={(idx, el) => {
             qtyRefs.current[idx] = el;
           }}

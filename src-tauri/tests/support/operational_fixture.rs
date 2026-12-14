@@ -120,6 +120,12 @@ impl Fixture {
                 track_stock: true,
                 reorder_level,
                 tax_inclusive: false,
+                category: None,
+                brand: None,
+                mrp: None,
+                mrp_inclusive: None,
+                alternate_units: None,
+                barcodes: None,
             },
         )
         .unwrap()

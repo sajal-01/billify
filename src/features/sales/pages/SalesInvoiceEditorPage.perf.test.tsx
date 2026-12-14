@@ -63,7 +63,14 @@ const sampleItem: ItemDto = {
   deleted_at: null,
   created_at: "2026-12-01T00:00:00Z",
   updated_at: "2026-12-01T00:00:00Z",
-};
+
+  category: null,
+  brand: null,
+  mrp: "0.00",
+  mrp_inclusive: false,
+  alternate_units: [],
+  barcodes: [],
+  };
 
 function mockEditorCommands() {
   vi.mocked(invoke).mockImplementation(async (command) => {
@@ -112,7 +119,9 @@ function mockEditorCommands() {
           bank_upi_id: null,
           invoice_terms: "Net 30",
           invoice_footer: null,
-        },
+        
+          hsn_min_digits: 4,
+          },
         active_financial_year: {
           id: "fy-1",
           label: "2026-27",

@@ -23,6 +23,7 @@ pub(crate) mod gst_export;
 pub mod gst_preview;
 pub mod inventory;
 pub mod invoice_templates;
+pub(crate) mod item_rates;
 pub mod manufacturing;
 pub mod parties;
 pub mod payments;
@@ -52,9 +53,11 @@ impl AppError {
     pub fn internal(operation: &'static str) -> Self {
         // Do not log SQL, paths, command arguments, or database error text.
         tracing::error!(operation, "Backend operation failed");
+        let message =
+            "The operation could not be completed. Please restart and try again.".to_owned();
         Self {
             code: "INTERNAL_ERROR".into(),
-            message: "The operation could not be completed. Please restart and try again.".into(),
+            message,
             fields: None,
         }
     }
@@ -154,7 +157,7 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let db = crate::db::open(&temp.path().join("billing.sqlite")).unwrap();
         let info = app_info(&db).unwrap();
-        assert_eq!(info.schema_version, 26);
+        assert_eq!(info.schema_version, 27);
         assert_eq!(info.platform, std::env::consts::OS);
         assert_eq!(info.architecture, std::env::consts::ARCH);
         assert!(!info.sqlite_version.is_empty());

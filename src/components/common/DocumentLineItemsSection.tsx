@@ -35,6 +35,11 @@ export interface DocumentLineItemsSectionProps {
   onPickItem: (idx: number) => void;
   registerQuantity: (idx: number) => UseFormRegisterReturn;
   onQtyRef: (idx: number, el: HTMLInputElement | null) => void;
+  /** Optional per-line unit select; the base unit when no options are given. */
+  registerUnit?: (idx: number) => UseFormRegisterReturn;
+  unitOptions?: (
+    idx: number,
+  ) => ReadonlyArray<{ unit_code: string }> | undefined;
   registerUnitPrice: (idx: number) => UseFormRegisterReturn;
   registerDiscountKind: (idx: number) => UseFormRegisterReturn;
   registerDiscountValue: (idx: number) => UseFormRegisterReturn;
@@ -61,6 +66,10 @@ interface LineRowProps {
   onRemoveLine: (idx: number) => void;
   registerQuantity: (idx: number) => UseFormRegisterReturn;
   onQtyRef: (idx: number, el: HTMLInputElement | null) => void;
+  registerUnit?: (idx: number) => UseFormRegisterReturn;
+  unitOptions?: (
+    idx: number,
+  ) => ReadonlyArray<{ unit_code: string }> | undefined;
   registerUnitPrice: (idx: number) => UseFormRegisterReturn;
   registerDiscountKind: (idx: number) => UseFormRegisterReturn;
   registerDiscountValue: (idx: number) => UseFormRegisterReturn;
@@ -105,6 +114,8 @@ const LineRow = memo(function LineRow({
   onRemoveLine,
   registerQuantity,
   onQtyRef,
+  registerUnit,
+  unitOptions,
   registerUnitPrice,
   registerDiscountKind,
   registerDiscountValue,
@@ -114,6 +125,7 @@ const LineRow = memo(function LineRow({
   // `extraVersion` is read only by the memo comparator below, not the render.
 }: LineRowProps) {
   const qtyReg = registerQuantity(idx);
+  const options = unitOptions?.(idx) ?? [];
   return (
     <div
       key={fieldId}
@@ -168,6 +180,28 @@ const LineRow = memo(function LineRow({
             </p>
           )}
         </div>
+
+        {registerUnit && (
+          <div className="lg:col-span-1">
+            <label
+              htmlFor={`line_unit_${idx}`}
+              className="block text-xs font-medium"
+            >
+              Unit
+            </label>
+            <select
+              id={`line_unit_${idx}`}
+              className="mt-1 min-h-11 w-full rounded border border-input bg-background px-1 text-sm"
+              {...registerUnit(idx)}
+            >
+              {options.map((option: { unit_code: string }) => (
+                <option key={option.unit_code} value={option.unit_code}>
+                  {option.unit_code}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         <div className="lg:col-span-2">
           <label
@@ -284,6 +318,8 @@ function areLineRowPropsEqual(
     prev.line?.discount_kind === next.line?.discount_kind &&
     prev.previewLine?.line_total === next.previewLine?.line_total &&
     prev.extraVersion === next.extraVersion &&
+    (prev.unitOptions?.(prev.idx) ?? []).map((u) => u.unit_code).join(",") ===
+      (next.unitOptions?.(next.idx) ?? []).map((u) => u.unit_code).join(",") &&
     lineErrorSignature(prev.lineErr) === lineErrorSignature(next.lineErr)
   );
 }
@@ -301,6 +337,8 @@ export function DocumentLineItemsSection({
   onPickItem,
   registerQuantity,
   onQtyRef,
+  registerUnit,
+  unitOptions,
   registerUnitPrice,
   registerDiscountKind,
   registerDiscountValue,
@@ -360,6 +398,8 @@ export function DocumentLineItemsSection({
             onRemoveLine={onRemoveLine}
             registerQuantity={registerQuantity}
             onQtyRef={onQtyRef}
+            registerUnit={registerUnit}
+            unitOptions={unitOptions}
             registerUnitPrice={registerUnitPrice}
             registerDiscountKind={registerDiscountKind}
             registerDiscountValue={registerDiscountValue}

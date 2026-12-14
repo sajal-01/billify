@@ -142,6 +142,12 @@ fn seed_vendor_and_item(db: &Database) -> (String, String, String, String) {
             track_stock: true,
             reorder_level: 1,
             tax_inclusive: false,
+            category: None,
+            brand: None,
+            mrp: None,
+            mrp_inclusive: None,
+            alternate_units: None,
+            barcodes: None,
         },
     )
     .unwrap();
@@ -187,6 +193,7 @@ fn purchase_bills_itc_uniqueness_returns_rcm_and_vendor_payments() {
                 treatment: Some("taxable".into()),
                 itc_eligibility: "blocked_17_5".into(),
                 itc_reason: None,
+                unit_code: None,
             }],
         },
     )
@@ -226,6 +233,7 @@ fn purchase_bills_itc_uniqueness_returns_rcm_and_vendor_payments() {
                     treatment: Some("taxable".into()),
                     itc_eligibility: "eligible".into(),
                     itc_reason: None,
+                    unit_code: None,
                 },
                 PurchaseBillLineInput {
                     vendor_part_code: None,
@@ -238,6 +246,7 @@ fn purchase_bills_itc_uniqueness_returns_rcm_and_vendor_payments() {
                     treatment: Some("taxable".into()),
                     itc_eligibility: "blocked_17_5".into(),
                     itc_reason: Some("Office pantry / employee welfare".into()),
+                    unit_code: None,
                 },
             ],
         },
@@ -296,6 +305,7 @@ fn purchase_bills_itc_uniqueness_returns_rcm_and_vendor_payments() {
                 treatment: Some("taxable".into()),
                 itc_eligibility: "eligible".into(),
                 itc_reason: None,
+                unit_code: None,
             }],
         },
     )
@@ -390,6 +400,7 @@ fn purchase_bills_itc_uniqueness_returns_rcm_and_vendor_payments() {
                 treatment: Some("taxable".into()),
                 itc_eligibility: "eligible".into(),
                 itc_reason: None,
+                unit_code: None,
             }],
         },
     )
@@ -486,6 +497,7 @@ fn purchase_order_issues_without_stock_or_gl_and_converts_to_purchase_bill() {
                 treatment: Some("taxable".into()),
                 itc_eligibility: "eligible".into(),
                 itc_reason: None,
+                unit_code: None,
             }],
         },
     )

@@ -1,8 +1,10 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Command } from "cmdk";
+import { unwrapCommand } from "@/lib/ipc";
+import { commands } from "@/types/generated/bindings";
 import { formatINR } from "@/lib/format";
 import { useUIStore } from "@/stores/ui-store";
 import { useItemsList } from "@/features/catalog/api/catalog-api";
@@ -31,6 +33,10 @@ export function ItemPicker({
 
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
+  const [scanValue, setScanValue] = useState("");
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [scanPending, setScanPending] = useState(false);
+  const scanRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebounced(search), 150);
@@ -51,8 +57,56 @@ export function ItemPicker({
 
   const items = itemsQuery.data?.items ?? [];
 
+  async function handleScan() {
+    const code = scanValue.trim();
+    if (!code) return;
+    setScanError(null);
+    setScanPending(true);
+    try {
+      const found = await unwrapCommand(commands.findItemByBarcode(code));
+      if (!found) {
+        setScanError(`No active item has barcode ${code}.`);
+        return;
+      }
+      onSelect(found);
+      setScanValue("");
+    } catch {
+      setScanError("Unable to look up that barcode.");
+    } finally {
+      setScanPending(false);
+      scanRef.current?.focus();
+    }
+  }
+
   return (
     <div className="rounded-md border border-border bg-popover p-2">
+      <div className="mb-2">
+        <label htmlFor="item_scan_barcode" className="block text-xs font-medium">
+          Scan barcode
+        </label>
+        <input
+          id="item_scan_barcode"
+          ref={scanRef}
+          type="text"
+          autoComplete="off"
+          value={scanValue}
+          disabled={scanPending}
+          placeholder="Scan or type a barcode, then press Enter"
+          className="mt-1 min-h-11 w-full rounded border border-input bg-background px-2 py-1 text-sm font-mono"
+          onChange={(event) => setScanValue(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              void handleScan();
+            }
+          }}
+        />
+        {scanError && (
+          <p role="alert" aria-live="assertive" className="mt-1 text-xs text-destructive">
+            {scanError}
+          </p>
+        )}
+      </div>
       <Command label="Select catalog item" shouldFilter={false}>
         <Command.Input
           value={search}

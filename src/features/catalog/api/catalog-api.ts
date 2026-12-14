@@ -11,10 +11,12 @@ import { unwrapCommand } from "@/lib/ipc";
 import { type QueryScope } from "@/lib/ipc/query-keys";
 import {
   commands,
+  type BulkUpdateItemsInput,
   type CreateHsnSacInput,
   type CreateUnitInput,
   type ItemInput,
   type ListItemsInput,
+  type SetHsnRateInput,
 } from "@/types/generated/bindings";
 import { catalogKeys } from "@/features/catalog/api/query-keys";
 
@@ -23,7 +25,14 @@ export type ItemListFilters = {
   itemType: "all" | "goods" | "services";
   activeFilter: "active" | "inactive" | "all";
   lowStockOnly: boolean;
-  sortBy: "name" | "sku" | "sale_price" | "purchase_price" | "created_at";
+  sortBy:
+    | "name"
+    | "sku"
+    | "category"
+    | "brand"
+    | "sale_price"
+    | "purchase_price"
+    | "created_at";
   sortDir: "asc" | "desc";
   limit: number;
   offset: number;
@@ -197,4 +206,59 @@ export function useCommitItemsCsv(scope: QueryScope | null) {
 
 export function exportItemsCsv(filters: ItemListFilters): Promise<string> {
   return unwrapCommand(commands.exportItemsCsv(toListItemsInput(filters)));
+}
+
+export function useFindItemByBarcode(scope: QueryScope | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (barcode: string) =>
+      unwrapCommand(commands.findItemByBarcode(barcode)),
+    onSuccess: () => {
+      if (scope) {
+        void queryClient.invalidateQueries({
+          queryKey: catalogKeys.scope(scope),
+        });
+      }
+    },
+  });
+}
+
+export function useBulkUpdateItems(scope: QueryScope | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: BulkUpdateItemsInput) =>
+      unwrapCommand(commands.bulkUpdateItems(input)),
+    onSuccess: () => {
+      if (scope) {
+        void queryClient.invalidateQueries({
+          queryKey: catalogKeys.scope(scope),
+        });
+      }
+    },
+  });
+}
+
+export function useSetHsnRate() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: SetHsnRateInput) =>
+      unwrapCommand(commands.setHsnRate(input)),
+    onSuccess: (_row, input) => {
+      void queryClient.invalidateQueries({
+        queryKey: [...catalogKeys.all, "hsn-rate-history", input.hsn_sac_id],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: [...catalogKeys.all, "hsn-sac"],
+      });
+    },
+  });
+}
+
+export function useListHsnRateHistory(hsnSacId: string | undefined) {
+  return useQuery({
+    queryKey: [...catalogKeys.all, "hsn-rate-history", hsnSacId ?? ""],
+    queryFn: () =>
+      unwrapCommand(commands.listHsnRateHistory(hsnSacId ?? "")),
+    enabled: Boolean(hsnSacId),
+  });
 }

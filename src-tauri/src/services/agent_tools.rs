@@ -749,6 +749,7 @@ fn build_sales_input(
         lines.push(SalesInvoiceLineInput {
             item_id: item_id.to_string(),
             quantity,
+            unit_code: None,
             unit_price: line
                 .get("unit_price")
                 .and_then(Value::as_str)

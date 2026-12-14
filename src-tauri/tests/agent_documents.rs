@@ -139,6 +139,12 @@ fn fixture() -> Fixture {
             track_stock: true,
             reorder_level: 2,
             tax_inclusive: false,
+            category: None,
+            brand: None,
+            mrp: None,
+            mrp_inclusive: None,
+            alternate_units: None,
+            barcodes: None,
         },
     )
     .unwrap()
@@ -309,6 +315,7 @@ fn input_from_dto(dto: &SalesInvoiceDto) -> SalesInvoiceInput {
                 serial_no: line.serial_no.clone(),
                 expiry_date: line.expiry_date.clone(),
                 condition_note: line.condition_note.clone(),
+                unit_code: None,
             })
             .collect(),
     }

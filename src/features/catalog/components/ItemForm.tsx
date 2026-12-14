@@ -2,9 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
 import { useState } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { Trash2 } from "lucide-react";
+import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { SelectWithAddNew } from "@/components";
+import { Button } from "@/components/ui/button";
 import { IpcError } from "@/lib/ipc";
 import { useUIStore } from "@/stores/ui-store";
 import {
@@ -20,6 +22,13 @@ import {
   type ItemFormValues,
 } from "@/features/catalog/schemas/item-schema";
 import type { ItemDto, ItemInput } from "@/types/generated/bindings";
+
+/** Converts a decimal rupee input to whole paise without floats. */
+function toItemInputBarcodes(values: ItemFormValues): string[] {
+  return (values.barcodes ?? [])
+    .map((entry) => entry.barcode.trim())
+    .filter(Boolean);
+}
 
 export type ItemFormProps = {
   initialItem?: ItemDto;
@@ -40,6 +49,17 @@ function toItemInput(data: ItemFormValues): ItemInput {
     track_stock: data.is_service ? false : data.track_stock,
     reorder_level: data.reorder_level ?? 0,
     tax_inclusive: data.tax_inclusive,
+    category: data.category?.trim() ? data.category.trim() : null,
+    brand: data.brand?.trim() ? data.brand.trim() : null,
+    mrp: (data.mrp ?? "").trim() || "0.00",
+    mrp_inclusive: data.mrp_inclusive ?? false,
+    alternate_units: (data.alternate_units ?? [])
+      .filter((alt) => alt.unit_code.trim())
+      .map((alt) => ({
+        unit_code: alt.unit_code.trim().toUpperCase(),
+        conversion_ratio_thousandths: alt.conversion_ratio_thousandths,
+      })),
+    barcodes: toItemInputBarcodes(data),
   };
 }
 
@@ -79,6 +99,17 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
           track_stock: initialItem.track_stock,
           reorder_level: initialItem.reorder_level,
           tax_inclusive: initialItem.tax_inclusive,
+          category: initialItem.category ?? "",
+          brand: initialItem.brand ?? "",
+          mrp: initialItem.mrp,
+          mrp_inclusive: initialItem.mrp_inclusive,
+          alternate_units: initialItem.alternate_units.map((alt) => ({
+            unit_code: alt.unit_code,
+            conversion_ratio_thousandths: alt.conversion_ratio_thousandths,
+          })),
+          barcodes: initialItem.barcodes
+            .filter((b) => b.is_active)
+            .map((b) => ({ barcode: b.barcode })),
         }
       : {
           name: "",
@@ -92,8 +123,25 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
           track_stock: true,
           reorder_level: undefined,
           tax_inclusive: false,
+          category: "",
+          brand: "",
+          mrp: "0.00",
+          mrp_inclusive: false,
+          alternate_units: [],
+          barcodes: [],
         },
   });
+
+  const {
+    fields: alternateFields,
+    append: appendAlternate,
+    remove: removeAlternate,
+  } = useFieldArray({ control, name: "alternate_units" });
+  const {
+    fields: barcodeFields,
+    append: appendBarcode,
+    remove: removeBarcode,
+  } = useFieldArray({ control, name: "barcodes" });
 
   const isService = useWatch({ control, name: "is_service" }) ?? false;
   const trackStock = useWatch({ control, name: "track_stock" }) ?? true;
@@ -385,6 +433,195 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
           </div>
         )}
       </div>
+
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor="item_category" className="block text-sm font-medium">
+            Category
+          </label>
+          <input
+            id="item_category"
+            type="text"
+            maxLength={80}
+            className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+            {...register("category")}
+          />
+          {errors.category && (
+            <p role="alert" className="mt-1 text-sm text-destructive">
+              {errors.category.message}
+            </p>
+          )}
+        </div>
+        <div>
+          <label htmlFor="item_brand" className="block text-sm font-medium">
+            Brand
+          </label>
+          <input
+            id="item_brand"
+            type="text"
+            maxLength={80}
+            className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+            {...register("brand")}
+          />
+          {errors.brand && (
+            <p role="alert" className="mt-1 text-sm text-destructive">
+              {errors.brand.message}
+            </p>
+          )}
+        </div>
+        <div>
+          <label htmlFor="item_mrp" className="block text-sm font-medium">
+            MRP (₹)
+          </label>
+          <input
+            id="item_mrp"
+            type="text"
+            inputMode="decimal"
+            placeholder="0.00"
+            className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+            {...register("mrp")}
+          />
+          {errors.mrp && (
+            <p role="alert" className="mt-1 text-sm text-destructive">
+              {errors.mrp.message}
+            </p>
+          )}
+        </div>
+        <label className="flex min-h-11 items-end gap-2 pb-2 text-sm font-medium">
+          <input type="checkbox" {...register("mrp_inclusive")} />
+          Bill at MRP inclusive of GST
+        </label>
+      </div>
+
+      <fieldset className="space-y-2 rounded-md border border-border p-3">
+        <legend className="px-1 text-sm font-semibold">
+          Alternate units (base {unitCode} = 1)
+        </legend>
+        <p className="m-0 text-xs text-muted-foreground">
+          Up to two. Store the exact base-unit quantity in one alternate, e.g.
+          1 CTN = 24 {unitCode} → ratio 24000.
+        </p>
+        {alternateFields.map((field, index) => (
+          <div key={field.id} className="grid gap-2 sm:grid-cols-12">
+            <div className="sm:col-span-5">
+              <label
+                htmlFor={`alt_unit_${index}`}
+                className="block text-xs font-medium"
+              >
+                Alternate unit {index + 1}
+              </label>
+              <SelectWithAddNew
+                id={`alt_unit_${index}`}
+                value={alternateFields[index]?.unit_code ?? ""}
+                onChange={(next) =>
+                  setValue(`alternate_units.${index}.unit_code`, next, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  })
+                }
+                addNewLabel="+ Add custom unit"
+                onAddNew={() => setUnitManagerOpen(true)}
+              >
+                <option value="">Select unit…</option>
+                {units
+                  .filter((u) => u.code !== unitCode)
+                  .map((u) => (
+                    <option key={u.code} value={u.code}>
+                      {u.code} — {u.description}
+                    </option>
+                  ))}
+              </SelectWithAddNew>
+            </div>
+            <div className="sm:col-span-5">
+              <label
+                htmlFor={`alt_ratio_${index}`}
+                className="block text-xs font-medium"
+              >
+                Ratio (× 1000)
+              </label>
+              <input
+                id={`alt_ratio_${index}`}
+                type="number"
+                min={1}
+                step={1}
+                placeholder="24000"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                {...register(`alternate_units.${index}.conversion_ratio_thousandths`, {
+                  valueAsNumber: true,
+                })}
+              />
+            </div>
+            <div className="flex items-end sm:col-span-2">
+              <button
+                type="button"
+                onClick={() => removeAlternate(index)}
+                className="min-h-11 min-w-11"
+                aria-label={`Remove alternate unit ${index + 1}`}
+              >
+                <Trash2 size={18} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        ))}
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11"
+          disabled={alternateFields.length >= 2}
+          onClick={() =>
+            appendAlternate({
+              unit_code: "",
+              conversion_ratio_thousandths: 0,
+            })
+          }
+        >
+          Add alternate unit
+        </Button>
+      </fieldset>
+
+      <fieldset className="space-y-2 rounded-md border border-border p-3">
+        <legend className="px-1 text-sm font-semibold">Barcodes</legend>
+        <p className="m-0 text-xs text-muted-foreground">
+          One per physical barcode. Active barcodes must be unique across items.
+        </p>
+        {barcodeFields.map((field, index) => (
+          <div key={field.id} className="flex items-end gap-2">
+            <div className="flex-1">
+              <label
+                htmlFor={`barcode_${index}`}
+                className="block text-xs font-medium"
+              >
+                Barcode {index + 1}
+              </label>
+              <input
+                id={`barcode_${index}`}
+                type="text"
+                maxLength={64}
+                placeholder="8901234567890"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 font-mono"
+                {...register(`barcodes.${index}.barcode`)}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => removeBarcode(index)}
+              className="min-h-11 min-w-11"
+              aria-label={`Remove barcode ${index + 1}`}
+            >
+              <Trash2 size={18} aria-hidden="true" />
+            </button>
+          </div>
+        ))}
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11"
+          onClick={() => appendBarcode({ barcode: "" })}
+        >
+          Add barcode
+        </Button>
+      </fieldset>
 
       <div className="flex justify-end gap-2 pt-2">
         {onCancel && (

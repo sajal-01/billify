@@ -456,6 +456,12 @@ fn setup_test_env(
             track_stock: true,
             reorder_level: 0,
             tax_inclusive: false,
+            category: None,
+            brand: None,
+            mrp: None,
+            mrp_inclusive: None,
+            alternate_units: None,
+            barcodes: None,
         },
     )
     .unwrap();
@@ -474,6 +480,12 @@ fn setup_test_env(
             track_stock: true,
             reorder_level: 0,
             tax_inclusive: false,
+            category: None,
+            brand: None,
+            mrp: None,
+            mrp_inclusive: None,
+            alternate_units: None,
+            barcodes: None,
         },
     )
     .unwrap();
@@ -492,6 +504,12 @@ fn setup_test_env(
             track_stock: false,
             reorder_level: 0,
             tax_inclusive: false,
+            category: None,
+            brand: None,
+            mrp: None,
+            mrp_inclusive: None,
+            alternate_units: None,
+            barcodes: None,
         },
     )
     .unwrap();
@@ -634,6 +652,7 @@ fn custom_accounts_immutability_reversals_and_reconciliations_hold() {
                     treatment: Some("taxable".into()),
                     itc_eligibility: "eligible".into(),
                     itc_reason: None,
+                    unit_code: None,
                 },
                 PurchaseBillLineInput {
                     vendor_part_code: None,
@@ -646,6 +665,7 @@ fn custom_accounts_immutability_reversals_and_reconciliations_hold() {
                     treatment: Some("taxable".into()),
                     itc_eligibility: "blocked_17_5".into(),
                     itc_reason: Some("Blocked 17(5)".into()),
+                    unit_code: None,
                 },
                 PurchaseBillLineInput {
                     vendor_part_code: None,
@@ -658,6 +678,7 @@ fn custom_accounts_immutability_reversals_and_reconciliations_hold() {
                     treatment: Some("taxable".into()),
                     itc_eligibility: "ineligible".into(),
                     itc_reason: Some("Non-business".into()),
+                    unit_code: None,
                 },
             ],
         },
@@ -697,6 +718,7 @@ fn custom_accounts_immutability_reversals_and_reconciliations_hold() {
                 treatment: Some("taxable".into()),
                 itc_eligibility: "eligible".into(),
                 itc_reason: None,
+                unit_code: None,
             }],
         },
     )
@@ -734,6 +756,7 @@ fn custom_accounts_immutability_reversals_and_reconciliations_hold() {
                 treatment: Some("taxable".into()),
                 itc_eligibility: "eligible".into(),
                 itc_reason: None,
+                unit_code: None,
             }],
         },
     )
@@ -889,6 +912,7 @@ fn custom_accounts_immutability_reversals_and_reconciliations_hold() {
                 discount: PreviewDiscount::None,
                 tax_inclusive: Some(false),
                 treatment: Some("taxable".into()),
+                unit_code: None,
             }],
         },
     )
@@ -939,6 +963,7 @@ fn custom_accounts_immutability_reversals_and_reconciliations_hold() {
                 discount: PreviewDiscount::None,
                 tax_inclusive: Some(false),
                 treatment: Some("taxable".into()),
+                unit_code: None,
             }],
         },
     )
@@ -989,6 +1014,7 @@ fn custom_accounts_immutability_reversals_and_reconciliations_hold() {
                 discount: PreviewDiscount::None,
                 tax_inclusive: Some(false),
                 treatment: Some("taxable".into()),
+                unit_code: None,
             }],
         },
     )
@@ -1300,6 +1326,7 @@ proptest::proptest! {
                                 treatment: Some("taxable".into()),
                                 itc_eligibility: if blocked { "blocked_17_5" } else { "eligible" }.into(),
                                 itc_reason: if blocked { Some("Blocked 17(5)".into()) } else { None },
+    unit_code: None,
                             }],
                         },
                     )
@@ -1407,6 +1434,7 @@ proptest::proptest! {
                                 discount: PreviewDiscount::None,
                                 tax_inclusive: Some(false),
                                 treatment: Some("taxable".into()),
+    unit_code: None,
                             }],
                         },
                     )

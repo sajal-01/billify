@@ -51,6 +51,12 @@ fn catalog_persists_across_reopen_and_item_edits_do_not_alter_snapshots() {
                 track_stock: true,
                 reorder_level: 3,
                 tax_inclusive: false,
+                category: None,
+                brand: None,
+                mrp: None,
+                mrp_inclusive: None,
+                alternate_units: None,
+                barcodes: None,
             },
         )
         .unwrap();
@@ -102,6 +108,12 @@ fn catalog_persists_across_reopen_and_item_edits_do_not_alter_snapshots() {
             track_stock: true,
             reorder_level: 3,
             tax_inclusive: false,
+            category: None,
+            brand: None,
+            mrp: None,
+            mrp_inclusive: None,
+            alternate_units: None,
+            barcodes: None,
         },
     )
     .unwrap();
@@ -137,6 +149,12 @@ fn catalog_persists_across_reopen_and_item_edits_do_not_alter_snapshots() {
             track_stock: false,
             reorder_level: 0,
             tax_inclusive: false,
+            category: None,
+            brand: None,
+            mrp: None,
+            mrp_inclusive: None,
+            alternate_units: None,
+            barcodes: None,
         },
     )
     .unwrap();

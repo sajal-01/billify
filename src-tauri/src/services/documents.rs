@@ -881,6 +881,7 @@ fn sales_input_from_source(
         lines.push(SalesInvoiceLineInput {
             item_id: line.item_id.clone(),
             quantity: format_qty(quantity),
+            unit_code: Some(line.unit_code_snapshot.clone()),
             unit_price: Some(line.unit_price.clone()),
             discount: match line.discount_kind.as_str() {
                 "percent_bps" => PreviewDiscount::PercentBps(line.discount_value),
@@ -958,6 +959,7 @@ fn purchase_input_from_source(
         lines.push(PurchaseBillLineInput {
             item_id: line.item_id.clone(),
             quantity: format_qty(quantity),
+            unit_code: Some(line.unit_code_snapshot.clone()),
             unit_price: Some(line.unit_price.clone()),
             discount: match line.discount_kind.as_str() {
                 "percent_bps" => PreviewDiscount::PercentBps(line.discount_value),

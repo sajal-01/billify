@@ -16,9 +16,9 @@ use crate::{
             DayBookInput, ProfitAndLossDto, TrialBalanceDto,
         },
         catalog::{
-            CreateHsnSacInput, CreateUnitInput, HsnSacDto, ItemCsvCommitResult,
-            ItemCsvPreviewResult, ItemDto, ItemInput, ListItemsInput, ListItemsResult, TaxRateDto,
-            UnitDto,
+            BulkUpdateItemsInput, BulkUpdateItemsResult, CreateHsnSacInput, CreateUnitInput,
+            HsnRateHistoryDto, HsnSacDto, ItemCsvCommitResult, ItemCsvPreviewResult, ItemDto,
+            ItemInput, ListItemsInput, ListItemsResult, SetHsnRateInput, TaxRateDto, UnitDto,
         },
         construction::{
             ConstructionContextDto, ConstructionDeductionsDto, ConstructionDeductionsInput,
@@ -637,6 +637,58 @@ pub async fn create_hsn_sac(
     tauri::async_runtime::spawn_blocking(move || services::catalog::create_hsn_sac(&db, input))
         .await
         .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn find_item_by_barcode(
+    db: tauri::State<'_, Arc<Database>>,
+    barcode: String,
+) -> Result<Option<ItemDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::catalog::find_item_by_barcode(&db, barcode)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn bulk_update_items(
+    db: tauri::State<'_, Arc<Database>>,
+    input: BulkUpdateItemsInput,
+) -> Result<BulkUpdateItemsResult, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::catalog::bulk_update_items(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_hsn_rate(
+    db: tauri::State<'_, Arc<Database>>,
+    input: SetHsnRateInput,
+) -> Result<HsnRateHistoryDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::catalog::set_hsn_rate(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_hsn_rate_history(
+    db: tauri::State<'_, Arc<Database>>,
+    hsn_sac_id: String,
+) -> Result<Vec<HsnRateHistoryDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::catalog::list_hsn_rate_history(&db, hsn_sac_id)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
 }
 
 #[tauri::command]

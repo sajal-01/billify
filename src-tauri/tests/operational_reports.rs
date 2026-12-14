@@ -170,6 +170,7 @@ fn trade_reports_and_dashboard_reconcile_to_booked_activity() {
                 treatment: Some("taxable".into()),
                 itc_eligibility: "eligible".into(),
                 itc_reason: None,
+                unit_code: None,
             }],
         };
     let post = |input| {
@@ -232,6 +233,7 @@ fn trade_reports_and_dashboard_reconcile_to_booked_activity() {
             discount: PreviewDiscount::None,
             tax_inclusive: Some(false),
             treatment: Some("taxable".into()),
+            unit_code: None,
         }],
     };
     let issue = |input| {
@@ -784,6 +786,7 @@ fn stock_and_production_separate_ledger_value_estimates_and_rounding() {
                 discount: PreviewDiscount::None,
                 tax_inclusive: Some(false),
                 treatment: Some("taxable".into()),
+                unit_code: None,
             }],
         },
     )
@@ -871,6 +874,7 @@ fn gstr1_b2cl_uses_strict_tax_inclusive_cutoff_and_interstate_supply() {
                     discount: PreviewDiscount::None,
                     tax_inclusive: Some(true),
                     treatment: Some("taxable".into()),
+                    unit_code: None,
                 }],
             },
         )

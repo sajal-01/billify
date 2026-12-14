@@ -49,7 +49,9 @@ const sampleBusiness: BusinessProfileDto = {
   bank_upi_id: null,
   invoice_terms: null,
   invoice_footer: null,
-};
+
+  hsn_min_digits: 4,
+  };
 
 const sampleParty: PartyDto = {
   id: "party-1",

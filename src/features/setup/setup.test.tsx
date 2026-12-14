@@ -50,6 +50,7 @@ function validInput(): SetupWizardValues {
     purchase_invoice_prefix: "PINV",
     receipt_prefix: "RCPT",
     payment_prefix: "PAY",
+    hsn_min_digits: 4,
   };
 }
 

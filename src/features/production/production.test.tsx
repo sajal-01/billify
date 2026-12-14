@@ -46,7 +46,14 @@ const sampleFinishedItem: ItemDto = {
   deleted_at: null,
   created_at: "2026-06-01T00:00:00Z",
   updated_at: "2026-06-01T00:00:00Z",
-};
+
+  category: null,
+  brand: null,
+  mrp: "0.00",
+  mrp_inclusive: false,
+  alternate_units: [],
+  barcodes: [],
+  };
 
 const sampleRawItem: ItemDto = {
   ...sampleFinishedItem,
@@ -57,7 +64,14 @@ const sampleRawItem: ItemDto = {
   unit_description: "Kilograms",
   sale_price: "150.00",
   purchase_price: "100.00",
-};
+
+  category: null,
+  brand: null,
+  mrp: "0.00",
+  mrp_inclusive: false,
+  alternate_units: [],
+  barcodes: [],
+  };
 
 const sampleBom: BomDto = {
   id: "bom-1",

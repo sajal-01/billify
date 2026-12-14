@@ -6,7 +6,7 @@ import {
   TableSelectRow,
   useTableSelection,
 } from "@/components/common/TableSelection";
-import { Download, Plus, Ruler, Upload } from "lucide-react";
+import { Download, Plus, Ruler, Tag, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -39,6 +39,8 @@ import {
   type ItemListFilters,
 } from "@/features/catalog/api/catalog-api";
 import { ItemForm } from "@/features/catalog/components/ItemForm";
+import { BulkEditItemsDialog } from "@/features/catalog/components/BulkEditItemsDialog";
+import { BarcodeLabelDialog } from "@/features/catalog/components/BarcodeLabelDialog";
 import { ItemCsvImportDialog } from "@/features/catalog/components/ItemCsvImportDialog";
 import { UnitManagerDialog } from "@/features/catalog/components/UnitManagerDialog";
 import type { ItemDto } from "@/types/generated/bindings";
@@ -72,6 +74,8 @@ export function CatalogPage() {
   const [unitsOpen, setUnitsOpen] = useState(false);
   const [banner, setBanner] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [labelsOpen, setLabelsOpen] = useState(false);
 
   useEffect(() => {
     if (searchInput === debouncedSearch) return;
@@ -125,6 +129,18 @@ export function CatalogPage() {
         columnHelper.accessor("sku", {
           header: "SKU",
           cell: (info) => info.getValue() ?? "—",
+        }),
+        columnHelper.accessor("category", {
+          header: "Category",
+          cell: (info) => info.getValue() ?? "—",
+        }),
+        columnHelper.accessor("brand", {
+          header: "Brand",
+          cell: (info) => info.getValue() ?? "—",
+        }),
+        columnHelper.accessor("mrp", {
+          header: "MRP",
+          cell: (info) => formatINR(info.getValue()),
         }),
         columnHelper.accessor("hsn_sac_code", {
           header: "HSN/SAC",
@@ -255,6 +271,8 @@ export function CatalogPage() {
     {
       name: "name",
       sku: "sku",
+      category: "category",
+      brand: "brand",
       sale_price: "sale_price",
       purchase_price: "purchase_price",
     };
@@ -273,6 +291,15 @@ export function CatalogPage() {
           >
             <Ruler className="size-4" aria-hidden="true" />
             {t("catalog.manageUnits")}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={selection.mixed === false && !selection.all}
+            onClick={() => setBulkOpen(true)}
+          >
+            <Tag className="size-4" aria-hidden="true" />
+            Bulk edit
           </Button>
           <Button
             type="button"
@@ -535,7 +562,7 @@ export function CatalogPage() {
                 }}
                 onCancel={() => setEditingItem(null)}
               />
-              <div className="flex justify-start border-t border-border pt-3">
+              <div className="flex justify-between gap-2 border-t border-border pt-3">
                 <button
                   type="button"
                   onClick={() => {
@@ -545,11 +572,39 @@ export function CatalogPage() {
                 >
                   {editingItem.is_active ? "Deactivate item" : "Restore item"}
                 </button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={!editingItem.barcodes.some((b) => b.is_active)}
+                  onClick={() => setLabelsOpen(true)}
+                >
+                  <Tag size={16} aria-hidden="true" />
+                  Barcode labels
+                </Button>
               </div>
             </div>
           )}
         </DialogContent>
       </Dialog>
+
+      <BulkEditItemsDialog
+        open={bulkOpen}
+        onOpenChange={setBulkOpen}
+        scope={scope}
+        itemIds={items.filter((item) => selection.has(item.id)).map((i) => i.id)}
+        onDone={(message) => {
+          setBanner(message);
+          selection.setAll(false);
+        }}
+      />
+
+      {editingItem && (
+        <BarcodeLabelDialog
+          open={labelsOpen}
+          onOpenChange={setLabelsOpen}
+          items={[editingItem]}
+        />
+      )}
 
       <UnitManagerDialog open={unitsOpen} onOpenChange={setUnitsOpen} />
 

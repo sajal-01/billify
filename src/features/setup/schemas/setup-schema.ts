@@ -75,6 +75,11 @@ export const businessProfileBaseSchema = z.object({
   invoice_footer: optionalTrimmed,
   einvoice_applicable: z.boolean(),
   turnover_10cr_or_more: z.boolean(),
+  hsn_min_digits: z
+    .number()
+    .int()
+    .min(4, "HSN/SAC minimum is 4 digits.")
+    .max(8, "HSN/SAC maximum is 8 digits."),
 });
 
 function applyBusinessRefinements(

@@ -98,7 +98,14 @@ const sampleCatalogItem: ItemDto = {
   deleted_at: null,
   created_at: "2026-06-01T00:00:00Z",
   updated_at: "2026-06-01T00:00:00Z",
-};
+
+  category: null,
+  brand: null,
+  mrp: "0.00",
+  mrp_inclusive: false,
+  alternate_units: [],
+  barcodes: [],
+  };
 
 function setupDefaultMocks() {
   vi.mocked(invoke).mockImplementation(async (command, args) => {

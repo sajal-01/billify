@@ -216,6 +216,7 @@ export function SettingsPage() {
       invoice_footer: p.invoice_footer ?? "",
       einvoice_applicable: p.einvoice_applicable,
       turnover_10cr_or_more: turnover,
+      hsn_min_digits: p.hsn_min_digits ?? 4,
     });
   }, [settingsQuery.data, reset]);
 
@@ -252,6 +253,7 @@ export function SettingsPage() {
         invoice_footer: optNull(data.invoice_footer),
         einvoice_applicable: data.einvoice_applicable,
         turnover_10cr_or_more: data.turnover_10cr_or_more,
+        hsn_min_digits: data.hsn_min_digits,
       };
       await updateProfile.mutateAsync(payload);
       setStatusMessage("Business profile saved.");
@@ -787,6 +789,30 @@ export function SettingsPage() {
                 Aggregate annual turnover (AATO) is ₹10 crore or more — enables
                 the 30-day IRN reporting tracker on Sales → IRN pending
               </label>
+              <div>
+                <label
+                  htmlFor="settings_hsn_min_digits"
+                  className="block text-sm font-medium"
+                >
+                  HSN/SAC minimum digits
+                </label>
+                <input
+                  id="settings_hsn_min_digits"
+                  type="number"
+                  min={4}
+                  max={8}
+                  className="mt-1 w-24 rounded-md border border-input bg-background px-3 py-2"
+                  {...register("hsn_min_digits", { valueAsNumber: true })}
+                />
+                <p className="mt-1 text-xs text-muted-foreground">
+                  The HSN/SAC finder hides codes shorter than this.
+                </p>
+                {errors.hsn_min_digits && (
+                  <p role="alert" className="mt-1 text-sm text-destructive">
+                    {errors.hsn_min_digits.message}
+                  </p>
+                )}
+              </div>
             </div>
 
             <PageActions>

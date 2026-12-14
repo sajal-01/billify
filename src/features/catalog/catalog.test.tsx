@@ -65,7 +65,14 @@ const sampleItems: ItemDto[] = [
     deleted_at: null,
     created_at: "2026-12-01T00:00:00Z",
     updated_at: "2026-12-01T00:00:00Z",
-  },
+  
+    category: null,
+    brand: null,
+    mrp: "0.00",
+    mrp_inclusive: false,
+    alternate_units: [],
+    barcodes: [],
+    },
 ];
 
 describe("catalog Zod schemas", () => {
@@ -105,6 +112,59 @@ describe("catalog Zod schemas", () => {
     expect(
       unitCreateSchema.safeParse({ code: "pkt", description: "Packets" }).success,
     ).toBe(true);
+  });
+
+  it("validates alternate units, barcodes and MRP", () => {
+    const base = {
+      name: "Carton item",
+      sku: "",
+      hsn_sac_id: "",
+      unit_code: "PCS",
+      tax_rate_id: "",
+      sale_price: "10.00",
+      purchase_price: "8.00",
+      is_service: false,
+      track_stock: true,
+      reorder_level: 0,
+      tax_inclusive: false,
+    };
+    expect(
+      itemFormSchema.safeParse({
+        ...base,
+        alternate_units: [
+          { unit_code: "CTN", conversion_ratio_thousandths: 24000 },
+        ],
+        barcodes: [{ barcode: "8901234567890" }],
+        mrp: "15.00",
+        mrp_inclusive: true,
+      }).success,
+    ).toBe(true);
+    // Duplicate alternate unit.
+    expect(
+      itemFormSchema.safeParse({
+        ...base,
+        alternate_units: [
+          { unit_code: "CTN", conversion_ratio_thousandths: 24000 },
+          { unit_code: "CTN", conversion_ratio_thousandths: 12000 },
+        ],
+      }).success,
+    ).toBe(false);
+    // The base unit cannot repeat as an alternate.
+    expect(
+      itemFormSchema.safeParse({
+        ...base,
+        alternate_units: [
+          { unit_code: "PCS", conversion_ratio_thousandths: 1000 },
+        ],
+      }).success,
+    ).toBe(false);
+    // Duplicate barcode.
+    expect(
+      itemFormSchema.safeParse({
+        ...base,
+        barcodes: [{ barcode: "X1" }, { barcode: "X1" }],
+      }).success,
+    ).toBe(false);
   });
 });
 

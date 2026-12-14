@@ -83,7 +83,14 @@ const sampleItem: ItemDto = {
   deleted_at: null,
   created_at: "2026-12-01T00:00:00Z",
   updated_at: "2026-12-01T00:00:00Z",
-};
+
+  category: null,
+  brand: null,
+  mrp: "0.00",
+  mrp_inclusive: false,
+  alternate_units: [],
+  barcodes: [],
+  };
 
 const sampleSummary: PurchaseBillSummaryDto = {
   id: "pb-1",
@@ -203,7 +210,10 @@ const sampleDetail: PurchaseBillDto = {
       line_total: "1180.00",
       itc_eligibility: "blocked_17_5",
       itc_reason: "Canteen renovation capital item",
-    },
+    
+      unit_conversion_ratio_thousandths: 1000,
+      base_quantity_thousandths: 0,
+      },
   ],
 };
 

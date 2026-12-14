@@ -84,7 +84,14 @@ const sampleItem: ItemDto = {
   deleted_at: null,
   created_at: "2026-12-01T00:00:00Z",
   updated_at: "2026-12-01T00:00:00Z",
-};
+
+  category: null,
+  brand: null,
+  mrp: "0.00",
+  mrp_inclusive: false,
+  alternate_units: [],
+  barcodes: [],
+  };
 
 const sampleSummary: SalesInvoiceSummaryDto = {
   id: "inv-1",
@@ -214,7 +221,10 @@ const sampleDetail: SalesInvoiceDto = {
       serial_no: null,
       expiry_date: null,
       condition_note: null,
-    },
+    
+      unit_conversion_ratio_thousandths: 1000,
+      base_quantity_thousandths: 0,
+      },
   ],
 };
 

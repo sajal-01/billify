@@ -34,6 +34,9 @@ pub struct PurchaseBillLineInput {
     pub item_id: String,
     /// Decimal string up to 3 decimal places (`> 0`).
     pub quantity: String,
+    /// Optional alternate unit code; base unit when `None`.
+    #[serde(default)]
+    pub unit_code: Option<String>,
     /// Decimal rupee unit price override; uses catalog `purchase_price` when `None`.
     pub unit_price: Option<String>,
     pub discount: PreviewDiscount,
@@ -85,6 +88,10 @@ pub struct PurchaseBillLineDto {
     pub item_sku_snapshot: Option<String>,
     pub hsn_sac_snapshot: String,
     pub unit_code_snapshot: String,
+    /// Unit conversion ratio in thousandths (1 CTN = 24 PCS → 24000).
+    pub unit_conversion_ratio_thousandths: u32,
+    /// Quantity expressed in the item's base unit, in thousandths.
+    pub base_quantity_thousandths: u32,
     pub is_service_snapshot: bool,
     pub quantity: String,
     pub unit_price: String,
@@ -341,10 +348,12 @@ struct ItemPurchaseSnapshot {
     id: String,
     name: String,
     sku: Option<String>,
+    hsn_sac_id: Option<String>,
     hsn_sac_code: String,
     unit_code: String,
     is_service: bool,
     purchase_price_paise: i64,
+    tax_rate_id: Option<String>,
     gst_rate_bps: i64,
     cess_bps: i64,
     tax_inclusive: bool,
@@ -354,33 +363,48 @@ fn load_item_for_purchase(
     conn: &Connection,
     item_id: &str,
     idx: usize,
+    on_date: &str,
 ) -> Result<ItemPurchaseSnapshot, AppError> {
-    conn.query_row(
-        "SELECT i.id, i.name, i.sku, COALESCE(h.code, ''), i.unit_code, i.is_service,
-                i.purchase_price_paise, COALESCE(tr.rate_bps, 0), COALESCE(tr.cess_bps, 0), i.tax_inclusive
-         FROM items i
-         LEFT JOIN hsn_sac_master h ON h.id = i.hsn_sac_id
-         LEFT JOIN tax_rates tr ON tr.id = i.tax_rate_id
-         WHERE i.id = ?1 AND i.is_active = 1",
-        [item_id],
-        |r| {
-            Ok(ItemPurchaseSnapshot {
-                id: r.get(0)?,
-                name: r.get(1)?,
-                sku: r.get(2)?,
-                hsn_sac_code: r.get(3)?,
-                unit_code: r.get(4)?,
-                is_service: r.get::<_, i64>(5)? != 0,
-                purchase_price_paise: r.get(6)?,
-                gst_rate_bps: r.get(7)?,
-                cess_bps: r.get(8)?,
-                tax_inclusive: r.get::<_, i64>(9)? != 0,
-            })
-        },
-    )
-    .optional()
-    .map_err(|_| AppError::internal("load_purchase_item"))?
-    .ok_or_else(|| field_err(&format!("lines.{idx}.item_id"), "Active item not found."))
+    let mut snapshot = conn
+        .query_row(
+            "SELECT i.id, i.name, i.sku, COALESCE(h.code, ''), i.unit_code, i.is_service,
+                    i.purchase_price_paise, COALESCE(tr.rate_bps, 0), COALESCE(tr.cess_bps, 0),
+                    i.tax_inclusive, i.hsn_sac_id, i.tax_rate_id
+             FROM items i
+             LEFT JOIN hsn_sac_master h ON h.id = i.hsn_sac_id
+             LEFT JOIN tax_rates tr ON tr.id = i.tax_rate_id
+             WHERE i.id = ?1 AND i.is_active = 1",
+            [item_id],
+            |r| {
+                Ok(ItemPurchaseSnapshot {
+                    id: r.get(0)?,
+                    name: r.get(1)?,
+                    sku: r.get(2)?,
+                    hsn_sac_code: r.get(3)?,
+                    unit_code: r.get(4)?,
+                    is_service: r.get::<_, i64>(5)? != 0,
+                    purchase_price_paise: r.get(6)?,
+                    tax_rate_id: r.get(11)?,
+                    gst_rate_bps: r.get(7)?,
+                    cess_bps: r.get(8)?,
+                    tax_inclusive: r.get::<_, i64>(9)? != 0,
+                    hsn_sac_id: r.get(10)?,
+                })
+            },
+        )
+        .optional()
+        .map_err(|_| AppError::internal("load_purchase_item"))?
+        .ok_or_else(|| field_err(&format!("lines.{idx}.item_id"), "Active item not found."))?;
+
+    let (_, rate_bps, cess_bps) = crate::services::item_rates::resolve_item_tax(
+        conn,
+        snapshot.hsn_sac_id.as_deref(),
+        snapshot.tax_rate_id.as_deref(),
+        on_date,
+    )?;
+    snapshot.gst_rate_bps = rate_bps;
+    snapshot.cess_bps = cess_bps;
+    Ok(snapshot)
 }
 
 fn check_fy_open_and_dates(
@@ -536,6 +560,9 @@ fn check_vendor_invoice_unique(
 struct PreparedPurchaseLine {
     item: ItemPurchaseSnapshot,
     quantity_str: String,
+    unit_code: String,
+    unit_ratio_thousandths: i64,
+    base_quantity_thousandths: i64,
     discount_kind: String,
     discount_value: i64,
     tax_inclusive: bool,
@@ -712,7 +739,7 @@ fn compute_authoritative_purchase(
     let mut prepared_lines = Vec::with_capacity(input.lines.len());
 
     for (idx, line_in) in input.lines.iter().enumerate() {
-        let item = load_item_for_purchase(conn, &line_in.item_id, idx)?;
+        let item = load_item_for_purchase(conn, &line_in.item_id, idx, &input.bill_date)?;
         let qty = Decimal::from_str(line_in.quantity.trim())
             .map_err(|_| field_err(&format!("lines.{idx}.quantity"), "Enter a valid quantity."))?;
         if qty <= Decimal::ZERO || qty.scale() > 3 {
@@ -722,6 +749,24 @@ fn compute_authoritative_purchase(
             ));
         }
 
+        let unit = crate::services::item_rates::resolve_unit(
+            conn,
+            &item.id,
+            &item.unit_code,
+            line_in.unit_code.as_deref(),
+        )
+        .map_err(|_| {
+            field_err(
+                &format!("lines.{idx}.unit_code"),
+                "Select a unit configured for this item.",
+            )
+        })?;
+        let base_qty_thousandths =
+            crate::services::item_rates::to_base_quantity_thousandths(qty, unit.ratio_thousandths)
+                .map_err(|msg| field_err(&format!("lines.{idx}.quantity"), msg))?;
+        let is_alternate =
+            unit.ratio_thousandths != crate::services::item_rates::BASE_UNIT_RATIO_THOUSANDTHS;
+
         let unit_price_paise = match line_in.unit_price.as_deref() {
             Some(p) if !p.trim().is_empty() => parse_money(p.trim()).map_err(|_| {
                 field_err(
@@ -729,6 +774,10 @@ fn compute_authoritative_purchase(
                     "Enter a valid decimal unit price.",
                 )
             })?,
+            _ if is_alternate => crate::services::item_rates::scale_price_paise(
+                item.purchase_price_paise,
+                unit.ratio_thousandths,
+            ),
             _ => item.purchase_price_paise,
         };
         if unit_price_paise < 0 {
@@ -832,6 +881,9 @@ fn compute_authoritative_purchase(
         prepared_lines.push(PreparedPurchaseLine {
             item,
             quantity_str: qty.normalize().to_string(),
+            unit_code: unit.unit_code,
+            unit_ratio_thousandths: unit.ratio_thousandths,
+            base_quantity_thousandths: base_qty_thousandths,
             discount_kind,
             discount_value,
             tax_inclusive,
@@ -955,6 +1007,7 @@ fn insert_purchase_lines_tx(
                 gross_paise, taxable_value_paise, gst_rate_bps, cess_bps, tax_inclusive, treatment,
                 cgst_paise, sgst_paise, igst_paise, cess_paise, total_tax_paise, line_total_paise,
                 itc_eligibility, itc_reason, vendor_part_code, required_by_date,
+                unit_conversion_ratio_thousandths, base_quantity_thousandths,
                 device_id, created_at, updated_at
              ) VALUES (
                 ?1, ?2, ?3, ?4,
@@ -962,7 +1015,8 @@ fn insert_purchase_lines_tx(
                 ?10, ?11, ?12, ?13, ?14,
                 ?15, ?16, ?17, ?18, ?19, ?20,
                 ?21, ?22, ?23, ?24, ?25, ?26,
-                ?27, ?28, ?29, ?30, ?31, ?32, ?33
+                ?27, ?28, ?29, ?30, ?31, ?32,
+                ?33, ?34, ?35
              )",
             params![
                 uuid::Uuid::now_v7().to_string(),
@@ -972,7 +1026,7 @@ fn insert_purchase_lines_tx(
                 prep.item.name,
                 prep.item.sku,
                 prep.item.hsn_sac_code,
-                prep.item.unit_code,
+                prep.unit_code,
                 i64::from(prep.item.is_service),
                 prep.quantity_str,
                 res.unit_price_paise,
@@ -995,6 +1049,8 @@ fn insert_purchase_lines_tx(
                 prep.itc_reason,
                 prep.vendor_part_code,
                 prep.required_by_date,
+                prep.unit_ratio_thousandths,
+                prep.base_quantity_thousandths,
                 dev_id,
                 now,
                 now
@@ -1101,7 +1157,8 @@ pub(super) fn query_purchase_bill_by_id(
                     quantity_str, unit_price_paise, discount_kind, discount_value, discount_paise,
                     gross_paise, taxable_value_paise, gst_rate_bps, cess_bps, tax_inclusive, treatment,
                     cgst_paise, sgst_paise, igst_paise, cess_paise, total_tax_paise, line_total_paise,
-                    itc_eligibility, itc_reason, vendor_part_code, required_by_date
+                    itc_eligibility, itc_reason, vendor_part_code, required_by_date,
+                    unit_conversion_ratio_thousandths, base_quantity_thousandths
              FROM purchase_bill_lines WHERE bill_id = ?1 ORDER BY line_no ASC",
         )
         .map_err(|_| AppError::internal("get_purchase_lines"))?;
@@ -1115,6 +1172,9 @@ pub(super) fn query_purchase_bill_by_id(
                 item_sku_snapshot: r.get(4)?,
                 hsn_sac_snapshot: r.get(5)?,
                 unit_code_snapshot: r.get(6)?,
+                unit_conversion_ratio_thousandths: u32::try_from(r.get::<_, i64>(29)?)
+                    .unwrap_or(1000),
+                base_quantity_thousandths: u32::try_from(r.get::<_, i64>(30)?).unwrap_or(0),
                 is_service_snapshot: r.get::<_, i64>(7)? != 0,
                 quantity: r.get(8)?,
                 unit_price: money_string(r.get::<_, i64>(9)?),
@@ -1711,6 +1771,7 @@ pub fn duplicate_purchase_as_doc_type(
                 .map(|l| PurchaseBillLineInput {
                     item_id: l.item_id,
                     quantity: l.quantity,
+                    unit_code: Some(l.unit_code_snapshot),
                     unit_price: Some(l.unit_price),
                     discount: match l.discount_kind.as_str() {
                         "percent_bps" => PreviewDiscount::PercentBps(l.discount_value),

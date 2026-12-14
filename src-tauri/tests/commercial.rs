@@ -139,6 +139,12 @@ fn fixture() -> Fixture {
             track_stock: true,
             reorder_level: 2,
             tax_inclusive: false,
+            category: None,
+            brand: None,
+            mrp: None,
+            mrp_inclusive: None,
+            alternate_units: None,
+            barcodes: None,
         },
     )
     .unwrap();
@@ -183,6 +189,7 @@ fn line(item_id: &str, optional: bool) -> SalesInvoiceLineInput {
         serial_no: Some("S-01".into()),
         expiry_date: Some("2027-03-31".into()),
         condition_note: Some("Keep upright".into()),
+        unit_code: None,
     }
 }
 
@@ -1015,6 +1022,7 @@ fn po_input(fx: &Fixture, vendor_id: &str, qty: &str, invoice_no: &str) -> Purch
             itc_reason: None,
             vendor_part_code: Some("VP-1".into()),
             required_by_date: Some("2026-07-10".into()),
+            unit_code: None,
         }],
     }
 }
@@ -1518,6 +1526,12 @@ fn last_po_rates_reports_latest_rate_and_average_lead_time_from_two_orders() {
             track_stock: false,
             reorder_level: 0,
             tax_inclusive: false,
+            category: None,
+            brand: None,
+            mrp: None,
+            mrp_inclusive: None,
+            alternate_units: None,
+            barcodes: None,
         },
     )
     .unwrap();

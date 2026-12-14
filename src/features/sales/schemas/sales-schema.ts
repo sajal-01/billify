@@ -219,6 +219,15 @@ export const salesLineFormSchema = z
     item_name: z.string(),
     hsn_sac: z.string(),
     unit_code: z.string(),
+    unit_options: z
+      .array(
+        z.object({
+          unit_code: z.string(),
+          unit_description: z.string().optional(),
+          conversion_ratio_thousandths: z.number().int().positive(),
+        }),
+      )
+      .optional(),
     gst_rate_bps: z.number().int().min(0),
     cess_bps: z.number().int().min(0),
     quantity: z

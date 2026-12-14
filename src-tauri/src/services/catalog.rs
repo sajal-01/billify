@@ -59,6 +59,28 @@ pub struct CreateHsnSacInput {
 }
 
 #[derive(Debug, Clone, Serialize, Type)]
+pub struct ItemUnitDto {
+    pub unit_code: String,
+    pub unit_description: String,
+    /// Base units contained in one alternate unit, × 1000 (1 CTN = 24 PCS → 24000).
+    pub conversion_ratio_thousandths: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct ItemBarcodeDto {
+    pub id: String,
+    pub barcode: String,
+    pub label: Option<String>,
+    pub is_active: bool,
+}
+
+#[derive(Debug, Clone, Deserialize, Type)]
+pub struct ItemUnitInput {
+    pub unit_code: String,
+    pub conversion_ratio_thousandths: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
 pub struct ItemDto {
     pub id: String,
     pub name: String,
@@ -77,6 +99,12 @@ pub struct ItemDto {
     pub track_stock: bool,
     pub reorder_level: u32,
     pub tax_inclusive: bool,
+    pub category: Option<String>,
+    pub brand: Option<String>,
+    pub mrp: String,
+    pub mrp_inclusive: bool,
+    pub alternate_units: Vec<ItemUnitDto>,
+    pub barcodes: Vec<ItemBarcodeDto>,
     pub is_active: bool,
     pub deleted_at: Option<String>,
     pub created_at: String,
@@ -96,6 +124,12 @@ pub struct ItemInput {
     pub track_stock: bool,
     pub reorder_level: u32,
     pub tax_inclusive: bool,
+    pub category: Option<String>,
+    pub brand: Option<String>,
+    pub mrp: Option<String>,
+    pub mrp_inclusive: Option<bool>,
+    pub alternate_units: Option<Vec<ItemUnitInput>>,
+    pub barcodes: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Deserialize, Type)]
@@ -106,12 +140,46 @@ pub struct ListItemsInput {
     /// `"active"` | `"inactive"` | `"all"`
     pub active_filter: Option<String>,
     pub low_stock_only: Option<bool>,
-    /// `"name"` | `"sku"` | `"sale_price"` | `"purchase_price"` | `"created_at"`
+    /// `"name"` | `"sku"` | `"sale_price"` | `"purchase_price"` | `"category"` | `"brand"` | `"created_at"`
     pub sort_by: Option<String>,
     /// `"asc"` | `"desc"`
     pub sort_dir: Option<String>,
     pub limit: Option<u32>,
     pub offset: Option<u32>,
+}
+
+#[derive(Debug, Clone, Deserialize, Type)]
+pub struct BulkUpdateItemsInput {
+    pub item_ids: Vec<String>,
+    pub sale_price: Option<String>,
+    pub purchase_price: Option<String>,
+    pub tax_rate_id: Option<String>,
+    /// Empty string clears the category.
+    pub category: Option<String>,
+    /// Empty string clears the brand.
+    pub brand: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct BulkUpdateItemsResult {
+    pub updated_count: u32,
+}
+
+#[derive(Debug, Clone, Deserialize, Type)]
+pub struct SetHsnRateInput {
+    pub hsn_sac_id: String,
+    pub tax_rate_id: String,
+    /// `YYYY-MM-DD` date from which the rate applies.
+    pub effective_from: String,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct HsnRateHistoryDto {
+    pub id: String,
+    pub tax_rate_id: String,
+    pub rate_bps: u32,
+    pub cess_bps: u32,
+    pub effective_from: String,
 }
 
 #[derive(Debug, Clone, Serialize, Type)]
@@ -367,6 +435,9 @@ pub fn search_hsn_sac(
             .map_err(|_| AppError::internal("database_lock"))?;
     let mut where_clauses = vec!["h.is_active = 1"];
     let mut sql_params: Vec<Value> = Vec::new();
+    let min_digits = hsn_min_digits(&conn)?;
+    where_clauses.push("length(h.code) >= ?");
+    sql_params.push(Value::Integer(min_digits));
 
     if let Some(t) = item_type.as_deref()
         && matches!(t, "goods" | "services")
@@ -421,8 +492,18 @@ pub fn search_hsn_sac(
 pub fn create_hsn_sac(db: &Database, input: CreateHsnSacInput) -> Result<HsnSacDto, AppError> {
     let mut fields = BTreeMap::new();
     let code = input.code.trim().to_owned();
-    if !(4..=8).contains(&code.len()) || !code.bytes().all(|b| b.is_ascii_digit()) {
-        fields.insert("code".into(), "HSN/SAC code must be 4 to 8 digits.".into());
+    let min_digits = {
+        let conn =
+            db.0.lock()
+                .map_err(|_| AppError::internal("database_lock"))?;
+        hsn_min_digits(&conn)?
+    };
+    if !(min_digits as usize..=8).contains(&code.len()) || !code.bytes().all(|b| b.is_ascii_digit())
+    {
+        fields.insert(
+            "code".into(),
+            format!("HSN/SAC code must be {min_digits} to 8 digits."),
+        );
     }
     let description = input.description.trim().to_owned();
     if description.is_empty() {
@@ -544,6 +625,25 @@ struct ValidatedItem {
     track_stock: bool,
     reorder_level: i64,
     tax_inclusive: bool,
+    category: Option<String>,
+    brand: Option<String>,
+    mrp_paise: i64,
+    mrp_inclusive: bool,
+    alternate_units: Vec<(String, i64)>,
+    barcodes: Vec<String>,
+}
+
+fn trimmed_max(v: Option<String>, max: usize) -> Option<String> {
+    opt_trimmed(v).map(|s| s.chars().take(max).collect())
+}
+
+fn normalize_barcode(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.len() > 64 {
+        None
+    } else {
+        Some(trimmed.to_owned())
+    }
 }
 
 fn validate_item_input(
@@ -654,6 +754,105 @@ fn validate_item_input(
         );
     }
 
+    let category = trimmed_max(input.category, 80);
+    let brand = trimmed_max(input.brand, 80);
+
+    let mrp_paise = match input.mrp.as_deref().map(str::trim).unwrap_or("") {
+        "" => 0,
+        raw => match parse_money(raw) {
+            Ok(v) if v >= 0 => v,
+            Ok(_) => {
+                fields.insert("mrp".into(), "MRP cannot be negative.".into());
+                0
+            }
+            Err(_) => {
+                fields.insert(
+                    "mrp".into(),
+                    "Enter a valid decimal amount (e.g. 599.00).".into(),
+                );
+                0
+            }
+        },
+    };
+
+    let mut alternate_units: Vec<(String, i64)> = Vec::new();
+    for (idx, alt) in input
+        .alternate_units
+        .unwrap_or_default()
+        .into_iter()
+        .enumerate()
+    {
+        let alt_code = alt.unit_code.trim().to_uppercase();
+        if alt_code.is_empty() {
+            continue;
+        }
+        if alternate_units.len() >= 2 {
+            fields.insert(
+                "alternate_units".into(),
+                "An item supports at most two alternate units.".into(),
+            );
+            break;
+        }
+        if alt_code == unit_code {
+            fields.insert(
+                format!("alternate_units.{idx}"),
+                "The base unit cannot also be an alternate unit.".into(),
+            );
+            continue;
+        }
+        if alternate_units.iter().any(|(code, _)| code == &alt_code) {
+            fields.insert(
+                format!("alternate_units.{idx}"),
+                "Duplicate alternate unit.".into(),
+            );
+            continue;
+        }
+        if alt.conversion_ratio_thousandths == 0 {
+            fields.insert(
+                format!("alternate_units.{idx}"),
+                "Conversion ratio must be greater than zero.".into(),
+            );
+            continue;
+        }
+        let unit_ok: bool = conn
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM units WHERE code = ?1 AND is_active = 1)",
+                [&alt_code],
+                |r| r.get(0),
+            )
+            .unwrap_or(false);
+        if !unit_ok {
+            fields.insert(
+                format!("alternate_units.{idx}"),
+                "Select an active alternate unit.".into(),
+            );
+            continue;
+        }
+        alternate_units.push((alt_code, i64::from(alt.conversion_ratio_thousandths)));
+    }
+
+    let mut barcodes: Vec<String> = Vec::new();
+    for (idx, raw) in input.barcodes.unwrap_or_default().into_iter().enumerate() {
+        match normalize_barcode(&raw) {
+            Some(code) => {
+                if barcodes.contains(&code) {
+                    fields.insert(
+                        format!("barcodes.{idx}"),
+                        "Duplicate barcode in this item.".into(),
+                    );
+                } else {
+                    barcodes.push(code);
+                }
+            }
+            None => {
+                fields.insert(
+                    format!("barcodes.{idx}"),
+                    "Barcode must be 1–64 characters.".into(),
+                );
+            }
+        }
+    }
+
     if !fields.is_empty() {
         return Err(fields);
     }
@@ -670,6 +869,12 @@ fn validate_item_input(
         track_stock: input.track_stock,
         reorder_level: i64::from(input.reorder_level),
         tax_inclusive: input.tax_inclusive,
+        category,
+        brand,
+        mrp_paise,
+        mrp_inclusive: input.mrp_inclusive.unwrap_or(false),
+        alternate_units,
+        barcodes,
     })
 }
 
@@ -679,7 +884,8 @@ const ITEM_SELECT_SQL: &str = "SELECT
     i.tax_rate_id, t.rate_bps, t.cess_bps, t.description,
     i.sale_price_paise, i.purchase_price_paise,
     i.is_service, i.track_stock, i.reorder_level, i.tax_inclusive,
-    i.is_active, i.deleted_at, i.created_at, i.updated_at
+    i.is_active, i.deleted_at, i.created_at, i.updated_at,
+    i.category, i.brand, i.mrp_paise, i.mrp_inclusive
 FROM items i
 LEFT JOIN hsn_sac_master h ON h.id = i.hsn_sac_id
 INNER JOIN units u ON u.code = i.unit_code
@@ -706,6 +912,12 @@ fn map_item_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<ItemDto> {
         track_stock: r.get::<_, i64>(14)? != 0,
         reorder_level: u32::try_from(r.get::<_, i64>(15)?).unwrap_or(0),
         tax_inclusive: r.get::<_, i64>(16)? != 0,
+        category: r.get(21)?,
+        brand: r.get(22)?,
+        mrp: money_string(r.get::<_, i64>(23)?),
+        mrp_inclusive: r.get::<_, i64>(24)? != 0,
+        alternate_units: Vec::new(),
+        barcodes: Vec::new(),
         is_active: r.get::<_, i64>(17)? != 0,
         deleted_at: r.get(18)?,
         created_at: r.get(19)?,
@@ -713,16 +925,99 @@ fn map_item_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<ItemDto> {
     })
 }
 
+fn load_item_units(conn: &Connection, item_id: &str) -> Result<Vec<ItemUnitDto>, AppError> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT iu.unit_code, u.description, iu.conversion_ratio_thousandths
+             FROM item_units iu
+             INNER JOIN units u ON u.code = iu.unit_code
+             WHERE iu.item_id = ?1
+             ORDER BY iu.conversion_ratio_thousandths ASC",
+        )
+        .map_err(|_| AppError::internal("item_units_load"))?;
+    let rows = stmt
+        .query_map([item_id], |r| {
+            Ok(ItemUnitDto {
+                unit_code: r.get(0)?,
+                unit_description: r.get(1)?,
+                conversion_ratio_thousandths: u32::try_from(r.get::<_, i64>(2)?).unwrap_or(1000),
+            })
+        })
+        .map_err(|_| AppError::internal("item_units_load"))?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row.map_err(|_| AppError::internal("item_units_load"))?);
+    }
+    Ok(out)
+}
+
+fn load_item_barcodes(conn: &Connection, item_id: &str) -> Result<Vec<ItemBarcodeDto>, AppError> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT id, barcode, label, is_active FROM item_barcodes
+             WHERE item_id = ?1 ORDER BY created_at ASC",
+        )
+        .map_err(|_| AppError::internal("item_barcodes_load"))?;
+    let rows = stmt
+        .query_map([item_id], |r| {
+            Ok(ItemBarcodeDto {
+                id: r.get(0)?,
+                barcode: r.get(1)?,
+                label: r.get(2)?,
+                is_active: r.get::<_, i64>(3)? != 0,
+            })
+        })
+        .map_err(|_| AppError::internal("item_barcodes_load"))?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row.map_err(|_| AppError::internal("item_barcodes_load"))?);
+    }
+    Ok(out)
+}
+
+fn attach_item_relations(conn: &Connection, mut item: ItemDto) -> Result<ItemDto, AppError> {
+    item.alternate_units = load_item_units(conn, &item.id)?;
+    item.barcodes = load_item_barcodes(conn, &item.id)?;
+    Ok(item)
+}
+
 fn query_item_by_id(conn: &Connection, id: &str) -> Result<ItemDto, AppError> {
     let sql = format!("{ITEM_SELECT_SQL} WHERE i.id = ?1");
-    conn.query_row(&sql, [id], map_item_row)
+    let item = conn
+        .query_row(&sql, [id], map_item_row)
         .optional()
         .map_err(|_| AppError::internal("get_item"))?
         .ok_or_else(|| AppError {
             code: "NOT_FOUND".into(),
             message: "Item not found.".into(),
             fields: None,
-        })
+        })?;
+    attach_item_relations(conn, item)
+}
+
+/// Finds the active item that owns an exact active barcode. Used by the
+/// keyboard-wedge scanner path; never matches inactive items or barcodes.
+pub fn find_item_by_barcode(db: &Database, barcode: String) -> Result<Option<ItemDto>, AppError> {
+    let code = normalize_barcode(&barcode)
+        .ok_or_else(|| validation_error(BTreeMap::new(), "Enter a barcode to scan."))?;
+    let conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let item_id: Option<String> = conn
+        .query_row(
+            "SELECT b.item_id FROM item_barcodes b
+             INNER JOIN items i ON i.id = b.item_id
+             WHERE b.barcode = ?1 AND b.is_active = 1 AND i.is_active = 1
+             LIMIT 1",
+            [&code],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(|_| AppError::internal("find_barcode"))?;
+    match item_id {
+        Some(id) => query_item_by_id(&conn, &id).map(Some),
+        None => Ok(None),
+    }
 }
 
 fn check_duplicate_sku(
@@ -754,6 +1049,144 @@ fn check_duplicate_sku(
     Ok(())
 }
 
+fn check_duplicate_barcodes(
+    conn: &Connection,
+    item_id: Option<&str>,
+    barcodes: &[String],
+) -> Result<(), AppError> {
+    let exclude = item_id.unwrap_or("");
+    for code in barcodes {
+        let dup: bool = conn
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM item_barcodes
+                 WHERE barcode = ?1 AND is_active = 1
+                   AND item_id != ?2)",
+                params![code, exclude],
+                |r| r.get(0),
+            )
+            .map_err(|_| AppError::internal("check_barcode"))?;
+        if dup {
+            let mut f = BTreeMap::new();
+            f.insert(
+                "barcodes".into(),
+                format!("Barcode {code} is already used by another active item."),
+            );
+            return Err(AppError {
+                code: "DUPLICATE_BARCODE".into(),
+                message: "Barcode already in use.".into(),
+                fields: Some(f),
+            });
+        }
+    }
+    Ok(())
+}
+
+fn table_exists(conn: &Connection, name: &str) -> bool {
+    conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ?1)",
+        [name],
+        |r| r.get::<_, i64>(0).map(|v| v != 0),
+    )
+    .unwrap_or(false)
+}
+
+fn replace_item_units(
+    conn: &Connection,
+    item_id: &str,
+    units: &[(String, i64)],
+    dev_id: &str,
+    now: &str,
+) -> Result<(), AppError> {
+    // Pre-0027 upgrade tests create items against an older schema.
+    if !table_exists(conn, "item_units") {
+        return Ok(());
+    }
+    conn.execute("DELETE FROM item_units WHERE item_id = ?1", [item_id])
+        .map_err(|_| AppError::internal("item_units_clear"))?;
+    for (code, ratio) in units {
+        conn.execute(
+            "INSERT INTO item_units (
+                id, item_id, unit_code, conversion_ratio_thousandths,
+                device_id, created_at, updated_at
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)",
+            params![
+                uuid::Uuid::now_v7().to_string(),
+                item_id,
+                code,
+                ratio,
+                dev_id,
+                now
+            ],
+        )
+        .map_err(|_| AppError::internal("item_units_insert"))?;
+    }
+    Ok(())
+}
+
+fn replace_item_barcodes(
+    conn: &Connection,
+    item_id: &str,
+    barcodes: &[String],
+    dev_id: &str,
+    now: &str,
+) -> Result<(), AppError> {
+    if !table_exists(conn, "item_barcodes") {
+        return Ok(());
+    }
+    // Deactivate rows that are no longer listed, reactivate ones that return,
+    // and insert brand-new codes.
+    let existing: Vec<(String, String, bool)> = {
+        let mut stmt = conn
+            .prepare("SELECT id, barcode, is_active FROM item_barcodes WHERE item_id = ?1")
+            .map_err(|_| AppError::internal("item_barcodes_existing"))?;
+        let rows = stmt
+            .query_map([item_id], |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, i64>(2)? != 0,
+                ))
+            })
+            .map_err(|_| AppError::internal("item_barcodes_existing"))?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row.map_err(|_| AppError::internal("item_barcodes_existing"))?);
+        }
+        out
+    };
+
+    for (id, code, active) in &existing {
+        let should_be_active = barcodes.iter().any(|c| c == code);
+        if *active && !should_be_active {
+            conn.execute(
+                "UPDATE item_barcodes SET is_active = 0, updated_at = ?1 WHERE id = ?2",
+                params![now, id],
+            )
+            .map_err(|_| AppError::internal("item_barcodes_deactivate"))?;
+        } else if !*active && should_be_active {
+            conn.execute(
+                "UPDATE item_barcodes SET is_active = 1, updated_at = ?1 WHERE id = ?2",
+                params![now, id],
+            )
+            .map_err(|_| AppError::internal("item_barcodes_reactivate"))?;
+        }
+    }
+
+    for code in barcodes {
+        if existing.iter().any(|(_, c, _)| c == code) {
+            continue;
+        }
+        conn.execute(
+            "INSERT INTO item_barcodes (
+                id, item_id, barcode, label, is_active, device_id, created_at, updated_at
+             ) VALUES (?1, ?2, ?3, NULL, 1, ?4, ?5, ?5)",
+            params![uuid::Uuid::now_v7().to_string(), item_id, code, dev_id, now],
+        )
+        .map_err(|_| AppError::internal("item_barcodes_insert"))?;
+    }
+    Ok(())
+}
+
 fn insert_item_tx(
     tx: &Connection,
     v: &ValidatedItem,
@@ -761,16 +1194,19 @@ fn insert_item_tx(
     now: &str,
 ) -> Result<String, AppError> {
     check_duplicate_sku(tx, v.sku.as_deref(), None)?;
+    check_duplicate_barcodes(tx, None, &v.barcodes)?;
     let id = uuid::Uuid::now_v7().to_string();
     tx.execute(
         "INSERT INTO items (
             id, name, sku, hsn_sac_id, unit_code, tax_rate_id,
             sale_price_paise, purchase_price_paise, is_service, track_stock,
-            reorder_level, tax_inclusive, is_active, device_id, created_at, updated_at
+            reorder_level, tax_inclusive, is_active, device_id, created_at, updated_at,
+            category, brand, mrp_paise, mrp_inclusive
         ) VALUES (
             ?1, ?2, ?3, ?4, ?5, ?6,
             ?7, ?8, ?9, ?10,
-            ?11, ?12, 1, ?13, ?14, ?14
+            ?11, ?12, 1, ?13, ?14, ?14,
+            ?15, ?16, ?17, ?18
         )",
         params![
             id,
@@ -787,9 +1223,16 @@ fn insert_item_tx(
             i64::from(v.tax_inclusive),
             dev_id,
             now,
+            v.category,
+            v.brand,
+            v.mrp_paise,
+            i64::from(v.mrp_inclusive),
         ],
     )
     .map_err(|_| AppError::internal("insert_item"))?;
+
+    replace_item_units(tx, &id, &v.alternate_units, dev_id, now)?;
+    replace_item_barcodes(tx, &id, &v.barcodes, dev_id, now)?;
 
     let after_json = serde_json::json!({
         "id": id,
@@ -846,14 +1289,16 @@ pub fn update_item(db: &Database, id: String, input: ItemInput) -> Result<ItemDt
 
     let before = query_item_by_id(&tx, &id)?;
     check_duplicate_sku(&tx, validated.sku.as_deref(), Some(&id))?;
+    check_duplicate_barcodes(&tx, Some(&id), &validated.barcodes)?;
 
     let now = chrono::Utc::now().to_rfc3339();
     tx.execute(
         "UPDATE items SET
             name = ?1, sku = ?2, hsn_sac_id = ?3, unit_code = ?4, tax_rate_id = ?5,
             sale_price_paise = ?6, purchase_price_paise = ?7, is_service = ?8,
-            track_stock = ?9, reorder_level = ?10, tax_inclusive = ?11, updated_at = ?12
-         WHERE id = ?13",
+            track_stock = ?9, reorder_level = ?10, tax_inclusive = ?11, updated_at = ?12,
+            category = ?13, brand = ?14, mrp_paise = ?15, mrp_inclusive = ?16
+         WHERE id = ?17",
         params![
             validated.name,
             validated.sku,
@@ -867,10 +1312,16 @@ pub fn update_item(db: &Database, id: String, input: ItemInput) -> Result<ItemDt
             validated.reorder_level,
             i64::from(validated.tax_inclusive),
             now,
+            validated.category,
+            validated.brand,
+            validated.mrp_paise,
+            i64::from(validated.mrp_inclusive),
             id,
         ],
     )
     .map_err(|_| AppError::internal("update_item_exec"))?;
+    replace_item_units(&tx, &id, &validated.alternate_units, &dev_id, &now)?;
+    replace_item_barcodes(&tx, &id, &validated.barcodes, &dev_id, &now)?;
 
     let before_json = serde_json::json!({
         "name": before.name,
@@ -925,6 +1376,13 @@ pub fn deactivate_item(db: &Database, id: String) -> Result<ItemDto, AppError> {
         params![now, id],
     )
     .map_err(|_| AppError::internal("deactivate_item_exec"))?;
+    // Inactive items must not hold an active barcode; releasing the codes keeps
+    // them reusable by another active item.
+    tx.execute(
+        "UPDATE item_barcodes SET is_active = 0, updated_at = ?1 WHERE item_id = ?2 AND is_active = 1",
+        params![now, id],
+    )
+    .map_err(|_| AppError::internal("deactivate_item_barcodes"))?;
     record_audit(
         &tx,
         "items",
@@ -958,12 +1416,26 @@ pub fn restore_item(db: &Database, id: String) -> Result<ItemDto, AppError> {
         });
     }
     check_duplicate_sku(&tx, existing.sku.as_deref(), Some(&id))?;
+    let existing_barcodes: Vec<String> = existing
+        .barcodes
+        .iter()
+        .map(|b| b.barcode.clone())
+        .collect();
+    check_duplicate_barcodes(&tx, Some(&id), &existing_barcodes)?;
     let now = chrono::Utc::now().to_rfc3339();
     tx.execute(
         "UPDATE items SET is_active = 1, deleted_at = NULL, updated_at = ?1 WHERE id = ?2",
         params![now, id],
     )
     .map_err(|_| AppError::internal("restore_item_exec"))?;
+    for barcode in &existing_barcodes {
+        tx.execute(
+            "UPDATE item_barcodes SET is_active = 1, updated_at = ?1
+             WHERE item_id = ?2 AND barcode = ?3",
+            params![now, id, barcode],
+        )
+        .map_err(|_| AppError::internal("restore_item_barcodes"))?;
+    }
     record_audit(
         &tx,
         "items",
@@ -1052,6 +1524,8 @@ pub fn list_items(db: &Database, input: ListItemsInput) -> Result<ListItemsResul
         "sku" => "COALESCE(i.sku, '')",
         "sale_price" => "i.sale_price_paise",
         "purchase_price" => "i.purchase_price_paise",
+        "category" => "COALESCE(i.category, '')",
+        "brand" => "COALESCE(i.brand, '')",
         "created_at" => "i.created_at",
         _ => "i.name COLLATE NOCASE",
     };
@@ -1094,10 +1568,338 @@ pub fn list_items(db: &Database, input: ListItemsInput) -> Result<ListItemsResul
     for r in rows {
         items.push(r.map_err(|_| AppError::internal("list_items_row"))?);
     }
+    for item in &mut items {
+        item.alternate_units = load_item_units(&conn, &item.id)?;
+        item.barcodes = load_item_barcodes(&conn, &item.id)?;
+    }
 
     Ok(ListItemsResult {
         items,
         total: u32::try_from(total).unwrap_or(0),
+    })
+}
+
+/// Applies the same edit to many items in one transaction. Only supplied
+/// fields change; an empty item list or an empty field set is rejected.
+pub fn bulk_update_items(
+    db: &Database,
+    input: BulkUpdateItemsInput,
+) -> Result<BulkUpdateItemsResult, AppError> {
+    let ids: Vec<String> = input
+        .item_ids
+        .into_iter()
+        .map(|id| id.trim().to_owned())
+        .filter(|id| !id.is_empty())
+        .collect::<HashSet<_>>()
+        .into_iter()
+        .collect();
+    if ids.is_empty() {
+        return Err(validation_error(
+            BTreeMap::new(),
+            "Select at least one item to update.",
+        ));
+    }
+
+    let sale_price = match input.sale_price.as_deref().map(str::trim).unwrap_or("") {
+        "" => None,
+        raw => Some(parse_money(raw).map_err(|_| {
+            let mut f = BTreeMap::new();
+            f.insert(
+                "sale_price".into(),
+                "Enter a valid decimal amount (e.g. 250.00).".into(),
+            );
+            validation_error(f, "Invalid sale price.")
+        })?),
+    };
+    let purchase_price = match input.purchase_price.as_deref().map(str::trim).unwrap_or("") {
+        "" => None,
+        raw => Some(parse_money(raw).map_err(|_| {
+            let mut f = BTreeMap::new();
+            f.insert(
+                "purchase_price".into(),
+                "Enter a valid decimal amount (e.g. 180.00).".into(),
+            );
+            validation_error(f, "Invalid purchase price.")
+        })?),
+    };
+    let tax_rate_id = opt_trimmed(input.tax_rate_id);
+    let category = input.category.map(|c| c.trim().to_owned());
+    let brand = input.brand.map(|b| b.trim().to_owned());
+
+    if sale_price.is_none()
+        && purchase_price.is_none()
+        && tax_rate_id.is_none()
+        && category.is_none()
+        && brand.is_none()
+    {
+        return Err(validation_error(
+            BTreeMap::new(),
+            "Choose at least one field to update.",
+        ));
+    }
+
+    let mut conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let dev_id = device_id(&conn)?;
+
+    if let Some(ref rid) = tax_rate_id {
+        let ok: bool = conn
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM tax_rates WHERE id = ?1 AND is_active = 1)",
+                [rid],
+                |r| r.get(0),
+            )
+            .unwrap_or(false);
+        if !ok {
+            let mut f = BTreeMap::new();
+            f.insert("tax_rate_id".into(), "Select a valid tax rate.".into());
+            return Err(validation_error(f, "Invalid tax rate."));
+        }
+    }
+
+    let tx = conn
+        .transaction()
+        .map_err(|_| AppError::internal("bulk_update_tx"))?;
+    let now = chrono::Utc::now().to_rfc3339();
+    let mut updated = 0u32;
+    for id in &ids {
+        let exists: bool = tx
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM items WHERE id = ?1)",
+                [id],
+                |r| r.get(0),
+            )
+            .unwrap_or(false);
+        if !exists {
+            continue;
+        }
+        if let Some(v) = sale_price {
+            tx.execute(
+                "UPDATE items SET sale_price_paise = ?1, updated_at = ?2 WHERE id = ?3",
+                params![v, now, id],
+            )
+            .map_err(|_| AppError::internal("bulk_update_sale"))?;
+        }
+        if let Some(v) = purchase_price {
+            tx.execute(
+                "UPDATE items SET purchase_price_paise = ?1, updated_at = ?2 WHERE id = ?3",
+                params![v, now, id],
+            )
+            .map_err(|_| AppError::internal("bulk_update_purchase"))?;
+        }
+        if let Some(ref rid) = tax_rate_id {
+            tx.execute(
+                "UPDATE items SET tax_rate_id = ?1, updated_at = ?2 WHERE id = ?3",
+                params![rid, now, id],
+            )
+            .map_err(|_| AppError::internal("bulk_update_rate"))?;
+        }
+        if let Some(ref c) = category {
+            tx.execute(
+                "UPDATE items SET category = ?1, updated_at = ?2 WHERE id = ?3",
+                params![opt_trimmed(Some(c.clone())), now, id],
+            )
+            .map_err(|_| AppError::internal("bulk_update_category"))?;
+        }
+        if let Some(ref b) = brand {
+            tx.execute(
+                "UPDATE items SET brand = ?1, updated_at = ?2 WHERE id = ?3",
+                params![opt_trimmed(Some(b.clone())), now, id],
+            )
+            .map_err(|_| AppError::internal("bulk_update_brand"))?;
+        }
+        record_audit(
+            &tx,
+            "items",
+            id,
+            "update",
+            Some(&dev_id),
+            None,
+            Some(&serde_json::json!({ "bulk_update": true }).to_string()),
+            &dev_id,
+        )
+        .map_err(|_| AppError::internal("bulk_update_audit"))?;
+        updated += 1;
+    }
+    tx.commit()
+        .map_err(|_| AppError::internal("bulk_update_commit"))?;
+    Ok(BulkUpdateItemsResult {
+        updated_count: updated,
+    })
+}
+
+fn hsn_min_digits(conn: &Connection) -> Result<i64, AppError> {
+    // A pre-0027 database has no such column yet; default to 4 then.
+    let digits: Option<i64> = conn
+        .query_row(
+            "SELECT hsn_min_digits FROM business_profile WHERE is_active = 1 LIMIT 1",
+            [],
+            |r| r.get(0),
+        )
+        .optional()
+        .unwrap_or(None);
+    Ok(digits.unwrap_or(4).clamp(4, 8))
+}
+
+pub fn list_hsn_rate_history(
+    db: &Database,
+    hsn_sac_id: String,
+) -> Result<Vec<HsnRateHistoryDto>, AppError> {
+    let conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let mut stmt = conn
+        .prepare(
+            "SELECT r.id, r.tax_rate_id, t.rate_bps, t.cess_bps, r.effective_from
+             FROM hsn_rate_history r
+             INNER JOIN tax_rates t ON t.id = r.tax_rate_id
+             WHERE r.hsn_sac_id = ?1
+             ORDER BY r.effective_from DESC",
+        )
+        .map_err(|_| AppError::internal("hsn_rate_history_list"))?;
+    let rows = stmt
+        .query_map([hsn_sac_id], |r| {
+            Ok(HsnRateHistoryDto {
+                id: r.get(0)?,
+                tax_rate_id: r.get(1)?,
+                rate_bps: u32::try_from(r.get::<_, i64>(2)?).unwrap_or(0),
+                cess_bps: u32::try_from(r.get::<_, i64>(3)?).unwrap_or(0),
+                effective_from: r.get(4)?,
+            })
+        })
+        .map_err(|_| AppError::internal("hsn_rate_history_list"))?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row.map_err(|_| AppError::internal("hsn_rate_history_list"))?);
+    }
+    Ok(out)
+}
+
+pub fn set_hsn_rate(db: &Database, input: SetHsnRateInput) -> Result<HsnRateHistoryDto, AppError> {
+    let mut fields = BTreeMap::new();
+    if chrono::NaiveDate::parse_from_str(input.effective_from.trim(), "%Y-%m-%d").is_err() {
+        fields.insert("effective_from".into(), "Use YYYY-MM-DD format.".into());
+    }
+    let rate: Option<(i64, i64)> = {
+        let conn =
+            db.0.lock()
+                .map_err(|_| AppError::internal("database_lock"))?;
+        conn.query_row(
+            "SELECT rate_bps, cess_bps FROM tax_rates WHERE id = ?1 AND is_active = 1",
+            [&input.tax_rate_id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .map_err(|_| AppError::internal("hsn_rate_lookup"))?
+    };
+    let Some((rate_bps, cess_bps)) = rate else {
+        fields.insert("tax_rate_id".into(), "Select a valid tax rate.".into());
+        return Err(validation_error(fields, "Invalid tax rate."));
+    };
+    if !fields.is_empty() {
+        return Err(validation_error(fields, "Invalid effective date."));
+    }
+
+    let mut conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let dev_id = device_id(&conn)?;
+    let tx = conn
+        .transaction()
+        .map_err(|_| AppError::internal("hsn_rate_tx"))?;
+    let hsn_ok: bool = tx
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM hsn_sac_master WHERE id = ?1)",
+            [&input.hsn_sac_id],
+            |r| r.get(0),
+        )
+        .unwrap_or(false);
+    if !hsn_ok {
+        let mut f = BTreeMap::new();
+        f.insert("hsn_sac_id".into(), "HSN/SAC code not found.".into());
+        return Err(validation_error(f, "Invalid HSN/SAC code."));
+    }
+
+    let now = chrono::Utc::now().to_rfc3339();
+    let existing_id: Option<String> = tx
+        .query_row(
+            "SELECT id FROM hsn_rate_history WHERE hsn_sac_id = ?1 AND effective_from = ?2",
+            params![input.hsn_sac_id, input.effective_from],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(|_| AppError::internal("hsn_rate_existing"))?;
+    let id = match existing_id {
+        Some(id) => {
+            tx.execute(
+                "UPDATE hsn_rate_history SET tax_rate_id = ?1, updated_at = ?2 WHERE id = ?3",
+                params![input.tax_rate_id, now, id],
+            )
+            .map_err(|_| AppError::internal("hsn_rate_update"))?;
+            id
+        }
+        None => {
+            let id = uuid::Uuid::now_v7().to_string();
+            tx.execute(
+                "INSERT INTO hsn_rate_history (
+                    id, hsn_sac_id, tax_rate_id, effective_from,
+                    device_id, created_at, updated_at
+                 ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)",
+                params![
+                    id,
+                    input.hsn_sac_id,
+                    input.tax_rate_id,
+                    input.effective_from,
+                    dev_id,
+                    now
+                ],
+            )
+            .map_err(|_| AppError::internal("hsn_rate_insert"))?;
+            id
+        }
+    };
+    // Keep the HSN's "current" default aligned with the newest effective row so
+    // the item form preview matches what new documents will use.
+    tx.execute(
+        "UPDATE hsn_sac_master SET default_rate_id = ?1, updated_at = ?2
+         WHERE id = ?3
+           AND (SELECT MAX(effective_from) FROM hsn_rate_history WHERE hsn_sac_id = ?3) = ?4",
+        params![
+            input.tax_rate_id,
+            now,
+            input.hsn_sac_id,
+            input.effective_from
+        ],
+    )
+    .map_err(|_| AppError::internal("hsn_rate_default"))?;
+    record_audit(
+        &tx,
+        "hsn_rate_history",
+        &id,
+        "create",
+        Some(&dev_id),
+        None,
+        Some(
+            &serde_json::json!({
+                "hsn_sac_id": input.hsn_sac_id,
+                "tax_rate_id": input.tax_rate_id,
+                "effective_from": input.effective_from,
+            })
+            .to_string(),
+        ),
+        &dev_id,
+    )
+    .map_err(|_| AppError::internal("hsn_rate_audit"))?;
+    tx.commit()
+        .map_err(|_| AppError::internal("hsn_rate_commit"))?;
+
+    Ok(HsnRateHistoryDto {
+        id,
+        tax_rate_id: input.tax_rate_id,
+        rate_bps: u32::try_from(rate_bps).unwrap_or(0),
+        cess_bps: u32::try_from(cess_bps).unwrap_or(0),
+        effective_from: input.effective_from,
     })
 }
 
@@ -1331,6 +2133,50 @@ fn parse_csv_items(
             None => 0,
         };
 
+        let alternate_units = match opt_trimmed(get(row, idx("alternate_units"))) {
+            Some(raw) => {
+                let mut units = Vec::new();
+                for part in raw.split('|').filter(|p| !p.trim().is_empty()) {
+                    let mut bits = part.splitn(2, ':');
+                    let code = bits.next().unwrap_or("").trim().to_uppercase();
+                    let ratio = bits
+                        .next()
+                        .and_then(|r| r.trim().parse::<u32>().ok())
+                        .unwrap_or(0);
+                    if code.is_empty() || ratio == 0 {
+                        early_errors.insert(
+                            "alternate_units".into(),
+                            "Use UNIT:RATIO pairs, e.g. CTN:24000|BOX:12000.".into(),
+                        );
+                        continue;
+                    }
+                    units.push(ItemUnitInput {
+                        unit_code: code,
+                        conversion_ratio_thousandths: ratio,
+                    });
+                }
+                units
+            }
+            None => Vec::new(),
+        };
+        let barcodes = opt_trimmed(get(row, idx("barcodes")))
+            .map(|raw| {
+                raw.split('|')
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_owned)
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        let mrp = opt_trimmed(get(row, idx("mrp")));
+        let mrp_inclusive = match parse_bool_cell(get(row, idx("mrp_inclusive")), false) {
+            Ok(b) => Some(b),
+            Err(e) => {
+                early_errors.insert("mrp_inclusive".into(), e.into());
+                None
+            }
+        };
+
         let input = ItemInput {
             name: name.clone(),
             sku: sku.clone(),
@@ -1343,6 +2189,12 @@ fn parse_csv_items(
             track_stock,
             reorder_level,
             tax_inclusive,
+            category: opt_trimmed(get(row, idx("category"))),
+            brand: opt_trimmed(get(row, idx("brand"))),
+            mrp,
+            mrp_inclusive,
+            alternate_units: Some(alternate_units),
+            barcodes: Some(barcodes),
         };
 
         let mut errors = match validate_item_input(conn, input) {
@@ -1452,9 +2304,22 @@ pub fn export_items_csv(db: &Database, input: ListItemsInput) -> Result<String, 
     let list = list_items(db, export_input)?;
 
     let mut out = String::from(
-        "name,sku,hsn_sac,unit_code,tax_rate_bps,sale_price,purchase_price,is_service,track_stock,reorder_level,tax_inclusive,is_active\n",
+        "name,sku,hsn_sac,unit_code,tax_rate_bps,sale_price,purchase_price,is_service,track_stock,reorder_level,tax_inclusive,is_active,category,brand,mrp,mrp_inclusive,alternate_units,barcodes\n",
     );
     for item in list.items {
+        let alternates = item
+            .alternate_units
+            .iter()
+            .map(|u| format!("{}:{}", u.unit_code, u.conversion_ratio_thousandths))
+            .collect::<Vec<_>>()
+            .join("|");
+        let barcodes = item
+            .barcodes
+            .iter()
+            .filter(|b| b.is_active)
+            .map(|b| b.barcode.clone())
+            .collect::<Vec<_>>()
+            .join("|");
         let cells = [
             item.name,
             item.sku.unwrap_or_default(),
@@ -1468,6 +2333,12 @@ pub fn export_items_csv(db: &Database, input: ListItemsInput) -> Result<String, 
             item.reorder_level.to_string(),
             if item.tax_inclusive { "true" } else { "false" }.into(),
             if item.is_active { "true" } else { "false" }.into(),
+            item.category.unwrap_or_default(),
+            item.brand.unwrap_or_default(),
+            item.mrp,
+            if item.mrp_inclusive { "true" } else { "false" }.into(),
+            alternates,
+            barcodes,
         ];
         let line: Vec<String> = cells.iter().map(|c| csv_escape(c)).collect();
         out.push_str(&line.join(","));
@@ -1536,6 +2407,12 @@ mod tests {
                 track_stock: true,
                 reorder_level: 10,
                 tax_inclusive: false,
+                category: None,
+                brand: None,
+                mrp: None,
+                mrp_inclusive: None,
+                alternate_units: None,
+                barcodes: None,
             },
         )
         .unwrap_err();
@@ -1556,6 +2433,12 @@ mod tests {
                 track_stock: true,
                 reorder_level: 5,
                 tax_inclusive: true,
+                category: None,
+                brand: None,
+                mrp: None,
+                mrp_inclusive: None,
+                alternate_units: None,
+                barcodes: None,
             },
         )
         .unwrap();
@@ -1578,6 +2461,12 @@ mod tests {
                 track_stock: true,
                 reorder_level: 5,
                 tax_inclusive: true,
+                category: None,
+                brand: None,
+                mrp: None,
+                mrp_inclusive: None,
+                alternate_units: None,
+                barcodes: None,
             },
         )
         .unwrap();
@@ -1618,5 +2507,195 @@ mod tests {
         .unwrap();
         assert!(exported.contains("Laptop,LTP-1,8471,NOS,1800,55000.00"));
         assert!(exported.contains("Consulting,SVC-1,9983,NOS,1800,2000.00"));
+    }
+
+    fn unit_item(db: &Database, name: &str) -> ItemInput {
+        let hsn = search_hsn_sac(db, Some("8471".into()), None).unwrap()[0]
+            .id
+            .clone();
+        ItemInput {
+            name: name.into(),
+            sku: None,
+            hsn_sac_id: Some(hsn),
+            unit_code: "PCS".into(),
+            tax_rate_id: Some("tr-18".into()),
+            sale_price: "10.00".into(),
+            purchase_price: "8.00".into(),
+            is_service: false,
+            track_stock: true,
+            reorder_level: 0,
+            tax_inclusive: false,
+            category: Some("Hardware".into()),
+            brand: Some("Acme".into()),
+            mrp: Some("15.00".into()),
+            mrp_inclusive: Some(true),
+            alternate_units: Some(vec![ItemUnitInput {
+                unit_code: "CTN".into(),
+                conversion_ratio_thousandths: 24_000,
+            }]),
+            barcodes: Some(vec!["8901234567890".into(), "ALT-1".into()]),
+        }
+    }
+
+    #[test]
+    fn item_master_depth_roundtrips_units_barcodes_and_attributes() {
+        let (_dir, db) = test_db();
+        let created = create_item(&db, unit_item(&db, "Carton item")).unwrap();
+        assert_eq!(created.category.as_deref(), Some("Hardware"));
+        assert_eq!(created.brand.as_deref(), Some("Acme"));
+        assert_eq!(created.mrp, "15.00");
+        assert!(created.mrp_inclusive);
+        assert_eq!(created.alternate_units.len(), 1);
+        assert_eq!(created.alternate_units[0].unit_code, "CTN");
+        assert_eq!(
+            created.alternate_units[0].conversion_ratio_thousandths,
+            24_000
+        );
+        assert_eq!(created.barcodes.len(), 2);
+        assert_eq!(created.barcodes[0].barcode, "8901234567890");
+
+        // Barcode lookup finds the active item.
+        let found = find_item_by_barcode(&db, "8901234567890".into())
+            .unwrap()
+            .unwrap();
+        assert_eq!(found.id, created.id);
+        assert!(
+            find_item_by_barcode(&db, "unknown-code".into())
+                .unwrap()
+                .is_none()
+        );
+
+        // CSV round-trip keeps the new fields and remains importable.
+        let exported = export_items_csv(
+            &db,
+            ListItemsInput {
+                search: None,
+                item_type: None,
+                active_filter: Some("all".into()),
+                low_stock_only: None,
+                sort_by: None,
+                sort_dir: None,
+                limit: None,
+                offset: None,
+            },
+        )
+        .unwrap();
+        assert!(exported.contains("Hardware,Acme,15.00,true,CTN:24000"));
+        let preview = preview_items_csv_import(&db, exported.as_bytes().to_vec()).unwrap();
+        // Re-importing the same SKUs is not the point; the header parses.
+        assert!(preview.total_rows >= 1);
+    }
+
+    #[test]
+    fn duplicate_active_barcode_is_rejected() {
+        let (_dir, db) = test_db();
+        let first = create_item(&db, unit_item(&db, "First")).unwrap();
+        let mut second = unit_item(&db, "Second");
+        second.barcodes = Some(vec!["8901234567890".into()]);
+        let err = create_item(&db, second).unwrap_err();
+        assert_eq!(err.code, "DUPLICATE_BARCODE");
+
+        // Retiring the first item frees the code for another active item.
+        deactivate_item(&db, first.id.clone()).unwrap();
+        let mut third = unit_item(&db, "Third");
+        third.barcodes = Some(vec!["8901234567890".into()]);
+        assert!(create_item(&db, third).is_ok());
+    }
+
+    #[test]
+    fn bulk_update_applies_only_supplied_fields() {
+        let (_dir, db) = test_db();
+        let item = create_item(&db, unit_item(&db, "Bulkly")).unwrap();
+        let result = bulk_update_items(
+            &db,
+            BulkUpdateItemsInput {
+                item_ids: vec![item.id.clone()],
+                sale_price: Some("12.50".into()),
+                purchase_price: None,
+                tax_rate_id: None,
+                category: Some("".into()),
+                brand: None,
+            },
+        )
+        .unwrap();
+        assert_eq!(result.updated_count, 1);
+        let reloaded = get_item(&db, item.id.clone()).unwrap();
+        assert_eq!(reloaded.sale_price, "12.50");
+        assert_eq!(reloaded.purchase_price, "8.00");
+        assert!(reloaded.category.is_none(), "empty category clears it");
+
+        let empty = bulk_update_items(
+            &db,
+            BulkUpdateItemsInput {
+                item_ids: vec![item.id],
+                sale_price: None,
+                purchase_price: None,
+                tax_rate_id: None,
+                category: None,
+                brand: None,
+            },
+        );
+        assert!(empty.is_err(), "a no-op bulk edit must be rejected");
+    }
+
+    #[test]
+    fn hsn_rate_history_resolves_by_effective_date() {
+        let (_dir, db) = test_db();
+        let hsn = search_hsn_sac(&db, Some("8471".into()), None).unwrap()[0]
+            .id
+            .clone();
+        // A later rate change is recorded from 2026-01-01.
+        set_hsn_rate(
+            &db,
+            SetHsnRateInput {
+                hsn_sac_id: hsn.clone(),
+                tax_rate_id: "tr-5".into(),
+                effective_from: "2026-01-01".into(),
+            },
+        )
+        .unwrap();
+        let history = list_hsn_rate_history(&db, hsn.clone()).unwrap();
+        assert!(
+            history
+                .iter()
+                .any(|h| h.effective_from == "2026-01-01" && h.tax_rate_id == "tr-5")
+        );
+    }
+
+    #[test]
+    fn hsn_min_digits_gates_the_finder() {
+        let (_dir, db) = test_db();
+        {
+            let conn = db.0.lock().unwrap();
+            conn.execute(
+                "INSERT INTO business_profile (
+                    id, legal_name, registration_type, is_active, device_id, created_at, updated_at
+                 ) VALUES ('biz-hsn', 'HSN Gate', 'regular', 1, 'dev',
+                           '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+                [],
+            )
+            .unwrap();
+            conn.execute(
+                "UPDATE business_profile SET hsn_min_digits = 6 WHERE id = 'biz-hsn'",
+                [],
+            )
+            .unwrap();
+        }
+        let results = search_hsn_sac(&db, None, None).unwrap();
+        assert!(
+            results.iter().all(|h| h.code.len() >= 6),
+            "codes shorter than the configured minimum must be filtered"
+        );
+        let err = create_hsn_sac(
+            &db,
+            CreateHsnSacInput {
+                code: "8471".into(),
+                description: "Too short".into(),
+                item_type: "goods".into(),
+                default_rate_id: None,
+            },
+        )
+        .unwrap_err();
+        assert_eq!(err.code, "VALIDATION_ERROR");
     }
 }

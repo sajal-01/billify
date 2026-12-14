@@ -50,6 +50,10 @@ export const commands = {
 	listTaxRates: (options?: InvokeOptions) => typedError<TaxRateDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_tax_rates", undefined, options)),
 	searchHsnSac: (search: string | null, itemType: string | null, options?: InvokeOptions) => typedError<HsnSacDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("search_hsn_sac", { search, itemType }, options)),
 	createHsnSac: (input: CreateHsnSacInput_Deserialize, options?: InvokeOptions) => typedError<HsnSacDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_hsn_sac", { input }, options)),
+	findItemByBarcode: (barcode: string, options?: InvokeOptions) => typedError<ItemDto_Serialize | null, AppError_Serialize>(__TAURI_INVOKE("find_item_by_barcode", { barcode }, options)),
+	bulkUpdateItems: (input: BulkUpdateItemsInput_Deserialize, options?: InvokeOptions) => typedError<BulkUpdateItemsResult, AppError_Serialize>(__TAURI_INVOKE("bulk_update_items", { input }, options)),
+	setHsnRate: (input: SetHsnRateInput, options?: InvokeOptions) => typedError<HsnRateHistoryDto, AppError_Serialize>(__TAURI_INVOKE("set_hsn_rate", { input }, options)),
+	listHsnRateHistory: (hsnSacId: string, options?: InvokeOptions) => typedError<HsnRateHistoryDto[], AppError_Serialize>(__TAURI_INVOKE("list_hsn_rate_history", { hsnSacId }, options)),
 	createItem: (input: ItemInput_Deserialize, options?: InvokeOptions) => typedError<ItemDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_item", { input }, options)),
 	updateItem: (id: string, input: ItemInput_Deserialize, options?: InvokeOptions) => typedError<ItemDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_item", { id, input }, options)),
 	deactivateItem: (id: string, options?: InvokeOptions) => typedError<ItemDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("deactivate_item", { id }, options)),
@@ -659,6 +663,34 @@ export type BoqPreviousQtyDto = {
 	previous_qty: string,
 };
 
+export type BulkUpdateItemsInput = BulkUpdateItemsInput_Serialize | BulkUpdateItemsInput_Deserialize;
+
+export type BulkUpdateItemsInput_Deserialize = {
+	item_ids: string[],
+	sale_price?: string | null,
+	purchase_price?: string | null,
+	tax_rate_id?: string | null,
+	/**  Empty string clears the category. */
+	category?: string | null,
+	/**  Empty string clears the brand. */
+	brand?: string | null,
+};
+
+export type BulkUpdateItemsInput_Serialize = {
+	item_ids: string[],
+	sale_price: string | null,
+	purchase_price: string | null,
+	tax_rate_id: string | null,
+	/**  Empty string clears the category. */
+	category: string | null,
+	/**  Empty string clears the brand. */
+	brand: string | null,
+};
+
+export type BulkUpdateItemsResult = {
+	updated_count: number,
+};
+
 export type BusinessProfileDto = BusinessProfileDto_Serialize | BusinessProfileDto_Deserialize;
 
 export type BusinessProfileDto_Deserialize = {
@@ -685,6 +717,7 @@ export type BusinessProfileDto_Deserialize = {
 	invoice_footer?: string | null,
 	einvoice_applicable: boolean,
 	turnover_10cr_or_more: boolean,
+	hsn_min_digits: number,
 };
 
 export type BusinessProfileDto_Serialize = {
@@ -711,6 +744,7 @@ export type BusinessProfileDto_Serialize = {
 	invoice_footer: string | null,
 	einvoice_applicable: boolean,
 	turnover_10cr_or_more: boolean,
+	hsn_min_digits: number,
 };
 
 export type BusinessSettingsDto = BusinessSettingsDto_Serialize | BusinessSettingsDto_Deserialize;
@@ -1848,6 +1882,14 @@ export type GstReconciliationDto = {
 	matched: boolean,
 };
 
+export type HsnRateHistoryDto = {
+	id: string,
+	tax_rate_id: string,
+	rate_bps: number,
+	cess_bps: number,
+	effective_from: string,
+};
+
 export type HsnSacDto = HsnSacDto_Serialize | HsnSacDto_Deserialize;
 
 export type HsnSacDto_Deserialize = {
@@ -1989,6 +2031,22 @@ export type InvoiceTransport_Serialize = {
 	distance_km: number | null,
 };
 
+export type ItemBarcodeDto = ItemBarcodeDto_Serialize | ItemBarcodeDto_Deserialize;
+
+export type ItemBarcodeDto_Deserialize = {
+	id: string,
+	barcode: string,
+	label?: string | null,
+	is_active: boolean,
+};
+
+export type ItemBarcodeDto_Serialize = {
+	id: string,
+	barcode: string,
+	label: string | null,
+	is_active: boolean,
+};
+
 export type ItemCsvCommitResult = {
 	imported_count: number,
 };
@@ -2051,6 +2109,12 @@ export type ItemDto_Deserialize = {
 	track_stock: boolean,
 	reorder_level: number,
 	tax_inclusive: boolean,
+	category?: string | null,
+	brand?: string | null,
+	mrp: string,
+	mrp_inclusive: boolean,
+	alternate_units: ItemUnitDto[],
+	barcodes: ItemBarcodeDto_Deserialize[],
 	is_active: boolean,
 	deleted_at?: string | null,
 	created_at: string,
@@ -2075,6 +2139,12 @@ export type ItemDto_Serialize = {
 	track_stock: boolean,
 	reorder_level: number,
 	tax_inclusive: boolean,
+	category: string | null,
+	brand: string | null,
+	mrp: string,
+	mrp_inclusive: boolean,
+	alternate_units: ItemUnitDto[],
+	barcodes: ItemBarcodeDto_Serialize[],
 	is_active: boolean,
 	deleted_at: string | null,
 	created_at: string,
@@ -2095,6 +2165,12 @@ export type ItemInput_Deserialize = {
 	track_stock: boolean,
 	reorder_level: number,
 	tax_inclusive: boolean,
+	category?: string | null,
+	brand?: string | null,
+	mrp?: string | null,
+	mrp_inclusive?: boolean | null,
+	alternate_units?: ItemUnitInput[] | null,
+	barcodes?: string[] | null,
 };
 
 export type ItemInput_Serialize = {
@@ -2109,6 +2185,12 @@ export type ItemInput_Serialize = {
 	track_stock: boolean,
 	reorder_level: number,
 	tax_inclusive: boolean,
+	category: string | null,
+	brand: string | null,
+	mrp: string | null,
+	mrp_inclusive: boolean | null,
+	alternate_units: ItemUnitInput[] | null,
+	barcodes: string[] | null,
 };
 
 export type ItemStockLedgerInput = ItemStockLedgerInput_Serialize | ItemStockLedgerInput_Deserialize;
@@ -2143,6 +2225,18 @@ export type ItemStockLedgerResult_Serialize = {
 	item: StockSummaryItemDto_Serialize,
 	movements: StockMovementDto_Serialize[],
 	total: number,
+};
+
+export type ItemUnitDto = {
+	unit_code: string,
+	unit_description: string,
+	/**  Base units contained in one alternate unit, × 1000 (1 CTN = 24 PCS → 24000). */
+	conversion_ratio_thousandths: number,
+};
+
+export type ItemUnitInput = {
+	unit_code: string,
+	conversion_ratio_thousandths: number,
 };
 
 export type LastPoRateDto = LastPoRateDto_Serialize | LastPoRateDto_Deserialize;
@@ -2228,7 +2322,7 @@ export type ListItemsInput_Deserialize = {
 	/**  `"active"` | `"inactive"` | `"all"` */
 	active_filter?: string | null,
 	low_stock_only?: boolean | null,
-	/**  `"name"` | `"sku"` | `"sale_price"` | `"purchase_price"` | `"created_at"` */
+	/**  `"name"` | `"sku"` | `"sale_price"` | `"purchase_price"` | `"category"` | `"brand"` | `"created_at"` */
 	sort_by?: string | null,
 	/**  `"asc"` | `"desc"` */
 	sort_dir?: string | null,
@@ -2243,7 +2337,7 @@ export type ListItemsInput_Serialize = {
 	/**  `"active"` | `"inactive"` | `"all"` */
 	active_filter: string | null,
 	low_stock_only: boolean | null,
-	/**  `"name"` | `"sku"` | `"sale_price"` | `"purchase_price"` | `"created_at"` */
+	/**  `"name"` | `"sku"` | `"sale_price"` | `"purchase_price"` | `"category"` | `"brand"` | `"created_at"` */
 	sort_by: string | null,
 	/**  `"asc"` | `"desc"` */
 	sort_dir: string | null,
@@ -3805,6 +3899,10 @@ export type PurchaseBillLineDto_Deserialize = {
 	item_sku_snapshot?: string | null,
 	hsn_sac_snapshot: string,
 	unit_code_snapshot: string,
+	/**  Unit conversion ratio in thousandths (1 CTN = 24 PCS → 24000). */
+	unit_conversion_ratio_thousandths: number,
+	/**  Quantity expressed in the item's base unit, in thousandths. */
+	base_quantity_thousandths: number,
 	is_service_snapshot: boolean,
 	quantity: string,
 	unit_price: string,
@@ -3837,6 +3935,10 @@ export type PurchaseBillLineDto_Serialize = {
 	item_sku_snapshot: string | null,
 	hsn_sac_snapshot: string,
 	unit_code_snapshot: string,
+	/**  Unit conversion ratio in thousandths (1 CTN = 24 PCS → 24000). */
+	unit_conversion_ratio_thousandths: number,
+	/**  Quantity expressed in the item's base unit, in thousandths. */
+	base_quantity_thousandths: number,
 	is_service_snapshot: boolean,
 	quantity: string,
 	unit_price: string,
@@ -3867,6 +3969,8 @@ export type PurchaseBillLineInput_Deserialize = {
 	item_id: string,
 	/**  Decimal string up to 3 decimal places (`> 0`). */
 	quantity: string,
+	/**  Optional alternate unit code; base unit when `None`. */
+	unit_code?: string | null,
 	/**  Decimal rupee unit price override; uses catalog `purchase_price` when `None`. */
 	unit_price?: string | null,
 	discount: PreviewDiscount,
@@ -3884,6 +3988,8 @@ export type PurchaseBillLineInput_Serialize = {
 	item_id: string,
 	/**  Decimal string up to 3 decimal places (`> 0`). */
 	quantity: string,
+	/**  Optional alternate unit code; base unit when `None`. */
+	unit_code: string | null,
 	/**  Decimal rupee unit price override; uses catalog `purchase_price` when `None`. */
 	unit_price: string | null,
 	discount: PreviewDiscount,
@@ -4591,6 +4697,10 @@ export type SalesInvoiceLineDto_Deserialize = {
 	item_sku_snapshot?: string | null,
 	hsn_sac_snapshot: string,
 	unit_code_snapshot: string,
+	/**  Unit conversion ratio in thousandths (1 CTN = 24 PCS → 24000). */
+	unit_conversion_ratio_thousandths: number,
+	/**  Quantity expressed in the item's base unit, in thousandths. */
+	base_quantity_thousandths: number,
 	is_service_snapshot: boolean,
 	quantity: string,
 	unit_price: string,
@@ -4628,6 +4738,10 @@ export type SalesInvoiceLineDto_Serialize = {
 	item_sku_snapshot: string | null,
 	hsn_sac_snapshot: string,
 	unit_code_snapshot: string,
+	/**  Unit conversion ratio in thousandths (1 CTN = 24 PCS → 24000). */
+	unit_conversion_ratio_thousandths: number,
+	/**  Quantity expressed in the item's base unit, in thousandths. */
+	base_quantity_thousandths: number,
 	is_service_snapshot: boolean,
 	quantity: string,
 	unit_price: string,
@@ -4663,6 +4777,8 @@ export type SalesInvoiceLineInput_Deserialize = {
 	item_id: string,
 	/**  Decimal string up to 3 decimal places (`> 0`). */
 	quantity: string,
+	/**  Optional alternate unit code; base unit when `None`. */
+	unit_code?: string | null,
 	/**  Optional decimal rupee price override; uses catalog `sale_price` when `None`. */
 	unit_price?: string | null,
 	discount: PreviewDiscount,
@@ -4686,6 +4802,8 @@ export type SalesInvoiceLineInput_Serialize = {
 	item_id: string,
 	/**  Decimal string up to 3 decimal places (`> 0`). */
 	quantity: string,
+	/**  Optional alternate unit code; base unit when `None`. */
+	unit_code: string | null,
 	/**  Optional decimal rupee price override; uses catalog `sale_price` when `None`. */
 	unit_price: string | null,
 	discount: PreviewDiscount,
@@ -4829,6 +4947,13 @@ export type SaveTemplateDesignSettingsInput_Serialize = {
 	default_jurisdiction_text: string | null,
 	default_cheque_note: string | null,
 	saved_presets_json: string | null,
+};
+
+export type SetHsnRateInput = {
+	hsn_sac_id: string,
+	tax_rate_id: string,
+	/**  `YYYY-MM-DD` date from which the rate applies. */
+	effective_from: string,
 };
 
 export type SetupStatus = SetupStatus_Serialize | SetupStatus_Deserialize;
@@ -5156,6 +5281,7 @@ export type UpdateBusinessProfileInput_Deserialize = {
 	invoice_footer?: string | null,
 	einvoice_applicable?: boolean | null,
 	turnover_10cr_or_more?: boolean | null,
+	hsn_min_digits?: number | null,
 };
 
 export type UpdateBusinessProfileInput_Serialize = {
@@ -5181,6 +5307,7 @@ export type UpdateBusinessProfileInput_Serialize = {
 	invoice_footer: string | null,
 	einvoice_applicable: boolean | null,
 	turnover_10cr_or_more: boolean | null,
+	hsn_min_digits: number | null,
 };
 
 export type UpdateItemTrackingFlagsInput = {

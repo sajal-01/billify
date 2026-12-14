@@ -114,6 +114,12 @@ fn seed_party_and_invoices(db: &Database) -> (String, String, String, String) {
             track_stock: true,
             reorder_level: 1,
             tax_inclusive: false,
+            category: None,
+            brand: None,
+            mrp: None,
+            mrp_inclusive: None,
+            alternate_units: None,
+            barcodes: None,
         },
     )
     .unwrap();
@@ -163,6 +169,7 @@ fn seed_party_and_invoices(db: &Database) -> (String, String, String, String) {
                     discount: PreviewDiscount::None,
                     tax_inclusive: None,
                     treatment: Some("taxable".into()),
+                    unit_code: None,
                 }],
             },
         )

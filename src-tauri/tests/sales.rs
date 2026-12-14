@@ -136,25 +136,70 @@ fn seed_master_data(database: &Database) -> (String, String, String, String) {
     let hsn_id = search_hsn_sac(database, Some("8471".into()), None).unwrap()[0]
         .id
         .clone();
-    let item = create_item(
-        database,
-        ItemInput {
-            name: "Router X".into(),
-            sku: Some("RTR-X".into()),
-            hsn_sac_id: Some(hsn_id.clone()),
-            unit_code: "NOS".into(),
-            tax_rate_id: Some("tr-18".into()),
-            sale_price: "100.00".into(),
-            purchase_price: "70.00".into(),
-            is_service: false,
-            track_stock: true,
-            reorder_level: 2,
-            tax_inclusive: false,
-        },
-    )
-    .unwrap();
+    // The current writer targets the latest schema, so seed a pre-0027 item
+    // with a raw insert that only names columns those migrations created.
+    let has_item_columns = {
+        let conn = database.0.lock().unwrap();
+        conn.query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('items') WHERE name = 'category'",
+            [],
+            |r| r.get::<_, i64>(0),
+        )
+        .unwrap()
+            > 0
+    };
+    let item_id = if has_item_columns {
+        create_item(
+            database,
+            ItemInput {
+                name: "Router X".into(),
+                sku: Some("RTR-X".into()),
+                hsn_sac_id: Some(hsn_id.clone()),
+                unit_code: "NOS".into(),
+                tax_rate_id: Some("tr-18".into()),
+                sale_price: "100.00".into(),
+                purchase_price: "70.00".into(),
+                is_service: false,
+                track_stock: true,
+                reorder_level: 2,
+                tax_inclusive: false,
+                category: None,
+                brand: None,
+                mrp: None,
+                mrp_inclusive: None,
+                alternate_units: None,
+                barcodes: None,
+            },
+        )
+        .unwrap()
+        .id
+    } else {
+        let conn = database.0.lock().unwrap();
+        let device: String = conn
+            .query_row(
+                "SELECT device_id FROM device_info WHERE singleton = 1",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        conn.execute(
+            "INSERT INTO items (
+                id, name, sku, hsn_sac_id, unit_code, tax_rate_id,
+                sale_price_paise, purchase_price_paise, is_service, track_stock,
+                reorder_level, tax_inclusive, is_active, device_id, created_at, updated_at
+             ) VALUES (
+                'seed-item-1', 'Router X', 'RTR-X', ?1, 'NOS', 'tr-18',
+                10000, 7000, 0, 1, 2, 0, 1, ?2,
+                '2026-06-15T00:00:00Z', '2026-06-15T00:00:00Z'
+             )",
+            rusqlite::params![hsn_id, device],
+        )
+        .unwrap();
+        drop(conn);
+        "seed-item-1".to_string()
+    };
 
-    (setup.financial_year_id.unwrap(), party_id, item.id, hsn_id)
+    (setup.financial_year_id.unwrap(), party_id, item_id, hsn_id)
 }
 
 fn draft_input(fy_id: &str, party_id: &str, item_id: &str) -> SalesInvoiceInput {
@@ -200,6 +245,7 @@ fn draft_input(fy_id: &str, party_id: &str, item_id: &str) -> SalesInvoiceInput 
             discount: PreviewDiscount::PercentBps(1000), // 10% -> 250.00 - 25.00 = 225.00 taxable + 18% GST (20.25 + 20.25 = 40.50) = 265.50 -> round-off +0.50 -> 266.00
             tax_inclusive: None,
             treatment: None,
+            unit_code: None,
         }],
     }
 }
@@ -331,7 +377,7 @@ fn upgrade_from_v9_preserves_issued_sales_and_freezes_new_addresses() {
 
     {
         let conn = upgraded.0.lock().unwrap();
-        assert_eq!(schema(&conn), 26);
+        assert_eq!(schema(&conn), 27);
         assert_eq!(legacy_state(&conn), legacy_state(&backup));
         assert_eq!(
             conn.query_row("SELECT count(*) FROM einvoice_address_snapshots", [], |r| r
@@ -540,6 +586,12 @@ fn server_recomputes_totals_snapshots_and_enforces_immutability_triggers() {
             track_stock: true,
             reorder_level: 2,
             tax_inclusive: false,
+            category: None,
+            brand: None,
+            mrp: None,
+            mrp_inclusive: None,
+            alternate_units: None,
+            barcodes: None,
         },
     )
     .unwrap();
@@ -779,7 +831,7 @@ fn upgrade_from_schema_v3_with_data_preserves_master_data_and_takes_backup() {
         let ver: u32 = conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(ver, 26);
+        assert_eq!(ver, 27);
         let dev: String = conn
             .query_row(
                 "SELECT device_id FROM device_info WHERE singleton=1",

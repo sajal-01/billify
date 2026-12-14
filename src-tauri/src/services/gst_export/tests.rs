@@ -149,6 +149,12 @@ impl Fixture {
                 track_stock: false,
                 reorder_level: 0,
                 tax_inclusive: false,
+                category: None,
+                brand: None,
+                mrp: None,
+                mrp_inclusive: None,
+                alternate_units: None,
+                barcodes: None,
             },
         )
         .unwrap();
@@ -206,6 +212,7 @@ impl Fixture {
                     condition_note: None,
                     item_id: self.item_id.clone(),
                     quantity: "2.500".into(),
+                    unit_code: None,
                     unit_price: None,
                     discount: PreviewDiscount::PercentBps(1000),
                     tax_inclusive: None,
@@ -289,6 +296,12 @@ impl Fixture {
                     track_stock: false,
                     reorder_level: 0,
                     tax_inclusive: false,
+                    category: None,
+                    brand: None,
+                    mrp: None,
+                    mrp_inclusive: None,
+                    alternate_units: None,
+                    barcodes: None,
                 },
             )
             .unwrap()
@@ -320,6 +333,7 @@ impl Fixture {
                 lines: vec![PurchaseBillLineInput {
                     item_id,
                     quantity: "1.000".into(),
+                    unit_code: None,
                     unit_price: Some("1000.00".into()),
                     discount: PreviewDiscount::None,
                     tax_inclusive: Some(false),

@@ -89,6 +89,7 @@ pub struct BusinessProfileDto {
     pub invoice_footer: Option<String>,
     pub einvoice_applicable: bool,
     pub turnover_10cr_or_more: bool,
+    pub hsn_min_digits: u32,
 }
 
 #[derive(Debug, Clone, Serialize, Type)]
@@ -160,6 +161,7 @@ pub struct UpdateBusinessProfileInput {
     pub invoice_footer: Option<String>,
     pub einvoice_applicable: Option<bool>,
     pub turnover_10cr_or_more: Option<bool>,
+    pub hsn_min_digits: Option<u32>,
 }
 
 #[derive(Debug, Deserialize, Type)]
@@ -848,7 +850,8 @@ pub fn get_business_settings(
             "SELECT id, legal_name, trade_name, gstin, pan, registration_type,
                     address_line1, address_line2, city, state_code, pincode, phone, email,
                     logo_path, bank_name, bank_account_no, bank_ifsc, bank_branch, bank_upi_id,
-                    invoice_terms, invoice_footer, einvoice_applicable, turnover_10cr_or_more
+                    invoice_terms, invoice_footer, einvoice_applicable, turnover_10cr_or_more,
+                    hsn_min_digits
              FROM business_profile WHERE is_active = 1 LIMIT 1",
             [],
             |r| {
@@ -878,6 +881,7 @@ pub fn get_business_settings(
                         invoice_footer: r.get(20)?,
                         einvoice_applicable: r.get::<_, i64>(21)? != 0,
                         turnover_10cr_or_more: r.get::<_, i64>(22)? != 0,
+                        hsn_min_digits: u32::try_from(r.get::<_, i64>(23)?).unwrap_or(4),
                     },
                     logo_path,
                 ))
@@ -1019,8 +1023,9 @@ pub fn update_business_profile(
                 address_line1 = ?6, address_line2 = ?7, city = ?8, state_code = ?9, pincode = ?10,
                 phone = ?11, email = ?12, bank_name = ?13, bank_account_no = ?14, bank_ifsc = ?15,
                 bank_branch = ?16, bank_upi_id = ?17, invoice_terms = ?18, invoice_footer = ?19,
-                einvoice_applicable = ?20, turnover_10cr_or_more = ?21, updated_at = ?22
-             WHERE id = ?23 AND is_active = 1",
+                einvoice_applicable = ?20, turnover_10cr_or_more = ?21,
+                hsn_min_digits = ?22, updated_at = ?23
+             WHERE id = ?24 AND is_active = 1",
             params![
                 biz.legal_name,
                 biz.trade_name,
@@ -1043,6 +1048,7 @@ pub fn update_business_profile(
                 biz.invoice_footer,
                 input.einvoice_applicable.unwrap_or(false),
                 input.turnover_10cr_or_more.unwrap_or(false),
+                i64::from(input.hsn_min_digits.unwrap_or(4).clamp(4, 8)),
                 now,
                 input.id,
             ],
@@ -1524,6 +1530,7 @@ mod tests {
                 invoice_footer: None,
                 einvoice_applicable: Some(false),
                 turnover_10cr_or_more: Some(false),
+                hsn_min_digits: None,
             },
         )
         .unwrap();
