@@ -55,6 +55,7 @@ const sampleVendor: PartyDto = {
   opening_balance: "0.00",
   opening_balance_type: "cr",
   is_active: true,
+  is_prospect: false,
   deleted_at: null,
   created_at: "2026-12-01T00:00:00Z",
   updated_at: "2026-12-01T00:00:00Z",
@@ -103,6 +104,9 @@ const sampleSummary: PurchaseBillSummaryDto = {
   blocked_itc_17_5: "0.00",
   is_reverse_charge: false,
   status: "posted",
+  workflow_status: "received",
+  expected_delivery_date: null,
+  overdue: false,
 };
 
 const sampleDetail: PurchaseBillDto = {
@@ -168,6 +172,8 @@ const sampleDetail: PurchaseBillDto = {
   cancel_reason: null,
   created_at: "2026-07-02T10:00:00Z",
   updated_at: "2026-07-02T10:00:00Z",
+  workflow_status: "received",
+  po_tracking: null,
   lines: [
     {
       id: "line-1",
@@ -199,6 +205,53 @@ const sampleDetail: PurchaseBillDto = {
       itc_reason: "Canteen renovation capital item",
     },
   ],
+};
+
+const samplePoDetail: PurchaseBillDto = {
+  ...sampleDetail,
+  id: "po-1",
+  doc_type: "purchase_order",
+  doc_number: "PO-0001",
+  vendor_invoice_no: "",
+  status: "posted",
+  workflow_status: "sent",
+  po_tracking: {
+    workflow_status: "sent",
+    advance_requested: "0.00",
+    advance_requested_percent: "0.00",
+    early_pay_discount_percent: "0.00",
+    revision: 0,
+    lock_quoted_prices: false,
+    consignment_value: "1180.00",
+    advance_percent: "0.00",
+    test_certificate_required: false,
+    po_lines: [
+      {
+        line_id: "po-line-1",
+        line_no: 1,
+        item_id: "item-1",
+        item_name: "Steel Plate 5mm",
+        ordered_qty: "10",
+        received_qty: "10",
+        pending_qty: "0",
+        over_received: false,
+        vendor_part_code: null,
+        required_by_date: null,
+      },
+      {
+        line_id: "po-line-2",
+        line_no: 2,
+        item_id: "item-2",
+        item_name: "Steel Rod 8mm",
+        ordered_qty: "20",
+        received_qty: "5",
+        pending_qty: "15",
+        over_received: false,
+        vendor_part_code: null,
+        required_by_date: null,
+      },
+    ],
+  },
 };
 
 describe("purchase-schema and decimal safety", () => {
@@ -395,6 +448,40 @@ describe("Purchases pages & vendor workflows", () => {
           return { items: [sampleSummary], total: 1 };
         case "get_purchase_bill":
           return sampleDetail;
+        case "get_document_workflow":
+          return {
+            id: "pb-1",
+            doc_type: "purchase_bill",
+            doc_number: "PB-0001",
+            status: "posted",
+            workflow_status: "received",
+            allowed_statuses: [],
+            valid_until: null,
+            expired: false,
+            allowed_transitions: [],
+            has_successor: false,
+          };
+        case "transition_document":
+          return {
+            id: "pb-1",
+            doc_type: "purchase_order",
+            doc_number: "PO-0001",
+            status: "draft",
+            workflow_status: "approved",
+            allowed_statuses: [],
+            valid_until: null,
+            expired: false,
+            allowed_transitions: [],
+            has_successor: false,
+          };
+        case "convert_document":
+          return "converted-1";
+        case "list_document_links":
+          return [];
+        case "list_open_purchase_orders":
+          return [];
+        case "list_payments":
+          return { items: [], total: 0 };
         case "check_vendor_invoice_duplicate":
           return false;
         case "list_party_open_purchase_bills":
@@ -768,5 +855,131 @@ describe("Purchases pages & vendor workflows", () => {
       await screen.findByRole("heading", { name: "Quick add party" }),
     ).toBeInTheDocument();
     expect(vendorSelect.value).toBe("");
+  });
+
+  function mockPurchaseOrder(convertCalls: unknown[] = []) {
+    mockCommands((cmd, args) => {
+      if (cmd === "get_purchase_bill") {
+        return (args as { id: string }).id === "po-1"
+          ? samplePoDetail
+          : sampleDetail;
+      }
+      if (cmd === "convert_document") {
+        convertCalls.push(args);
+        return "converted-1";
+      }
+      return undefined;
+    });
+  }
+
+  async function openPurchaseOrderConversion() {
+    const user = userEvent.setup();
+    renderAt("/purchases/po-1");
+    await user.click(
+      await screen.findByRole("button", {
+        name: /Convert to Purchase Bill/i,
+      }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: /Convert Vendor Bill/i,
+    });
+    return { user, dialog };
+  }
+
+  it("defaults PO conversion to pending quantities and disables fully received lines", async () => {
+    mockPurchaseOrder();
+    const { dialog } = await openPurchaseOrderConversion();
+
+    const fullyReceived = within(dialog).getByRole("checkbox", {
+      name: "Select line 1: Steel Plate 5mm",
+    });
+    expect(fullyReceived).toBeDisabled();
+    expect(within(dialog).getByText("Fully received")).toBeInTheDocument();
+    expect(
+      within(dialog).getByLabelText("Convert quantity for line 1"),
+    ).toBeDisabled();
+
+    const pendingLine = within(dialog).getByRole("checkbox", {
+      name: "Select line 2: Steel Rod 8mm",
+    });
+    expect(pendingLine).toBeChecked();
+    expect(
+      (
+        within(dialog).getByLabelText(
+          "Convert quantity for line 2",
+        ) as HTMLInputElement
+      ).value,
+    ).toBe("15");
+  });
+
+  it("rejects a conversion quantity above the pending quantity inline", async () => {
+    const convertCalls: unknown[] = [];
+    mockPurchaseOrder(convertCalls);
+    const { user, dialog } = await openPurchaseOrderConversion();
+
+    const quantity = within(dialog).getByLabelText(
+      "Convert quantity for line 2",
+    );
+    await user.clear(quantity);
+    await user.type(quantity, "18");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Create draft" }),
+    );
+
+    expect(
+      await within(dialog).findByText(
+        /Quantity cannot exceed the remaining 15/i,
+      ),
+    ).toBeInTheDocument();
+    expect(convertCalls).toHaveLength(0);
+  });
+
+  it("sends the selected line when converting a partially received PO", async () => {
+    const convertCalls: unknown[] = [];
+    mockPurchaseOrder(convertCalls);
+    const { user, dialog } = await openPurchaseOrderConversion();
+
+    await user.click(
+      within(dialog).getByRole("button", { name: "Create draft" }),
+    );
+
+    await waitFor(() => expect(convertCalls).toHaveLength(1));
+    expect(convertCalls[0]).toMatchObject({
+      input: {
+        source_doc_type: "purchase_order",
+        source_doc_id: "po-1",
+        target_doc_type: "purchase_bill",
+        line_numbers: [],
+        line_quantities: [{ line_no: 2, quantity: "15" }],
+        lock_quoted_prices: false,
+      },
+    });
+  });
+
+  it("warns but still allows receiving more than the ordered quantity", async () => {
+    const convertCalls: unknown[] = [];
+    mockPurchaseOrder(convertCalls);
+    const { user, dialog } = await openPurchaseOrderConversion();
+
+    const quantity = within(dialog).getByLabelText(
+      "Convert quantity for line 2",
+    );
+    await user.clear(quantity);
+    await user.type(quantity, "22");
+
+    expect(
+      within(dialog).getByText(/Receiving more than the ordered quantity/i),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).queryByText(/cannot exceed the remaining/i),
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      within(dialog).getByRole("button", { name: "Create draft" }),
+    );
+    await waitFor(() => expect(convertCalls).toHaveLength(1));
+    expect(convertCalls[0]).toMatchObject({
+      input: { line_quantities: [{ line_no: 2, quantity: "22" }] },
+    });
   });
 });

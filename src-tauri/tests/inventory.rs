@@ -89,6 +89,7 @@ fn seed_all(db: &Database) -> Seeded {
     let customer = create_party(
         db,
         PartyInput {
+            is_prospect: None,
             name: "Alpha Traders".into(),
             party_type: "customer".into(),
             gstin: Some(valid_gstin("27", "BBPFU0939F")),
@@ -117,6 +118,7 @@ fn seed_all(db: &Database) -> Seeded {
     let vendor = create_party(
         db,
         PartyInput {
+            is_prospect: None,
             name: "Omega Components".into(),
             party_type: "vendor".into(),
             gstin: Some(valid_gstin("27", "VDPFU0939F")),
@@ -220,8 +222,11 @@ fn ledger_reconciliation_sales_purchases_returns_and_cancel_flows() {
     let s = seed_all(&db);
 
     let warehouses = list_warehouses(&db).unwrap();
-    assert_eq!(warehouses.len(), 1);
-    assert!(warehouses[0].is_default);
+    // 0021 seeds an "At Party / In Transit" location for returnable challans.
+    let defaults: Vec<_> = warehouses.iter().filter(|w| w.is_default).collect();
+    assert_eq!(defaults.len(), 1);
+    assert_eq!(defaults[0].code, "MAIN");
+    assert!(warehouses.iter().any(|w| w.code == "AT-PARTY"));
 
     // 1. Opening stock: 10 units @ 100.00
     let opening = set_opening_stock(
@@ -289,6 +294,8 @@ fn ledger_reconciliation_sales_purchases_returns_and_cancel_flows() {
             client_expected_grand_total: None,
             lines: vec![
                 PurchaseBillLineInput {
+                    vendor_part_code: None,
+                    required_by_date: None,
                     item_id: s.tracked_item_id.clone(),
                     quantity: "10".into(),
                     unit_price: Some("200.00".into()),
@@ -299,6 +306,8 @@ fn ledger_reconciliation_sales_purchases_returns_and_cancel_flows() {
                     itc_reason: None,
                 },
                 PurchaseBillLineInput {
+                    vendor_part_code: None,
+                    required_by_date: None,
                     item_id: s.untracked_item_id.clone(),
                     quantity: "50".into(),
                     unit_price: None,
@@ -364,6 +373,14 @@ fn ledger_reconciliation_sales_purchases_returns_and_cancel_flows() {
             client_expected_grand_total: None,
             lines: vec![
                 SalesInvoiceLineInput {
+                    is_optional: None,
+                    packages: None,
+                    gross_weight: None,
+                    net_weight: None,
+                    batch_no: None,
+                    serial_no: None,
+                    expiry_date: None,
+                    condition_note: None,
                     item_id: s.tracked_item_id.clone(),
                     quantity: "5".into(),
                     unit_price: None,
@@ -372,6 +389,14 @@ fn ledger_reconciliation_sales_purchases_returns_and_cancel_flows() {
                     treatment: None,
                 },
                 SalesInvoiceLineInput {
+                    is_optional: None,
+                    packages: None,
+                    gross_weight: None,
+                    net_weight: None,
+                    batch_no: None,
+                    serial_no: None,
+                    expiry_date: None,
+                    condition_note: None,
                     item_id: s.service_item_id.clone(),
                     quantity: "1".into(),
                     unit_price: None,
@@ -439,6 +464,8 @@ fn ledger_reconciliation_sales_purchases_returns_and_cancel_flows() {
             idempotency_key: None,
             client_expected_grand_total: None,
             lines: vec![PurchaseBillLineInput {
+                vendor_part_code: None,
+                required_by_date: None,
                 item_id: s.tracked_item_id.clone(),
                 quantity: "10".into(),
                 unit_price: Some("300.00".into()),
@@ -505,6 +532,8 @@ fn ledger_reconciliation_sales_purchases_returns_and_cancel_flows() {
             idempotency_key: None,
             client_expected_grand_total: None,
             lines: vec![PurchaseBillLineInput {
+                vendor_part_code: None,
+                required_by_date: None,
                 item_id: s.tracked_item_id.clone(),
                 quantity: "5".into(),
                 unit_price: Some("200.00".into()),
@@ -550,6 +579,14 @@ fn ledger_reconciliation_sales_purchases_returns_and_cancel_flows() {
             idempotency_key: None,
             client_expected_grand_total: None,
             lines: vec![SalesInvoiceLineInput {
+                is_optional: None,
+                packages: None,
+                gross_weight: None,
+                net_weight: None,
+                batch_no: None,
+                serial_no: None,
+                expiry_date: None,
+                condition_note: None,
                 item_id: s.tracked_item_id.clone(),
                 quantity: "3".into(),
                 unit_price: None,
@@ -592,6 +629,14 @@ fn ledger_reconciliation_sales_purchases_returns_and_cancel_flows() {
             idempotency_key: None,
             client_expected_grand_total: None,
             lines: vec![SalesInvoiceLineInput {
+                is_optional: None,
+                packages: None,
+                gross_weight: None,
+                net_weight: None,
+                batch_no: None,
+                serial_no: None,
+                expiry_date: None,
+                condition_note: None,
                 item_id: s.tracked_item_id.clone(),
                 quantity: "1".into(),
                 unit_price: None,
@@ -750,6 +795,14 @@ fn negative_stock_policy_block_warn_and_allow() {
             idempotency_key: None,
             client_expected_grand_total: None,
             lines: vec![SalesInvoiceLineInput {
+                is_optional: None,
+                packages: None,
+                gross_weight: None,
+                net_weight: None,
+                batch_no: None,
+                serial_no: None,
+                expiry_date: None,
+                condition_note: None,
                 item_id: s.tracked_item_id.clone(),
                 quantity: "1".into(),
                 unit_price: None,
@@ -1042,6 +1095,14 @@ fn transactional_helpers_unit_costs_fy_lock_and_audit_log() {
             idempotency_key: None,
             client_expected_grand_total: None,
             lines: vec![SalesInvoiceLineInput {
+                is_optional: None,
+                packages: None,
+                gross_weight: None,
+                net_weight: None,
+                batch_no: None,
+                serial_no: None,
+                expiry_date: None,
+                condition_note: None,
                 item_id: s.tracked_item_id.clone(),
                 quantity: "2".into(),
                 unit_price: None,

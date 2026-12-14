@@ -166,7 +166,7 @@ export function useDeactivateItem(scope: QueryScope | null) {
 export function useRestoreItem(scope: QueryScope | null) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => unwrapCommand(commands.restoreItem(id)),
+    mutationFn: (id: string) => unwrapCommand(commands.restoreItem(id, null)),
     onSuccess: () => {
       if (scope) {
         void queryClient.invalidateQueries({ queryKey: catalogKeys.scope(scope) });

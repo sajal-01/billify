@@ -139,6 +139,10 @@ pub struct LineInput {
     pub cess_bps: i64,
     pub tax_inclusive: bool,
     pub treatment: TaxTreatment,
+    /// Quotation optional/alternative line. It is calculated and returned in
+    /// `InvoiceResult::lines` for printing, but excluded from every document
+    /// total and from the HSN summary.
+    pub is_optional: bool,
 }
 
 /// Input parameters for calculating an entire invoice.
@@ -535,32 +539,43 @@ pub fn calculate_invoice(input: &InvoiceInput) -> Result<InvoiceResult, GstError
 
     for line_in in &input.lines {
         let line = calculate_line(line_in, tax_regime)?;
-        total_gross_paise = total_gross_paise
-            .checked_add(line.gross_paise)
-            .ok_or(GstError::Overflow)?;
-        total_discount_paise = total_discount_paise
-            .checked_add(line.discount_paise)
-            .ok_or(GstError::Overflow)?;
-        total_taxable_paise = total_taxable_paise
-            .checked_add(line.taxable_value_paise)
-            .ok_or(GstError::Overflow)?;
-        total_cgst_paise = total_cgst_paise
-            .checked_add(line.cgst_paise)
-            .ok_or(GstError::Overflow)?;
-        total_sgst_paise = total_sgst_paise
-            .checked_add(line.sgst_paise)
-            .ok_or(GstError::Overflow)?;
-        total_igst_paise = total_igst_paise
-            .checked_add(line.igst_paise)
-            .ok_or(GstError::Overflow)?;
-        total_cess_paise = total_cess_paise
-            .checked_add(line.cess_paise)
-            .ok_or(GstError::Overflow)?;
+        // Optional quotation lines are printed but never contribute to the
+        // document totals or the HSN summary. Their per-line result is still
+        // returned so the print layout can show the alternative price.
+        if !line_in.is_optional {
+            total_gross_paise = total_gross_paise
+                .checked_add(line.gross_paise)
+                .ok_or(GstError::Overflow)?;
+            total_discount_paise = total_discount_paise
+                .checked_add(line.discount_paise)
+                .ok_or(GstError::Overflow)?;
+            total_taxable_paise = total_taxable_paise
+                .checked_add(line.taxable_value_paise)
+                .ok_or(GstError::Overflow)?;
+            total_cgst_paise = total_cgst_paise
+                .checked_add(line.cgst_paise)
+                .ok_or(GstError::Overflow)?;
+            total_sgst_paise = total_sgst_paise
+                .checked_add(line.sgst_paise)
+                .ok_or(GstError::Overflow)?;
+            total_igst_paise = total_igst_paise
+                .checked_add(line.igst_paise)
+                .ok_or(GstError::Overflow)?;
+            total_cess_paise = total_cess_paise
+                .checked_add(line.cess_paise)
+                .ok_or(GstError::Overflow)?;
+        }
 
         lines.push(line);
     }
 
-    let hsn_summary = summarize_hsn_rows(&lines)?;
+    let accounted_lines: Vec<LineResult> = lines
+        .iter()
+        .zip(input.lines.iter())
+        .filter(|(_, line_in)| !line_in.is_optional)
+        .map(|(line, _)| line.clone())
+        .collect();
+    let hsn_summary = summarize_hsn_rows(&accounted_lines)?;
 
     let total_tax_paise = total_cgst_paise
         .checked_add(total_sgst_paise)
@@ -647,6 +662,7 @@ mod tests {
             "27",
             BuyerType::Registered,
             vec![LineInput {
+                is_optional: false,
                 hsn_sac: "8471".into(),
                 quantity: dec("2"),
                 unit_price_paise: 10_000,
@@ -673,6 +689,7 @@ mod tests {
             "27",
             BuyerType::Unregistered,
             vec![LineInput {
+                is_optional: false,
                 hsn_sac: "8471".into(),
                 quantity: dec("1"),
                 unit_price_paise: 11_800,
@@ -698,6 +715,7 @@ mod tests {
             "29",
             BuyerType::Registered,
             vec![LineInput {
+                is_optional: false,
                 hsn_sac: "8703".into(),
                 quantity: dec("1.500"),
                 unit_price_paise: 10_000,
@@ -729,6 +747,7 @@ mod tests {
             BuyerType::Registered,
             vec![
                 LineInput {
+                    is_optional: false,
                     hsn_sac: "8471".into(),
                     quantity: dec("1"),
                     unit_price_paise: 10_000,
@@ -739,6 +758,7 @@ mod tests {
                     treatment: TaxTreatment::Taxable,
                 },
                 LineInput {
+                    is_optional: false,
                     hsn_sac: "8471".into(),
                     quantity: dec("2"),
                     unit_price_paise: 5_000,
@@ -749,6 +769,7 @@ mod tests {
                     treatment: TaxTreatment::Taxable,
                 },
                 LineInput {
+                    is_optional: false,
                     hsn_sac: "3004".into(),
                     quantity: dec("1"),
                     unit_price_paise: 10_000,
@@ -788,6 +809,7 @@ mod tests {
             "27",
             BuyerType::Registered,
             vec![LineInput {
+                is_optional: false,
                 hsn_sac: "8471".into(),
                 quantity: dec("1"),
                 unit_price_paise: 10_000,
@@ -811,6 +833,7 @@ mod tests {
             "27",
             BuyerType::ExportWithoutPayment,
             vec![LineInput {
+                is_optional: false,
                 hsn_sac: "9983".into(),
                 quantity: dec("1"),
                 unit_price_paise: 50_000,
@@ -832,6 +855,7 @@ mod tests {
             "27",
             BuyerType::SezWithPayment,
             vec![LineInput {
+                is_optional: false,
                 hsn_sac: "9983".into(),
                 quantity: dec("1"),
                 unit_price_paise: 10_000,
@@ -876,6 +900,7 @@ mod tests {
             "27",
             BuyerType::Registered,
             vec![LineInput {
+                is_optional: false,
                 hsn_sac: "7102".into(),
                 quantity: dec("1"),
                 unit_price_paise: 10_000,
@@ -890,6 +915,53 @@ mod tests {
         assert_eq!(res.total_cgst_paise, 13);
         assert_eq!(res.total_sgst_paise, 13);
         assert_eq!(res.total_tax_paise, 26);
+    }
+
+    #[test]
+    fn optional_lines_are_returned_but_excluded_from_totals_and_hsn() {
+        let inv = base_invoice(
+            RegistrationType::Regular,
+            "27",
+            "27",
+            BuyerType::Registered,
+            vec![
+                LineInput {
+                    hsn_sac: "8471".into(),
+                    quantity: dec("1"),
+                    unit_price_paise: 10_000,
+                    discount: Discount::None,
+                    gst_rate_bps: 1800,
+                    cess_bps: 0,
+                    tax_inclusive: false,
+                    treatment: TaxTreatment::Taxable,
+                    is_optional: false,
+                },
+                LineInput {
+                    hsn_sac: "8471".into(),
+                    quantity: dec("2"),
+                    unit_price_paise: 5_000,
+                    discount: Discount::None,
+                    gst_rate_bps: 1800,
+                    cess_bps: 0,
+                    tax_inclusive: false,
+                    treatment: TaxTreatment::Taxable,
+                    is_optional: true,
+                },
+            ],
+        );
+        let res = calculate_invoice(&inv).unwrap();
+        assert_eq!(res.lines.len(), 2);
+        // The optional line still has its own printable result.
+        assert_eq!(res.lines[1].taxable_value_paise, 10_000);
+        assert_eq!(res.lines[1].line_total_paise, 11_800);
+        // Document totals count only the non-optional line.
+        assert_eq!(res.total_gross_paise, 10_000);
+        assert_eq!(res.total_taxable_paise, 10_000);
+        assert_eq!(res.total_tax_paise, 1_800);
+        assert_eq!(res.grand_total_paise, 11_800);
+        assert_eq!(res.hsn_summary.len(), 1);
+        assert_eq!(res.hsn_summary[0].taxable_value_paise, 10_000);
+        assert_eq!(res.hsn_summary[0].total_quantity, dec("1"));
     }
 
     proptest! {
@@ -914,6 +986,7 @@ mod tests {
                 is_reverse_charge: false,
                 round_off_enabled: round_off,
                 lines: vec![LineInput {
+                    is_optional: false,
                     hsn_sac: "8471".into(),
                     quantity: qty,
                     unit_price_paise: price,

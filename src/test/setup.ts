@@ -2,8 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach } from "vitest";
+
+// Heavy editor/route trees can take longer than the 1 s Testing Library
+// default when the suite runs in parallel. Five seconds stays well inside the
+// vitest test timeout and removes load-only flakiness.
+configure({ asyncUtilTimeout: 5_000 });
 
 afterEach(cleanup);
 

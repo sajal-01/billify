@@ -71,6 +71,24 @@ pub struct SalesInvoiceLineInput {
     pub tax_inclusive: Option<bool>,
     /// `"taxable"` | `"exempt"` | `"nil_rated"` | `"zero_rated"` | `"non_gst"`
     pub treatment: Option<String>,
+    /// Quotation optional/alternative line: printed but excluded from totals.
+    #[serde(default)]
+    pub is_optional: Option<bool>,
+    /// Dispatch / quotation line extras stored since migration 0021.
+    #[serde(default)]
+    pub packages: Option<u32>,
+    #[serde(default)]
+    pub gross_weight: Option<String>,
+    #[serde(default)]
+    pub net_weight: Option<String>,
+    #[serde(default)]
+    pub batch_no: Option<String>,
+    #[serde(default)]
+    pub serial_no: Option<String>,
+    #[serde(default)]
+    pub expiry_date: Option<String>,
+    #[serde(default)]
+    pub condition_note: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Type)]
@@ -138,6 +156,15 @@ pub struct SalesInvoiceLineDto {
     pub cess: String,
     pub total_tax: String,
     pub line_total: String,
+    /// Quotation optional/alternative line: printed but excluded from totals.
+    pub is_optional: bool,
+    pub packages: Option<u32>,
+    pub gross_weight: Option<String>,
+    pub net_weight: Option<String>,
+    pub batch_no: Option<String>,
+    pub serial_no: Option<String>,
+    pub expiry_date: Option<String>,
+    pub condition_note: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Type)]
@@ -208,6 +235,20 @@ pub struct SalesInvoiceDto {
     pub lines: Vec<SalesInvoiceLineDto>,
     /// Present only when the invoice carries construction work billing data.
     pub construction: Option<crate::services::construction::ConstructionInvoiceDto>,
+    /// Commercial workflow state (sent, paid, expired, converted, …). Always
+    /// present so the UI can render the status badge without a second call.
+    pub workflow_status: String,
+    /// True when a quotation/proforma is past its validity but still open.
+    pub workflow_expired: bool,
+    /// Commercial statuses this document may move to next.
+    pub allowed_workflow_transitions: Vec<String>,
+    /// True when this document has been converted into another document.
+    pub has_successor: bool,
+    /// Commercial detail snapshot for quotation / proforma / challan.
+    pub commercial: Option<crate::services::documents::CommercialDetailsDto>,
+    /// True for a draft created by the in-app assistant and not yet edited by
+    /// the user. Drives the "Created by assistant" badge.
+    pub created_by_agent: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Type)]
@@ -225,6 +266,12 @@ pub struct SalesInvoiceSummaryDto {
     pub total_tax: String,
     pub grand_total: String,
     pub status: String,
+    /// Commercial lifecycle state, so lists can filter quotations/proformas.
+    pub workflow_status: String,
+    /// Validity date for quotations/proformas, null otherwise.
+    pub valid_until: Option<String>,
+    /// True when an open quotation/proforma is past its validity date.
+    pub expired: bool,
     pub project_id: Option<String>,
     pub project_name: Option<String>,
 }
@@ -236,6 +283,10 @@ pub struct ListSalesInvoicesInput {
     pub doc_type: Option<String>,
     /// `"all"` | `"draft"` | `"issued"` | `"cancelled"`
     pub status: Option<String>,
+    /// Optional commercial workflow filter (draft, sent, accepted, paid,
+    /// expired, converted, delivered, approved, partially_received, closed, …)
+    /// or `"all"`.
+    pub workflow_status: Option<String>,
     pub party_id: Option<String>,
     pub date_from: Option<String>,
     pub date_to: Option<String>,
@@ -679,6 +730,14 @@ struct PreparedLine {
     discount_value: i64,
     tax_inclusive: bool,
     treatment_str: String,
+    is_optional: bool,
+    packages: Option<i64>,
+    gross_weight: Option<String>,
+    net_weight: Option<String>,
+    batch_no: Option<String>,
+    serial_no: Option<String>,
+    expiry_date: Option<String>,
+    condition_note: Option<String>,
 }
 
 struct ComputedInvoice {
@@ -709,6 +768,27 @@ struct ComputedInvoice {
 
 pub(crate) fn is_posting_sales_doc_type(doc_type: &str) -> bool {
     matches!(doc_type, "sales_invoice" | "credit_note" | "debit_note")
+}
+
+/// True when this document was converted from a source that already moved
+/// stock (recorded on `document_links.moved_stock`).
+fn converted_stock_already_moved(conn: &Connection, id: &str) -> Result<bool, AppError> {
+    conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM document_links WHERE target_doc_id = ?1 AND moved_stock = 1)",
+        [id],
+        |r| r.get::<_, i64>(0).map(|v| v != 0),
+    )
+    .map_err(|_| AppError::internal("converted_stock_flag"))
+}
+
+/// Validate a draft without writing, through the same authoritative
+/// computation the save path uses. Agent tools call this rather than
+/// reimplementing tax, party or series rules.
+pub(crate) fn validate_sales_input(
+    conn: &Connection,
+    input: &SalesInvoiceInput,
+) -> Result<(), AppError> {
+    compute_authoritative_invoice(conn, input, false).map(|_| ())
 }
 
 fn compute_authoritative_invoice(
@@ -982,7 +1062,18 @@ fn compute_authoritative_invoice(
             .to_owned();
         let treatment = parse_treatment(&treatment_str, idx)?;
 
+        let expiry_date = opt_trimmed(line_in.expiry_date.clone());
+        if let Some(ref date) = expiry_date
+            && !is_valid_date(date)
+        {
+            return Err(field_err(
+                &format!("lines.{idx}.expiry_date"),
+                "Use YYYY-MM-DD format for the expiry date.",
+            ));
+        }
+
         let core_line = LineInput {
+            is_optional: line_in.is_optional.unwrap_or(false),
             hsn_sac: item.hsn_sac_code.clone(),
             quantity: qty,
             unit_price_paise,
@@ -1000,6 +1091,14 @@ fn compute_authoritative_invoice(
             discount_value,
             tax_inclusive,
             treatment_str,
+            is_optional: line_in.is_optional.unwrap_or(false),
+            packages: line_in.packages.map(i64::from),
+            gross_weight: opt_trimmed(line_in.gross_weight.clone()),
+            net_weight: opt_trimmed(line_in.net_weight.clone()),
+            batch_no: opt_trimmed(line_in.batch_no.clone()),
+            serial_no: opt_trimmed(line_in.serial_no.clone()),
+            expiry_date,
+            condition_note: opt_trimmed(line_in.condition_note.clone()),
         });
     }
 
@@ -1192,8 +1291,11 @@ fn insert_lines_tx(
                     taxable_value_paise = ?13, gst_rate_bps = ?14, cess_bps = ?15,
                     tax_inclusive = ?16, treatment = ?17, cgst_paise = ?18,
                     sgst_paise = ?19, igst_paise = ?20, cess_paise = ?21,
-                    total_tax_paise = ?22, line_total_paise = ?23, updated_at = ?24
-                 WHERE id = ?25",
+                    total_tax_paise = ?22, line_total_paise = ?23, is_optional = ?24,
+                    packages = ?25, gross_weight = ?26, net_weight = ?27,
+                    batch_no = ?28, serial_no = ?29, expiry_date = ?30,
+                    condition_note = ?31, updated_at = ?32
+                 WHERE id = ?33",
                 params![
                     prep.item.id,
                     prep.item.name,
@@ -1218,6 +1320,14 @@ fn insert_lines_tx(
                     res.cess_paise,
                     res.total_tax_paise,
                     res.line_total_paise,
+                    i64::from(prep.is_optional),
+                    prep.packages,
+                    prep.gross_weight,
+                    prep.net_weight,
+                    prep.batch_no,
+                    prep.serial_no,
+                    prep.expiry_date,
+                    prep.condition_note,
                     now,
                     line_id,
                 ],
@@ -1233,14 +1343,16 @@ fn insert_lines_tx(
                 quantity_str, unit_price_paise, discount_kind, discount_value, discount_paise,
                 gross_paise, taxable_value_paise, gst_rate_bps, cess_bps, tax_inclusive, treatment,
                 cgst_paise, sgst_paise, igst_paise, cess_paise, total_tax_paise, line_total_paise,
-                device_id, created_at, updated_at
+                is_optional, packages, gross_weight, net_weight, batch_no, serial_no,
+                expiry_date, condition_note, device_id, created_at, updated_at
             ) VALUES (
                 ?1, ?2, ?3, ?4,
                 ?5, ?6, ?7, ?8, ?9,
                 ?10, ?11, ?12, ?13, ?14,
                 ?15, ?16, ?17, ?18, ?19, ?20,
                 ?21, ?22, ?23, ?24, ?25, ?26,
-                ?27, ?28, ?28
+                ?27, ?28, ?29, ?30, ?31, ?32,
+                ?33, ?34, ?35, ?36, ?36
             )",
             params![
                 line_id,
@@ -1269,6 +1381,14 @@ fn insert_lines_tx(
                 res.cess_paise,
                 res.total_tax_paise,
                 res.line_total_paise,
+                i64::from(prep.is_optional),
+                prep.packages,
+                prep.gross_weight,
+                prep.net_weight,
+                prep.batch_no,
+                prep.serial_no,
+                prep.expiry_date,
+                prep.condition_note,
                 dev_id,
                 now,
             ],
@@ -1307,7 +1427,17 @@ pub(super) fn query_invoice_by_id(
                         ELSE 'b2b' END),
                     si.place_of_supply_reason, si.customer_po_no, si.customer_po_date,
                     si.challan_ref, si.payment_mode, si.declaration_text,
-                    si.jurisdiction_text, si.cheque_note, si.received_now_paise
+                    si.jurisdiction_text, si.cheque_note, si.received_now_paise,
+                    si.workflow_status,
+                    (
+                        EXISTS(SELECT 1 FROM audit_log a
+                               WHERE a.entity = 'sales_invoices' AND a.entity_id = si.id
+                                 AND a.action = 'create' AND a.actor LIKE 'agent:%')
+                        AND NOT EXISTS(SELECT 1 FROM audit_log a
+                                       WHERE a.entity = 'sales_invoices' AND a.entity_id = si.id
+                                         AND a.action IN ('create', 'update')
+                                         AND (a.actor IS NULL OR a.actor NOT LIKE 'agent:%'))
+                    )
              FROM sales_invoices si
              LEFT JOIN sales_invoices linked ON linked.id = si.linked_invoice_id
              WHERE si.id = ?1",
@@ -1378,6 +1508,12 @@ pub(super) fn query_invoice_by_id(
                     updated_at: r.get(45)?,
                     lines: vec![],
                     construction: None,
+                    workflow_status: r.get(56)?,
+                    workflow_expired: false,
+                    allowed_workflow_transitions: vec![],
+                    has_successor: false,
+                    commercial: None,
+                    created_by_agent: r.get::<_, i64>(57)? != 0,
                 })
             },
         )
@@ -1395,7 +1531,9 @@ pub(super) fn query_invoice_by_id(
                     hsn_sac_snapshot, unit_code_snapshot, is_service_snapshot,
                     quantity_str, unit_price_paise, discount_kind, discount_value, discount_paise,
                     gross_paise, taxable_value_paise, gst_rate_bps, cess_bps, tax_inclusive, treatment,
-                    cgst_paise, sgst_paise, igst_paise, cess_paise, total_tax_paise, line_total_paise
+                    cgst_paise, sgst_paise, igst_paise, cess_paise, total_tax_paise, line_total_paise,
+                    is_optional, packages, gross_weight, net_weight, batch_no, serial_no,
+                    expiry_date, condition_note
              FROM sales_invoice_lines WHERE invoice_id = ?1 ORDER BY line_no ASC",
         )
         .map_err(|_| AppError::internal("get_sales_lines"))?;
@@ -1427,6 +1565,16 @@ pub(super) fn query_invoice_by_id(
                 cess: money_string(r.get::<_, i64>(22)?),
                 total_tax: money_string(r.get::<_, i64>(23)?),
                 line_total: money_string(r.get::<_, i64>(24)?),
+                is_optional: r.get::<_, i64>(25)? != 0,
+                packages: r
+                    .get::<_, Option<i64>>(26)?
+                    .and_then(|v| u32::try_from(v).ok()),
+                gross_weight: r.get(27)?,
+                net_weight: r.get(28)?,
+                batch_no: r.get(29)?,
+                serial_no: r.get(30)?,
+                expiry_date: r.get(31)?,
+                condition_note: r.get(32)?,
             };
             let core_row = LineResult {
                 hsn_sac: dto.hsn_sac_snapshot.clone(),
@@ -1452,8 +1600,12 @@ pub(super) fn query_invoice_by_id(
     let mut core_lines = Vec::new();
     for r in rows {
         let (dto, core_row) = r.map_err(|_| AppError::internal("get_sales_lines"))?;
+        // Optional quotation lines stay printable but must not leak into the
+        // persisted HSN summary.
+        if !dto.is_optional {
+            core_lines.push(core_row);
+        }
         lines.push(dto);
-        core_lines.push(core_row);
     }
 
     let hsn_rows =
@@ -1511,6 +1663,7 @@ pub(super) fn query_invoice_by_id(
     dto.settled_amount = money_string(settled_paise);
     dto.balance_due = money_string(grand_total_paise.saturating_sub(settled_paise).max(0));
     dto.construction = crate::services::construction::load_construction_for_invoice(conn, id)?;
+    crate::services::documents::populate_commercial(conn, &mut dto)?;
     Ok(dto)
 }
 
@@ -1521,14 +1674,57 @@ pub fn create_sales_draft(
     let mut conn =
         db.0.lock()
             .map_err(|_| AppError::internal("database_lock"))?;
-    let dev_id = device_id(&conn)?;
     let tx = conn
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(|_| AppError::internal("create_draft_tx"))?;
+    let dto = create_sales_draft_tx(&tx, input)?;
+    tx.commit()
+        .map_err(|_| AppError::internal("create_draft_commit"))?;
+    Ok(dto)
+}
+
+/// Agent-facing draft creation: the same service, with the audit row attributed
+/// to the assistant session. The returned document is always a draft.
+pub(crate) fn create_sales_draft_as(
+    db: &Database,
+    input: SalesInvoiceInput,
+    audit_actor: &str,
+) -> Result<SalesInvoiceDto, AppError> {
+    let mut conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let tx = conn
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(|_| AppError::internal("create_draft_tx"))?;
+    let dto = create_sales_draft_tx_as(&tx, input, Some(audit_actor))?;
+    tx.commit()
+        .map_err(|_| AppError::internal("create_draft_commit"))?;
+    Ok(dto)
+}
+
+/// Create a sales draft inside an existing transaction. The caller owns the
+/// transaction, which lets document conversion create the target, its links and
+/// the source status change atomically.
+pub(crate) fn create_sales_draft_tx(
+    conn: &Connection,
+    input: SalesInvoiceInput,
+) -> Result<SalesInvoiceDto, AppError> {
+    create_sales_draft_tx_as(conn, input, None)
+}
+
+/// As [`create_sales_draft_tx`], but the create audit row is attributed to
+/// `audit_actor`. Agent tools pass `agent:<session>` so the draft can be marked
+/// as assistant-created without weakening the normal device attribution.
+pub(crate) fn create_sales_draft_tx_as(
+    conn: &Connection,
+    input: SalesInvoiceInput,
+    audit_actor: Option<&str>,
+) -> Result<SalesInvoiceDto, AppError> {
+    let dev_id = device_id(conn)?;
 
     let idempotency = opt_trimmed(input.idempotency_key.clone());
     if let Some(ref key) = idempotency
-        && let Some(existing_id) = tx
+        && let Some(existing_id) = conn
             .query_row(
                 "SELECT id FROM sales_invoices WHERE idempotency_key = ?1",
                 [key],
@@ -1537,16 +1733,16 @@ pub fn create_sales_draft(
             .optional()
             .map_err(|_| AppError::internal("idempotency_lookup"))?
     {
-        return query_invoice_by_id(&tx, &existing_id);
+        return query_invoice_by_id(conn, &existing_id);
     }
 
-    let computed = compute_authoritative_invoice(&tx, &input, false)?;
+    let computed = compute_authoritative_invoice(conn, &input, false)?;
     let id = uuid::Uuid::now_v7().to_string();
     let now = chrono::Utc::now().to_rfc3339();
     let due_date = opt_trimmed(input.due_date.clone());
     let notes = opt_trimmed(input.notes.clone());
 
-    tx.execute(
+    conn.execute(
         "INSERT INTO sales_invoices (
             id, doc_type, linked_invoice_id, note_reason, series_id, doc_number,
             doc_date, due_date, financial_year_id, business_id, party_id, buyer_type,
@@ -1635,14 +1831,14 @@ pub fn create_sales_draft(
     )
     .map_err(|_| AppError::internal("insert_sales_draft"))?;
 
-    insert_lines_tx(&tx, &id, &computed, &dev_id, &now, None)?;
-    write_transport_tx(&tx, &id, computed.transport.as_ref(), &dev_id, &now)?;
+    insert_lines_tx(conn, &id, &computed, &dev_id, &now, None)?;
+    write_transport_tx(conn, &id, computed.transport.as_ref(), &dev_id, &now)?;
     record_audit(
-        &tx,
+        conn,
         "sales_invoices",
         &id,
         "create",
-        Some(&dev_id),
+        Some(audit_actor.unwrap_or(&dev_id)),
         None,
         Some(
             &serde_json::json!({ "id": id, "doc_type": computed.doc_type, "status": "draft" })
@@ -1652,15 +1848,25 @@ pub fn create_sales_draft(
     )
     .map_err(|_| AppError::internal("audit_create_draft"))?;
 
-    tx.commit()
-        .map_err(|_| AppError::internal("create_draft_commit"))?;
-    query_invoice_by_id(&conn, &id)
+    query_invoice_by_id(conn, &id)
 }
 
 pub fn update_sales_draft(
     db: &Database,
     id: String,
     input: SalesInvoiceInput,
+) -> Result<SalesInvoiceDto, AppError> {
+    update_sales_draft_as(db, id, input, None)
+}
+
+/// As [`update_sales_draft`], with an optional audit actor. Agent tools pass
+/// `agent:<session>` so a subsequent user save is the event that clears the
+/// "Created by assistant" badge.
+pub(crate) fn update_sales_draft_as(
+    db: &Database,
+    id: String,
+    input: SalesInvoiceInput,
+    audit_actor: Option<&str>,
 ) -> Result<SalesInvoiceDto, AppError> {
     let mut conn =
         db.0.lock()
@@ -1671,12 +1877,38 @@ pub fn update_sales_draft(
         .map_err(|_| AppError::internal("update_draft_tx"))?;
 
     let existing = query_invoice_by_id(&tx, &id)?;
-    if existing.status != "draft" {
+    // Draft documents are always editable. An issued commercial document
+    // (proforma, quotation, challan) stays editable until its workflow reaches
+    // a terminal state; the update never changes `status` or `doc_number`, so
+    // the issued snapshot stays governed by the 0022 trigger.
+    let commercial_open = existing.status == "issued"
+        && matches!(
+            existing.doc_type.as_str(),
+            "proforma_invoice" | "quotation" | "delivery_challan"
+        )
+        && !matches!(
+            existing.workflow_status.as_str(),
+            "paid" | "converted" | "rejected" | "expired" | "cancelled" | "billed" | "superseded"
+        );
+    if existing.status != "draft" && !commercial_open {
         return Err(AppError {
             code: "IMMUTABLE_DOCUMENT".into(),
-            message: "Issued or cancelled invoices cannot be edited.".into(),
+            message: "Issued or cancelled documents cannot be edited.".into(),
             fields: None,
         });
+    }
+    if existing.workflow_status == "superseded" {
+        return Err(AppError {
+            code: "IMMUTABLE_DOCUMENT".into(),
+            message: "A superseded quotation revision is read-only.".into(),
+            fields: None,
+        });
+    }
+    if existing.status != "draft" && existing.doc_type != input.doc_type.trim() {
+        return Err(field_err(
+            "doc_type",
+            "The document type of an issued document cannot be changed.",
+        ));
     }
     load_and_check_fy(&tx, &existing.financial_year_id, &existing.doc_date)?;
 
@@ -1773,7 +2005,7 @@ pub fn update_sales_draft(
         "sales_invoices",
         &id,
         "update",
-        Some(&dev_id),
+        Some(audit_actor.unwrap_or(&dev_id)),
         Some(&serde_json::json!({ "grand_total": existing.grand_total }).to_string()),
         Some(
             &serde_json::json!({ "grand_total_paise": computed.calc.grand_total_paise })
@@ -1802,6 +2034,13 @@ pub fn issue_sales_invoice(db: &Database, id: String) -> Result<SalesInvoiceDto,
         return Err(AppError {
             code: "INVALID_STATE".into(),
             message: "Only draft documents can be issued.".into(),
+            fields: None,
+        });
+    }
+    if existing.workflow_status == "superseded" {
+        return Err(AppError {
+            code: "INVALID_STATE".into(),
+            message: "A superseded quotation revision cannot be issued.".into(),
             fields: None,
         });
     }
@@ -1862,6 +2101,14 @@ pub fn issue_sales_invoice(db: &Database, id: String) -> Result<SalesInvoiceDto,
                 },
                 tax_inclusive: Some(l.tax_inclusive),
                 treatment: Some(l.treatment.clone()),
+                is_optional: Some(l.is_optional),
+                packages: l.packages,
+                gross_weight: l.gross_weight.clone(),
+                net_weight: l.net_weight.clone(),
+                batch_no: l.batch_no.clone(),
+                serial_no: l.serial_no.clone(),
+                expiry_date: l.expiry_date.clone(),
+                condition_note: l.condition_note.clone(),
             })
             .collect(),
     };
@@ -1895,22 +2142,37 @@ pub fn issue_sales_invoice(db: &Database, id: String) -> Result<SalesInvoiceDto,
         }
     }
 
-    // Allocate gapless document number atomically within the Immediate transaction
-    let (prefix, next_number): (String, i64) = tx
+    // Allocate gapless document number atomically within the Immediate transaction.
+    // A revised quotation keeps the number of its earlier revision (P08).
+    let (revision, existing_number): (i64, Option<String>) = tx
         .query_row(
-            "SELECT prefix, next_number FROM document_series WHERE id = ?1",
-            [&computed.series_id],
+            "SELECT revision, doc_number FROM sales_invoices WHERE id = ?1",
+            [&id],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )
-        .map_err(|_| AppError::internal("allocate_series_read"))?;
-    let doc_number = format!("{prefix}-{next_number:04}");
+        .map_err(|_| AppError::internal("allocate_revision_read"))?;
+    let keep_number = computed.doc_type == "quotation" && revision > 0 && existing_number.is_some();
+    let doc_number = if keep_number {
+        existing_number.unwrap_or_default()
+    } else {
+        let (prefix, next_number): (String, i64) = tx
+            .query_row(
+                "SELECT prefix, next_number FROM document_series WHERE id = ?1",
+                [&computed.series_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .map_err(|_| AppError::internal("allocate_series_read"))?;
+        format!("{prefix}-{next_number:04}")
+    };
     let now = chrono::Utc::now().to_rfc3339();
 
-    tx.execute(
-        "UPDATE document_series SET next_number = next_number + 1, updated_at = ?1 WHERE id = ?2",
-        params![now, computed.series_id],
-    )
-    .map_err(|_| AppError::internal("allocate_series_increment"))?;
+    if !keep_number {
+        tx.execute(
+            "UPDATE document_series SET next_number = next_number + 1, updated_at = ?1 WHERE id = ?2",
+            params![now, computed.series_id],
+        )
+        .map_err(|_| AppError::internal("allocate_series_increment"))?;
+    }
 
     // Reuse the draft line ids so construction line details survive the
     // authoritative issue-time recompute.
@@ -1933,10 +2195,17 @@ pub fn issue_sales_invoice(db: &Database, id: String) -> Result<SalesInvoiceDto,
     // flips: previous quantity is derived from already-issued bills.
     let is_construction = crate::services::construction::prepare_issue_tx(&tx, &id)?;
 
+    // Delivery challans move stock by purpose but never post a journal.
+    if computed.doc_type == "delivery_challan" {
+        crate::services::documents::apply_challan_stock_tx(&tx, &id)?;
+    }
+
     let posting = is_posting_sales_doc_type(&computed.doc_type);
     // P06: construction invoices post to the ledger and GST, but material
     // lines never move stock.
-    if posting && !is_construction {
+    // A challan → invoice chain already moved stock at dispatch; the link's
+    // `moved_stock` flag stops the converted invoice moving it a second time.
+    if posting && !is_construction && !converted_stock_already_moved(&tx, &id)? {
         apply_sales_stock_hook(
             &tx,
             &SalesStockEvent::Issued {
@@ -2016,6 +2285,16 @@ pub fn issue_sales_invoice(db: &Database, id: String) -> Result<SalesInvoiceDto,
     )
     .map_err(|_| AppError::internal("issue_invoice_update"))?;
 
+    // A challan's commercial lifecycle starts at issued; unlike a quotation or
+    // proforma, "issued" is its first post-draft state.
+    if computed.doc_type == "delivery_challan" {
+        tx.execute(
+            "UPDATE sales_invoices SET workflow_status = 'issued', updated_at = ?1 WHERE id = ?2",
+            params![now, id],
+        )
+        .map_err(|_| AppError::internal("issue_challan_workflow"))?;
+    }
+
     record_audit(
         &tx,
         "sales_invoices",
@@ -2060,6 +2339,26 @@ pub fn issue_sales_invoice(db: &Database, id: String) -> Result<SalesInvoiceDto,
         )?;
     }
 
+    // A proforma → invoice conversion auto-allocates any advance receipt that
+    // was linked to the proforma (PRF-05). This runs after the invoice status
+    // flips to issued, which allocation validation requires.
+    if computed.doc_type == "sales_invoice" {
+        crate::services::documents::transfer_proforma_advance_tx(
+            &tx,
+            &id,
+            &computed.party.id,
+            &existing.financial_year_id,
+            &dev_id,
+            &now,
+        )?;
+        // A prospect stops being quote-only once it is invoiced.
+        tx.execute(
+            "UPDATE parties SET is_prospect = 0, updated_at = ?1 WHERE id = ?2 AND is_prospect = 1",
+            params![now, computed.party.id],
+        )
+        .map_err(|_| AppError::internal("clear_party_prospect"))?;
+    }
+
     tx.commit()
         .map_err(|_| AppError::internal("issue_invoice_commit"))?;
     query_invoice_by_id(&conn, &id)
@@ -2102,6 +2401,9 @@ pub fn cancel_sales_invoice(
     .map_err(|_| AppError::internal("cancel_invoice_exec"))?;
 
     let posting = is_posting_sales_doc_type(&existing.doc_type);
+    if existing.doc_type == "delivery_challan" {
+        crate::services::documents::reverse_challan_stock_tx(&tx, &id, &clean_reason)?;
+    }
     let is_construction = crate::services::construction::is_construction_invoice(&tx, &id)?;
     if posting && !is_construction {
         apply_sales_stock_hook(
@@ -2223,6 +2525,14 @@ pub fn duplicate_sales_document_as_type(
                 },
                 tax_inclusive: Some(l.tax_inclusive),
                 treatment: Some(l.treatment),
+                is_optional: Some(l.is_optional),
+                packages: l.packages,
+                gross_weight: l.gross_weight,
+                net_weight: l.net_weight,
+                batch_no: l.batch_no,
+                serial_no: l.serial_no,
+                expiry_date: l.expiry_date,
+                condition_note: l.condition_note,
             })
             .collect(),
     };
@@ -2345,6 +2655,24 @@ pub fn list_sales_invoices(
         where_clauses.push("party_id = ?");
         sql_params.push(Value::Text(pid));
     }
+    match opt_trimmed(input.workflow_status)
+        .as_deref()
+        .unwrap_or("all")
+    {
+        "all" => {}
+        status @ ("draft" | "issued" | "sent" | "accepted" | "rejected" | "expired" | "paid"
+        | "converted" | "delivered" | "returned" | "partially_billed" | "billed"
+        | "superseded" | "cancelled" | "approved" | "closed" | "partially_received") => {
+            where_clauses.push("workflow_status = ?");
+            sql_params.push(Value::Text(status.to_owned()));
+        }
+        _ => {
+            return Err(field_err(
+                "workflow_status",
+                "Invalid workflow status filter.",
+            ));
+        }
+    }
     if let Some(project) = opt_trimmed(input.project_id) {
         where_clauses.push(
             "EXISTS (SELECT 1 FROM construction_invoice_details cid
@@ -2413,6 +2741,7 @@ pub fn list_sales_invoices(
         "SELECT id, doc_type, linked_invoice_id, doc_number, doc_date, due_date,
                 party_id, party_name_snapshot, party_gstin_snapshot,
                 total_taxable_paise, total_tax_paise, grand_total_paise, status,
+                workflow_status, valid_until,
                 (SELECT cid.project_id FROM construction_invoice_details cid
                  WHERE cid.invoice_id = sales_invoices.id),
                 (SELECT pr.name FROM construction_invoice_details cid
@@ -2428,8 +2757,12 @@ pub fn list_sales_invoices(
     let mut stmt = conn
         .prepare(&list_sql)
         .map_err(|_| AppError::internal("list_sales_invoices_prepare"))?;
+    let today = chrono::Local::now().format("%Y-%m-%d").to_string();
     let rows = stmt
         .query_map(rusqlite::params_from_iter(query_params.iter()), |r| {
+            let status: String = r.get(12)?;
+            let workflow_status: String = r.get(13)?;
+            let valid_until: Option<String> = r.get(14)?;
             Ok(SalesInvoiceSummaryDto {
                 id: r.get(0)?,
                 doc_type: r.get(1)?,
@@ -2443,9 +2776,16 @@ pub fn list_sales_invoices(
                 total_taxable: money_string(r.get::<_, i64>(9)?),
                 total_tax: money_string(r.get::<_, i64>(10)?),
                 grand_total: money_string(r.get::<_, i64>(11)?),
-                status: r.get(12)?,
-                project_id: r.get(13)?,
-                project_name: r.get(14)?,
+                status,
+                expired: crate::services::documents::is_expired(
+                    valid_until.as_deref(),
+                    &workflow_status,
+                    &today,
+                ),
+                workflow_status,
+                valid_until,
+                project_id: r.get(15)?,
+                project_name: r.get(16)?,
             })
         })
         .map_err(|_| AppError::internal("list_sales_invoices_query"))?;

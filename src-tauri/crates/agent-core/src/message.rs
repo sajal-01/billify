@@ -60,6 +60,13 @@ pub enum Part {
         summary: String,
         ok: bool,
     },
+    /// A document the user can open in the app (created draft, conversion
+    /// target, or a pending issue request). The agent never follows it; only
+    /// the user's click navigates.
+    DeepLink {
+        label: String,
+        href: String,
+    },
 }
 
 impl Part {
@@ -159,6 +166,7 @@ fn part_cost(part: &Part) -> usize {
         Part::ToolCall { name, summary } | Part::ToolResult { name, summary, .. } => {
             name.chars().count() + summary.chars().count()
         }
+        Part::DeepLink { label, href } => label.chars().count() + href.chars().count(),
     }
 }
 

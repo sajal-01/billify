@@ -135,6 +135,84 @@ export const taxTreatments = [
   "non_gst",
 ] as const;
 
+export const proformaPurposes = [
+  "advance_request",
+  "full_prepayment",
+  "export_customs",
+  "internal_approval",
+  "credit_support",
+] as const;
+
+export const deliveryBases = [
+  "ex_works",
+  "for_destination",
+  "freight_extra",
+  "other",
+] as const;
+
+export const gstBases = ["extra", "inclusive"] as const;
+
+export const challanPurposeValues = [
+  "supply_invoice_to_follow",
+  "job_work_out",
+  "job_work_in",
+  "stock_transfer",
+  "on_approval",
+  "sales_return",
+  "other",
+] as const;
+
+export const consigneeTypes = ["party", "warehouse", "job_worker"] as const;
+
+/** Document types that carry a commercial details row. */
+export const commercialDocTypes = [
+  "proforma_invoice",
+  "quotation",
+  "delivery_challan",
+] as const;
+
+const optionalDate = z
+  .string()
+  .trim()
+  .refine((v) => v === "" || DATE_REGEX.test(v), "Use YYYY-MM-DD format.")
+  .optional();
+
+const optionalMoney = z
+  .string()
+  .trim()
+  .refine(
+    (v) => v === "" || MONEY_REGEX.test(v),
+    "Enter a valid amount (e.g. 1000.00).",
+  )
+  .optional();
+
+const optionalPercent = z
+  .string()
+  .trim()
+  .refine(
+    (v) => v === "" || percentStringToBps(v) !== null,
+    "Enter a percentage between 0 and 100.",
+  )
+  .optional();
+
+const optionalWeight = z
+  .string()
+  .trim()
+  .refine(
+    (v) => v === "" || MONEY_REGEX.test(v),
+    "Enter a valid weight (max 2 decimals).",
+  )
+  .optional();
+
+const optionalWholeNumber = z
+  .string()
+  .trim()
+  .refine(
+    (v) => v === "" || /^\d+$/.test(v),
+    "Enter a whole number.",
+  )
+  .optional();
+
 export const salesLineFormSchema = z
   .object({
     item_id: z.string().trim().min(1, "Select an item."),
@@ -162,6 +240,14 @@ export const salesLineFormSchema = z
     tax_inclusive: z.boolean(),
     treatment: z.enum(taxTreatments),
     is_service: z.boolean(),
+    is_optional: z.boolean().optional(),
+    packages: optionalWholeNumber,
+    gross_weight: optionalWeight,
+    net_weight: optionalWeight,
+    batch_no: z.string().trim().optional().or(z.literal("")),
+    serial_no: z.string().trim().optional().or(z.literal("")),
+    expiry_date: optionalDate,
+    condition_note: z.string().trim().optional().or(z.literal("")),
   })
   .superRefine((line, ctx) => {
     if (line.discount_kind === "percent") {
@@ -403,6 +489,38 @@ export const salesInvoiceFormSchema = z
         "Invoice discount % must be between 0 and 100.",
       ),
     notes: z.string().trim().optional().or(z.literal("")),
+    // Commercial details for proforma / quotation / delivery challan.
+    valid_until: optionalDate,
+    purpose: z.enum(proformaPurposes).or(z.literal("")).optional(),
+    reference_quotation_id: z.string().trim().optional().or(z.literal("")),
+    reference_text: z.string().trim().optional().or(z.literal("")),
+    advance_requested: optionalMoney,
+    advance_requested_percent: optionalPercent,
+    advance_due_date: optionalDate,
+    early_pay_discount_percent: optionalPercent,
+    early_pay_within_days: optionalWholeNumber,
+    lock_quoted_prices: z.boolean().optional(),
+    enquiry_ref: z.string().trim().optional().or(z.literal("")),
+    enquiry_date: optionalDate,
+    kind_attention: z.string().trim().optional().or(z.literal("")),
+    subject: z.string().trim().optional().or(z.literal("")),
+    project_name: z.string().trim().optional().or(z.literal("")),
+    delivery_time: z.string().trim().optional().or(z.literal("")),
+    delivery_basis: z.enum(deliveryBases).or(z.literal("")).optional(),
+    payment_terms_text: z.string().trim().optional().or(z.literal("")),
+    gst_basis: z.enum(gstBases).or(z.literal("")).optional(),
+    warranty_text: z.string().trim().optional().or(z.literal("")),
+    inclusions_text: z.string().trim().optional().or(z.literal("")),
+    exclusions_text: z.string().trim().optional().or(z.literal("")),
+    challan_purpose: z.enum(challanPurposeValues).or(z.literal("")).optional(),
+    consignee_type: z.enum(consigneeTypes).or(z.literal("")).optional(),
+    ship_from_address: z.string().trim().optional().or(z.literal("")),
+    ship_to_address: z.string().trim().optional().or(z.literal("")),
+    reference_doc: z.string().trim().optional().or(z.literal("")),
+    expected_return_date: optionalDate,
+    packages: optionalWholeNumber,
+    gross_weight: optionalWeight,
+    net_weight: optionalWeight,
     construction: constructionFormSchema,
     lines: z
       .array(salesLineFormSchema)
@@ -430,6 +548,94 @@ export const salesInvoiceFormSchema = z
         path: ["linked_invoice_id"],
         message: "Select the original issued invoice.",
       });
+    }
+
+    if (data.doc_type === "proforma_invoice") {
+      if (!(data.valid_until ?? "").trim()) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["valid_until"],
+          message: "Choose the date this proforma is valid until.",
+        });
+      }
+      if (!data.purpose) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["purpose"],
+          message: "Select the proforma purpose.",
+        });
+      }
+      const advancePercent = (data.advance_requested_percent ?? "").trim();
+      if (advancePercent && percentStringToBps(advancePercent) === null) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["advance_requested_percent"],
+          message: "Advance percentage must be between 0 and 100.",
+        });
+      }
+      const earlyPayPercent = (data.early_pay_discount_percent ?? "").trim();
+      if (earlyPayPercent && percentStringToBps(earlyPayPercent) === null) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["early_pay_discount_percent"],
+          message: "Early-pay discount must be between 0 and 100.",
+        });
+      }
+    }
+
+    if (data.doc_type === "quotation" && !(data.valid_until ?? "").trim()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["valid_until"],
+        message: "Choose the date this quotation is valid until.",
+      });
+    }
+
+    if (data.doc_type === "delivery_challan") {
+      if (!data.challan_purpose) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["challan_purpose"],
+          message: "Select the challan purpose.",
+        });
+      }
+      if (
+        data.challan_purpose === "job_work_out" ||
+        data.challan_purpose === "on_approval"
+      ) {
+        const expectedReturn = (data.expected_return_date ?? "").trim();
+        if (!expectedReturn) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["expected_return_date"],
+            message:
+              "This purpose is returnable. Add the expected return date.",
+          });
+        } else if (!DATE_REGEX.test(expectedReturn)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["expected_return_date"],
+            message: "Use YYYY-MM-DD format for the expected return date.",
+          });
+        }
+      }
+      if (data.challan_purpose === "stock_transfer") {
+        if (!(data.ship_from_address ?? "").trim()) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["ship_from_address"],
+            message: "A stock transfer needs the dispatch (ship-from) address.",
+          });
+        }
+        if (!(data.ship_to_address ?? "").trim()) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["ship_to_address"],
+            message:
+              "A stock transfer needs the destination (ship-to) address.",
+          });
+        }
+      }
     }
 
     const buyerTypeMatches =

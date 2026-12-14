@@ -9,6 +9,8 @@ export type TranscriptEntry = {
   text: string;
   reasoning: string;
   activity: { name: string; summary: string; ok: boolean }[];
+  /** Documents the user can open (created drafts, conversions, issue requests). */
+  links: { label: string; href: string }[];
   createdAt: string;
 };
 
@@ -27,6 +29,7 @@ export function toTranscriptEntry(
   let text = "";
   let reasoning = "";
   const activity: TranscriptEntry["activity"] = [];
+  const links: TranscriptEntry["links"] = [];
   for (const part of parts) {
     switch (part.type) {
       case "text":
@@ -41,9 +44,12 @@ export function toTranscriptEntry(
       case "tool_result":
         activity.push({ name: part.name, summary: part.summary, ok: part.ok });
         break;
+      case "deep_link":
+        links.push({ label: part.label, href: part.href });
+        break;
     }
   }
-  return { key, role, text, reasoning, activity, createdAt };
+  return { key, role, text, reasoning, activity, links, createdAt };
 }
 
 /** Cheap stable key for a streaming delta sequence. */

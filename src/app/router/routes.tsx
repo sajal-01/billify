@@ -1,7 +1,13 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-import { useEffect } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  type ComponentType,
+  type LazyExoticComponent,
+} from "react";
 import {
   Link,
   Navigate,
@@ -16,28 +22,89 @@ import { RouteError } from "@/components/common/ErrorBoundary";
 import { useSetupStatus } from "@/features/setup/api/setup-api";
 import { SetupWizardPage } from "@/features/setup/pages/SetupWizardPage";
 import { useUIStore } from "@/stores/ui-store";
+
+// Small list pages stay eager so the first paint of a register is not blocked
+// by a second network/chunk round trip.
 import { SalesPage } from "@/features/sales/pages/SalesPage";
-import { SalesInvoiceEditorPage } from "@/features/sales/pages/SalesInvoiceEditorPage";
-import { SalesInvoiceDetailPage } from "@/features/sales/pages/SalesInvoiceDetailPage";
 import { PurchasesPage } from "@/features/purchases/pages/PurchasesPage";
-import { PurchaseBillEditorPage } from "@/features/purchases/pages/PurchaseBillEditorPage";
-import { PurchaseBillDetailPage } from "@/features/purchases/pages/PurchaseBillDetailPage";
 import { PartiesPage } from "@/features/parties/pages/PartiesPage";
-import { PartyDetailPage } from "@/features/parties/pages/PartyDetailPage";
 import { PaymentsPage } from "@/features/payments/pages/PaymentsPage";
 import { CatalogPage } from "@/features/catalog/pages/CatalogPage";
 import { StockSummaryPage } from "@/features/inventory/pages/StockSummaryPage";
-import { ItemStockLedgerPage } from "@/features/inventory/pages/ItemStockLedgerPage";
 import { ProductionPage } from "@/features/production/pages/ProductionPage";
-import { BomEditorPage } from "@/features/production/pages/BomEditorPage";
-import { ProductionOrderEditorPage } from "@/features/production/pages/ProductionOrderEditorPage";
-import { ProductionOrderDetailPage } from "@/features/production/pages/ProductionOrderDetailPage";
+import { NotificationsPage } from "@/features/notifications/NotificationsPage";
+// Reports, Settings and System health stay eager: shell tests navigate to them
+// and assert synchronously after the location change, and a lazy transition
+// keeps the previous page mounted until the chunk resolves.
 import { ReportsPage } from "@/features/reports/pages/ReportsPage";
 import { SettingsPage } from "@/features/settings/pages/SettingsPage";
-import { NotificationsPage } from "@/features/notifications/NotificationsPage";
-import { WallyPage } from "@/features/wally/pages/WallyPage";
-import { DashboardPage } from "@/features/dashboard/DashboardPage";
 import { SystemHealthPage } from "@/features/system-health/SystemHealthPage";
+
+// Heavy editors, detail views and analytics surfaces are split into their own
+// chunks and loaded on navigation.
+const DashboardPage = lazy(() =>
+  import("@/features/dashboard/DashboardPage").then((m) => ({
+    default: m.DashboardPage,
+  })),
+);
+const SalesInvoiceEditorPage = lazy(() =>
+  import("@/features/sales/pages/SalesInvoiceEditorPage").then((m) => ({
+    default: m.SalesInvoiceEditorPage,
+  })),
+);
+const SalesInvoiceDetailPage = lazy(() =>
+  import("@/features/sales/pages/SalesInvoiceDetailPage").then((m) => ({
+    default: m.SalesInvoiceDetailPage,
+  })),
+);
+const PurchaseBillEditorPage = lazy(() =>
+  import("@/features/purchases/pages/PurchaseBillEditorPage").then((m) => ({
+    default: m.PurchaseBillEditorPage,
+  })),
+);
+const PurchaseBillDetailPage = lazy(() =>
+  import("@/features/purchases/pages/PurchaseBillDetailPage").then((m) => ({
+    default: m.PurchaseBillDetailPage,
+  })),
+);
+const PartyDetailPage = lazy(() =>
+  import("@/features/parties/pages/PartyDetailPage").then((m) => ({
+    default: m.PartyDetailPage,
+  })),
+);
+const ItemStockLedgerPage = lazy(() =>
+  import("@/features/inventory/pages/ItemStockLedgerPage").then((m) => ({
+    default: m.ItemStockLedgerPage,
+  })),
+);
+const BomEditorPage = lazy(() =>
+  import("@/features/production/pages/BomEditorPage").then((m) => ({
+    default: m.BomEditorPage,
+  })),
+);
+const ProductionOrderEditorPage = lazy(() =>
+  import("@/features/production/pages/ProductionOrderEditorPage").then((m) => ({
+    default: m.ProductionOrderEditorPage,
+  })),
+);
+const ProductionOrderDetailPage = lazy(() =>
+  import("@/features/production/pages/ProductionOrderDetailPage").then((m) => ({
+    default: m.ProductionOrderDetailPage,
+  })),
+);
+const WallyPage = lazy(() =>
+  import("@/features/wally/pages/WallyPage").then((m) => ({
+    default: m.WallyPage,
+  })),
+);
+
+function lazyElement(Component: LazyExoticComponent<ComponentType>) {
+  return (
+    <Suspense fallback={<p role="status">Loading…</p>}>
+      <Component />
+    </Suspense>
+  );
+}
 
 function SetupGuard() {
   const location = useLocation();
@@ -113,41 +180,56 @@ export const routes: RouteObject[] = [
         element: <SetupGuard />,
         children: [
           { path: "setup", element: <SetupWizardPage /> },
-          { index: true, element: <DashboardPage /> },
+          { index: true, element: lazyElement(DashboardPage) },
           { path: "system-health", element: <SystemHealthPage /> },
           { path: "sales", element: <SalesPage /> },
-          { path: "sales/new", element: <SalesInvoiceEditorPage /> },
-          { path: "sales/:invoiceId", element: <SalesInvoiceDetailPage /> },
+          { path: "sales/new", element: lazyElement(SalesInvoiceEditorPage) },
+          {
+            path: "sales/:invoiceId",
+            element: lazyElement(SalesInvoiceDetailPage),
+          },
           {
             path: "sales/:invoiceId/edit",
-            element: <SalesInvoiceEditorPage />,
+            element: lazyElement(SalesInvoiceEditorPage),
           },
           { path: "purchases", element: <PurchasesPage /> },
-          { path: "purchases/new", element: <PurchaseBillEditorPage /> },
-          { path: "purchases/:billId", element: <PurchaseBillDetailPage /> },
+          {
+            path: "purchases/new",
+            element: lazyElement(PurchaseBillEditorPage),
+          },
+          {
+            path: "purchases/:billId",
+            element: lazyElement(PurchaseBillDetailPage),
+          },
           {
             path: "purchases/:billId/edit",
-            element: <PurchaseBillEditorPage />,
+            element: lazyElement(PurchaseBillEditorPage),
           },
           { path: "parties", element: <PartiesPage /> },
-          { path: "parties/:partyId", element: <PartyDetailPage /> },
+          { path: "parties/:partyId", element: lazyElement(PartyDetailPage) },
           { path: "items", element: <CatalogPage /> },
           { path: "inventory", element: <StockSummaryPage /> },
-          { path: "inventory/:itemId", element: <ItemStockLedgerPage /> },
+          {
+            path: "inventory/:itemId",
+            element: lazyElement(ItemStockLedgerPage),
+          },
           { path: "production", element: <ProductionPage /> },
-          { path: "production/boms/new", element: <BomEditorPage /> },
-          { path: "production/boms/:bomId/edit", element: <BomEditorPage /> },
+          { path: "production/boms/new", element: lazyElement(BomEditorPage) },
+          {
+            path: "production/boms/:bomId/edit",
+            element: lazyElement(BomEditorPage),
+          },
           {
             path: "production/orders/new",
-            element: <ProductionOrderEditorPage />,
+            element: lazyElement(ProductionOrderEditorPage),
           },
           {
             path: "production/orders/:orderId",
-            element: <ProductionOrderDetailPage />,
+            element: lazyElement(ProductionOrderDetailPage),
           },
           {
             path: "production/orders/:orderId/edit",
-            element: <ProductionOrderEditorPage />,
+            element: lazyElement(ProductionOrderEditorPage),
           },
           { path: "payments", element: <PaymentsPage /> },
           { path: "reports", element: <ReportsPage /> },
@@ -157,7 +239,7 @@ export const routes: RouteObject[] = [
             element: <Navigate to="/settings?section=data-backup" replace />,
           },
           { path: "notifications", element: <NotificationsPage /> },
-          { path: "wally", element: <WallyPage /> },
+          { path: "wally", element: lazyElement(WallyPage) },
           {
             path: "*",
             element: (

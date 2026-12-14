@@ -163,7 +163,7 @@ export function useUpdateSalesDraft(scope: QueryScope | null) {
 export function useIssueSalesInvoice(scope: QueryScope | null) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => unwrapCommand(commands.issueSalesInvoice(id)),
+    mutationFn: (id: string) => unwrapCommand(commands.issueSalesInvoice(id, null)),
     onSuccess: () => {
       if (scope) {
         void queryClient.invalidateQueries({ queryKey: salesKeys.scope(scope) });
@@ -179,7 +179,7 @@ export function useCancelSalesInvoice(scope: QueryScope | null) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, reason }: { id: string; reason: string }) =>
-      unwrapCommand(commands.cancelSalesInvoice(id, reason)),
+      unwrapCommand(commands.cancelSalesInvoice(id, reason, null)),
     onSuccess: () => {
       if (scope) {
         void queryClient.invalidateQueries({ queryKey: salesKeys.scope(scope) });

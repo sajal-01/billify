@@ -93,6 +93,7 @@ fn seed_mfg(db: &Database) -> MfgSeed {
     let customer = create_party(
         db,
         PartyInput {
+            is_prospect: None,
             name: "Buyer Ind".into(),
             party_type: "customer".into(),
             gstin: Some(valid_gstin("27", "BBPFU0939F")),
@@ -121,6 +122,7 @@ fn seed_mfg(db: &Database) -> MfgSeed {
     let vendor = create_party(
         db,
         PartyInput {
+            is_prospect: None,
             name: "Raw Material Vendor".into(),
             party_type: "vendor".into(),
             gstin: Some(valid_gstin("27", "VDPFU0939F")),
@@ -867,6 +869,14 @@ fn negative_stock_policy_start_complete_cancel_and_fy_lock() {
             idempotency_key: None,
             client_expected_grand_total: None,
             lines: vec![SalesInvoiceLineInput {
+                is_optional: None,
+                packages: None,
+                gross_weight: None,
+                net_weight: None,
+                batch_no: None,
+                serial_no: None,
+                expiry_date: None,
+                condition_note: None,
                 item_id: s.finished_id.clone(),
                 quantity: "1".into(),
                 unit_price: None,
@@ -1061,6 +1071,8 @@ proptest! {
                             idempotency_key: None,
                             client_expected_grand_total: None,
                             lines: vec![PurchaseBillLineInput {
+                                vendor_part_code: None,
+                                required_by_date: None,
                                 item_id: s.raw_a_id.clone(),
                                 quantity: qty.to_string(),
                                 unit_price: Some("100.00".into()),
@@ -1153,6 +1165,14 @@ proptest! {
                             idempotency_key: None,
                             client_expected_grand_total: None,
                             lines: vec![SalesInvoiceLineInput {
+                                is_optional: None,
+                                packages: None,
+                                gross_weight: None,
+                                net_weight: None,
+                                batch_no: None,
+                                serial_no: None,
+                                expiry_date: None,
+                                condition_note: None,
                                 item_id: s.finished_id.clone(),
                                 quantity: qty.to_string(),
                                 unit_price: None,

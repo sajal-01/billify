@@ -51,10 +51,13 @@ import {
 import { usePartiesList } from "@/features/parties/api/parties-api";
 import { useInvoicePreview } from "@/features/sales/api/sales-api";
 import {
+  formatLastPoRateHint,
   useCreatePurchaseDraft,
+  useLastPoRates,
   usePostPurchaseBill,
   usePurchaseBillDetail,
   usePurchaseBillsList,
+  useSavePurchaseCommercialDetails,
   useUpdatePurchaseDraft,
   useVendorInvoiceDuplicateCheck,
 } from "@/features/purchases/api/purchases-api";
@@ -62,6 +65,7 @@ import {
   bpsToPercentString,
   percentStringToBps,
   purchaseBillFormSchema,
+  purchaseOrderCommercialDetails,
   type PurchaseBillFormValues,
   type PurchaseLineFormValues,
 } from "@/features/purchases/schemas/purchase-schema";
@@ -100,7 +104,47 @@ function emptyPurchaseLine(): PurchaseLineFormValues {
     is_service: false,
     itc_eligibility: "eligible",
     itc_reason: "",
+    vendor_part_code: "",
+    required_by_date: "",
   };
+}
+
+function emptyPurchaseOrderFields() {
+  return {
+    delivery_location: "",
+    expected_delivery_date: "",
+    vendor_quote_ref: "",
+    vendor_quote_date: "",
+    indent_no: "",
+    cost_centre: "",
+    advance_percent: "",
+    net_days: "",
+    freight_paid_by: "" as const,
+    packing_terms: "",
+    insurance_terms: "",
+    quality_requirements: "",
+    test_certificate_required: false,
+    approved_by: "",
+    approved_on: "",
+  };
+}
+
+function workflowStatusLabel(status: string): string {
+  const spaced = status.replace(/_/g, " ");
+  return spaced ? spaced.charAt(0).toUpperCase() + spaced.slice(1) : "Draft";
+}
+
+function toFreightPaidBy(raw: string | null | undefined) {
+  return raw === "vendor" || raw === "buyer" ? raw : "";
+}
+
+function FieldError({ message }: { message?: string }) {
+  if (!message) return null;
+  return (
+    <p role="alert" className="mt-1 text-sm text-destructive">
+      {message}
+    </p>
+  );
 }
 
 function toPreviewDiscount(line: PurchaseLineFormValues): PreviewDiscount {
@@ -192,6 +236,7 @@ export function PurchaseBillEditorPage() {
 
   const createDraft = useCreatePurchaseDraft(scope);
   const updateDraft = useUpdatePurchaseDraft(scope);
+  const saveCommercial = useSavePurchaseCommercialDetails(scope);
   const postBill = usePostPurchaseBill(scope);
 
   const buyerStateCode = settingsQuery.data?.profile.state_code ?? "27";
@@ -234,6 +279,7 @@ export function PurchaseBillEditorPage() {
       round_off_enabled: true,
       bill_discount_pct: "",
       notes: "",
+      ...emptyPurchaseOrderFields(),
       lines: [emptyPurchaseLine()],
     },
   });
@@ -248,6 +294,10 @@ export function PurchaseBillEditorPage() {
     if (billId && existingDraftQuery.data) {
       const d = existingDraftQuery.data;
       hydratedRef.current = true;
+      const poTracking = d.po_tracking;
+      const poLinesById = new Map(
+        (poTracking?.po_lines ?? []).map((line) => [line.line_id, line]),
+      );
       reset({
         doc_type:
           d.doc_type === "purchase_return"
@@ -270,6 +320,25 @@ export function PurchaseBillEditorPage() {
         round_off_enabled: d.round_off_enabled,
         bill_discount_pct: "",
         notes: d.notes ?? "",
+        delivery_location: poTracking?.delivery_location ?? "",
+        expected_delivery_date: poTracking?.expected_delivery_date ?? "",
+        vendor_quote_ref: poTracking?.vendor_quote_ref ?? "",
+        vendor_quote_date: poTracking?.vendor_quote_date ?? "",
+        indent_no: poTracking?.indent_no ?? "",
+        cost_centre: poTracking?.cost_centre ?? "",
+        advance_percent: poTracking?.advance_percent ?? "",
+        net_days:
+          poTracking?.net_days !== null && poTracking?.net_days !== undefined
+            ? `${poTracking.net_days}`
+            : "",
+        freight_paid_by: toFreightPaidBy(poTracking?.freight_paid_by),
+        packing_terms: poTracking?.packing_terms ?? "",
+        insurance_terms: poTracking?.insurance_terms ?? "",
+        quality_requirements: poTracking?.quality_requirements ?? "",
+        test_certificate_required:
+          poTracking?.test_certificate_required ?? false,
+        approved_by: poTracking?.approved_by ?? "",
+        approved_on: poTracking?.approved_on ?? "",
         lines:
           d.lines.length > 0
             ? d.lines.map((l) => ({
@@ -298,6 +367,14 @@ export function PurchaseBillEditorPage() {
                 is_service: l.is_service_snapshot,
                 itc_eligibility: toItcEligibility(l.itc_eligibility),
                 itc_reason: l.itc_reason ?? "",
+                vendor_part_code:
+                  l.vendor_part_code ??
+                  poLinesById.get(l.id)?.vendor_part_code ??
+                  "",
+                required_by_date:
+                  l.required_by_date ??
+                  poLinesById.get(l.id)?.required_by_date ??
+                  "",
               }))
             : [emptyPurchaseLine()],
       });
@@ -321,6 +398,7 @@ export function PurchaseBillEditorPage() {
         round_off_enabled: src.round_off_enabled,
         bill_discount_pct: "",
         notes: src.notes ?? "",
+        ...emptyPurchaseOrderFields(),
         lines: src.lines.map((l) => ({
           item_id: l.item_id,
           item_name: l.item_name_snapshot,
@@ -347,6 +425,8 @@ export function PurchaseBillEditorPage() {
           is_service: l.is_service_snapshot,
           itc_eligibility: toItcEligibility(l.itc_eligibility),
           itc_reason: l.itc_reason ?? "",
+          vendor_part_code: l.vendor_part_code ?? "",
+          required_by_date: l.required_by_date ?? "",
         })),
       });
     }
@@ -473,6 +553,28 @@ export function PurchaseBillEditorPage() {
   );
 
   const isPurchaseReturn = watched.doc_type === "purchase_return";
+  const isPurchaseOrder = watched.doc_type === "purchase_order";
+  const poTracking = existingDraftQuery.data?.po_tracking ?? null;
+  const poTrackingLines = poTracking?.po_lines ?? [];
+  const currentWorkflowStatus =
+    existingDraftQuery.data?.workflow_status ?? "draft";
+  const poItemIds = useMemo(() => {
+    const ids = (watched.lines ?? [])
+      .map((line) => line?.item_id?.trim() ?? "")
+      .filter(Boolean);
+    return Array.from(new Set(ids));
+  }, [watched.lines]);
+  const lastPoRatesQuery = useLastPoRates(
+    isPurchaseOrder ? (watched.vendor_id ?? "") : "",
+    isPurchaseOrder ? poItemIds : [],
+  );
+  const lastPoRateByItem = useMemo(
+    () =>
+      new Map(
+        (lastPoRatesQuery.data ?? []).map((rate) => [rate.item_id, rate]),
+      ),
+    [lastPoRatesQuery.data],
+  );
   const postedBillsQuery = usePurchaseBillsList(
     isPurchaseReturn ? scope : null,
     {
@@ -637,6 +739,11 @@ export function PurchaseBillEditorPage() {
         treatment: l.treatment,
         itc_eligibility: l.itc_eligibility,
         itc_reason: l.itc_reason?.trim() || null,
+        // Purchase-order line extras travel with the document payload. The
+        // current draft command ignores unknown line fields; `po_tracking`
+        // stays the source of truth until the Rust line input accepts them.
+        vendor_part_code: l.vendor_part_code?.trim() || null,
+        required_by_date: l.required_by_date?.trim() || null,
       })),
     };
   }
@@ -741,6 +848,12 @@ export function PurchaseBillEditorPage() {
         ? await updateDraft.mutateAsync({ id: savedDraftId, input: payload })
         : await createDraft.mutateAsync(payload);
       setSavedDraftId(saved.id);
+      if (payload.doc_type === "purchase_order") {
+        await saveCommercial.mutateAsync({
+          id: saved.id,
+          details: purchaseOrderCommercialDetails(data, currentWorkflowStatus),
+        });
+      }
       const template = await templateForConfigWrite(
         { purchase: saved.id }, explicitTemplate, !!templateOverride, templateDraft.templateId,
       );
@@ -1107,6 +1220,336 @@ export function PurchaseBillEditorPage() {
           </div>
         )}
 
+        {isPurchaseOrder && (
+          <section
+            aria-labelledby="procurement-heading"
+            className="diagnostic space-y-4 rounded-md border border-border p-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="procurement-heading" className="m-0 text-base">
+                Procurement
+              </h2>
+              <span
+                className="rounded-full border border-border px-3 py-1 text-xs font-medium"
+                aria-label={`Workflow status: ${workflowStatusLabel(currentWorkflowStatus)}`}
+              >
+                Status: {workflowStatusLabel(currentWorkflowStatus)}
+              </span>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div>
+                <label
+                  htmlFor="delivery_location"
+                  className="block text-sm font-medium"
+                >
+                  Delivery location
+                </label>
+                <input
+                  id="delivery_location"
+                  type="text"
+                  placeholder="Site, branch or warehouse"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                  aria-invalid={errors.delivery_location ? true : undefined}
+                  {...register("delivery_location")}
+                />
+                <FieldError message={errors.delivery_location?.message} />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="expected_delivery_date"
+                  className="block text-sm font-medium"
+                >
+                  Expected delivery date
+                </label>
+                <FormDatePickerInput
+                  id="expected_delivery_date"
+                  className="mt-1 w-full"
+                  control={control}
+                  name="expected_delivery_date"
+                />
+                <FieldError
+                  message={errors.expected_delivery_date?.message}
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="vendor_quote_ref"
+                  className="block text-sm font-medium"
+                >
+                  Vendor quotation ref
+                </label>
+                <input
+                  id="vendor_quote_ref"
+                  type="text"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                  aria-invalid={errors.vendor_quote_ref ? true : undefined}
+                  {...register("vendor_quote_ref")}
+                />
+                <FieldError message={errors.vendor_quote_ref?.message} />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="vendor_quote_date"
+                  className="block text-sm font-medium"
+                >
+                  Vendor quotation date
+                </label>
+                <FormDatePickerInput
+                  id="vendor_quote_date"
+                  className="mt-1 w-full"
+                  control={control}
+                  name="vendor_quote_date"
+                />
+                <FieldError message={errors.vendor_quote_date?.message} />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="indent_no"
+                  className="block text-sm font-medium"
+                >
+                  Indent / requisition no
+                </label>
+                <input
+                  id="indent_no"
+                  type="text"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                  aria-invalid={errors.indent_no ? true : undefined}
+                  {...register("indent_no")}
+                />
+                <FieldError message={errors.indent_no?.message} />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="cost_centre"
+                  className="block text-sm font-medium"
+                >
+                  Cost centre / project
+                </label>
+                <input
+                  id="cost_centre"
+                  type="text"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                  aria-invalid={errors.cost_centre ? true : undefined}
+                  {...register("cost_centre")}
+                />
+                <FieldError message={errors.cost_centre?.message} />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="advance_percent"
+                  className="block text-sm font-medium"
+                >
+                  Advance %
+                </label>
+                <input
+                  id="advance_percent"
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="e.g. 10"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                  aria-invalid={errors.advance_percent ? true : undefined}
+                  {...register("advance_percent")}
+                />
+                <FieldError message={errors.advance_percent?.message} />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="net_days"
+                  className="block text-sm font-medium"
+                >
+                  Net days (credit period)
+                </label>
+                <input
+                  id="net_days"
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="e.g. 30"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                  aria-invalid={errors.net_days ? true : undefined}
+                  {...register("net_days")}
+                />
+                <FieldError message={errors.net_days?.message} />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="freight_paid_by"
+                  className="block text-sm font-medium"
+                >
+                  Freight paid by
+                </label>
+                <select
+                  id="freight_paid_by"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                  aria-invalid={errors.freight_paid_by ? true : undefined}
+                  {...register("freight_paid_by")}
+                >
+                  <option value="">Not specified</option>
+                  <option value="vendor">Vendor</option>
+                  <option value="buyer">Buyer</option>
+                </select>
+                <FieldError message={errors.freight_paid_by?.message} />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="packing_terms"
+                  className="block text-sm font-medium"
+                >
+                  Packing terms
+                </label>
+                <input
+                  id="packing_terms"
+                  type="text"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                  aria-invalid={errors.packing_terms ? true : undefined}
+                  {...register("packing_terms")}
+                />
+                <FieldError message={errors.packing_terms?.message} />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="insurance_terms"
+                  className="block text-sm font-medium"
+                >
+                  Insurance terms
+                </label>
+                <input
+                  id="insurance_terms"
+                  type="text"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                  aria-invalid={errors.insurance_terms ? true : undefined}
+                  {...register("insurance_terms")}
+                />
+                <FieldError message={errors.insurance_terms?.message} />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="approved_by"
+                  className="block text-sm font-medium"
+                >
+                  Approved by
+                </label>
+                <input
+                  id="approved_by"
+                  type="text"
+                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                  aria-invalid={errors.approved_by ? true : undefined}
+                  {...register("approved_by")}
+                />
+                <FieldError message={errors.approved_by?.message} />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="approved_on"
+                  className="block text-sm font-medium"
+                >
+                  Approved on
+                </label>
+                <FormDatePickerInput
+                  id="approved_on"
+                  className="mt-1 w-full"
+                  control={control}
+                  name="approved_on"
+                />
+                <FieldError message={errors.approved_on?.message} />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="quality_requirements"
+                  className="block text-sm font-medium"
+                >
+                  Quality / warranty requirements
+                </label>
+                <textarea
+                  id="quality_requirements"
+                  rows={3}
+                  className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
+                  aria-invalid={
+                    errors.quality_requirements ? true : undefined
+                  }
+                  {...register("quality_requirements")}
+                />
+                <FieldError message={errors.quality_requirements?.message} />
+              </div>
+
+              <label className="flex min-h-11 items-center gap-2 self-end text-sm">
+                <input
+                  type="checkbox"
+                  {...register("test_certificate_required")}
+                />
+                Test certificate required
+              </label>
+            </div>
+
+            {poTrackingLines.length > 0 && (
+              <div className="space-y-2">
+                <h3 className="m-0 text-sm font-semibold">
+                  Received / pending
+                </h3>
+                <p className="m-0 text-xs text-muted-foreground">
+                  Derived from posted vendor bills linked to this purchase
+                  order. Read-only.
+                </p>
+                <table
+                  className="w-full border-collapse text-sm"
+                  aria-label="Purchase order received and pending quantities"
+                >
+                  <thead>
+                    <tr className="border-b border-border text-left">
+                      <th scope="col" className="py-1 pr-3 font-medium">
+                        #
+                      </th>
+                      <th scope="col" className="py-1 pr-3 font-medium">
+                        Item
+                      </th>
+                      <th scope="col" className="py-1 pr-3 text-right font-medium">
+                        Ordered
+                      </th>
+                      <th scope="col" className="py-1 pr-3 text-right font-medium">
+                        Received
+                      </th>
+                      <th scope="col" className="py-1 text-right font-medium">
+                        Pending
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {poTrackingLines.map((line) => (
+                      <tr
+                        key={line.line_id}
+                        className="border-b border-border/60"
+                      >
+                        <td className="py-1 pr-3">{line.line_no}</td>
+                        <td className="py-1 pr-3">{line.item_name}</td>
+                        <td className="py-1 pr-3 text-right">
+                          {line.ordered_qty}
+                        </td>
+                        <td className="py-1 pr-3 text-right">
+                          {line.received_qty}
+                        </td>
+                        <td className="py-1 text-right">{line.pending_qty}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        )}
+
         <DocumentLineItemsSection
           fields={fields}
           lines={watched.lines ?? []}
@@ -1133,56 +1576,115 @@ export function PurchaseBillEditorPage() {
           registerTaxInclusive={(idx) =>
             register(`lines.${idx}.tax_inclusive`)
           }
+          extraVersions={watched.lines?.map((line) => {
+            const lastPoRate = lastPoRateByItem.get(line.item_id ?? "");
+            return [
+              line.item_id ?? "",
+              line.itc_eligibility ?? "",
+              JSON.stringify(lastPoRate ?? null),
+            ].join("|");
+          })}
           renderLineExtra={(idx) => {
             const lineItc = watched.lines?.[idx]?.itc_eligibility;
             const itcErr = errors.lines?.[idx]?.itc_reason;
+            const requiredByErr = errors.lines?.[idx]?.required_by_date;
+            const lastPoRate = lastPoRateByItem.get(
+              watched.lines?.[idx]?.item_id ?? "",
+            );
             return (
-              <div className="grid gap-2 border-t border-border/60 pt-2 sm:grid-cols-12">
-                <div className="sm:col-span-4">
-                  <label
-                    htmlFor={`line_itc_${idx}`}
-                    className="block text-xs font-medium"
-                  >
-                    ITC Eligibility (GSTR-3B) *
-                  </label>
-                  <select
-                    id={`line_itc_${idx}`}
-                    className="mt-1 min-h-11 w-full rounded border border-input bg-background px-2 text-xs"
-                    {...register(`lines.${idx}.itc_eligibility`)}
-                  >
-                    <option value="eligible">Eligible ITC (Table 4A)</option>
-                    <option value="blocked_17_5">
-                      Blocked u/s 17(5) (Table 4B(1))
-                    </option>
-                    <option value="ineligible">Ineligible (Table 4D)</option>
-                  </select>
+              <>
+                <div className="grid gap-2 border-t border-border/60 pt-2 sm:grid-cols-12">
+                  <div className="sm:col-span-4">
+                    <label
+                      htmlFor={`line_itc_${idx}`}
+                      className="block text-xs font-medium"
+                    >
+                      ITC Eligibility (GSTR-3B) *
+                    </label>
+                    <select
+                      id={`line_itc_${idx}`}
+                      className="mt-1 min-h-11 w-full rounded border border-input bg-background px-2 text-xs"
+                      {...register(`lines.${idx}.itc_eligibility`)}
+                    >
+                      <option value="eligible">Eligible ITC (Table 4A)</option>
+                      <option value="blocked_17_5">
+                        Blocked u/s 17(5) (Table 4B(1))
+                      </option>
+                      <option value="ineligible">Ineligible (Table 4D)</option>
+                    </select>
+                  </div>
+                  <div className="sm:col-span-8">
+                    <label
+                      htmlFor={`line_itc_reason_${idx}`}
+                      className="block text-xs font-medium"
+                    >
+                      ITC Classification Reason
+                      {lineItc && lineItc !== "eligible" ? " *" : " (optional)"}
+                    </label>
+                    <input
+                      id={`line_itc_reason_${idx}`}
+                      type="text"
+                      placeholder={
+                        lineItc === "blocked_17_5"
+                          ? "e.g. Motor vehicle <= 13 seats / Staff food & catering"
+                          : "Optional ITC note"
+                      }
+                      className="mt-1 min-h-11 w-full rounded border border-input bg-background px-2 py-1 text-sm"
+                      {...register(`lines.${idx}.itc_reason`)}
+                    />
+                    {itcErr && (
+                      <p role="alert" className="mt-1 text-xs text-destructive">
+                        {itcErr.message}
+                      </p>
+                    )}
+                  </div>
                 </div>
-                <div className="sm:col-span-8">
-                  <label
-                    htmlFor={`line_itc_reason_${idx}`}
-                    className="block text-xs font-medium"
-                  >
-                    ITC Classification Reason
-                    {lineItc && lineItc !== "eligible" ? " *" : " (optional)"}
-                  </label>
-                  <input
-                    id={`line_itc_reason_${idx}`}
-                    type="text"
-                    placeholder={
-                      lineItc === "blocked_17_5"
-                        ? "e.g. Motor vehicle <= 13 seats / Staff food & catering"
-                        : "Optional ITC note"
-                    }
-                    className="mt-1 min-h-11 w-full rounded border border-input bg-background px-2 py-1 text-sm"
-                    {...register(`lines.${idx}.itc_reason`)}
-                  />
-                  {itcErr && (
-                    <p role="alert" className="mt-1 text-xs text-destructive">
-                      {itcErr.message}
-                    </p>
-                  )}
-                </div>
-              </div>
+                {isPurchaseOrder && (
+                  <div className="grid gap-2 border-t border-border/60 pt-2 sm:grid-cols-12">
+                    <div className="sm:col-span-5">
+                      <label
+                        htmlFor={`line_vendor_part_${idx}`}
+                        className="block text-xs font-medium"
+                      >
+                        Vendor part code
+                      </label>
+                      <input
+                        id={`line_vendor_part_${idx}`}
+                        type="text"
+                        className="mt-1 min-h-11 w-full rounded border border-input bg-background px-2 py-1 text-sm"
+                        {...register(`lines.${idx}.vendor_part_code`)}
+                      />
+                    </div>
+                    <div className="sm:col-span-5">
+                      <label
+                        htmlFor={`line_required_by_${idx}`}
+                        className="block text-xs font-medium"
+                      >
+                        Required by
+                      </label>
+                      <FormDatePickerInput
+                        id={`line_required_by_${idx}`}
+                        className="mt-1 w-full"
+                        control={control}
+                        name={`lines.${idx}.required_by_date`}
+                      />
+                      {requiredByErr && (
+                        <p
+                          role="alert"
+                          className="mt-1 text-xs text-destructive"
+                        >
+                          {requiredByErr.message}
+                        </p>
+                      )}
+                    </div>
+                    {lastPoRate && (
+                      <p className="m-0 text-xs text-muted-foreground sm:col-span-12">
+                        {formatLastPoRateHint(lastPoRate)}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </>
             );
           }}
         />

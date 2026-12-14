@@ -347,6 +347,7 @@ fn setup_test_env(
     let customer = create_party(
         db,
         PartyInput {
+            is_prospect: None,
             name: "Customer A".into(),
             party_type: "customer".into(),
             gstin: Some(valid_gstin("27", "BBACO1234F")),
@@ -375,6 +376,7 @@ fn setup_test_env(
     let vendor = create_party(
         db,
         PartyInput {
+            is_prospect: None,
             name: "Vendor B".into(),
             party_type: "vendor".into(),
             gstin: Some(valid_gstin("27", "CCACO1234F")),
@@ -403,6 +405,7 @@ fn setup_test_env(
     let igst_vendor = create_party(
         db,
         PartyInput {
+            is_prospect: None,
             name: "Vendor GJ IGST".into(),
             party_type: "vendor".into(),
             gstin: Some(valid_gstin("24", "DDACO1234F")),
@@ -621,6 +624,8 @@ fn custom_accounts_immutability_reversals_and_reconciliations_hold() {
             client_expected_grand_total: None,
             lines: vec![
                 PurchaseBillLineInput {
+                    vendor_part_code: None,
+                    required_by_date: None,
                     item_id: raw_id.clone(),
                     quantity: "5".into(),
                     unit_price: Some("100.00".into()),
@@ -631,6 +636,8 @@ fn custom_accounts_immutability_reversals_and_reconciliations_hold() {
                     itc_reason: None,
                 },
                 PurchaseBillLineInput {
+                    vendor_part_code: None,
+                    required_by_date: None,
                     item_id: raw_id.clone(),
                     quantity: "2".into(),
                     unit_price: Some("100.00".into()),
@@ -641,6 +648,8 @@ fn custom_accounts_immutability_reversals_and_reconciliations_hold() {
                     itc_reason: Some("Blocked 17(5)".into()),
                 },
                 PurchaseBillLineInput {
+                    vendor_part_code: None,
+                    required_by_date: None,
                     item_id: svc_id,
                     quantity: "1".into(),
                     unit_price: Some("100.00".into()),
@@ -678,6 +687,8 @@ fn custom_accounts_immutability_reversals_and_reconciliations_hold() {
             idempotency_key: None,
             client_expected_grand_total: None,
             lines: vec![PurchaseBillLineInput {
+                vendor_part_code: None,
+                required_by_date: None,
                 item_id: raw_id.clone(),
                 quantity: "3".into(),
                 unit_price: Some("101.00".into()),
@@ -713,6 +724,8 @@ fn custom_accounts_immutability_reversals_and_reconciliations_hold() {
             idempotency_key: None,
             client_expected_grand_total: None,
             lines: vec![PurchaseBillLineInput {
+                vendor_part_code: None,
+                required_by_date: None,
                 item_id: raw_id.clone(),
                 quantity: "1".into(),
                 unit_price: Some("100.00".into()),
@@ -862,6 +875,14 @@ fn custom_accounts_immutability_reversals_and_reconciliations_hold() {
             idempotency_key: None,
             client_expected_grand_total: None,
             lines: vec![SalesInvoiceLineInput {
+                is_optional: None,
+                packages: None,
+                gross_weight: None,
+                net_weight: None,
+                batch_no: None,
+                serial_no: None,
+                expiry_date: None,
+                condition_note: None,
                 item_id: fg_id.clone(),
                 quantity: "2".into(),
                 unit_price: Some("500.00".into()),
@@ -904,6 +925,14 @@ fn custom_accounts_immutability_reversals_and_reconciliations_hold() {
             idempotency_key: None,
             client_expected_grand_total: None,
             lines: vec![SalesInvoiceLineInput {
+                is_optional: None,
+                packages: None,
+                gross_weight: None,
+                net_weight: None,
+                batch_no: None,
+                serial_no: None,
+                expiry_date: None,
+                condition_note: None,
                 item_id: fg_id.clone(),
                 quantity: "1".into(),
                 unit_price: Some("100.00".into()),
@@ -946,6 +975,14 @@ fn custom_accounts_immutability_reversals_and_reconciliations_hold() {
             idempotency_key: None,
             client_expected_grand_total: None,
             lines: vec![SalesInvoiceLineInput {
+                is_optional: None,
+                packages: None,
+                gross_weight: None,
+                net_weight: None,
+                batch_no: None,
+                serial_no: None,
+                expiry_date: None,
+                condition_note: None,
                 item_id: fg_id,
                 quantity: "1".into(),
                 unit_price: Some("500.00".into()),
@@ -1253,6 +1290,8 @@ proptest::proptest! {
                             idempotency_key: None,
                             client_expected_grand_total: None,
                             lines: vec![PurchaseBillLineInput {
+                                vendor_part_code: None,
+                                required_by_date: None,
                                 item_id: raw_id.clone(),
                                 quantity: qty.to_string(),
                                 unit_price: Some(money_string(price_paise)),
@@ -1354,6 +1393,14 @@ proptest::proptest! {
                             idempotency_key: None,
                             client_expected_grand_total: None,
                             lines: vec![SalesInvoiceLineInput {
+                                is_optional: None,
+                                packages: None,
+                                gross_weight: None,
+                                net_weight: None,
+                                batch_no: None,
+                                serial_no: None,
+                                expiry_date: None,
+                                condition_note: None,
                                 item_id: fg_id.clone(),
                                 quantity: if is_cn { "1".into() } else { qty.to_string() },
                                 unit_price: Some(if is_cn { "100.00" } else { "500.00" }.into()),

@@ -42,6 +42,9 @@ pub struct PartyDto {
     pub opening_balance: String,
     pub opening_balance_type: String,
     pub is_active: bool,
+    /// Quote-only party: no GSTIN required and hidden from ledgers/ageing
+    /// until it appears on an issued sales invoice.
+    pub is_prospect: bool,
     pub deleted_at: Option<String>,
     pub created_at: String,
     pub updated_at: String,
@@ -82,6 +85,10 @@ pub struct PartyInput {
     pub credit_limit: String,
     pub opening_balance: String,
     pub opening_balance_type: String,
+    /// Quote-only party. Name is enough; GSTIN, address and balances may be
+    /// omitted and defaults are applied. Defaults to `false`.
+    #[serde(default)]
+    pub is_prospect: Option<bool>,
 }
 
 #[derive(Debug, Clone, Deserialize, Type)]
@@ -169,17 +176,22 @@ struct ValidatedParty {
     credit_limit_paise: i64,
     opening_balance_paise: i64,
     opening_balance_type: String,
+    is_prospect: bool,
 }
 
 fn validate_party_input(input: PartyInput) -> Result<ValidatedParty, BTreeMap<String, String>> {
     let mut fields = BTreeMap::new();
+    let is_prospect = input.is_prospect.unwrap_or(false);
 
     let name = input.name.trim().to_owned();
     if name.is_empty() {
         fields.insert("name".into(), "Party name is required.".into());
     }
 
-    let party_type = input.party_type.trim().to_owned();
+    let mut party_type = input.party_type.trim().to_owned();
+    if is_prospect && party_type.is_empty() {
+        party_type = "customer".into();
+    }
     if !matches!(party_type.as_str(), "customer" | "vendor" | "both") {
         fields.insert(
             "party_type".into(),
@@ -324,7 +336,11 @@ fn validate_party_input(input: PartyInput) -> Result<ValidatedParty, BTreeMap<St
         }
     };
 
-    let opening_balance_type = input.opening_balance_type.trim().to_lowercase();
+    let opening_balance_type = if is_prospect && input.opening_balance_type.trim().is_empty() {
+        "dr".to_owned()
+    } else {
+        input.opening_balance_type.trim().to_lowercase()
+    };
     if !matches!(opening_balance_type.as_str(), "dr" | "cr") {
         fields.insert(
             "opening_balance_type".into(),
@@ -357,6 +373,7 @@ fn validate_party_input(input: PartyInput) -> Result<ValidatedParty, BTreeMap<St
         credit_limit_paise,
         opening_balance_paise,
         opening_balance_type,
+        is_prospect,
     })
 }
 
@@ -393,6 +410,7 @@ fn map_party_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<PartyDto> {
         opening_balance: money_string(r.get::<_, i64>(19)?),
         opening_balance_type: r.get(20)?,
         is_active: r.get::<_, i64>(21)? != 0,
+        is_prospect: r.get::<_, i64>(25)? != 0,
         deleted_at: r.get(22)?,
         created_at: r.get(23)?,
         updated_at: r.get(24)?,
@@ -403,7 +421,7 @@ const PARTY_SELECT_COLS: &str = "id, name, party_type, gstin, pan,
     billing_address_line1, billing_address_line2, billing_city, billing_state_code, billing_pincode,
     shipping_address_line1, shipping_address_line2, shipping_city, shipping_state_code, shipping_pincode,
     phone, email, credit_days, credit_limit_paise, opening_balance_paise, opening_balance_type,
-    is_active, deleted_at, created_at, updated_at";
+    is_active, deleted_at, created_at, updated_at, is_prospect";
 
 fn query_party_by_id(conn: &Connection, id: &str) -> Result<PartyDto, AppError> {
     let sql = format!("SELECT {PARTY_SELECT_COLS} FROM parties WHERE id = ?1");
@@ -505,13 +523,13 @@ fn insert_party_tx(
             billing_address_line1, billing_address_line2, billing_city, billing_state_code, billing_pincode,
             shipping_address_line1, shipping_address_line2, shipping_city, shipping_state_code, shipping_pincode,
             phone, email, credit_days, credit_limit_paise, opening_balance_paise, opening_balance_type,
-            is_active, device_id, created_at, updated_at
+            is_active, is_prospect, device_id, created_at, updated_at
         ) VALUES (
             ?1, ?2, ?3, ?4, ?5,
             ?6, ?7, ?8, ?9, ?10,
             ?11, ?12, ?13, ?14, ?15,
             ?16, ?17, ?18, ?19, ?20, ?21,
-            1, ?22, ?23, ?23
+            1, ?22, ?23, ?24, ?24
         )",
         params![
             id,
@@ -535,6 +553,7 @@ fn insert_party_tx(
             v.credit_limit_paise,
             v.opening_balance_paise,
             v.opening_balance_type,
+            i64::from(v.is_prospect),
             dev_id,
             now,
         ],
@@ -586,6 +605,42 @@ pub fn create_party(db: &Database, input: PartyInput) -> Result<PartyMutationRes
     Ok(PartyMutationResult { party, warnings })
 }
 
+/// Create a lightweight quote-only party from just a name and phone. Prospects
+/// need no GSTIN or address and remain out of ledgers/ageing until they appear
+/// on an issued sales invoice.
+pub fn create_prospect(
+    db: &Database,
+    name: String,
+    phone: Option<String>,
+) -> Result<PartyMutationResult, AppError> {
+    create_party(
+        db,
+        PartyInput {
+            name,
+            party_type: "customer".into(),
+            gstin: None,
+            pan: None,
+            billing_address_line1: None,
+            billing_address_line2: None,
+            billing_city: None,
+            billing_state_code: None,
+            billing_pincode: None,
+            shipping_address_line1: None,
+            shipping_address_line2: None,
+            shipping_city: None,
+            shipping_state_code: None,
+            shipping_pincode: None,
+            phone,
+            email: None,
+            credit_days: 0,
+            credit_limit: "0".into(),
+            opening_balance: "0".into(),
+            opening_balance_type: "dr".into(),
+            is_prospect: Some(true),
+        },
+    )
+}
+
 pub fn update_party(
     db: &Database,
     id: String,
@@ -631,8 +686,9 @@ pub fn update_party(
             shipping_address_line1 = ?10, shipping_address_line2 = ?11, shipping_city = ?12,
             shipping_state_code = ?13, shipping_pincode = ?14,
             phone = ?15, email = ?16, credit_days = ?17, credit_limit_paise = ?18,
-            opening_balance_paise = ?19, opening_balance_type = ?20, updated_at = ?21
-         WHERE id = ?22",
+            opening_balance_paise = ?19, opening_balance_type = ?20,
+            is_prospect = ?21, updated_at = ?22
+         WHERE id = ?23",
         params![
             validated.name,
             validated.party_type,
@@ -654,6 +710,7 @@ pub fn update_party(
             validated.credit_limit_paise,
             validated.opening_balance_paise,
             validated.opening_balance_type,
+            i64::from(validated.is_prospect),
             now,
             id,
         ],
@@ -1055,6 +1112,7 @@ fn parse_csv_parties(
         };
 
         let input = PartyInput {
+            is_prospect: None,
             name: name.clone(),
             party_type: party_type.clone(),
             gstin: get(row, idx("gstin")),
@@ -1248,6 +1306,7 @@ mod tests {
 
     fn sample_party(name: &str, gstin: Option<String>) -> PartyInput {
         PartyInput {
+            is_prospect: None,
             name: name.into(),
             party_type: "customer".into(),
             gstin,

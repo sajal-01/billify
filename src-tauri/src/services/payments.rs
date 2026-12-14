@@ -1759,7 +1759,20 @@ pub fn get_outstanding_ageing(
         load_open_invoices_internal(&conn, &as_of, party_filter.as_deref(), fy_filter.as_deref())?;
 
     let mut party_stmt = conn
-        .prepare("SELECT id, name, party_type FROM parties WHERE is_active = 1 ORDER BY name ASC")
+        .prepare(
+            "SELECT id, name, party_type FROM parties
+             WHERE is_active = 1
+               AND (
+                 is_prospect = 0
+                 OR EXISTS (
+                   SELECT 1 FROM sales_invoices si
+                   WHERE si.party_id = parties.id
+                     AND si.doc_type = 'sales_invoice'
+                     AND si.status = 'issued'
+                 )
+               )
+             ORDER BY name ASC",
+        )
         .map_err(|_| AppError::internal("ageing_parties"))?;
     let all_parties: Vec<(String, String, String)> = party_stmt
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
@@ -1835,22 +1848,46 @@ pub fn get_party_ledger(
     let conn =
         db.0.lock()
             .map_err(|_| AppError::internal("database_lock"))?;
-    let party_row: Option<(String, Option<String>, i64, String)> = conn
+    let party_row: Option<(String, Option<String>, i64, String, i64, i64)> = conn
         .query_row(
-            "SELECT name, gstin, opening_balance_paise, opening_balance_type
+            "SELECT name, gstin, opening_balance_paise, opening_balance_type,
+                    is_prospect,
+                    EXISTS(
+                        SELECT 1 FROM sales_invoices si
+                        WHERE si.party_id = parties.id
+                          AND si.doc_type = 'sales_invoice'
+                          AND si.status = 'issued'
+                    )
              FROM parties WHERE id = ?1",
             [&input.party_id],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                ))
+            },
         )
         .optional()
         .map_err(|_| AppError::internal("ledger_party"))?;
 
-    let (party_name, party_gstin, opening_amt_paise, opening_type) =
+    let (party_name, party_gstin, opening_amt_paise, opening_type, is_prospect, has_invoice) =
         party_row.ok_or_else(|| AppError {
             code: "NOT_FOUND".into(),
             message: "Party not found.".into(),
             fields: None,
         })?;
+    // A prospect is not a ledger party until an issued sales invoice exists.
+    if is_prospect != 0 && has_invoice == 0 {
+        return Err(AppError {
+            code: "NOT_FOUND".into(),
+            message: "Party not found.".into(),
+            fields: None,
+        });
+    }
 
     let opening_signed_paise = if opening_type == "cr" {
         -opening_amt_paise

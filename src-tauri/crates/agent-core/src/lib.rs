@@ -33,7 +33,7 @@ pub use message::{
 pub use model::{EngineCapability, EngineKind, EngineProbe, ModelInfo, ModelState, ModelTier};
 pub use operation::{OperationKey, OperationKeyError, ReplayDecision};
 pub use policy::{PolicyDecision, PolicyInput, PolicyRule};
-pub use prompt::WALLY_SYSTEM_PROMPT_V1;
+pub use prompt::WALLY_SYSTEM_PROMPT_V2;
 pub use stream_filter::ToolStreamFilter;
 pub use tools::{parse_tool_proposals, render_observations, strip_tool_blocks, tools_prompt};
 pub use validate::{SchemaValidation, validate_input};

@@ -91,7 +91,7 @@ pub fn draft_create_schema() -> Value {
     object(
         json!({
             "operation_key": operation_key(),
-            "doc_type": { "type": "string", "enum": ["sales_invoice", "credit_note", "debit_note"] },
+            "doc_type": { "type": "string", "enum": ["sales_invoice", "credit_note", "debit_note", "quotation", "proforma_invoice", "delivery_challan"] },
             "linked_invoice_id": { "type": ["string", "null"], "pattern": ID_PATTERN },
             "note_reason": { "type": ["string", "null"], "maxLength": 500 },
             "series_id": { "type": ["string", "null"], "pattern": ID_PATTERN },
@@ -246,6 +246,70 @@ pub fn preview_schema() -> Value {
             "buyer_type",
             "lines",
         ],
+    )
+}
+
+/// `documents.types.list` input: no arguments.
+pub fn types_list_schema() -> Value {
+    object(json!({}), vec![])
+}
+
+/// `documents.schema.get` input.
+pub fn schema_get_schema() -> Value {
+    object(
+        json!({
+            "doc_type": {
+                "type": "string",
+                "enum": ["sales_invoice", "credit_note", "debit_note", "quotation",
+                         "proforma_invoice", "delivery_challan", "purchase_order",
+                         "construction_invoice"]
+            }
+        }),
+        vec!["doc_type"],
+    )
+}
+
+/// `documents.convert` input.
+pub fn convert_schema() -> Value {
+    object(
+        json!({
+            "source_doc_type": { "type": "string", "enum": ["quotation", "proforma_invoice", "delivery_challan", "purchase_order"] },
+            "source_doc_id": id_ref("Source document."),
+            "target_doc_type": { "type": "string", "enum": ["sales_invoice", "proforma_invoice", "construction_invoice", "purchase_bill"] },
+            "target_doc_date": { "type": ["string", "null"], "pattern": DATE_PATTERN },
+            "line_numbers": { "type": ["array", "null"], "items": { "type": "integer", "minimum": 1 } },
+            "line_quantities": {
+                "type": ["array", "null"],
+                "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["line_no", "quantity"],
+                    "properties": {
+                        "line_no": { "type": "integer", "minimum": 1 },
+                        "quantity": { "type": "string", "pattern": QUANTITY_PATTERN }
+                    }
+                }
+            },
+            "construction": {
+                "type": ["object", "null"],
+                "additionalProperties": false,
+                "required": ["project_id", "work_order_id"],
+                "properties": {
+                    "project_id": id_ref("Project."),
+                    "work_order_id": id_ref("Work order."),
+                    "bill_type": { "type": ["string", "null"], "enum": ["running", "final", "advance", "material_supply", "variation", null] }
+                }
+            }
+        }),
+        vec!["source_doc_type", "source_doc_id", "target_doc_type"],
+    )
+}
+
+/// `documents.issue.request` input. Requesting is not issuing.
+pub fn issue_request_schema() -> Value {
+    object(
+        json!({ "document_id": id_ref("Draft to ask the user to issue.") }),
+        vec!["document_id"],
     )
 }
 

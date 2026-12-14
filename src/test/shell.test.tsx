@@ -233,6 +233,7 @@ it("updates system health backup status after a confirmed manual backup", async 
     "create_manual_backup",
     {
       password: null,
+      caller: null,
     },
     undefined,
   );
@@ -269,6 +270,7 @@ it("updates system health backup status after a confirmed manual backup", async 
     "create_manual_backup",
     {
       password: "example passphrase",
+      caller: null,
     },
     undefined,
   );
@@ -372,7 +374,7 @@ it("validates backup settings and confirms restore before asking Rust to stage i
   ).toBeInTheDocument();
   expect(invoke).toHaveBeenCalledWith(
     "restore_backup",
-    { password: "😀".repeat(256) },
+    { password: "😀".repeat(256), caller: null },
     undefined,
   );
   expect(

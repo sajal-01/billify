@@ -4,7 +4,13 @@
 import { formatDate, formatINR, formatQuantity } from "@/lib/format";
 import { formatBpsRate } from "@/features/sales/pdf/indic-text";
 import { formatStateWithCode } from "@/features/sales/pdf/invoice-doc-def";
-import { computeEarlyPayExact } from "@/features/sales/pdf/template-model";
+import {
+  computeEarlyPayExact,
+  formatPrintDateTime,
+  formatProformaPurpose,
+  isPositiveDecimalString,
+  resolvePayNowAmount,
+} from "@/features/sales/pdf/template-model";
 import {
   EditableText,
   LogoSlot,
@@ -45,10 +51,26 @@ export default function ProformaInvoiceTemplate(props: TemplateLayoutProps) {
   const extraNotes = meta.additional_notes || doc.notes || "";
   const enquiryEmail = meta.enquiry_email || doc.issuerEmail;
   const enquiryPhone = meta.enquiry_phone || doc.issuerPhone;
-  const earlyPay = computeEarlyPayExact(
-    doc.grandTotal,
-    meta.early_pay_discount_pct,
+  const commercial = doc.commercial ?? null;
+  const validUntil = commercial?.valid_until || doc.dueDate;
+  const purpose = formatProformaPurpose(commercial?.purpose);
+  const payNowAmount = resolvePayNowAmount(doc);
+  const advanceIsAmount = isPositiveDecimalString(
+    commercial?.advance_requested,
   );
+  const advanceIsPercent = isPositiveDecimalString(
+    commercial?.advance_requested_percent,
+  );
+  const earlyPayPct =
+    meta.early_pay_discount_pct ||
+    commercial?.early_pay_discount_percent ||
+    "";
+  const earlyPayCutoff =
+    meta.early_pay_cutoff ||
+    (commercial?.early_pay_within_days
+      ? `if paid within ${commercial.early_pay_within_days} days`
+      : "");
+  const earlyPay = computeEarlyPayExact(doc.grandTotal, earlyPayPct);
 
   return (
     <div className="space-y-4 bg-white p-4 text-xs text-slate-900 sm:p-6">
@@ -66,14 +88,40 @@ export default function ProformaInvoiceTemplate(props: TemplateLayoutProps) {
             />
           </h2>
           <div className="grid max-w-xs grid-cols-2 gap-y-0.5 text-xs">
-            <span className="text-slate-500">Invoice#</span>
+            <span className="text-slate-500">Proforma#</span>
             <span className="font-bold">{doc.docNumber ?? "DRAFT"}</span>
-            <span className="text-slate-500">Invoice Date</span>
+            <span className="text-slate-500">Proforma Date</span>
             <span className="font-bold">{formatDate(doc.docDate)}</span>
-            {doc.dueDate && (
+            {validUntil && (
               <>
-                <span className="text-slate-500">Due Date</span>
-                <span className="font-bold">{formatDate(doc.dueDate)}</span>
+                <span className="text-slate-500">Valid until</span>
+                <span className="font-bold">
+                  {formatPrintDateTime(validUntil)}
+                </span>
+              </>
+            )}
+            {purpose && (
+              <>
+                <span className="text-slate-500">Purpose</span>
+                <span className="font-bold">{purpose}</span>
+              </>
+            )}
+            {(advanceIsAmount || advanceIsPercent) && (
+              <>
+                <span className="text-slate-500">Advance requested</span>
+                <span className="font-bold">
+                  {advanceIsAmount
+                    ? formatINR(payNowAmount)
+                    : `${commercial?.advance_requested_percent}%`}
+                </span>
+              </>
+            )}
+            {commercial?.advance_due_date && (
+              <>
+                <span className="text-slate-500">Advance due</span>
+                <span className="font-bold">
+                  {formatPrintDateTime(commercial.advance_due_date)}
+                </span>
               </>
             )}
           </div>
@@ -87,6 +135,14 @@ export default function ProformaInvoiceTemplate(props: TemplateLayoutProps) {
           onFileChange={onLogoFileChange}
           onModeChange={onLogoModeChange}
         />
+      </div>
+
+      <div
+        role="note"
+        aria-label="Proforma invoice is not a tax invoice"
+        className="rounded border-2 border-red-700 px-3 py-2 text-center text-sm font-bold uppercase tracking-wide text-red-700"
+      >
+        PROFORMA INVOICE — NOT A TAX INVOICE
       </div>
 
       {/* Billed by / Billed to cards */}
@@ -266,11 +322,13 @@ export default function ProformaInvoiceTemplate(props: TemplateLayoutProps) {
                   <span className="font-mono font-semibold">
                     {business.bank_upi_id || "—"}
                   </span>
+                  <span className="text-slate-500">Pay now</span>
+                  <span className="font-bold">{formatINR(payNowAmount)}</span>
                 </div>
                 {!meta.hide_upi_details && qrImgSrc && (
                   <div className="text-center">
                     <div className="mb-1 text-[10px] text-slate-600">
-                      UPI - Scan to Pay
+                      UPI — Scan to pay {formatINR(payNowAmount)}
                     </div>
                     <img
                       src={qrImgSrc}
@@ -416,11 +474,11 @@ export default function ProformaInvoiceTemplate(props: TemplateLayoutProps) {
                     <div className="flex items-start justify-between">
                       <div>
                         <div style={{ color: palette.accent }}>
-                          EarlyPay Discount ({meta.early_pay_discount_pct}%)
+                          EarlyPay Discount ({earlyPayPct}%)
                         </div>
-                        {meta.early_pay_cutoff && (
+                        {earlyPayCutoff && (
                           <div className="text-[9px] text-slate-500">
-                            {meta.early_pay_cutoff}
+                            {earlyPayCutoff}
                           </div>
                         )}
                       </div>

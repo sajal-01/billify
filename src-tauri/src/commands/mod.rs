@@ -26,6 +26,11 @@ use crate::{
             ProjectInput, WorkOrderDto, WorkOrderInput,
         },
         data_safety::{self, BackupAction, BackupActivity, BackupSettings, BackupStatus},
+        documents::{
+            CommercialDetailsDto, ConvertDocumentInput, DocumentLinkDto, DocumentWorkflowDto,
+            OpenPurchaseOrderDto, PendingReturnDto, PurchaseOrderTrackingDto,
+            SaveCommercialDetailsInput, TransitionDocumentInput,
+        },
         gst_preview::{InvoicePreviewInput, InvoicePreviewResult},
         inventory::{
             ItemStockLedgerInput, ItemStockLedgerResult, ListStockSummaryInput,
@@ -58,7 +63,8 @@ use crate::{
             ExportedPdfResult,
         },
         purchases::{
-            ListPurchaseBillsInput, ListPurchaseBillsResult, PurchaseBillDto, PurchaseBillInput,
+            LastPoRateDto, ListPurchaseBillsInput, ListPurchaseBillsResult, PurchaseBillDto,
+            PurchaseBillInput,
         },
         sales::{
             ListSalesInvoicesInput, ListSalesInvoicesResult, SalesInvoiceDto, SalesInvoiceInput,
@@ -79,6 +85,39 @@ use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_dialog::FilePath;
 #[cfg(target_os = "android")]
 use tauri_plugin_fs::{FsExt, OpenOptions};
+
+/// P13: the in-app assistant may create and edit drafts, but it may never
+/// issue, cancel, restore or back up. Tauri callers default to the user; the
+/// agent action layer must pass `caller = "agent"` and is rejected here even if
+/// a future tool forgets its own guard.
+pub(crate) fn require_user_caller(caller: Option<&str>) -> Result<(), AppError> {
+    if caller.map(str::trim) == Some("agent") {
+        return Err(AppError {
+            code: "FORBIDDEN_CALLER".into(),
+            message: "The assistant cannot perform this action. Ask the user to do it.".into(),
+            fields: None,
+        });
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod caller_tests {
+    use super::require_user_caller;
+
+    #[test]
+    fn agent_is_rejected_from_privileged_commands() {
+        let error = require_user_caller(Some("agent")).unwrap_err();
+        assert_eq!(error.code, "FORBIDDEN_CALLER");
+    }
+
+    #[test]
+    fn user_and_missing_callers_are_allowed() {
+        assert!(require_user_caller(Some("user")).is_ok());
+        assert!(require_user_caller(None).is_ok());
+        assert!(require_user_caller(Some(" agent ")).is_err());
+    }
+}
 
 #[tauri::command]
 #[specta::specta]
@@ -443,7 +482,9 @@ pub async fn deactivate_party(
 pub async fn restore_party(
     db: tauri::State<'_, Arc<Database>>,
     id: String,
+    caller: Option<String>,
 ) -> Result<PartyDto, AppError> {
+    require_user_caller(caller.as_deref())?;
     let db = Arc::clone(&db);
     tauri::async_runtime::spawn_blocking(move || services::parties::restore_party(&db, id))
         .await
@@ -633,7 +674,9 @@ pub async fn deactivate_item(
 pub async fn restore_item(
     db: tauri::State<'_, Arc<Database>>,
     id: String,
+    caller: Option<String>,
 ) -> Result<ItemDto, AppError> {
+    require_user_caller(caller.as_deref())?;
     let db = Arc::clone(&db);
     tauri::async_runtime::spawn_blocking(move || services::catalog::restore_item(&db, id))
         .await
@@ -736,7 +779,9 @@ pub async fn update_sales_draft(
 pub async fn issue_sales_invoice(
     db: tauri::State<'_, Arc<Database>>,
     id: String,
+    caller: Option<String>,
 ) -> Result<SalesInvoiceDto, AppError> {
+    require_user_caller(caller.as_deref())?;
     let db = Arc::clone(&db);
     tauri::async_runtime::spawn_blocking(move || services::sales::issue_sales_invoice(&db, id))
         .await
@@ -749,7 +794,9 @@ pub async fn cancel_sales_invoice(
     db: tauri::State<'_, Arc<Database>>,
     id: String,
     reason: String,
+    caller: Option<String>,
 ) -> Result<SalesInvoiceDto, AppError> {
+    require_user_caller(caller.as_deref())?;
     let db = Arc::clone(&db);
     tauri::async_runtime::spawn_blocking(move || {
         services::sales::cancel_sales_invoice(&db, id, reason)
@@ -920,6 +967,192 @@ pub async fn update_work_order(
     let db = Arc::clone(&db);
     tauri::async_runtime::spawn_blocking(move || {
         services::construction::update_work_order(&db, id, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_document_workflow(
+    db: tauri::State<'_, Arc<Database>>,
+    doc_type: String,
+    id: String,
+) -> Result<DocumentWorkflowDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::documents::get_document_workflow(&db, doc_type, id)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn transition_document(
+    db: tauri::State<'_, Arc<Database>>,
+    input: TransitionDocumentInput,
+) -> Result<DocumentWorkflowDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::documents::transition_document(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn convert_document(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ConvertDocumentInput,
+) -> Result<String, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::documents::convert_document(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_document_links(
+    db: tauri::State<'_, Arc<Database>>,
+    doc_type: String,
+    id: String,
+) -> Result<Vec<DocumentLinkDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::documents::list_document_links(&db, doc_type, id)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_commercial_details(
+    db: tauri::State<'_, Arc<Database>>,
+    doc_type: String,
+    id: String,
+) -> Result<CommercialDetailsDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::documents::get_commercial_details(&db, doc_type, id)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn save_commercial_details(
+    db: tauri::State<'_, Arc<Database>>,
+    input: SaveCommercialDetailsInput,
+) -> Result<CommercialDetailsDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::documents::save_commercial_details(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_purchase_order_tracking(
+    db: tauri::State<'_, Arc<Database>>,
+    po_id: String,
+) -> Result<PurchaseOrderTrackingDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::documents::po_tracking(&db, po_id))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn link_advance_receipt(
+    db: tauri::State<'_, Arc<Database>>,
+    proforma_id: String,
+    payment_id: String,
+) -> Result<(), AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::documents::link_advance_receipt(&db, proforma_id, payment_id)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn revise_quotation(
+    db: tauri::State<'_, Arc<Database>>,
+    quotation_id: String,
+) -> Result<SalesInvoiceDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::documents::revise_quotation(&db, quotation_id)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn mark_challan_delivered(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+    receiver_name: String,
+    ack_at: String,
+) -> Result<SalesInvoiceDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::documents::mark_challan_delivered(&db, id, receiver_name, ack_at)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_pending_returns(
+    db: tauri::State<'_, Arc<Database>>,
+    as_of_date: String,
+) -> Result<Vec<PendingReturnDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::documents::list_pending_returns(&db, as_of_date)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_open_purchase_orders(
+    db: tauri::State<'_, Arc<Database>>,
+    business_id: String,
+    financial_year_id: String,
+) -> Result<Vec<OpenPurchaseOrderDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::documents::list_open_purchase_orders(&db, business_id, financial_year_id)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_prospect(
+    db: tauri::State<'_, Arc<Database>>,
+    name: String,
+    phone: Option<String>,
+) -> Result<PartyMutationResult, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::parties::create_prospect(&db, name, phone)
     })
     .await
     .map_err(|_| AppError::internal("database_worker"))?
@@ -1288,7 +1521,9 @@ pub async fn update_purchase_draft(
 pub async fn post_purchase_bill(
     db: tauri::State<'_, Arc<Database>>,
     id: String,
+    caller: Option<String>,
 ) -> Result<PurchaseBillDto, AppError> {
+    require_user_caller(caller.as_deref())?;
     let db = Arc::clone(&db);
     tauri::async_runtime::spawn_blocking(move || services::purchases::post_purchase_bill(&db, id))
         .await
@@ -1301,7 +1536,9 @@ pub async fn cancel_purchase_bill(
     db: tauri::State<'_, Arc<Database>>,
     id: String,
     reason: String,
+    caller: Option<String>,
 ) -> Result<PurchaseBillDto, AppError> {
+    require_user_caller(caller.as_deref())?;
     let db = Arc::clone(&db);
     tauri::async_runtime::spawn_blocking(move || {
         services::purchases::cancel_purchase_bill(&db, id, reason)
@@ -1331,6 +1568,21 @@ pub async fn list_purchase_bills(
     let db = Arc::clone(&db);
     tauri::async_runtime::spawn_blocking(move || {
         services::purchases::list_purchase_bills(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn last_po_rates(
+    db: tauri::State<'_, Arc<Database>>,
+    vendor_id: String,
+    item_ids: Vec<String>,
+) -> Result<Vec<LastPoRateDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::purchases::last_po_rates(&db, vendor_id, item_ids)
     })
     .await
     .map_err(|_| AppError::internal("database_worker"))?
@@ -1953,7 +2205,9 @@ pub async fn create_manual_backup(
     app: tauri::AppHandle,
     db: tauri::State<'_, Arc<Database>>,
     password: Option<String>,
+    caller: Option<String>,
 ) -> Result<Option<BackupAction>, AppError> {
+    require_user_caller(caller.as_deref())?;
     let password = password.map(SecretString::from);
     let db = Arc::clone(&db);
     let data_dir = backup_data_dir(&app)?;
@@ -2006,7 +2260,9 @@ pub async fn restore_backup(
     app: tauri::AppHandle,
     db: tauri::State<'_, Arc<Database>>,
     password: Option<String>,
+    caller: Option<String>,
 ) -> Result<Option<BackupAction>, AppError> {
+    require_user_caller(caller.as_deref())?;
     let password = password.map(SecretString::from);
     let db = Arc::clone(&db);
     let data_dir = backup_data_dir(&app)?;

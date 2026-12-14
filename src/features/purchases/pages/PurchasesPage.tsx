@@ -1,7 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronRight } from "lucide-react";
 import {
   TableSelectAll,
   TableSelectRow,
@@ -31,6 +31,8 @@ import {
   usePurchaseBillsList,
   type PurchaseListFilters,
 } from "@/features/purchases/api/purchases-api";
+import { WorkflowStatusBadge } from "@/features/documents/components/WorkflowStatusBadge";
+import { useOpenPurchaseOrders } from "@/features/documents/api/workflow-api";
 import type { PurchaseBillSummaryDto } from "@/types/generated/bindings";
 
 const PAGE_SIZE = 100;
@@ -45,17 +47,6 @@ const sortableColumns = [
   ["vendor_payable", "Vendor Payable", "w-36"],
 ] as const;
 const TABLE_COLUMN_COUNT = sortableColumns.length + 2;
-
-function statusChipClass(status: string): string {
-  switch (status) {
-    case "posted":
-      return "border-success text-success";
-    case "cancelled":
-      return "border-destructive text-destructive";
-    default:
-      return "border-border text-muted-foreground";
-  }
-}
 
 export function PurchasesPage() {
   const { t } = useTranslation();
@@ -72,6 +63,8 @@ export function PurchasesPage() {
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [docType, setDocType] = useState<PurchaseListFilters["docType"]>("all");
   const [status, setStatus] = useState<PurchaseListFilters["status"]>("all");
+  const [workflowFilter, setWorkflowFilter] = useState("all");
+  const [openPosOpen, setOpenPosOpen] = useState(false);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [sortBy, setSortBy] =
@@ -115,10 +108,21 @@ export function PurchasesPage() {
   );
 
   const listQuery = usePurchaseBillsList(scope, filters);
-  const items = useMemo(
-    () => listQuery.data?.items ?? [],
-    [listQuery.data?.items],
+  const openPurchaseOrdersQuery = useOpenPurchaseOrders(
+    businessId ?? "",
+    financialYearId ?? "",
+    openPosOpen,
   );
+  const openPurchaseOrders = Array.isArray(openPurchaseOrdersQuery.data)
+    ? openPurchaseOrdersQuery.data
+    : [];
+  const items = useMemo(() => {
+    const loaded = listQuery.data?.items ?? [];
+    if (workflowFilter === "all") return loaded;
+    return loaded.filter(
+      (item) => item.workflow_status === workflowFilter,
+    );
+  }, [listQuery.data?.items, workflowFilter]);
   const total = listQuery.data?.total ?? 0;
 
   const selection = useTableSelection(items, getBillId);
@@ -192,7 +196,7 @@ export function PurchasesPage() {
         }
       />
 
-      <div className="grid items-end gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_repeat(2,minmax(0,1fr))_minmax(0,1.3fr)]">
+      <div className="grid items-end gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))_minmax(0,1.3fr)]">
         <SearchInput
           id="purchases_search"
           aria-label="Search vendor or bill number"
@@ -216,6 +220,26 @@ export function PurchasesPage() {
           <option value="all">All statuses</option>
           <option value="draft">Draft</option>
           <option value="posted">Posted</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+
+        <select
+          id="purchases_workflow"
+          aria-label="Filter purchases by workflow status"
+          value={workflowFilter}
+          onChange={(e) => {
+            setWorkflowFilter(e.target.value);
+            setOffset(0);
+          }}
+          className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+        >
+          <option value="all">All workflow statuses</option>
+          <option value="draft">Draft</option>
+          <option value="approved">Approved</option>
+          <option value="sent">Sent</option>
+          <option value="partially_received">Partially received</option>
+          <option value="received">Received</option>
+          <option value="closed">Closed</option>
           <option value="cancelled">Cancelled</option>
         </select>
 
@@ -247,6 +271,77 @@ export function PurchasesPage() {
           <option value="eligible_itc">Eligible ITC</option>
           <option value="vendor_payable">Vendor Payable</option>
         </select>
+      </div>
+
+      <div className="rounded-lg border border-border">
+        <button
+          type="button"
+          className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-medium"
+          aria-expanded={openPosOpen}
+          aria-controls="open-purchase-orders-panel"
+          onClick={() => setOpenPosOpen((open) => !open)}
+        >
+          {openPosOpen ? (
+            <ChevronDown className="size-4" aria-hidden="true" />
+          ) : (
+            <ChevronRight className="size-4" aria-hidden="true" />
+          )}
+          {t("documentWorkflow.action.openPurchaseOrders")}
+          {openPosOpen && openPurchaseOrders.length > 0 && (
+            <span className="rounded-full bg-muted px-2 py-0.5 text-xs">
+              {openPurchaseOrders.length}
+            </span>
+          )}
+        </button>
+        {openPosOpen && (
+          <div
+            id="open-purchase-orders-panel"
+            className="border-t border-border p-3"
+          >
+            {openPurchaseOrdersQuery.isPending ? (
+              <p role="status" className="m-0 text-sm">
+                Loading open purchase orders…
+              </p>
+            ) : openPurchaseOrdersQuery.isError ? (
+              <p role="alert" className="m-0 text-sm text-destructive">
+                Unable to load open purchase orders.
+              </p>
+            ) : openPurchaseOrders.length === 0 ? (
+              <p className="m-0 text-sm text-muted-foreground">
+                No open purchase orders.
+              </p>
+            ) : (
+              <ul className="m-0 list-none space-y-1 p-0 text-sm">
+                {openPurchaseOrders.map((po) => (
+                  <li key={po.id} className="flex flex-wrap gap-2">
+                    <Link
+                      to={`/purchases/${po.id}`}
+                      className="font-medium text-primary underline underline-offset-2"
+                    >
+                      {po.doc_number ?? "Draft PO"}
+                    </Link>
+                    <span>{po.vendor_name}</span>
+                    {po.expected_delivery_date && (
+                      <span className="text-muted-foreground">
+                        Expected {formatDate(po.expected_delivery_date)}
+                      </span>
+                    )}
+                    {po.has_pending_qty && (
+                      <span className="text-muted-foreground">
+                        Pending {po.total_pending_qty}
+                      </span>
+                    )}
+                    {po.overdue && (
+                      <span className="rounded border border-destructive px-1 py-0.5 text-[10px] font-medium text-destructive uppercase">
+                        {t("documentWorkflow.action.overdue")}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
       </div>
 
       <Tabs
@@ -388,11 +483,17 @@ export function PurchasesPage() {
                             )}
                           </td>
                           <td className="px-3 whitespace-nowrap">
-                            <span
-                              className={`inline-block rounded border px-2 py-0.5 text-xs font-medium uppercase ${statusChipClass(original.status)}`}
-                            >
-                              {original.status}
-                            </span>
+                            <div className="flex flex-wrap items-center gap-1">
+                              <WorkflowStatusBadge
+                                status={original.workflow_status}
+                                fallbackStatus={original.status}
+                              />
+                              {original.overdue && (
+                                <span className="inline-block rounded border border-destructive px-2 py-0.5 text-xs font-medium text-destructive uppercase">
+                                  {t("documentWorkflow.action.overdue")}
+                                </span>
+                              )}
+                            </div>
                           </td>
                           <td className="px-3 whitespace-nowrap">
                             {formatINR(original.eligible_itc)}

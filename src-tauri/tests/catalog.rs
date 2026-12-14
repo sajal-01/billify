@@ -63,6 +63,7 @@ fn catalog_persists_across_reopen_and_item_edits_do_not_alter_snapshots() {
 
     // Snapshot the item values at invoice posting time (per `docs/DATA_MODEL.md`).
     let snapshot_line = LineInput {
+        is_optional: false,
         hsn_sac: fetched.hsn_sac_code.clone().unwrap(),
         quantity: Decimal::from_str("1").unwrap(),
         unit_price_paise: parse_money(&fetched.sale_price).unwrap(),

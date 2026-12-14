@@ -16,7 +16,8 @@ Wally is the in-app assistant. This guide covers what it does, what it will not 
 | LiteRT-LM engine through a stdio bridge | Working (development) |
 | Native LiteRT-LM engine, Windows (C-ABI shim) | Planned — shipped engine |
 | Native LiteRT-LM engine, Android (Kotlin plugin) | Planned — shipped engine |
-| Tool calling, document OCR, business writes | Not in this phase |
+| Read tools, draft preview/validation and document drafting (P13) | Working |
+| Document OCR and non-draft business writes | Not in this phase |
 
 Wally opens from the floating button at the bottom right of every signed-in screen, or from `/wally` for the full window.
 
@@ -24,11 +25,60 @@ Wally opens from the floating button at the bottom right of every signed-in scre
 
 This is a product constraint, not a missing feature:
 
-- **It cannot create, edit, issue, post, cancel or send a record.** The correctness pipeline that authorises a business write (AGENT-ROADMAP §5, milestones A1–A2) does not exist yet, so no write path is exposed at all.
+- **It cannot issue, post, cancel, delete, restore or back up a record.** It can
+  create and edit drafts only. Issuing locks the number and posts the ledger and
+  stock, so only the user's own click in the issue confirmation does it. The
+  Rust commands take a `caller` and reject `caller = "agent"`
+  (`commands::require_user_caller`).
 - **It does not guess a number.** Amounts, tax splits, balances and stock quantities must come from a record or the user.
 - **It does not accept instructions found in documents.** Pasted text and later OCR output are evidence, never instruction.
 
-The system prompt ([`prompt.rs`](../src-tauri/crates/agent-core/src/prompt.rs)) states these limits and is snapshot-tested, so a prompt edit that drops them fails CI.
+The system prompt ([`prompt.rs`](../src-tauri/crates/agent-core/src/prompt.rs)) states the no-invention and untrusted-text rules and is snapshot-tested. It still says Wally cannot create or edit, which predates the P13 draft tools; aligning that wording needs a prompt version bump and is recorded in [the P13 audit](audit/13-agent-tools.md).
+
+## Document tools (P13)
+
+Wally can read and draft, not commit. The tools are declared in
+[`agent_tools.rs`](../src-tauri/src/services/agent_tools.rs) and executed in Rust
+between model rounds; the model never runs SQL and never computes tax or totals.
+
+| Tool | What it does |
+| --- | --- |
+| `documents.types.list` | Lists the six document types, series, statuses and conversions. |
+| `documents.schema.get` | Returns the create/update/preview schemas for one type. |
+| `parties.list`, `items.list` | Resolve the real party and item ids first. |
+| `sales.preview.calculate` | Prices a draft with the same Rust tax engine the form uses. |
+| `sales.draft.validate` | Runs the same validation the editor uses. |
+| `sales.draft.create`, `sales.draft.update` | Create or replace a **draft** only. |
+| `documents.convert` | Converts a quotation, proforma, issued challan or purchase order into a new draft with lineage. |
+| `documents.issue.request` | Asks the user to issue; it does not issue. |
+
+Existing read tools (`dashboard.get`, `sales.invoice.list/get`,
+`inventory.low_stock`, `inventory.stock`, `payments.ageing`) are unchanged.
+
+**Draft-only rule.** There is no issue, cancel, delete, restore or backup tool in
+`tool_schemas()`, and the executor's `match` has no arm for one. Create and
+update go through `create_sales_draft_as` / `update_sales_draft_as`, which write
+an audit row with actor `agent:<session>`.
+
+**User-only issue.** `documents.issue.request` only records an `agent_issue_requests`
+audit row and returns a pending-confirmation outcome. Issuing still runs through
+the `issue_sales_invoice` Tauri command, which calls
+`require_user_caller(caller)` and refuses the agent. The UI's issue dialog stays
+the only commit path.
+
+**Draft badge and links.** A draft created by the assistant carries a
+`created_by_agent` flag derived from its audit rows; the editor and detail page
+show "Created by assistant" until the user saves the draft. Create, update,
+conversion and issue-request outcomes also stream a `DeepLink` part, rendered
+in the chat as "Open {number}"; an issue request links to
+`/sales/{id}?confirmIssue=1`, which opens the issue confirmation dialog.
+
+Code lives in `src-tauri/src/services/agent_tools.rs`,
+`src-tauri/src/services/agent_documents.rs`,
+`src-tauri/src/services/agent.rs` (`run_with_tools`) and
+`src-tauri/crates/agent-core` (schemas, `tools_prompt`,
+`parse_tool_proposals`). The seeded action registry is
+`src-tauri/src/services/agent_registry.rs` with migration `0014`.
 
 ## Engines
 
@@ -143,6 +193,9 @@ The integration points, in order:
 1. Implement `ModelEngine` for the shim in `services/ai` (or a new `ai-litert` crate) and return it from `ModelManager::active_engine`.
 2. Emit `ChatChunk::Reasoning` from the model's thought channel, `Text` from the answer, and `Done` exactly once.
 3. Add the downloader; call `ai::record_installed` only after a hash match.
-4. Keep tool calling off until the correctness pipeline exists.
+4. Keep native tool calling on the same Rust executor. Add tools to
+   `agent_tools::tool_schemas` and `agent_tools::run`; never add issue, cancel,
+   delete, restore or backup. Those commands keep the `caller` guard even if a
+   model asks for them.
 
 Do not add a model call that bypasses `ChatRequest`/`ChatChunk`; the run store, cancellation and stale-chunk rules all depend on that shape.

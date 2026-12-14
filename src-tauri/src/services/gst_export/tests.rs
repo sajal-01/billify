@@ -1,6 +1,8 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+#![allow(clippy::field_reassign_with_default)]
+
 use super::{
     AppError, Database, GstPortalExportInput, PreparedExport, prepare_on, save_on, write_json,
 };
@@ -13,7 +15,7 @@ use crate::{
         parties::{PartyInput, create_party},
         sales::{
             SalesInvoiceDto, SalesInvoiceInput, SalesInvoiceLineInput, cancel_sales_invoice,
-            create_sales_draft, issue_sales_invoice,
+            create_sales_draft, duplicate_sales_document_as_type, issue_sales_invoice,
         },
         setup::{CompleteSetupInput, complete_setup},
     },
@@ -90,6 +92,7 @@ impl Fixture {
         let party = create_party(
             &db,
             PartyInput {
+                is_prospect: None,
                 name: "Buyer Corporation".into(),
                 party_type: "customer".into(),
                 gstin: Some(gstin(buyer_state, "BBPFU0939F")),
@@ -185,6 +188,14 @@ impl Fixture {
                 idempotency_key: None,
                 client_expected_grand_total: None,
                 lines: vec![SalesInvoiceLineInput {
+                    is_optional: None,
+                    packages: None,
+                    gross_weight: None,
+                    net_weight: None,
+                    batch_no: None,
+                    serial_no: None,
+                    expiry_date: None,
+                    condition_note: None,
                     item_id: self.item_id.clone(),
                     quantity: "2.500".into(),
                     unit_price: None,
@@ -505,4 +516,61 @@ fn failed_writer_rolls_back_the_export_audit() {
     .unwrap_err();
     assert_eq!(error.code, "INTERNAL_ERROR");
     assert!(export_events(&fixture.db, &invoice).is_empty());
+}
+
+#[test]
+fn delivery_challan_eway_export_is_gated_by_purpose_and_disabled_without_nic_codes() {
+    use crate::services::documents::{
+        CommercialDetailsDto, SaveCommercialDetailsInput, save_commercial_details,
+    };
+
+    let fixture = Fixture::standard();
+    // Build a challan by converting a normal draft; its taxable goods shape is
+    // the only one that could ever be valid for an e-way bill.
+    let source = fixture.draft(false);
+    let challan = duplicate_sales_document_as_type(
+        &fixture.db,
+        source.id,
+        Some("delivery_challan".into()),
+        "2026-06-15".into(),
+        fixture.fy_id.clone(),
+    )
+    .unwrap();
+
+    let mut details = CommercialDetailsDto::default();
+    details.challan_purpose = Some("job_work_out".into());
+    save_commercial_details(
+        &fixture.db,
+        SaveCommercialDetailsInput {
+            doc_type: "delivery_challan".into(),
+            id: challan.id.clone(),
+            details,
+        },
+    )
+    .unwrap();
+    let issued = issue_sales_invoice(&fixture.db, challan.id).unwrap();
+    let error = prepare_on(&fixture.db, input(&issued), today())
+        .err()
+        .expect("challan export must be rejected");
+    assert_eq!(error.code, "GST_EXPORT_UNSUPPORTED");
+    assert!(error.message.contains("challan purpose"));
+
+    // Supply-with-invoice-to-follow is the only eligible purpose, but the NIC
+    // builder still cannot emit challan document/sub-supply codes.
+    let mut details = CommercialDetailsDto::default();
+    details.challan_purpose = Some("supply_invoice_to_follow".into());
+    save_commercial_details(
+        &fixture.db,
+        SaveCommercialDetailsInput {
+            doc_type: "delivery_challan".into(),
+            id: issued.id.clone(),
+            details,
+        },
+    )
+    .unwrap();
+    let error = prepare_on(&fixture.db, input(&issued), today())
+        .err()
+        .expect("challan export must be rejected");
+    assert_eq!(error.code, "GST_EXPORT_UNSUPPORTED");
+    assert!(error.message.contains("delivery challan"));
 }

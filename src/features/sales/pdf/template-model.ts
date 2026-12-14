@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
 import { hexToRgb, normalizeHexColor, pickReadableTextColor } from "@/components/common/ColorWheelPicker";
+import { formatDate } from "@/lib/format";
 import type {
   BusinessProfileDto,
   DocumentTemplateConfigDto,
@@ -438,6 +439,86 @@ export interface PrintableLineItem {
   total_tax: string;
   line_total: string;
   is_service: boolean;
+  /** Quotation optional/alternative line: printed but excluded from totals. */
+  is_optional?: boolean;
+  /** Dispatch extras carried by delivery challans. */
+  packages?: number | null;
+  gross_weight?: string | null;
+  net_weight?: string | null;
+  batch_no?: string | null;
+  serial_no?: string | null;
+  expiry_date?: string | null;
+  condition_note?: string | null;
+}
+
+/** One line of purchase-order received / pending tracking (read-only). */
+export interface PrintablePoLineTracking {
+  line_id: string;
+  line_no: number;
+  item_id: string;
+  item_name: string;
+  ordered_qty: string;
+  received_qty: string;
+  pending_qty: string;
+  vendor_part_code?: string | null;
+  required_by_date?: string | null;
+}
+
+/**
+ * Print-facing mirror of the commercial fields shared by proforma, quotation,
+ * delivery challan and purchase order documents. Kept optional because older
+ * documents, pickles and tests may not carry every field.
+ */
+export interface PrintableCommercialDetails {
+  workflow_status: string;
+  valid_until?: string | null;
+  purpose?: string | null;
+  advance_requested: string;
+  advance_requested_percent: string;
+  advance_due_date?: string | null;
+  early_pay_discount_percent: string;
+  early_pay_within_days?: number | null;
+  revision: number;
+  enquiry_ref?: string | null;
+  enquiry_date?: string | null;
+  kind_attention?: string | null;
+  subject?: string | null;
+  project_name?: string | null;
+  delivery_time?: string | null;
+  delivery_basis?: string | null;
+  payment_terms_text?: string | null;
+  gst_basis?: string | null;
+  warranty_text?: string | null;
+  inclusions_text?: string | null;
+  exclusions_text?: string | null;
+  challan_purpose?: string | null;
+  consignee_type?: string | null;
+  ship_from_address?: string | null;
+  ship_to_address?: string | null;
+  expected_return_date?: string | null;
+  reference_doc?: string | null;
+  packages?: number | null;
+  gross_weight?: string | null;
+  net_weight?: string | null;
+  receiver_name?: string | null;
+  receiver_ack_at?: string | null;
+  consignment_value: string;
+  delivery_location?: string | null;
+  expected_delivery_date?: string | null;
+  vendor_quote_ref?: string | null;
+  vendor_quote_date?: string | null;
+  indent_no?: string | null;
+  cost_centre?: string | null;
+  advance_percent: string;
+  net_days?: number | null;
+  freight_paid_by?: string | null;
+  packing_terms?: string | null;
+  insurance_terms?: string | null;
+  quality_requirements?: string | null;
+  test_certificate_required: boolean;
+  approved_by?: string | null;
+  approved_on?: string | null;
+  po_lines?: PrintablePoLineTracking[];
 }
 
 export interface PrintableDocumentModel {
@@ -498,6 +579,14 @@ export interface PrintableDocumentModel {
   notes: string | null;
   /** Construction work billing snapshot, when this document carries one. */
   construction: SalesInvoiceDto["construction"] | null;
+  /** Commercial workflow state (sent, paid, expired, converted…). */
+  workflowStatus?: string;
+  /** True when a quotation/proforma is past its validity. */
+  workflowExpired?: boolean;
+  /** Revision number for quotations; printed only when greater than zero. */
+  revision?: number;
+  /** Commercial detail snapshot for quotation / proforma / challan / PO. */
+  commercial?: PrintableCommercialDetails | null;
 }
 
 export function resolveDefaultTitleForDoc(
@@ -618,6 +707,10 @@ export function mapSalesDtoToPrintable(
     amountInWords: invoice.amount_in_words,
     hsnSummary: invoice.hsn_summary,
     construction: invoice.construction ?? null,
+    workflowStatus: invoice.workflow_status,
+    workflowExpired: invoice.workflow_expired,
+    revision: invoice.commercial?.revision ?? 0,
+    commercial: invoice.commercial ?? null,
     lines: invoice.lines.map((l) => ({
       id: l.id,
       line_no: l.line_no,
@@ -639,6 +732,14 @@ export function mapSalesDtoToPrintable(
       total_tax: l.total_tax,
       line_total: l.line_total,
       is_service: l.is_service_snapshot,
+      is_optional: l.is_optional ?? false,
+      packages: l.packages ?? null,
+      gross_weight: l.gross_weight ?? null,
+      net_weight: l.net_weight ?? null,
+      batch_no: l.batch_no ?? null,
+      serial_no: l.serial_no ?? null,
+      expiry_date: l.expiry_date ?? null,
+      condition_note: l.condition_note ?? null,
     })),
     notes: invoice.notes ?? null,
   };
@@ -749,6 +850,10 @@ export function mapPurchaseDtoToPrintable(
     })),
     notes: bill.notes ?? null,
     construction: null,
+    workflowStatus: bill.workflow_status,
+    workflowExpired: bill.workflow_status === "expired",
+    revision: bill.po_tracking?.revision ?? 0,
+    commercial: bill.po_tracking ?? null,
   };
 }
 
@@ -776,4 +881,158 @@ export function resolveEffectiveMediaUrls(params: {
   }
 
   return { logoDataUrl: logo, signatureDataUrl: signature };
+}
+
+const POSITIVE_MONEY_RE = /^(?!0+(\.0{1,2})?$)\d+(\.\d{1,2})?$/;
+
+/** True for a decimal rupee string that is strictly greater than zero. */
+export function isPositiveDecimalString(
+  raw: string | null | undefined,
+): boolean {
+  return typeof raw === "string" && POSITIVE_MONEY_RE.test(raw.trim());
+}
+
+/**
+ * Amount the payment block should collect for a proforma: the advance
+ * requested when set, otherwise the full grand total. Values already come from
+ * Rust; this only selects one of them and never performs arithmetic.
+ */
+export function resolvePayNowAmount(doc: PrintableDocumentModel): string {
+  const advance = doc.commercial?.advance_requested;
+  return isPositiveDecimalString(advance)
+    ? (advance as string).trim()
+    : doc.grandTotal;
+}
+
+/** "QT-0012 Rev 2" when revision > 0, otherwise the plain document number. */
+export function formatDocumentNumberWithRevision(
+  docNumber: string | null | undefined,
+  revision: number | null | undefined,
+): string {
+  const base = docNumber?.trim() || "DRAFT";
+  return revision && revision > 0 ? `${base} Rev ${revision}` : base;
+}
+
+export function isDocumentExpired(doc: PrintableDocumentModel): boolean {
+  return doc.workflowExpired === true || doc.workflowStatus === "expired";
+}
+
+/** Formats a date or ISO date-time for print without throwing on bad input. */
+export function formatPrintDateTime(raw: string): string {
+  const datePart = raw.slice(0, 10);
+  const timePart =
+    raw.length >= 16 && raw.includes("T") ? raw.slice(11, 16) : "";
+  let date = datePart;
+  try {
+    date = formatDate(datePart);
+  } catch {
+    // Keep the original string when it is not a calendar date.
+  }
+  return timePart ? `${date} ${timePart}` : date;
+}
+
+function labelForEnum(
+  raw: string | null | undefined,
+  labels: Record<string, string>,
+): string {
+  const value = raw?.trim();
+  if (!value) return "";
+  const known = labels[value];
+  if (known) return known;
+  return value
+    .replace(/[_-]+/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+const PROFORMA_PURPOSE_LABELS: Record<string, string> = {
+  advance_request: "Advance request",
+  full_prepayment: "Full prepayment",
+  export_customs: "Export / customs",
+  internal_approval: "Internal approval",
+  credit_support: "Credit or loan support",
+};
+
+const CHALLAN_PURPOSE_LABELS: Record<string, string> = {
+  supply_invoice_to_follow: "Supply — invoice to follow",
+  job_work_out: "Job work — sent out",
+  job_work_in: "Job work — received back",
+  stock_transfer: "Stock transfer",
+  on_approval: "On approval / consignment / sample",
+  sales_return: "Sales return",
+  other: "Other",
+};
+
+const DELIVERY_BASIS_LABELS: Record<string, string> = {
+  ex_works: "Ex-works",
+  for_destination: "FOR destination",
+  freight_extra: "Freight extra",
+  other: "Other",
+};
+
+const GST_BASIS_LABELS: Record<string, string> = {
+  extra: "GST extra",
+  inclusive: "GST inclusive",
+};
+
+const CONSIGNEE_TYPE_LABELS: Record<string, string> = {
+  party: "Party",
+  warehouse: "Warehouse",
+  job_worker: "Job worker",
+};
+
+const FREIGHT_PAID_BY_LABELS: Record<string, string> = {
+  vendor: "Vendor",
+  buyer: "Buyer",
+};
+
+export const formatProformaPurpose = (raw?: string | null): string =>
+  labelForEnum(raw, PROFORMA_PURPOSE_LABELS);
+export const formatChallanPurpose = (raw?: string | null): string =>
+  labelForEnum(raw, CHALLAN_PURPOSE_LABELS);
+export const formatDeliveryBasis = (raw?: string | null): string =>
+  labelForEnum(raw, DELIVERY_BASIS_LABELS);
+export const formatGstBasis = (raw?: string | null): string =>
+  labelForEnum(raw, GST_BASIS_LABELS);
+export const formatConsigneeType = (raw?: string | null): string =>
+  labelForEnum(raw, CONSIGNEE_TYPE_LABELS);
+export const formatFreightPaidBy = (raw?: string | null): string =>
+  labelForEnum(raw, FREIGHT_PAID_BY_LABELS);
+
+/** Human-readable PO payment terms assembled from already-stored values. */
+export function formatPaymentTermsSummary(
+  commercial: PrintableCommercialDetails | null | undefined,
+): string {
+  if (!commercial) return "";
+  const parts: string[] = [];
+  if (isPositiveDecimalString(commercial.advance_percent)) {
+    parts.push(`${commercial.advance_percent.trim()}% advance`);
+  }
+  if (
+    typeof commercial.net_days === "number" &&
+    Number.isFinite(commercial.net_days) &&
+    commercial.net_days > 0
+  ) {
+    parts.push(`Net ${commercial.net_days} days`);
+  }
+  if (commercial.payment_terms_text?.trim()) {
+    parts.push(commercial.payment_terms_text.trim());
+  }
+  return parts.join(" · ");
+}
+
+/** Human-readable PO delivery terms from freight, packing and insurance. */
+export function formatDeliveryTermsSummary(
+  commercial: PrintableCommercialDetails | null | undefined,
+): string {
+  if (!commercial) return "";
+  const parts: string[] = [];
+  const freight = formatFreightPaidBy(commercial.freight_paid_by);
+  if (freight) parts.push(`Freight paid by ${freight.toLowerCase()}`);
+  if (commercial.packing_terms?.trim()) {
+    parts.push(`Packing: ${commercial.packing_terms.trim()}`);
+  }
+  if (commercial.insurance_terms?.trim()) {
+    parts.push(`Insurance: ${commercial.insurance_terms.trim()}`);
+  }
+  return parts.join(" · ");
 }

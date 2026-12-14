@@ -171,6 +171,11 @@ pub mod keys {
     pub const SALES_PREVIEW_CALCULATE: &str = "sales.preview.calculate";
     pub const SALES_DRAFT_CREATE: &str = "sales.draft.create";
     pub const SALES_DRAFT_UPDATE: &str = "sales.draft.update";
+    pub const SALES_DRAFT_VALIDATE: &str = "sales.draft.validate";
+    pub const DOCUMENTS_TYPES_LIST: &str = "documents.types.list";
+    pub const DOCUMENTS_SCHEMA_GET: &str = "documents.schema.get";
+    pub const DOCUMENTS_CONVERT: &str = "documents.convert";
+    pub const DOCUMENTS_ISSUE_REQUEST: &str = "documents.issue.request";
     pub const SALES_INVOICE_ISSUE: &str = "sales.invoice.issue";
     pub const SALES_INVOICE_CANCEL: &str = "sales.invoice.cancel";
 }

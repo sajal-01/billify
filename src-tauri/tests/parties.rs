@@ -27,6 +27,7 @@ fn parties_persist_across_reopen_and_enforce_restore_gstin_uniqueness() {
         let created = create_party(
             &database,
             PartyInput {
+                is_prospect: None,
                 name: "Bharat Steels".into(),
                 party_type: "vendor".into(),
                 gstin: Some(gstin.clone()),
@@ -57,6 +58,7 @@ fn parties_persist_across_reopen_and_enforce_restore_gstin_uniqueness() {
         create_party(
             &database,
             PartyInput {
+                is_prospect: None,
                 name: "Bharat Steels New".into(),
                 party_type: "vendor".into(),
                 gstin: Some(gstin.clone()),

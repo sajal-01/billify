@@ -3,6 +3,12 @@
 
 import { formatDate, formatINR, formatQuantity } from "@/lib/format";
 import { formatBpsRate } from "@/features/sales/pdf/indic-text";
+import {
+  formatChallanPurpose,
+  formatConsigneeType,
+  formatPrintDateTime,
+  isPositiveDecimalString,
+} from "@/features/sales/pdf/template-model";
 
 import {
   EditableText,
@@ -15,6 +21,14 @@ import {
 /**
  * 1. Delivery Challan & E-Way Bill Template
  */
+
+function resolveChallanCopyLabel(raw: string): string {
+  const upper = raw.trim().toUpperCase();
+  if (upper.includes("DUPLICATE")) return "DUPLICATE FOR TRANSPORTER";
+  if (upper.includes("TRIPLICATE")) return "TRIPLICATE FOR CONSIGNOR";
+  return "ORIGINAL FOR CONSIGNEE";
+}
+
 export default function DeliveryChallanTemplate(props: TemplateLayoutProps) {
   const {
     doc,
@@ -27,6 +41,7 @@ export default function DeliveryChallanTemplate(props: TemplateLayoutProps) {
     qrImgSrc,
     meta,
     editMode,
+    copyBadge,
     docTitle,
     onTitleChange,
     onMetaChange,
@@ -39,6 +54,31 @@ export default function DeliveryChallanTemplate(props: TemplateLayoutProps) {
   const accountHolder = meta.bank_account_holder || doc.issuerName;
   const terms = meta.terms_text || business.invoice_terms || "";
   const extraNotes = meta.additional_notes || doc.notes || "";
+  const commercial = doc.commercial ?? null;
+  const purpose = formatChallanPurpose(commercial?.challan_purpose);
+  const consigneeType = formatConsigneeType(commercial?.consignee_type);
+  const expectedReturn = commercial?.expected_return_date || doc.dueDate;
+  const copyLabel = resolveChallanCopyLabel(copyBadge);
+  const consignmentValue = isPositiveDecimalString(
+    commercial?.consignment_value,
+  )
+    ? (commercial!.consignment_value as string)
+    : doc.grandTotal;
+  const hasReceiverAck = Boolean(
+    commercial?.receiver_name?.trim() || commercial?.receiver_ack_at,
+  );
+  const hasShipAddresses = Boolean(
+    commercial?.ship_from_address?.trim() ||
+      commercial?.ship_to_address?.trim(),
+  );
+  const hasDispatchSummary = Boolean(
+    purpose ||
+      consigneeType ||
+      commercial?.reference_doc ||
+      commercial?.packages ||
+      commercial?.gross_weight ||
+      commercial?.net_weight,
+  );
 
   return (
     <div className="space-y-4 rounded-xl bg-white p-4 text-xs text-slate-900 sm:p-6">
@@ -53,6 +93,9 @@ export default function DeliveryChallanTemplate(props: TemplateLayoutProps) {
               onChange={onTitleChange}
             />
           </h2>
+          <div className="text-[11px] font-bold uppercase tracking-wide text-slate-700">
+            {copyLabel}
+          </div>
           <div className="grid max-w-md grid-cols-2 gap-x-4 gap-y-1 text-xs">
             <span className="text-slate-500">Delivery #</span>
             <span className="font-semibold text-slate-900">
@@ -62,11 +105,11 @@ export default function DeliveryChallanTemplate(props: TemplateLayoutProps) {
             <span className="font-semibold text-slate-900">
               {formatDate(doc.docDate)}
             </span>
-            {(doc.dueDate || editMode) && (
+            {expectedReturn && (
               <>
-                <span className="text-slate-500">Payment due Date</span>
+                <span className="text-slate-500">Expected return</span>
                 <span className="font-semibold text-slate-900">
-                  {doc.dueDate ? formatDate(doc.dueDate) : "—"}
+                  {formatPrintDateTime(expectedReturn)}
                 </span>
               </>
             )}
@@ -121,6 +164,47 @@ export default function DeliveryChallanTemplate(props: TemplateLayoutProps) {
           onModeChange={onLogoModeChange}
         />
       </div>
+
+      {hasDispatchSummary && (
+        <div className="grid gap-x-4 gap-y-1 rounded-xl border border-slate-200 p-3 text-[11px] sm:grid-cols-2">
+          {purpose && (
+            <div>
+              <span className="text-slate-500">Purpose </span>
+              <span className="font-bold text-slate-900">{purpose}</span>
+            </div>
+          )}
+          {consigneeType && (
+            <div>
+              <span className="text-slate-500">Consignee type </span>
+              <span className="font-semibold">{consigneeType}</span>
+            </div>
+          )}
+          {commercial?.reference_doc && (
+            <div>
+              <span className="text-slate-500">Reference doc </span>
+              <span className="font-semibold">{commercial.reference_doc}</span>
+            </div>
+          )}
+          {Boolean(commercial?.packages) && (
+            <div>
+              <span className="text-slate-500">Packages </span>
+              <span className="font-semibold">{commercial?.packages}</span>
+            </div>
+          )}
+          {commercial?.gross_weight && (
+            <div>
+              <span className="text-slate-500">Gross weight </span>
+              <span className="font-semibold">{commercial.gross_weight}</span>
+            </div>
+          )}
+          {commercial?.net_weight && (
+            <div>
+              <span className="text-slate-500">Net weight </span>
+              <span className="font-semibold">{commercial.net_weight}</span>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Challan by / Challan to cards */}
       <div className="grid gap-4 sm:grid-cols-2">
@@ -212,6 +296,38 @@ export default function DeliveryChallanTemplate(props: TemplateLayoutProps) {
         </div>
       </div>
 
+      {hasShipAddresses && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="rounded-lg border border-slate-200 p-3">
+            <div
+              className="text-[11px] font-semibold"
+              style={{ color: palette.accent }}
+            >
+              Ship from
+            </div>
+            <div className="whitespace-pre-line text-[11px] text-slate-700">
+              {commercial?.ship_from_address?.trim() ||
+                doc.issuerAddress ||
+                "—"}
+            </div>
+          </div>
+          <div className="rounded-lg border border-slate-200 p-3">
+            <div
+              className="text-[11px] font-semibold"
+              style={{ color: palette.accent }}
+            >
+              Ship to
+            </div>
+            <div className="whitespace-pre-line text-[11px] text-slate-700">
+              {commercial?.ship_to_address?.trim() ||
+                doc.buyerShippingAddress ||
+                doc.buyerBillingAddress ||
+                "—"}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Accent Table */}
       <ResponsiveTableWrap>
         <table className="w-full min-w-[540px] border-collapse overflow-hidden rounded-lg border border-slate-200 text-left text-xs">
@@ -247,10 +363,27 @@ export default function DeliveryChallanTemplate(props: TemplateLayoutProps) {
                 <td className="px-3 py-2.5">
                   <div className="font-semibold text-slate-900">
                     {line.name}
+                    {line.is_optional && (
+                      <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-900">
+                        Optional
+                      </span>
+                    )}
                   </div>
                   <div className="text-[10px] text-slate-500">
-                    HSN: {line.hsn_sac || "—"} · GST:{" "}
-                    {formatBpsRate(line.gst_rate_bps)}
+                    {[
+                      `HSN: ${line.hsn_sac || "—"}`,
+                      `GST: ${formatBpsRate(line.gst_rate_bps)}`,
+                      line.batch_no ? `Batch: ${line.batch_no}` : null,
+                      line.serial_no ? `Serial: ${line.serial_no}` : null,
+                      line.expiry_date
+                        ? `Expiry: ${formatPrintDateTime(line.expiry_date)}`
+                        : null,
+                      line.condition_note
+                        ? `Condition: ${line.condition_note}`
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </div>
                 </td>
                 <td className="px-3 py-2.5 text-center">
@@ -267,6 +400,19 @@ export default function DeliveryChallanTemplate(props: TemplateLayoutProps) {
           </tbody>
         </table>
       </ResponsiveTableWrap>
+
+      <div className="rounded-xl bg-slate-50 p-3 text-[11px]">
+        <div>
+          <span className="text-slate-500">Consignment value </span>
+          <span className="font-bold text-slate-900">
+            {formatINR(consignmentValue)}
+          </span>
+        </div>
+        <div className="text-slate-600">
+          An e-way bill may be required when the consignment value exceeds
+          ₹50,000. This is informational only.
+        </div>
+      </div>
 
       {/* Bank/UPI QR + Terms/Notes vs Totals + Signatory */}
       <div className="grid gap-6 md:grid-cols-12">
@@ -467,6 +613,44 @@ export default function DeliveryChallanTemplate(props: TemplateLayoutProps) {
           />
         </div>
       </div>
+
+      {hasReceiverAck && (
+        <div className="rounded-xl border border-slate-300 p-4">
+          <div
+            className="text-xs font-semibold"
+            style={{ color: palette.accent }}
+          >
+            Receiver acknowledgement
+          </div>
+          <div className="mt-2 grid gap-x-4 gap-y-2 text-[11px] sm:grid-cols-2">
+            <div>
+              <span className="text-slate-500">Received in good condition by </span>
+              <span className="font-semibold">
+                {commercial?.receiver_name || "—"}
+              </span>
+            </div>
+            <div>
+              <span className="text-slate-500">Date / time </span>
+              <span className="font-semibold">
+                {commercial?.receiver_ack_at
+                  ? formatPrintDateTime(commercial.receiver_ack_at)
+                  : "—"}
+              </span>
+            </div>
+            <div className="sm:col-span-2">
+              <span className="text-slate-500">Remarks </span>
+              <span className="text-slate-700">
+                ____________________________________________
+              </span>
+            </div>
+            <div className="sm:col-span-2 pt-4">
+              <span className="text-slate-700">
+                Received in good condition ______________________
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

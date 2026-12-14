@@ -38,7 +38,7 @@ export const commands = {
 	createParty: (input: PartyInput_Deserialize, options?: InvokeOptions) => typedError<PartyMutationResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_party", { input }, options)),
 	updateParty: (id: string, input: PartyInput_Deserialize, options?: InvokeOptions) => typedError<PartyMutationResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_party", { id, input }, options)),
 	deactivateParty: (id: string, options?: InvokeOptions) => typedError<PartyDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("deactivate_party", { id }, options)),
-	restoreParty: (id: string, options?: InvokeOptions) => typedError<PartyDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("restore_party", { id }, options)),
+	restoreParty: (id: string, caller: string | null, options?: InvokeOptions) => typedError<PartyDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("restore_party", { id, caller }, options)),
 	getParty: (id: string, options?: InvokeOptions) => typedError<PartyDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_party", { id }, options)),
 	listParties: (input: ListPartiesInput_Deserialize, options?: InvokeOptions) => typedError<ListPartiesResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("list_parties", { input }, options)),
 	previewPartiesCsvImport: (bytes: number[], options?: InvokeOptions) => typedError<PartyCsvPreviewResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("preview_parties_csv_import", { bytes }, options)),
@@ -53,7 +53,7 @@ export const commands = {
 	createItem: (input: ItemInput_Deserialize, options?: InvokeOptions) => typedError<ItemDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_item", { input }, options)),
 	updateItem: (id: string, input: ItemInput_Deserialize, options?: InvokeOptions) => typedError<ItemDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_item", { id, input }, options)),
 	deactivateItem: (id: string, options?: InvokeOptions) => typedError<ItemDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("deactivate_item", { id }, options)),
-	restoreItem: (id: string, options?: InvokeOptions) => typedError<ItemDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("restore_item", { id }, options)),
+	restoreItem: (id: string, caller: string | null, options?: InvokeOptions) => typedError<ItemDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("restore_item", { id, caller }, options)),
 	getItem: (id: string, options?: InvokeOptions) => typedError<ItemDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_item", { id }, options)),
 	listItems: (input: ListItemsInput_Deserialize, options?: InvokeOptions) => typedError<ListItemsResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("list_items", { input }, options)),
 	previewItemsCsvImport: (bytes: number[], options?: InvokeOptions) => typedError<ItemCsvPreviewResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("preview_items_csv_import", { bytes }, options)),
@@ -61,8 +61,8 @@ export const commands = {
 	exportItemsCsv: (input: ListItemsInput_Deserialize, options?: InvokeOptions) => typedError<string, AppError_Serialize>(__TAURI_INVOKE("export_items_csv", { input }, options)),
 	createSalesDraft: (input: SalesInvoiceInput_Deserialize, options?: InvokeOptions) => typedError<SalesInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_sales_draft", { input }, options)),
 	updateSalesDraft: (id: string, input: SalesInvoiceInput_Deserialize, options?: InvokeOptions) => typedError<SalesInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_sales_draft", { id, input }, options)),
-	issueSalesInvoice: (id: string, options?: InvokeOptions) => typedError<SalesInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("issue_sales_invoice", { id }, options)),
-	cancelSalesInvoice: (id: string, reason: string, options?: InvokeOptions) => typedError<SalesInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("cancel_sales_invoice", { id, reason }, options)),
+	issueSalesInvoice: (id: string, caller: string | null, options?: InvokeOptions) => typedError<SalesInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("issue_sales_invoice", { id, caller }, options)),
+	cancelSalesInvoice: (id: string, reason: string, caller: string | null, options?: InvokeOptions) => typedError<SalesInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("cancel_sales_invoice", { id, reason, caller }, options)),
 	duplicateSalesInvoiceAsDraft: (sourceId: string, targetDocDate: string, targetFinancialYearId: string, options?: InvokeOptions) => typedError<SalesInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("duplicate_sales_invoice_as_draft", { sourceId, targetDocDate, targetFinancialYearId }, options)),
 	duplicateSalesDocumentAsType: (sourceId: string, targetDocType: string | null, targetDocDate: string, targetFinancialYearId: string, options?: InvokeOptions) => typedError<SalesInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("duplicate_sales_document_as_type", { sourceId, targetDocType, targetDocDate, targetFinancialYearId }, options)),
 	getSalesInvoice: (id: string, options?: InvokeOptions) => typedError<SalesInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_sales_invoice", { id }, options)),
@@ -78,6 +78,19 @@ export const commands = {
 	getConstructionDetails: (invoiceId: string, options?: InvokeOptions) => typedError<ConstructionInvoiceDto_Serialize | null, AppError_Serialize>(__TAURI_INVOKE("get_construction_details", { invoiceId }, options)),
 	getConstructionContext: (workOrderId: string, excludeInvoiceId: string | null, options?: InvokeOptions) => typedError<ConstructionContextDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_construction_context", { workOrderId, excludeInvoiceId }, options)),
 	calcConstructionDeductions: (input: ConstructionDeductionsInput_Deserialize, options?: InvokeOptions) => typedError<ConstructionDeductionsDto, AppError_Serialize>(__TAURI_INVOKE("calc_construction_deductions", { input }, options)),
+	getDocumentWorkflow: (docType: string, id: string, options?: InvokeOptions) => typedError<DocumentWorkflowDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_document_workflow", { docType, id }, options)),
+	transitionDocument: (input: TransitionDocumentInput_Deserialize, options?: InvokeOptions) => typedError<DocumentWorkflowDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("transition_document", { input }, options)),
+	convertDocument: (input: ConvertDocumentInput_Deserialize, options?: InvokeOptions) => typedError<string, AppError_Serialize>(__TAURI_INVOKE("convert_document", { input }, options)),
+	listDocumentLinks: (docType: string, id: string, options?: InvokeOptions) => typedError<DocumentLinkDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_document_links", { docType, id }, options)),
+	getCommercialDetails: (docType: string, id: string, options?: InvokeOptions) => typedError<CommercialDetailsDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_commercial_details", { docType, id }, options)),
+	saveCommercialDetails: (input: SaveCommercialDetailsInput_Deserialize, options?: InvokeOptions) => typedError<CommercialDetailsDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("save_commercial_details", { input }, options)),
+	getPurchaseOrderTracking: (poId: string, options?: InvokeOptions) => typedError<PurchaseOrderTrackingDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_purchase_order_tracking", { poId }, options)),
+	linkAdvanceReceipt: (proformaId: string, paymentId: string, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("link_advance_receipt", { proformaId, paymentId }, options)),
+	reviseQuotation: (quotationId: string, options?: InvokeOptions) => typedError<SalesInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("revise_quotation", { quotationId }, options)),
+	markChallanDelivered: (id: string, receiverName: string, ackAt: string, options?: InvokeOptions) => typedError<SalesInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("mark_challan_delivered", { id, receiverName, ackAt }, options)),
+	listPendingReturns: (asOfDate: string, options?: InvokeOptions) => typedError<PendingReturnDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_pending_returns", { asOfDate }, options)),
+	listOpenPurchaseOrders: (businessId: string, financialYearId: string, options?: InvokeOptions) => typedError<OpenPurchaseOrderDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_open_purchase_orders", { businessId, financialYearId }, options)),
+	createProspect: (name: string, phone: string | null, options?: InvokeOptions) => typedError<PartyMutationResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_prospect", { name, phone }, options)),
 	exportSalesInvoicePdf: (input: ExportSalesInvoicePdfInput, options?: InvokeOptions) => typedError<ExportedPdfResult, AppError_Serialize>(__TAURI_INVOKE("export_sales_invoice_pdf", { input }, options)),
 	exportGstPortalJson: (input: GstPortalExportInput_Deserialize, options?: InvokeOptions) => typedError<boolean, AppError_Serialize>(__TAURI_INVOKE("export_gst_portal_json", { input }, options)),
 	recordPayment: (input: RecordPaymentInput_Deserialize, options?: InvokeOptions) => typedError<PaymentDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("record_payment", { input }, options)),
@@ -93,10 +106,11 @@ export const commands = {
 	listPartyOpenPurchaseBills: (partyId: string, asOfDate: string | null, options?: InvokeOptions) => typedError<OpenInvoiceDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_party_open_purchase_bills", { partyId, asOfDate }, options)),
 	createPurchaseDraft: (input: PurchaseBillInput_Deserialize, options?: InvokeOptions) => typedError<PurchaseBillDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_purchase_draft", { input }, options)),
 	updatePurchaseDraft: (id: string, input: PurchaseBillInput_Deserialize, options?: InvokeOptions) => typedError<PurchaseBillDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_purchase_draft", { id, input }, options)),
-	postPurchaseBill: (id: string, options?: InvokeOptions) => typedError<PurchaseBillDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("post_purchase_bill", { id }, options)),
-	cancelPurchaseBill: (id: string, reason: string, options?: InvokeOptions) => typedError<PurchaseBillDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("cancel_purchase_bill", { id, reason }, options)),
+	postPurchaseBill: (id: string, caller: string | null, options?: InvokeOptions) => typedError<PurchaseBillDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("post_purchase_bill", { id, caller }, options)),
+	cancelPurchaseBill: (id: string, reason: string, caller: string | null, options?: InvokeOptions) => typedError<PurchaseBillDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("cancel_purchase_bill", { id, reason, caller }, options)),
 	getPurchaseBill: (id: string, options?: InvokeOptions) => typedError<PurchaseBillDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_purchase_bill", { id }, options)),
 	listPurchaseBills: (input: ListPurchaseBillsInput_Deserialize, options?: InvokeOptions) => typedError<ListPurchaseBillsResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("list_purchase_bills", { input }, options)),
+	lastPoRates: (vendorId: string, itemIds: string[], options?: InvokeOptions) => typedError<LastPoRateDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("last_po_rates", { vendorId, itemIds }, options)),
 	duplicatePurchaseAsDocType: (sourceId: string, targetDocType: string | null, targetBillDate: string, targetFinancialYearId: string, options?: InvokeOptions) => typedError<PurchaseBillDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("duplicate_purchase_as_doc_type", { sourceId, targetDocType, targetBillDate, targetFinancialYearId }, options)),
 	exportPurchasePdf: (input: ExportPurchasePdfInput, options?: InvokeOptions) => typedError<ExportedPdfResult, AppError_Serialize>(__TAURI_INVOKE("export_purchase_pdf", { input }, options)),
 	checkVendorInvoiceDuplicate: (vendorId: string, financialYearId: string, vendorInvoiceNo: string, docType: string, excludeId: string | null, options?: InvokeOptions) => typedError<boolean, AppError_Serialize>(__TAURI_INVOKE("check_vendor_invoice_duplicate", { vendorId, financialYearId, vendorInvoiceNo, docType, excludeId }, options)),
@@ -138,8 +152,8 @@ export const commands = {
 	getBackupStatus: (options?: InvokeOptions) => typedError<BackupStatus_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_backup_status", undefined, options)),
 	getBackupActivity: (all: boolean, options?: InvokeOptions) => typedError<BackupActivity_Serialize[], AppError_Serialize>(__TAURI_INVOKE("get_backup_activity", { all }, options)),
 	setBackupSettings: (settings: BackupSettings, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("set_backup_settings", { settings }, options)),
-	createManualBackup: (password: string | null, options?: InvokeOptions) => typedError<BackupAction | null, AppError_Serialize>(__TAURI_INVOKE("create_manual_backup", { password }, options)),
-	restoreBackup: (password: string | null, options?: InvokeOptions) => typedError<BackupAction | null, AppError_Serialize>(__TAURI_INVOKE("restore_backup", { password }, options)),
+	createManualBackup: (password: string | null, caller: string | null, options?: InvokeOptions) => typedError<BackupAction | null, AppError_Serialize>(__TAURI_INVOKE("create_manual_backup", { password, caller }, options)),
+	restoreBackup: (password: string | null, caller: string | null, options?: InvokeOptions) => typedError<BackupAction | null, AppError_Serialize>(__TAURI_INVOKE("restore_backup", { password, caller }, options)),
 	exportAllData: (options?: InvokeOptions) => typedError<BackupAction | null, AppError_Serialize>(__TAURI_INVOKE("export_all_data", undefined, options)),
 	wallyStatus: (options?: InvokeOptions) => typedError<WallyStatus_Serialize, AppError_Serialize>(__TAURI_INVOKE("wally_status", undefined, options)),
 	wallySettingsGet: (options?: InvokeOptions) => typedError<WallySettings, AppError_Serialize>(__TAURI_INVOKE("wally_settings_get", undefined, options)),
@@ -766,6 +780,137 @@ export type ChatStart = {
 	user_message: Message,
 };
 
+/**
+ *  Per-document commercial fields, shared by the editor panel and the print
+ *  layouts. Every field is optional; document-type validation happens in the
+ *  form schema and in `save_commercial_details`.
+ */
+export type CommercialDetailsDto = CommercialDetailsDto_Serialize | CommercialDetailsDto_Deserialize;
+
+/**
+ *  Per-document commercial fields, shared by the editor panel and the print
+ *  layouts. Every field is optional; document-type validation happens in the
+ *  form schema and in `save_commercial_details`.
+ */
+export type CommercialDetailsDto_Deserialize = {
+	workflow_status: string,
+	valid_until?: string | null,
+	purpose?: string | null,
+	reference_quotation_id?: string | null,
+	reference_text?: string | null,
+	advance_requested: string,
+	advance_requested_percent: string,
+	advance_due_date?: string | null,
+	early_pay_discount_percent: string,
+	early_pay_within_days?: number | null,
+	revision: number,
+	lock_quoted_prices: boolean,
+	enquiry_ref?: string | null,
+	enquiry_date?: string | null,
+	kind_attention?: string | null,
+	subject?: string | null,
+	project_name?: string | null,
+	delivery_time?: string | null,
+	delivery_basis?: string | null,
+	payment_terms_text?: string | null,
+	gst_basis?: string | null,
+	warranty_text?: string | null,
+	inclusions_text?: string | null,
+	exclusions_text?: string | null,
+	challan_purpose?: string | null,
+	consignee_type?: string | null,
+	ship_from_address?: string | null,
+	ship_to_address?: string | null,
+	expected_return_date?: string | null,
+	reference_doc?: string | null,
+	packages?: number | null,
+	gross_weight?: string | null,
+	net_weight?: string | null,
+	receiver_name?: string | null,
+	receiver_ack_at?: string | null,
+	/**  Sum of line values including tax, used for the e-way bill hint. */
+	consignment_value: string,
+	delivery_location?: string | null,
+	expected_delivery_date?: string | null,
+	vendor_quote_ref?: string | null,
+	vendor_quote_date?: string | null,
+	indent_no?: string | null,
+	cost_centre?: string | null,
+	advance_percent: string,
+	net_days?: number | null,
+	freight_paid_by?: string | null,
+	packing_terms?: string | null,
+	insurance_terms?: string | null,
+	quality_requirements?: string | null,
+	test_certificate_required: boolean,
+	approved_by?: string | null,
+	approved_on?: string | null,
+	/**  Derived: ordered / received / pending per line (purchase order only). */
+	po_lines: PoLineTrackingDto_Deserialize[],
+};
+
+/**
+ *  Per-document commercial fields, shared by the editor panel and the print
+ *  layouts. Every field is optional; document-type validation happens in the
+ *  form schema and in `save_commercial_details`.
+ */
+export type CommercialDetailsDto_Serialize = {
+	workflow_status: string,
+	valid_until: string | null,
+	purpose: string | null,
+	reference_quotation_id: string | null,
+	reference_text: string | null,
+	advance_requested: string,
+	advance_requested_percent: string,
+	advance_due_date: string | null,
+	early_pay_discount_percent: string,
+	early_pay_within_days: number | null,
+	revision: number,
+	lock_quoted_prices: boolean,
+	enquiry_ref: string | null,
+	enquiry_date: string | null,
+	kind_attention: string | null,
+	subject: string | null,
+	project_name: string | null,
+	delivery_time: string | null,
+	delivery_basis: string | null,
+	payment_terms_text: string | null,
+	gst_basis: string | null,
+	warranty_text: string | null,
+	inclusions_text: string | null,
+	exclusions_text: string | null,
+	challan_purpose: string | null,
+	consignee_type: string | null,
+	ship_from_address: string | null,
+	ship_to_address: string | null,
+	expected_return_date: string | null,
+	reference_doc: string | null,
+	packages: number | null,
+	gross_weight: string | null,
+	net_weight: string | null,
+	receiver_name: string | null,
+	receiver_ack_at: string | null,
+	/**  Sum of line values including tax, used for the e-way bill hint. */
+	consignment_value: string,
+	delivery_location: string | null,
+	expected_delivery_date: string | null,
+	vendor_quote_ref: string | null,
+	vendor_quote_date: string | null,
+	indent_no: string | null,
+	cost_centre: string | null,
+	advance_percent: string,
+	net_days: number | null,
+	freight_paid_by: string | null,
+	packing_terms: string | null,
+	insurance_terms: string | null,
+	quality_requirements: string | null,
+	test_certificate_required: boolean,
+	approved_by: string | null,
+	approved_on: string | null,
+	/**  Derived: ordered / received / pending per line (purchase order only). */
+	po_lines: PoLineTrackingDto_Serialize[],
+};
+
 export type CompleteProductionOrderInput = CompleteProductionOrderInput_Serialize | CompleteProductionOrderInput_Deserialize;
 
 export type CompleteProductionOrderInput_Deserialize = {
@@ -878,6 +1023,46 @@ export type ConstructionContextDto_Serialize = {
 	next_ra_no: number,
 	issued_bills: RunningBillDto_Serialize[],
 	previous_by_boq: BoqPreviousQtyDto[],
+};
+
+/**
+ *  Project and work-order selection required when a quotation is turned into a
+ *  construction invoice. Optional so every other conversion is unchanged.
+ */
+export type ConstructionConversionInput = ConstructionConversionInput_Serialize | ConstructionConversionInput_Deserialize;
+
+/**
+ *  Project and work-order selection required when a quotation is turned into a
+ *  construction invoice. Optional so every other conversion is unchanged.
+ */
+export type ConstructionConversionInput_Deserialize = {
+	project_id: string,
+	work_order_id: string,
+	/**
+	 *  `running` | `final` | `advance` | `material_supply` | `variation`.
+	 *  Defaults to `running`, the normal RA-billing mode.
+	 */
+	bill_type?: string | null,
+	role_preset?: string | null,
+	bill_period_from?: string | null,
+	bill_period_to?: string | null,
+};
+
+/**
+ *  Project and work-order selection required when a quotation is turned into a
+ *  construction invoice. Optional so every other conversion is unchanged.
+ */
+export type ConstructionConversionInput_Serialize = {
+	project_id: string,
+	work_order_id: string,
+	/**
+	 *  `running` | `final` | `advance` | `material_supply` | `variation`.
+	 *  Defaults to `running`, the normal RA-billing mode.
+	 */
+	bill_type: string | null,
+	role_preset: string | null,
+	bill_period_from: string | null,
+	bill_period_to: string | null,
 };
 
 export type ConstructionDeductionsDto = {
@@ -1109,6 +1294,64 @@ export type ConstructionLineInput_Serialize = {
 	is_variation: boolean,
 };
 
+export type ConvertDocumentInput = ConvertDocumentInput_Serialize | ConvertDocumentInput_Deserialize;
+
+export type ConvertDocumentInput_Deserialize = {
+	source_doc_type: string,
+	source_doc_id: string,
+	/**
+	 *  `sales_invoice` | `proforma_invoice` | `purchase_bill` |
+	 *  `construction_invoice`
+	 */
+	target_doc_type: string,
+	target_doc_date: string,
+	target_financial_year_id: string,
+	/**
+	 *  Line numbers to convert at their full remaining quantity. Ignored when
+	 *  `line_quantities` is set. Empty means all non-optional lines with a
+	 *  remaining quantity.
+	 */
+	line_numbers?: number[],
+	/**
+	 *  Per-line partial quantities. When present these lines (and only these)
+	 *  are converted at the requested quantity; each must be positive and no
+	 *  greater than the line's remaining quantity.
+	 */
+	line_quantities?: LineQuantity[],
+	/**  When true, quantities are copied as-is; false reuses only the selection. */
+	lock_quoted_prices?: boolean,
+	/**  Required when `target_doc_type` is `construction_invoice`. */
+	construction?: ConstructionConversionInput_Deserialize | null,
+};
+
+export type ConvertDocumentInput_Serialize = {
+	source_doc_type: string,
+	source_doc_id: string,
+	/**
+	 *  `sales_invoice` | `proforma_invoice` | `purchase_bill` |
+	 *  `construction_invoice`
+	 */
+	target_doc_type: string,
+	target_doc_date: string,
+	target_financial_year_id: string,
+	/**
+	 *  Line numbers to convert at their full remaining quantity. Ignored when
+	 *  `line_quantities` is set. Empty means all non-optional lines with a
+	 *  remaining quantity.
+	 */
+	line_numbers: number[],
+	/**
+	 *  Per-line partial quantities. When present these lines (and only these)
+	 *  are converted at the requested quantity; each must be positive and no
+	 *  greater than the line's remaining quantity.
+	 */
+	line_quantities: LineQuantity[],
+	/**  When true, quantities are copied as-is; false reuses only the selection. */
+	lock_quoted_prices: boolean,
+	/**  Required when `target_doc_type` is `construction_invoice`. */
+	construction: ConstructionConversionInput_Serialize | null,
+};
+
 export type CreateAccountInput = CreateAccountInput_Serialize | CreateAccountInput_Deserialize;
 
 export type CreateAccountInput_Deserialize = {
@@ -1264,6 +1507,36 @@ export type DbHealth = {
 	healthy: boolean,
 };
 
+export type DocumentLineLinkDto = {
+	source_line_id: string,
+	target_line_id: string,
+	converted_qty: string,
+};
+
+export type DocumentLinkDto = DocumentLinkDto_Serialize | DocumentLinkDto_Deserialize;
+
+export type DocumentLinkDto_Deserialize = {
+	id: string,
+	source_doc_type: string,
+	source_doc_id: string,
+	target_doc_type: string,
+	target_doc_id: string,
+	target_doc_number?: string | null,
+	moved_stock: boolean,
+	lines: DocumentLineLinkDto[],
+};
+
+export type DocumentLinkDto_Serialize = {
+	id: string,
+	source_doc_type: string,
+	source_doc_id: string,
+	target_doc_type: string,
+	target_doc_id: string,
+	target_doc_number: string | null,
+	moved_stock: boolean,
+	lines: DocumentLineLinkDto[],
+};
+
 export type DocumentSeriesDto = {
 	id: string,
 	doc_type: string,
@@ -1302,6 +1575,44 @@ export type DocumentTemplateConfigDto_Serialize = {
 	signature_mode: string,
 	signature_data_url: string | null,
 	updated_at: string,
+};
+
+export type DocumentWorkflowDto = DocumentWorkflowDto_Serialize | DocumentWorkflowDto_Deserialize;
+
+export type DocumentWorkflowDto_Deserialize = {
+	id: string,
+	doc_type: string,
+	doc_number?: string | null,
+	/**  Accounting state: draft | issued | posted | cancelled. */
+	status: string,
+	/**  Commercial lifecycle state. */
+	workflow_status: string,
+	allowed_statuses: string[],
+	/**  `valid_until` for quotation/proforma, null otherwise. */
+	valid_until?: string | null,
+	/**  True when `valid_until` is in the past and the document is still open. */
+	expired: boolean,
+	allowed_transitions: string[],
+	/**  True when the document has a converted / part-converted successor. */
+	has_successor: boolean,
+};
+
+export type DocumentWorkflowDto_Serialize = {
+	id: string,
+	doc_type: string,
+	doc_number: string | null,
+	/**  Accounting state: draft | issued | posted | cancelled. */
+	status: string,
+	/**  Commercial lifecycle state. */
+	workflow_status: string,
+	allowed_statuses: string[],
+	/**  `valid_until` for quotation/proforma, null otherwise. */
+	valid_until: string | null,
+	/**  True when `valid_until` is in the past and the document is still open. */
+	expired: boolean,
+	allowed_transitions: string[],
+	/**  True when the document has a converted / part-converted successor. */
+	has_successor: boolean,
 };
 
 /**  Outcome of one download attempt. */
@@ -1503,7 +1814,7 @@ export type InvoicePreviewInput_Deserialize = {
 	round_off_enabled: boolean,
 	/**  Optional amount received at issue; decimal rupee string. */
 	received_now?: string | null,
-	lines: PreviewLineInput[],
+	lines: PreviewLineInput_Deserialize[],
 };
 
 export type InvoicePreviewInput_Serialize = {
@@ -1515,7 +1826,7 @@ export type InvoicePreviewInput_Serialize = {
 	round_off_enabled: boolean,
 	/**  Optional amount received at issue; decimal rupee string. */
 	received_now: string | null,
-	lines: PreviewLineInput[],
+	lines: PreviewLineInput_Serialize[],
 };
 
 export type InvoicePreviewResult = {
@@ -1749,6 +2060,30 @@ export type ItemStockLedgerResult_Serialize = {
 	total: number,
 };
 
+export type LastPoRateDto = LastPoRateDto_Serialize | LastPoRateDto_Deserialize;
+
+export type LastPoRateDto_Deserialize = {
+	item_id: string,
+	unit_price: string,
+	po_date: string,
+	/**
+	 *  Average days from PO date to the linked posted vendor-bill date for this
+	 *  vendor and item; null when no completed receipt exists.
+	 */
+	average_lead_time_days?: number | null,
+};
+
+export type LastPoRateDto_Serialize = {
+	item_id: string,
+	unit_price: string,
+	po_date: string,
+	/**
+	 *  Average days from PO date to the linked posted vendor-bill date for this
+	 *  vendor and item; null when no completed receipt exists.
+	 */
+	average_lead_time_days: number | null,
+};
+
 export type LastSaleRateDto = {
 	item_id: string,
 	unit_price: string,
@@ -1761,6 +2096,13 @@ export type LayoutDefaultOwner = ({ business: string }) & { party?: never } | ({
 export type LayoutDocument = ({ sales: string }) & { purchase?: never } | ({ purchase: string }) & { sales?: never };
 
 export type LayoutId = "LAY-TGB" | "LAY-TIF" | "LAY-CLS" | "LAY-MBL" | "LAY-CWI" | "LAY-PRF" | "LAY-QTN" | "LAY-DLC" | "LAY-PUR";
+
+/**  A requested partial quantity for one source line. */
+export type LineQuantity = {
+	line_no: number,
+	/**  Decimal quantity string, `0 < quantity <= remaining`. */
+	quantity: string,
+};
 
 export type ListBomsInput = ListBomsInput_Serialize | ListBomsInput_Deserialize;
 
@@ -2022,6 +2364,12 @@ export type ListSalesInvoicesInput_Deserialize = {
 	doc_type?: string | null,
 	/**  `"all"` | `"draft"` | `"issued"` | `"cancelled"` */
 	status?: string | null,
+	/**
+	 *  Optional commercial workflow filter (draft, sent, accepted, paid,
+	 *  expired, converted, delivered, approved, partially_received, closed, …)
+	 *  or `"all"`.
+	 */
+	workflow_status?: string | null,
 	party_id?: string | null,
 	date_from?: string | null,
 	date_to?: string | null,
@@ -2042,6 +2390,12 @@ export type ListSalesInvoicesInput_Serialize = {
 	doc_type: string | null,
 	/**  `"all"` | `"draft"` | `"issued"` | `"cancelled"` */
 	status: string | null,
+	/**
+	 *  Optional commercial workflow filter (draft, sent, accepted, paid,
+	 *  expired, converted, delivered, approved, partially_received, closed, …)
+	 *  or `"all"`.
+	 */
+	workflow_status: string | null,
 	party_id: string | null,
 	date_from: string | null,
 	date_to: string | null,
@@ -2242,6 +2596,30 @@ export type OpenInvoiceDto_Serialize = {
 	ageing_bucket: string,
 };
 
+export type OpenPurchaseOrderDto = OpenPurchaseOrderDto_Serialize | OpenPurchaseOrderDto_Deserialize;
+
+export type OpenPurchaseOrderDto_Deserialize = {
+	id: string,
+	doc_number?: string | null,
+	vendor_id: string,
+	vendor_name: string,
+	expected_delivery_date?: string | null,
+	total_pending_qty: string,
+	has_pending_qty: boolean,
+	overdue: boolean,
+};
+
+export type OpenPurchaseOrderDto_Serialize = {
+	id: string,
+	doc_number: string | null,
+	vendor_id: string,
+	vendor_name: string,
+	expected_delivery_date: string | null,
+	total_pending_qty: string,
+	has_pending_qty: boolean,
+	overdue: boolean,
+};
+
 export type OpeningStockInput = OpeningStockInput_Serialize | OpeningStockInput_Deserialize;
 
 export type OpeningStockInput_Deserialize = {
@@ -2285,7 +2663,13 @@ export type Part = { type: "text"; text: string } |
 /**  A narration line for an action the agent took or considered. */
 { type: "tool_call"; name: string; 
 /**  Human-readable summary; never raw JSON in the UI. */
-summary: string } | { type: "tool_result"; name: string; summary: string; ok: boolean };
+summary: string } | { type: "tool_result"; name: string; summary: string; ok: boolean } | 
+/**
+ *  A document the user can open in the app (created draft, conversion
+ *  target, or a pending issue request). The agent never follows it; only
+ *  the user's click navigates.
+ */
+{ type: "deep_link"; label: string; href: string };
 
 export type PartyAgeingSummaryDto = {
 	party_id: string,
@@ -2368,6 +2752,11 @@ export type PartyDto_Deserialize = {
 	opening_balance: string,
 	opening_balance_type: string,
 	is_active: boolean,
+	/**
+	 *  Quote-only party: no GSTIN required and hidden from ledgers/ageing
+	 *  until it appears on an issued sales invoice.
+	 */
+	is_prospect: boolean,
 	deleted_at?: string | null,
 	created_at: string,
 	updated_at: string,
@@ -2396,6 +2785,11 @@ export type PartyDto_Serialize = {
 	opening_balance: string,
 	opening_balance_type: string,
 	is_active: boolean,
+	/**
+	 *  Quote-only party: no GSTIN required and hidden from ledgers/ageing
+	 *  until it appears on an issued sales invoice.
+	 */
+	is_prospect: boolean,
 	deleted_at: string | null,
 	created_at: string,
 	updated_at: string,
@@ -2430,6 +2824,11 @@ export type PartyInput_Deserialize = {
 	credit_limit: string,
 	opening_balance: string,
 	opening_balance_type: string,
+	/**
+	 *  Quote-only party. Name is enough; GSTIN, address and balances may be
+	 *  omitted and defaults are applied. Defaults to `false`.
+	 */
+	is_prospect?: boolean | null,
 };
 
 export type PartyInput_Serialize = {
@@ -2453,6 +2852,11 @@ export type PartyInput_Serialize = {
 	credit_limit: string,
 	opening_balance: string,
 	opening_balance_type: string,
+	/**
+	 *  Quote-only party. Name is enough; GSTIN, address and balances may be
+	 *  omitted and defaults are applied. Defaults to `false`.
+	 */
+	is_prospect: boolean | null,
 };
 
 export type PartyLedgerDto = PartyLedgerDto_Serialize | PartyLedgerDto_Deserialize;
@@ -2697,6 +3101,62 @@ export type PaymentSummaryDto_Serialize = {
 	is_reversal: boolean,
 };
 
+export type PendingReturnDto = PendingReturnDto_Serialize | PendingReturnDto_Deserialize;
+
+export type PendingReturnDto_Deserialize = {
+	id: string,
+	doc_number?: string | null,
+	party_id: string,
+	party_name: string,
+	expected_return_date: string,
+	days_overdue: number,
+};
+
+export type PendingReturnDto_Serialize = {
+	id: string,
+	doc_number: string | null,
+	party_id: string,
+	party_name: string,
+	expected_return_date: string,
+	days_overdue: number,
+};
+
+export type PoLineTrackingDto = PoLineTrackingDto_Serialize | PoLineTrackingDto_Deserialize;
+
+export type PoLineTrackingDto_Deserialize = {
+	line_id: string,
+	line_no: number,
+	item_id: string,
+	item_name: string,
+	ordered_qty: string,
+	received_qty: string,
+	pending_qty: string,
+	/**
+	 *  Non-blocking warning: received quantity exceeds ordered quantity by more
+	 *  than the configurable tolerance (`po.over_receipt_tolerance_qty`).
+	 */
+	over_received: boolean,
+	vendor_part_code?: string | null,
+	required_by_date?: string | null,
+};
+
+export type PoLineTrackingDto_Serialize = {
+	line_id: string,
+	line_no: number,
+	item_id: string,
+	item_name: string,
+	ordered_qty: string,
+	received_qty: string,
+	pending_qty: string,
+	/**
+	 *  Non-blocking warning: received quantity exceeds ordered quantity by more
+	 *  than the configurable tolerance (`po.over_receipt_tolerance_qty`).
+	 */
+	over_received: boolean,
+	vendor_part_code: string | null,
+	required_by_date: string | null,
+};
+
 export type PreviewBuyerType = "registered" | "unregistered" | "export_with_payment" | "export_without_payment" | "sez_with_payment" | "sez_without_payment";
 
 export type PreviewDiscount = { kind: "none" } | 
@@ -2718,7 +3178,9 @@ export type PreviewHsnSummaryRow = {
 	total_tax: string,
 };
 
-export type PreviewLineInput = {
+export type PreviewLineInput = PreviewLineInput_Serialize | PreviewLineInput_Deserialize;
+
+export type PreviewLineInput_Deserialize = {
 	hsn_sac: string,
 	/**  Decimal string with up to 3 decimal places. */
 	quantity: string,
@@ -2731,6 +3193,25 @@ export type PreviewLineInput = {
 	cess_bps: number,
 	tax_inclusive: boolean,
 	treatment: PreviewTaxTreatment,
+	/**  Quotation optional line: previewed but excluded from totals. */
+	is_optional?: boolean | null,
+};
+
+export type PreviewLineInput_Serialize = {
+	hsn_sac: string,
+	/**  Decimal string with up to 3 decimal places. */
+	quantity: string,
+	/**  Unit price as decimal rupee string. */
+	unit_price: string,
+	discount: PreviewDiscount,
+	/**  GST rate in basis points (`0..=10000`). */
+	gst_rate_bps: number,
+	/**  Cess rate in basis points (`>= 0`). */
+	cess_bps: number,
+	tax_inclusive: boolean,
+	treatment: PreviewTaxTreatment,
+	/**  Quotation optional line: previewed but excluded from totals. */
+	is_optional: boolean | null,
 };
 
 export type PreviewLineResult = {
@@ -3046,6 +3527,10 @@ export type PurchaseBillDto_Deserialize = {
 	created_at: string,
 	updated_at: string,
 	lines: PurchaseBillLineDto_Deserialize[],
+	/**  Commercial state for purchase orders (approved, sent, closed, …). */
+	workflow_status: string,
+	/**  Purchase-order tracking; present only for purchase orders. */
+	po_tracking?: CommercialDetailsDto_Deserialize | null,
 };
 
 export type PurchaseBillDto_Serialize = {
@@ -3099,6 +3584,10 @@ export type PurchaseBillDto_Serialize = {
 	created_at: string,
 	updated_at: string,
 	lines: PurchaseBillLineDto_Serialize[],
+	/**  Commercial state for purchase orders (approved, sent, closed, …). */
+	workflow_status: string,
+	/**  Purchase-order tracking; present only for purchase orders. */
+	po_tracking: CommercialDetailsDto_Serialize | null,
 };
 
 export type PurchaseBillInput = PurchaseBillInput_Serialize | PurchaseBillInput_Deserialize;
@@ -3185,6 +3674,8 @@ export type PurchaseBillLineDto_Deserialize = {
 	line_total: string,
 	itc_eligibility: string,
 	itc_reason?: string | null,
+	vendor_part_code?: string | null,
+	required_by_date?: string | null,
 };
 
 export type PurchaseBillLineDto_Serialize = {
@@ -3215,6 +3706,8 @@ export type PurchaseBillLineDto_Serialize = {
 	line_total: string,
 	itc_eligibility: string,
 	itc_reason: string | null,
+	vendor_part_code: string | null,
+	required_by_date: string | null,
 };
 
 export type PurchaseBillLineInput = PurchaseBillLineInput_Serialize | PurchaseBillLineInput_Deserialize;
@@ -3232,6 +3725,8 @@ export type PurchaseBillLineInput_Deserialize = {
 	/**  `"eligible"` | `"ineligible"` | `"blocked_17_5"` */
 	itc_eligibility: string,
 	itc_reason?: string | null,
+	vendor_part_code?: string | null,
+	required_by_date?: string | null,
 };
 
 export type PurchaseBillLineInput_Serialize = {
@@ -3247,6 +3742,8 @@ export type PurchaseBillLineInput_Serialize = {
 	/**  `"eligible"` | `"ineligible"` | `"blocked_17_5"` */
 	itc_eligibility: string,
 	itc_reason: string | null,
+	vendor_part_code: string | null,
+	required_by_date: string | null,
 };
 
 export type PurchaseBillSummaryDto = PurchaseBillSummaryDto_Serialize | PurchaseBillSummaryDto_Deserialize;
@@ -3270,6 +3767,11 @@ export type PurchaseBillSummaryDto_Deserialize = {
 	blocked_itc_17_5: string,
 	is_reverse_charge: boolean,
 	status: string,
+	/**  Commercial lifecycle (purchase-order approval/receipt states). */
+	workflow_status: string,
+	expected_delivery_date?: string | null,
+	/**  Purchase-order overdue flag (expected date in the past with pending qty). */
+	overdue: boolean,
 };
 
 export type PurchaseBillSummaryDto_Serialize = {
@@ -3291,6 +3793,25 @@ export type PurchaseBillSummaryDto_Serialize = {
 	blocked_itc_17_5: string,
 	is_reverse_charge: boolean,
 	status: string,
+	/**  Commercial lifecycle (purchase-order approval/receipt states). */
+	workflow_status: string,
+	expected_delivery_date: string | null,
+	/**  Purchase-order overdue flag (expected date in the past with pending qty). */
+	overdue: boolean,
+};
+
+export type PurchaseOrderTrackingDto = PurchaseOrderTrackingDto_Serialize | PurchaseOrderTrackingDto_Deserialize;
+
+export type PurchaseOrderTrackingDto_Deserialize = {
+	po_id: string,
+	status: string,
+	lines: PoLineTrackingDto_Deserialize[],
+};
+
+export type PurchaseOrderTrackingDto_Serialize = {
+	po_id: string,
+	status: string,
+	lines: PoLineTrackingDto_Serialize[],
 };
 
 export type ReceivablesReconciliationDto = {
@@ -3554,6 +4075,24 @@ export type SalesInvoiceDto_Deserialize = {
 	lines: SalesInvoiceLineDto_Deserialize[],
 	/**  Present only when the invoice carries construction work billing data. */
 	construction?: ConstructionInvoiceDto_Deserialize | null,
+	/**
+	 *  Commercial workflow state (sent, paid, expired, converted, …). Always
+	 *  present so the UI can render the status badge without a second call.
+	 */
+	workflow_status: string,
+	/**  True when a quotation/proforma is past its validity but still open. */
+	workflow_expired: boolean,
+	/**  Commercial statuses this document may move to next. */
+	allowed_workflow_transitions: string[],
+	/**  True when this document has been converted into another document. */
+	has_successor: boolean,
+	/**  Commercial detail snapshot for quotation / proforma / challan. */
+	commercial?: CommercialDetailsDto_Deserialize | null,
+	/**
+	 *  True for a draft created by the in-app assistant and not yet edited by
+	 *  the user. Drives the "Created by assistant" badge.
+	 */
+	created_by_agent: boolean,
 };
 
 export type SalesInvoiceDto_Serialize = {
@@ -3623,6 +4162,24 @@ export type SalesInvoiceDto_Serialize = {
 	lines: SalesInvoiceLineDto_Serialize[],
 	/**  Present only when the invoice carries construction work billing data. */
 	construction: ConstructionInvoiceDto_Serialize | null,
+	/**
+	 *  Commercial workflow state (sent, paid, expired, converted, …). Always
+	 *  present so the UI can render the status badge without a second call.
+	 */
+	workflow_status: string,
+	/**  True when a quotation/proforma is past its validity but still open. */
+	workflow_expired: boolean,
+	/**  Commercial statuses this document may move to next. */
+	allowed_workflow_transitions: string[],
+	/**  True when this document has been converted into another document. */
+	has_successor: boolean,
+	/**  Commercial detail snapshot for quotation / proforma / challan. */
+	commercial: CommercialDetailsDto_Serialize | null,
+	/**
+	 *  True for a draft created by the in-app assistant and not yet edited by
+	 *  the user. Drives the "Created by assistant" badge.
+	 */
+	created_by_agent: boolean,
 };
 
 export type SalesInvoiceInput = SalesInvoiceInput_Serialize | SalesInvoiceInput_Deserialize;
@@ -3729,6 +4286,15 @@ export type SalesInvoiceLineDto_Deserialize = {
 	cess: string,
 	total_tax: string,
 	line_total: string,
+	/**  Quotation optional/alternative line: printed but excluded from totals. */
+	is_optional: boolean,
+	packages?: number | null,
+	gross_weight?: string | null,
+	net_weight?: string | null,
+	batch_no?: string | null,
+	serial_no?: string | null,
+	expiry_date?: string | null,
+	condition_note?: string | null,
 };
 
 export type SalesInvoiceLineDto_Serialize = {
@@ -3757,6 +4323,15 @@ export type SalesInvoiceLineDto_Serialize = {
 	cess: string,
 	total_tax: string,
 	line_total: string,
+	/**  Quotation optional/alternative line: printed but excluded from totals. */
+	is_optional: boolean,
+	packages: number | null,
+	gross_weight: string | null,
+	net_weight: string | null,
+	batch_no: string | null,
+	serial_no: string | null,
+	expiry_date: string | null,
+	condition_note: string | null,
 };
 
 export type SalesInvoiceLineInput = SalesInvoiceLineInput_Serialize | SalesInvoiceLineInput_Deserialize;
@@ -3772,6 +4347,16 @@ export type SalesInvoiceLineInput_Deserialize = {
 	tax_inclusive?: boolean | null,
 	/**  `"taxable"` | `"exempt"` | `"nil_rated"` | `"zero_rated"` | `"non_gst"` */
 	treatment?: string | null,
+	/**  Quotation optional/alternative line: printed but excluded from totals. */
+	is_optional?: boolean | null,
+	/**  Dispatch / quotation line extras stored since migration 0021. */
+	packages?: number | null,
+	gross_weight?: string | null,
+	net_weight?: string | null,
+	batch_no?: string | null,
+	serial_no?: string | null,
+	expiry_date?: string | null,
+	condition_note?: string | null,
 };
 
 export type SalesInvoiceLineInput_Serialize = {
@@ -3785,6 +4370,16 @@ export type SalesInvoiceLineInput_Serialize = {
 	tax_inclusive: boolean | null,
 	/**  `"taxable"` | `"exempt"` | `"nil_rated"` | `"zero_rated"` | `"non_gst"` */
 	treatment: string | null,
+	/**  Quotation optional/alternative line: printed but excluded from totals. */
+	is_optional: boolean | null,
+	/**  Dispatch / quotation line extras stored since migration 0021. */
+	packages: number | null,
+	gross_weight: string | null,
+	net_weight: string | null,
+	batch_no: string | null,
+	serial_no: string | null,
+	expiry_date: string | null,
+	condition_note: string | null,
 };
 
 export type SalesInvoiceSummaryDto = SalesInvoiceSummaryDto_Serialize | SalesInvoiceSummaryDto_Deserialize;
@@ -3803,6 +4398,12 @@ export type SalesInvoiceSummaryDto_Deserialize = {
 	total_tax: string,
 	grand_total: string,
 	status: string,
+	/**  Commercial lifecycle state, so lists can filter quotations/proformas. */
+	workflow_status: string,
+	/**  Validity date for quotations/proformas, null otherwise. */
+	valid_until?: string | null,
+	/**  True when an open quotation/proforma is past its validity date. */
+	expired: boolean,
 	project_id?: string | null,
 	project_name?: string | null,
 };
@@ -3821,8 +4422,28 @@ export type SalesInvoiceSummaryDto_Serialize = {
 	total_tax: string,
 	grand_total: string,
 	status: string,
+	/**  Commercial lifecycle state, so lists can filter quotations/proformas. */
+	workflow_status: string,
+	/**  Validity date for quotations/proformas, null otherwise. */
+	valid_until: string | null,
+	/**  True when an open quotation/proforma is past its validity date. */
+	expired: boolean,
 	project_id: string | null,
 	project_name: string | null,
+};
+
+export type SaveCommercialDetailsInput = SaveCommercialDetailsInput_Serialize | SaveCommercialDetailsInput_Deserialize;
+
+export type SaveCommercialDetailsInput_Deserialize = {
+	doc_type: string,
+	id: string,
+	details: CommercialDetailsDto_Deserialize,
+};
+
+export type SaveCommercialDetailsInput_Serialize = {
+	doc_type: string,
+	id: string,
+	details: CommercialDetailsDto_Serialize,
 };
 
 export type SaveDocumentTemplateConfigInput = SaveDocumentTemplateConfigInput_Serialize | SaveDocumentTemplateConfigInput_Deserialize;
@@ -4135,6 +4756,22 @@ export type ToolCallProposal = {
 	action_key: string,
 	/**  Arguments as serialised JSON. Parsed and validated server-side. */
 	arguments: string,
+};
+
+export type TransitionDocumentInput = TransitionDocumentInput_Serialize | TransitionDocumentInput_Deserialize;
+
+export type TransitionDocumentInput_Deserialize = {
+	doc_type: string,
+	id: string,
+	to_status: string,
+	note?: string | null,
+};
+
+export type TransitionDocumentInput_Serialize = {
+	doc_type: string,
+	id: string,
+	to_status: string,
+	note: string | null,
 };
 
 export type TrendPoint = {

@@ -57,6 +57,7 @@ import {
   parseTemplateMeta,
   resolveDefaultTemplateForDocType,
   resolveDefaultTitleForDoc,
+  resolvePayNowAmount,
   TEMPLATE_CATALOG,
   type InvoiceDesignTemplate,
   type PrintableTemplateMeta,
@@ -386,14 +387,13 @@ export function InvoicePrintPreviewDialog({
       buildUpiPaymentUri({
         upiId: business?.bank_upi_id,
         payeeName,
-        amount: printableDoc?.grandTotal ?? "0.00",
+        amount: printableDoc ? resolvePayNowAmount(printableDoc) : "0.00",
         docNumber: printableDoc?.docNumber ?? null,
       }),
     [
       business?.bank_upi_id,
       payeeName,
-      printableDoc?.grandTotal,
-      printableDoc?.docNumber,
+      printableDoc,
     ],
   );
 

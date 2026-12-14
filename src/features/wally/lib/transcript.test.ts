@@ -45,6 +45,26 @@ describe("toTranscriptEntry", () => {
     expect(entry.text).toBe("");
     expect(entry.reasoning).toBe("");
     expect(entry.activity).toEqual([]);
+    expect(entry.links).toEqual([]);
+  });
+
+  it("collects document deep links separately from activity", () => {
+    const entry = toTranscriptEntry(
+      "m4",
+      "assistant",
+      [
+        {
+          type: "deep_link",
+          label: "QT-0001",
+          href: "/sales/q-1?confirmIssue=1",
+        },
+      ],
+      "",
+    );
+    expect(entry.links).toEqual([
+      { label: "QT-0001", href: "/sales/q-1?confirmIssue=1" },
+    ]);
+    expect(entry.text).toBe("");
   });
 });
 

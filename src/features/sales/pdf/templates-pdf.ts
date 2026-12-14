@@ -18,8 +18,21 @@ import {
 import {
   computeEarlyPayExact,
   emptyTemplateMeta,
+  formatChallanPurpose,
+  formatConsigneeType,
+  formatDeliveryBasis,
+  formatDeliveryTermsSummary,
+  formatDocumentNumberWithRevision,
+  formatGstBasis,
+  formatPaymentTermsSummary,
+  formatPrintDateTime,
+  formatProformaPurpose,
+  isDocumentExpired,
+  isPositiveDecimalString,
+  resolvePayNowAmount,
   tintHexForPdf,
   type InvoiceDesignTemplate,
+  type PrintableCommercialDetails,
   type PrintableDocumentModel,
   type PrintableTemplateMeta,
 } from "./template-model";
@@ -61,6 +74,61 @@ function watermarkForDoc(
     return { text: "DRAFT", color: "#64748B", opacity: 0.14, bold: true };
   }
   return undefined;
+}
+
+function challanCopyBadgeFor(copyLabel: PdfCopyLabel): string {
+  if (copyLabel === "duplicate") return "DUPLICATE FOR TRANSPORTER";
+  if (copyLabel === "triplicate") return "TRIPLICATE FOR CONSIGNOR";
+  return "ORIGINAL FOR CONSIGNEE";
+}
+
+function commercialDetailRows(
+  commercial: PrintableCommercialDetails | null,
+): Array<[string, string]> {
+  if (!commercial) return [];
+  const rows: Array<[string, string]> = [];
+  const push = (label: string, value: string | null | undefined) => {
+    const trimmed = value?.trim();
+    if (trimmed) rows.push([label, trimmed]);
+  };
+  push("Delivery location", commercial.delivery_location);
+  push(
+    "Expected delivery",
+    commercial.expected_delivery_date
+      ? formatPrintDateTime(commercial.expected_delivery_date)
+      : null,
+  );
+  push(
+    "Vendor quote ref",
+    [
+      commercial.vendor_quote_ref,
+      commercial.vendor_quote_date
+        ? formatPrintDateTime(commercial.vendor_quote_date)
+        : null,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  );
+  push("Indent no.", commercial.indent_no);
+  push("Cost centre / project", commercial.cost_centre);
+  push("Payment terms", formatPaymentTermsSummary(commercial));
+  push("Delivery terms", formatDeliveryTermsSummary(commercial));
+  push("Quality requirements", commercial.quality_requirements);
+  if (commercial.test_certificate_required) {
+    rows.push(["Test certificate", "Required with delivery"]);
+  }
+  push(
+    "Approved by",
+    [
+      commercial.approved_by,
+      commercial.approved_on
+        ? formatPrintDateTime(commercial.approved_on)
+        : null,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  );
+  return rows;
 }
 
 function sigBlock(
@@ -741,6 +809,7 @@ function buildModernStyledPdf(
     logoDataUrl,
     signatureDataUrl,
     upiQrSvg,
+    copyLabel,
   } = params;
   const meta = params.meta ?? emptyTemplateMeta();
   const safeLogo = resolveSafeLogoDataUrl(logoDataUrl);
@@ -754,6 +823,18 @@ function buildModernStyledPdf(
   const isChallan = design === "delivery_challan";
   const isQuote = design === "quotation";
   const isProforma = design === "proforma_invoice";
+
+  const commercial = doc.commercial ?? null;
+  const revision = doc.revision ?? commercial?.revision ?? 0;
+  const expired = isDocumentExpired(doc);
+  const payNowAmount = isProforma ? resolvePayNowAmount(doc) : null;
+  const validUntil = commercial?.valid_until || doc.dueDate;
+  const challanExpectedReturn =
+    commercial?.expected_return_date || doc.dueDate;
+  const challanCopyBadge = isChallan ? challanCopyBadgeFor(copyLabel) : "";
+  const displayDocNumber = isQuote
+    ? formatDocumentNumberWithRevision(doc.docNumber, revision)
+    : doc.docNumber ?? "DRAFT";
 
   const numLabel = isPo
     ? "Purchase Order No#"
@@ -778,13 +859,24 @@ function buildModernStyledPdf(
       color: isChallan ? "#0F172A" : accentColor,
       margin: [0, 0, 0, 4],
     },
+    ...(isChallan
+      ? [
+          {
+            text: challanCopyBadge,
+            bold: true,
+            fontSize: fs,
+            color: "#334155",
+            margin: [0, 0, 0, 4] as [number, number, number, number],
+          },
+        ]
+      : []),
     ...(isWork || isPo
       ? [{ text: richPdfText(doc.issuerAddress || ""), fontSize: fs - 0.5, color: "#475569", margin: [0, 0, 0, 4] as [number, number, number, number] }]
       : []),
     {
       columns: [
         { text: numLabel, width: 95, color: "#64748B" },
-        { text: doc.docNumber ?? "DRAFT", bold: true },
+        { text: displayDocNumber, bold: true },
       ],
       margin: [0, 1, 0, 1],
     },
@@ -795,14 +887,44 @@ function buildModernStyledPdf(
       ],
       margin: [0, 1, 0, 1],
     },
-    ...(doc.dueDate
+    ...(isChallan
+      ? challanExpectedReturn
+        ? [
+            {
+              columns: [
+                { text: "Expected return", width: 95, color: "#64748B" },
+                {
+                  text: formatPrintDateTime(challanExpectedReturn),
+                  bold: true,
+                },
+              ],
+              margin: [0, 1, 0, 1] as [number, number, number, number],
+            },
+          ]
+        : []
+      : validUntil
+        ? [
+            {
+              columns: [
+                {
+                  text: isQuote || isProforma ? "Valid until" : "Due Date",
+                  width: 95,
+                  color: "#64748B",
+                },
+                { text: formatPrintDateTime(validUntil), bold: true },
+              ],
+              margin: [0, 1, 0, 1] as [number, number, number, number],
+            },
+          ]
+        : []),
+    ...(isQuote && expired
       ? [
           {
-            columns: [
-              { text: isChallan ? "Payment due Date" : isQuote ? "Valid Until" : "Due Date", width: 95, color: "#64748B" },
-              { text: formatDate(doc.dueDate), bold: true },
-            ],
-            margin: [0, 1, 0, 1] as [number, number, number, number],
+            text: "EXPIRED",
+            bold: true,
+            color: "#B91C1C",
+            fontSize: fs,
+            margin: [0, 3, 0, 1] as [number, number, number, number],
           },
         ]
       : []),
@@ -818,6 +940,88 @@ function buildModernStyledPdf(
       : []),
   ];
 
+  // Commercial detail pairs shared by the proforma, quotation, challan and PO.
+  const detailPairs: Array<[string, string]> = [];
+  const pushDetail = (label: string, value: string | null | undefined) => {
+    const trimmed = value?.trim();
+    if (trimmed) detailPairs.push([label, trimmed]);
+  };
+  if (isProforma) {
+    pushDetail("Purpose", formatProformaPurpose(commercial?.purpose));
+    if (isPositiveDecimalString(commercial?.advance_requested)) {
+      pushDetail("Advance requested", formatINR(commercial!.advance_requested));
+    } else if (isPositiveDecimalString(commercial?.advance_requested_percent)) {
+      pushDetail(
+        "Advance requested",
+        `${commercial!.advance_requested_percent.trim()}% of total`,
+      );
+    }
+    if (commercial?.advance_due_date) {
+      pushDetail(
+        "Advance due",
+        formatPrintDateTime(commercial.advance_due_date),
+      );
+    }
+    if (commercial?.early_pay_within_days) {
+      pushDetail("EarlyPay window", `${commercial.early_pay_within_days} days`);
+    }
+  } else if (isQuote) {
+    const enquiry = [
+      commercial?.enquiry_ref,
+      commercial?.enquiry_date
+        ? formatPrintDateTime(commercial.enquiry_date)
+        : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    pushDetail("Enquiry ref", enquiry);
+    pushDetail("Kind attention", commercial?.kind_attention);
+    pushDetail("Subject", commercial?.subject);
+    pushDetail("Project / site", commercial?.project_name);
+  } else if (isChallan) {
+    pushDetail("Purpose", formatChallanPurpose(commercial?.challan_purpose));
+    pushDetail("Consignee type", formatConsigneeType(commercial?.consignee_type));
+    pushDetail("Reference doc", commercial?.reference_doc);
+    if (commercial?.packages) {
+      pushDetail("Packages", String(commercial.packages));
+    }
+    pushDetail("Gross weight", commercial?.gross_weight);
+    pushDetail("Net weight", commercial?.net_weight);
+  } else if (isPo) {
+    for (const [label, value] of commercialDetailRows(commercial)) {
+      pushDetail(label, value);
+    }
+  }
+
+  const detailTableBody: TableCell[][] = [];
+  for (let i = 0; i < detailPairs.length; i += 2) {
+    const cells: TableCell[] = [];
+    for (let col = 0; col < 2; col += 1) {
+      const pair = detailPairs[i + col];
+      cells.push(
+        pair
+          ? {
+              text: [
+                { text: `${pair[0]}: `, bold: true },
+                { text: richPdfText(pair[1]) },
+              ],
+            }
+          : { text: "" },
+      );
+    }
+    detailTableBody.push(cells);
+  }
+  const detailTable: Content[] =
+    detailTableBody.length > 0
+      ? [
+          {
+            table: { widths: ["50%", "50%"], body: detailTableBody },
+            layout: "lightHorizontalLines",
+            margin: [0, 0, 0, 8],
+          },
+        ]
+      : [];
+
   // Table headers tailored to template
   let tableHeader: TableCell[];
   let widths: (string | number)[];
@@ -832,7 +1036,25 @@ function buildModernStyledPdf(
       { text: "Amount", bold: true, alignment: "right", fillColor: accentColor, color: textOnAccent },
     ];
     tableRows = doc.lines.map((l) => [
-      richPdfText(`${l.line_no}. ${l.name} (HSN: ${l.hsn_sac || "—"})`),
+      {
+        stack: [
+          {
+            text: richPdfText(
+              `${l.line_no}. ${l.name} (HSN: ${l.hsn_sac || "—"})`,
+            ),
+          },
+          ...(l.is_optional
+            ? [
+                {
+                  text: "Optional — excluded from totals",
+                  italics: true,
+                  fontSize: fs - 1,
+                  color: "#92400E",
+                },
+              ]
+            : []),
+        ],
+      },
       { text: formatQuantity(l.quantity), alignment: "center" },
       { text: formatINR(l.unit_price), alignment: "right" },
       { text: formatINR(l.line_total), alignment: "right", bold: true },
@@ -890,13 +1112,34 @@ function buildModernStyledPdf(
       { text: "Price per Unit", bold: true, alignment: "right", fillColor: accentColor, color: textOnAccent },
       { text: "Total Amount", bold: true, alignment: "right", fillColor: accentColor, color: textOnAccent },
     ];
-    tableRows = doc.lines.map((l) => [
-      String(l.line_no),
-      richPdfText(`${l.name}\nHSN: ${l.hsn_sac || "—"}`),
-      { text: `${formatQuantity(l.quantity)} ${l.unit_code}`, alignment: "center" },
-      { text: formatINR(l.unit_price), alignment: "right" },
-      { text: formatINR(l.line_total), alignment: "right", bold: true },
-    ]);
+    tableRows = doc.lines.map((l) => {
+      const details = [
+        `HSN: ${l.hsn_sac || "—"}`,
+        l.batch_no ? `Batch: ${l.batch_no}` : null,
+        l.serial_no ? `Serial: ${l.serial_no}` : null,
+        l.expiry_date
+          ? `Expiry: ${formatPrintDateTime(l.expiry_date)}`
+          : null,
+        l.condition_note ? `Condition: ${l.condition_note}` : null,
+        l.is_optional ? "Optional" : null,
+      ].filter((entry): entry is string => Boolean(entry));
+      return [
+        String(l.line_no),
+        {
+          stack: [
+            { text: richPdfText(l.name), bold: true },
+            {
+              text: details.join(" · "),
+              fontSize: fs - 1,
+              color: "#475569",
+            },
+          ],
+        },
+        { text: `${formatQuantity(l.quantity)} ${l.unit_code}`, alignment: "center" },
+        { text: formatINR(l.unit_price), alignment: "right" },
+        { text: formatINR(l.line_total), alignment: "right", bold: true },
+      ] as TableCell[];
+    });
   } else if (isWork) {
     const construction = doc.construction;
     const detailByLine = new Map(
@@ -992,29 +1235,91 @@ function buildModernStyledPdf(
     tableRows = body;
   } else {
     // purchase_order
-    widths = [26, "*", 42, 66, 48, 76];
-    tableHeader = [
-      { text: "#", bold: true, fillColor: accentColor, color: textOnAccent },
-      { text: "Item Name & Description", bold: true, fillColor: accentColor, color: textOnAccent },
-      { text: "GST %", bold: true, alignment: "center", fillColor: accentColor, color: textOnAccent },
-      { text: "Rate", bold: true, alignment: "right", fillColor: accentColor, color: textOnAccent },
-      { text: "Qty", bold: true, alignment: "center", fillColor: accentColor, color: textOnAccent },
-      { text: "AMOUNT", bold: true, alignment: "right", fillColor: accentColor, color: textOnAccent },
-    ];
-    tableRows = doc.lines.map((l) => [
-      String(l.line_no).padStart(2, "0"),
-      richPdfText(`${l.name}${l.hsn_sac ? ` (HSN ${l.hsn_sac})` : ""}`),
-      { text: formatBpsRate(l.gst_rate_bps), alignment: "center" },
-      { text: formatINR(l.unit_price), alignment: "right" },
-      { text: `${formatQuantity(l.quantity)} ${l.unit_code}`, alignment: "center" },
-      { text: formatINR(l.line_total), alignment: "right", bold: true },
-    ]);
+    const poTracking = new Map(
+      (commercial?.po_lines ?? []).map((line) => [line.line_no, line]),
+    );
+    const hasTracking = poTracking.size > 0;
+    if (hasTracking) {
+      widths = [20, "*", 34, 44, 38, 40, 40, 40, 54];
+      tableHeader = [
+        { text: "#", bold: true, fillColor: accentColor, color: textOnAccent },
+        { text: "Item / vendor code", bold: true, fillColor: accentColor, color: textOnAccent },
+        { text: "GST %", bold: true, alignment: "center", fillColor: accentColor, color: textOnAccent },
+        { text: "Rate", bold: true, alignment: "right", fillColor: accentColor, color: textOnAccent },
+        { text: "Qty", bold: true, alignment: "center", fillColor: accentColor, color: textOnAccent },
+        { text: "Ordered", bold: true, alignment: "center", fillColor: accentColor, color: textOnAccent },
+        { text: "Received", bold: true, alignment: "center", fillColor: accentColor, color: textOnAccent },
+        { text: "Pending", bold: true, alignment: "center", fillColor: accentColor, color: textOnAccent },
+        { text: "AMOUNT", bold: true, alignment: "right", fillColor: accentColor, color: textOnAccent },
+      ];
+      tableRows = doc.lines.map((l) => {
+        const tracking = poTracking.get(l.line_no);
+        const detail = [
+          l.hsn_sac ? `HSN ${l.hsn_sac}` : null,
+          tracking?.vendor_part_code
+            ? `Vendor code ${tracking.vendor_part_code}`
+            : null,
+          tracking?.required_by_date
+            ? `Required by ${formatPrintDateTime(tracking.required_by_date)}`
+            : null,
+        ].filter((entry): entry is string => Boolean(entry));
+        return [
+          String(l.line_no).padStart(2, "0"),
+          {
+            stack: [
+              { text: richPdfText(l.name), bold: true },
+              ...(detail.length > 0
+                ? [
+                    {
+                      text: detail.join(" · "),
+                      fontSize: fs - 1,
+                      color: "#475569",
+                    },
+                  ]
+                : []),
+            ],
+          },
+          { text: formatBpsRate(l.gst_rate_bps), alignment: "center" },
+          { text: formatINR(l.unit_price), alignment: "right" },
+          { text: `${formatQuantity(l.quantity)} ${l.unit_code}`, alignment: "center" },
+          { text: tracking ? formatQuantity(tracking.ordered_qty) : "—", alignment: "center" },
+          { text: tracking ? formatQuantity(tracking.received_qty) : "—", alignment: "center" },
+          {
+            text: tracking ? formatQuantity(tracking.pending_qty) : "—",
+            alignment: "center",
+            bold: true,
+          },
+          { text: formatINR(l.line_total), alignment: "right", bold: true },
+        ] as TableCell[];
+      });
+    } else {
+      widths = [26, "*", 42, 66, 48, 76];
+      tableHeader = [
+        { text: "#", bold: true, fillColor: accentColor, color: textOnAccent },
+        { text: "Item Name & Description", bold: true, fillColor: accentColor, color: textOnAccent },
+        { text: "GST %", bold: true, alignment: "center", fillColor: accentColor, color: textOnAccent },
+        { text: "Rate", bold: true, alignment: "right", fillColor: accentColor, color: textOnAccent },
+        { text: "Qty", bold: true, alignment: "center", fillColor: accentColor, color: textOnAccent },
+        { text: "AMOUNT", bold: true, alignment: "right", fillColor: accentColor, color: textOnAccent },
+      ];
+      tableRows = doc.lines.map((l) => [
+        String(l.line_no).padStart(2, "0"),
+        richPdfText(`${l.name}${l.hsn_sac ? ` (HSN ${l.hsn_sac})` : ""}`),
+        { text: formatBpsRate(l.gst_rate_bps), alignment: "center" },
+        { text: formatINR(l.unit_price), alignment: "right" },
+        { text: `${formatQuantity(l.quantity)} ${l.unit_code}`, alignment: "center" },
+        { text: formatINR(l.line_total), alignment: "right", bold: true },
+      ]);
+    }
   }
 
   const terms = meta.terms_text || business.invoice_terms || "";
   const extraNotes = meta.additional_notes || doc.notes || "";
+  const earlyPayPct =
+    meta.early_pay_discount_pct ||
+    (isProforma ? (commercial?.early_pay_discount_percent ?? "") : "");
   const earlyPay = isProforma
-    ? computeEarlyPayExact(doc.grandTotal, meta.early_pay_discount_pct)
+    ? computeEarlyPayExact(doc.grandTotal, earlyPayPct)
     : null;
 
   const leftFooter: Content[] = [];
@@ -1140,13 +1445,29 @@ function buildModernStyledPdf(
                     { text: `IFSC: ${business.bank_ifsc || "—"}` },
                     { text: `Account Type: ${meta.bank_account_type || "Current"}` },
                     { text: `UPI: ${business.bank_upi_id || "—"}` },
+                    ...(isProforma && payNowAmount
+                      ? [
+                          {
+                            text: `Pay now: ${formatINR(payNowAmount)}`,
+                            bold: true,
+                            margin: [0, 4, 0, 0] as [number, number, number, number],
+                          },
+                        ]
+                      : []),
                   ],
                   margin: [6, 6, 6, 6],
                 },
                 {
                   fillColor: softBg,
                   stack: [
-                    { text: "Scan to pay", fontSize: fs - 1, alignment: "center" },
+                    {
+                      text:
+                        isProforma && payNowAmount
+                          ? `Scan to pay ${formatINR(payNowAmount)}`
+                          : "Scan to pay",
+                      fontSize: fs - 1,
+                      alignment: "center",
+                    },
                     { svg: upiQrSvg, fit: [64, 64], alignment: "center" } as Content,
                   ],
                   margin: [4, 6, 4, 6],
@@ -1162,6 +1483,15 @@ function buildModernStyledPdf(
                     { text: `Account No: ${business.bank_account_no || "—"}` },
                     { text: `IFSC: ${business.bank_ifsc || "—"}` },
                     { text: `Account Type: ${meta.bank_account_type || "Current"}` },
+                    ...(isProforma && payNowAmount
+                      ? [
+                          {
+                            text: `Pay now: ${formatINR(payNowAmount)}`,
+                            bold: true,
+                            margin: [0, 4, 0, 0] as [number, number, number, number],
+                          },
+                        ]
+                      : []),
                   ],
                   margin: [6, 6, 6, 6],
                 },
@@ -1170,6 +1500,66 @@ function buildModernStyledPdf(
       },
       layout: "noBorders",
       margin: [0, 0, 0, 8],
+    });
+  }
+
+  if (isQuote) {
+    const quoteTermRows: Array<[string, string]> = [];
+    const pushQuoteTerm = (label: string, value: string | null | undefined) => {
+      const trimmed = value?.trim();
+      if (trimmed) quoteTermRows.push([label, trimmed]);
+    };
+    pushQuoteTerm("Delivery time", commercial?.delivery_time);
+    pushQuoteTerm(
+      "Delivery basis",
+      formatDeliveryBasis(commercial?.delivery_basis),
+    );
+    pushQuoteTerm("Payment terms", commercial?.payment_terms_text);
+    pushQuoteTerm("GST basis", formatGstBasis(commercial?.gst_basis));
+    pushQuoteTerm("Warranty", commercial?.warranty_text);
+    pushQuoteTerm("Inclusions", commercial?.inclusions_text);
+    pushQuoteTerm("Exclusions", commercial?.exclusions_text);
+    if (quoteTermRows.length > 0) {
+      leftFooter.push({
+        table: {
+          widths: ["34%", "66%"],
+          body: [
+            [
+              {
+                text: "Commercial terms",
+                bold: true,
+                color: accentColor,
+                colSpan: 2,
+                fillColor: softBg,
+              },
+              {},
+            ],
+            ...quoteTermRows.map(([label, value]) => [
+              { text: label, color: "#475569" },
+              { text: richPdfText(value) },
+            ]),
+          ],
+        },
+        layout: "lightHorizontalLines",
+        margin: [0, 0, 0, 6],
+      });
+    }
+  }
+
+  if (isChallan) {
+    const consignment = isPositiveDecimalString(commercial?.consignment_value)
+      ? commercial!.consignment_value
+      : doc.grandTotal;
+    leftFooter.push({
+      text: `Consignment value: ${formatINR(consignment)}`,
+      bold: true,
+      color: accentColor,
+    });
+    leftFooter.push({
+      text: "An e-way bill may be required when the consignment value exceeds ₹50,000.",
+      fontSize: fs - 1,
+      color: "#475569",
+      margin: [0, 1, 0, 6] as [number, number, number, number],
     });
   }
 
@@ -1218,7 +1608,7 @@ function buildModernStyledPdf(
       ? [
           {
             columns: [
-              { text: `EarlyPay Discount (${meta.early_pay_discount_pct}%)`, color: accentColor },
+              { text: `EarlyPay Discount (${earlyPayPct}%)`, color: accentColor },
               { text: `-${formatINR(earlyPay.discountAmount)}`, color: accentColor, alignment: "right" as const },
             ],
           },
@@ -1228,6 +1618,25 @@ function buildModernStyledPdf(
               { text: formatINR(earlyPay.payableAmount), bold: true, alignment: "right" as const },
             ],
             margin: [0, 2, 0, 8] as [number, number, number, number],
+          },
+        ]
+      : []),
+    ...(isQuote
+      ? [
+          {
+            text: "Customer acceptance",
+            bold: true,
+            color: accentColor,
+            margin: [0, 2, 0, 3] as [number, number, number, number],
+          },
+          { text: `Name: ${richPdfText(doc.buyerName)}` },
+          {
+            text: "Signature: ______________________________",
+            margin: [0, 6, 0, 0] as [number, number, number, number],
+          },
+          {
+            text: "PO No.: ______________________________",
+            margin: [0, 4, 0, 8] as [number, number, number, number],
           },
         ]
       : []),
@@ -1241,6 +1650,34 @@ function buildModernStyledPdf(
   ];
 
   const content: Content[] = [
+    ...(isProforma
+      ? [
+          {
+            table: {
+              widths: ["*"],
+              body: [
+                [
+                  {
+                    text: "PROFORMA INVOICE — NOT A TAX INVOICE",
+                    bold: true,
+                    alignment: "center" as const,
+                    fontSize: isA5 ? 9 : 11,
+                    color: "#B91C1C",
+                    margin: [4, 5, 4, 5] as [number, number, number, number],
+                  },
+                ],
+              ],
+            },
+            layout: {
+              hLineWidth: () => 1,
+              vLineWidth: () => 1,
+              hLineColor: () => "#B91C1C",
+              vLineColor: () => "#B91C1C",
+            },
+            margin: [0, 0, 0, 8] as [number, number, number, number],
+          },
+        ]
+      : []),
     {
       columns: [
         { width: "*", stack: headerStack },
@@ -1303,6 +1740,46 @@ function buildModernStyledPdf(
           },
         ]
       : []),
+    ...detailTable,
+    ...(isChallan &&
+    (commercial?.ship_from_address?.trim() || commercial?.ship_to_address?.trim())
+      ? [
+          {
+            columns: [
+              {
+                width: "50%",
+                stack: [
+                  { text: "Ship from", bold: true, color: accentColor },
+                  {
+                    text: richPdfText(
+                      commercial?.ship_from_address?.trim() ||
+                        doc.issuerAddress ||
+                        "—",
+                    ),
+                    color: "#475569",
+                  },
+                ],
+              },
+              {
+                width: "50%",
+                stack: [
+                  { text: "Ship to", bold: true, color: accentColor },
+                  {
+                    text: richPdfText(
+                      commercial?.ship_to_address?.trim() ||
+                        doc.buyerShippingAddress ||
+                        doc.buyerBillingAddress ||
+                        "—",
+                    ),
+                    color: "#475569",
+                  },
+                ],
+              },
+            ],
+            margin: [0, 0, 0, 8] as [number, number, number, number],
+          },
+        ]
+      : []),
     {
       table: {
         headerRows: 1,
@@ -1319,6 +1796,58 @@ function buildModernStyledPdf(
         { width: "42%", stack: rightFooter },
       ],
     },
+    ...(isChallan &&
+    (commercial?.receiver_name?.trim() || commercial?.receiver_ack_at)
+      ? [
+          {
+            table: {
+              widths: ["30%", "*"],
+              body: [
+                [
+                  {
+                    text: "Receiver acknowledgement",
+                    bold: true,
+                    color: accentColor,
+                    colSpan: 2,
+                    fillColor: softBg,
+                  },
+                  {},
+                ],
+                [
+                  { text: "Received in good condition by", color: "#475569" },
+                  {
+                    text: richPdfText(
+                      commercial?.receiver_name?.trim() || "—",
+                    ),
+                    bold: true,
+                  },
+                ],
+                [
+                  { text: "Date / time", color: "#475569" },
+                  {
+                    text: commercial?.receiver_ack_at
+                      ? formatPrintDateTime(commercial.receiver_ack_at)
+                      : "—",
+                  },
+                ],
+                [
+                  { text: "Remarks", color: "#475569" },
+                  { text: "____________________________________________" },
+                ],
+                [
+                  { text: "Signature", color: "#475569" },
+                  {
+                    text: "Received in good condition  ______________________",
+                    margin: [0, 8, 0, 6] as [number, number, number, number],
+                  },
+                ],
+              ],
+            },
+            layout: "lightHorizontalLines",
+            margin: [0, 10, 0, 0] as [number, number, number, number],
+          },
+        ]
+      : []),
   ];
 
   return {

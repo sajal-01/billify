@@ -69,6 +69,7 @@ fn seed_vendor_and_item(db: &Database) -> (String, String, String, String) {
     let reg_vendor = create_party(
         db,
         PartyInput {
+            is_prospect: None,
             name: "Mahalaxmi Suppliers".into(),
             party_type: "vendor".into(),
             gstin: Some(valid_gstin("27", "VDPFU0939F")),
@@ -97,6 +98,7 @@ fn seed_vendor_and_item(db: &Database) -> (String, String, String, String) {
     let unreg_vendor = create_party(
         db,
         PartyInput {
+            is_prospect: None,
             name: "Local Transport Co".into(),
             party_type: "vendor".into(),
             gstin: None,
@@ -175,6 +177,8 @@ fn purchase_bills_itc_uniqueness_returns_rcm_and_vendor_payments() {
             idempotency_key: None,
             client_expected_grand_total: None,
             lines: vec![PurchaseBillLineInput {
+                vendor_part_code: None,
+                required_by_date: None,
                 item_id: item_id.clone(),
                 quantity: "2.000".into(),
                 unit_price: None,
@@ -212,6 +216,8 @@ fn purchase_bills_itc_uniqueness_returns_rcm_and_vendor_payments() {
             client_expected_grand_total: None,
             lines: vec![
                 PurchaseBillLineInput {
+                    vendor_part_code: None,
+                    required_by_date: None,
                     item_id: item_id.clone(),
                     quantity: "10.000".into(),
                     unit_price: None,
@@ -222,6 +228,8 @@ fn purchase_bills_itc_uniqueness_returns_rcm_and_vendor_payments() {
                     itc_reason: None,
                 },
                 PurchaseBillLineInput {
+                    vendor_part_code: None,
+                    required_by_date: None,
                     item_id: item_id.clone(),
                     quantity: "5.000".into(),
                     unit_price: None,
@@ -278,6 +286,8 @@ fn purchase_bills_itc_uniqueness_returns_rcm_and_vendor_payments() {
             idempotency_key: None,
             client_expected_grand_total: None,
             lines: vec![PurchaseBillLineInput {
+                vendor_part_code: None,
+                required_by_date: None,
                 item_id: item_id.clone(),
                 quantity: "2.000".into(),
                 unit_price: None,
@@ -340,7 +350,7 @@ fn purchase_bills_itc_uniqueness_returns_rcm_and_vendor_payments() {
             party_id: reg_vendor_id,
             from_date: None,
             to_date: None,
-        project_id: None,
+            project_id: None,
         },
     )
     .unwrap();
@@ -370,6 +380,8 @@ fn purchase_bills_itc_uniqueness_returns_rcm_and_vendor_payments() {
             idempotency_key: None,
             client_expected_grand_total: None,
             lines: vec![PurchaseBillLineInput {
+                vendor_part_code: None,
+                required_by_date: None,
                 item_id,
                 quantity: "10.000".into(),
                 unit_price: None,
@@ -464,6 +476,8 @@ fn purchase_order_issues_without_stock_or_gl_and_converts_to_purchase_bill() {
             idempotency_key: None,
             client_expected_grand_total: None,
             lines: vec![PurchaseBillLineInput {
+                vendor_part_code: None,
+                required_by_date: None,
                 item_id,
                 quantity: "5.000".into(),
                 unit_price: Some("200.00".into()),

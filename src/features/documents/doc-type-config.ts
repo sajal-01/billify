@@ -69,7 +69,7 @@ interface Config<T extends DocType> {
   purposes?: typeof challanPurposes;
 }
 
-const challanPurposes = {
+export const challanPurposes = {
   supply_invoice_to_follow: {
     billable: true,
     returnable: false,

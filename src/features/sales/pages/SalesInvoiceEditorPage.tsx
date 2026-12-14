@@ -13,6 +13,7 @@ import { FormDatePickerInput } from "@/components/ui/date-picker-input";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import {
   Dialog,
@@ -79,6 +80,15 @@ import {
 } from "@/features/sales/schemas/sales-schema";
 import { buildConstructionLineInputs } from "@/features/sales/lib/construction";
 import { ConstructionBillingPanel } from "@/features/sales/components/ConstructionBillingPanel";
+import {
+  CommercialDetailsPanel,
+  SalesLineExtras,
+} from "@/features/documents/CommercialDetailsPanel";
+import {
+  formToCommercialDetails,
+  isCommercialDocType,
+  useSaveCommercialDetails,
+} from "@/features/documents/api/commercial-api";
 import type {
   InvoicePreviewInput,
   ItemDto,
@@ -90,11 +100,123 @@ import type {
   PreviewTaxTreatment,
   SalesInvoiceInput,
   SalesInvoiceDto,
+  SalesInvoiceLineDto,
 } from "@/types/generated/bindings";
 
 function todayISO(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function addDaysISO(iso: string, days: number): string {
+  const [year, month, day] = iso.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day + days));
+  return date.toISOString().slice(0, 10);
+}
+
+function emptyCommercialFormValues(): Partial<SalesInvoiceFormValues> {
+  return {
+    valid_until: "",
+    purpose: "",
+    reference_quotation_id: "",
+    reference_text: "",
+    advance_requested: "",
+    advance_requested_percent: "0",
+    advance_due_date: "",
+    early_pay_discount_percent: "",
+    early_pay_within_days: "",
+    lock_quoted_prices: false,
+    enquiry_ref: "",
+    enquiry_date: "",
+    kind_attention: "",
+    subject: "",
+    project_name: "",
+    delivery_time: "",
+    delivery_basis: "",
+    payment_terms_text: "",
+    gst_basis: "",
+    warranty_text: "",
+    inclusions_text: "",
+    exclusions_text: "",
+    challan_purpose: "",
+    consignee_type: "",
+    ship_from_address: "",
+    ship_to_address: "",
+    reference_doc: "",
+    expected_return_date: "",
+    packages: "",
+    gross_weight: "",
+    net_weight: "",
+  };
+}
+
+function commercialFormFromDto(
+  dto: NonNullable<SalesInvoiceDto["commercial"]>,
+): Partial<SalesInvoiceFormValues> {
+  return {
+    valid_until: dto.valid_until ?? "",
+    purpose: (dto.purpose ?? "") as SalesInvoiceFormValues["purpose"],
+    reference_quotation_id: dto.reference_quotation_id ?? "",
+    reference_text: dto.reference_text ?? "",
+    advance_requested: dto.advance_requested ?? "",
+    advance_requested_percent: dto.advance_requested_percent ?? "0",
+    advance_due_date: dto.advance_due_date ?? "",
+    early_pay_discount_percent: dto.early_pay_discount_percent ?? "",
+    early_pay_within_days:
+      dto.early_pay_within_days != null
+        ? String(dto.early_pay_within_days)
+        : "",
+    lock_quoted_prices: Boolean(dto.lock_quoted_prices),
+    enquiry_ref: dto.enquiry_ref ?? "",
+    enquiry_date: dto.enquiry_date ?? "",
+    kind_attention: dto.kind_attention ?? "",
+    subject: dto.subject ?? "",
+    project_name: dto.project_name ?? "",
+    delivery_time: dto.delivery_time ?? "",
+    delivery_basis: (dto.delivery_basis ??
+      "") as SalesInvoiceFormValues["delivery_basis"],
+    payment_terms_text: dto.payment_terms_text ?? "",
+    gst_basis: (dto.gst_basis ?? "") as SalesInvoiceFormValues["gst_basis"],
+    warranty_text: dto.warranty_text ?? "",
+    inclusions_text: dto.inclusions_text ?? "",
+    exclusions_text: dto.exclusions_text ?? "",
+    challan_purpose: (dto.challan_purpose ??
+      "") as SalesInvoiceFormValues["challan_purpose"],
+    consignee_type: (dto.consignee_type ??
+      "") as SalesInvoiceFormValues["consignee_type"],
+    ship_from_address: dto.ship_from_address ?? "",
+    ship_to_address: dto.ship_to_address ?? "",
+    reference_doc: dto.reference_doc ?? "",
+    expected_return_date: dto.expected_return_date ?? "",
+    packages: dto.packages != null ? String(dto.packages) : "",
+    gross_weight: dto.gross_weight ?? "",
+    net_weight: dto.net_weight ?? "",
+  };
+}
+
+function lineExtrasFromDto(
+  line: SalesInvoiceLineDto,
+): Pick<
+  SalesLineFormValues,
+  | "is_optional"
+  | "packages"
+  | "gross_weight"
+  | "net_weight"
+  | "batch_no"
+  | "serial_no"
+  | "expiry_date"
+  | "condition_note"
+> {
+  return {
+    is_optional: line.is_optional,
+    packages: line.packages != null ? String(line.packages) : "",
+    gross_weight: line.gross_weight ?? "",
+    net_weight: line.net_weight ?? "",
+    batch_no: line.batch_no ?? "",
+    serial_no: line.serial_no ?? "",
+    expiry_date: line.expiry_date ?? "",
+    condition_note: line.condition_note ?? "",
+  };
 }
 
 type ConstructionFormValues = SalesInvoiceFormValues["construction"];
@@ -204,6 +326,14 @@ function emptyLine(): SalesLineFormValues {
     tax_inclusive: false,
     treatment: "taxable",
     is_service: false,
+    is_optional: false,
+    packages: "",
+    gross_weight: "",
+    net_weight: "",
+    batch_no: "",
+    serial_no: "",
+    expiry_date: "",
+    condition_note: "",
   };
 }
 
@@ -257,6 +387,7 @@ export function SalesInvoiceEditorPage() {
   const { invoiceId } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { t } = useTranslation();
 
   const businessId = useUIStore((s) => s.activeBusinessId);
   const financialYearId = useUIStore((s) => s.activeFinancialYearId);
@@ -294,6 +425,7 @@ export function SalesInvoiceEditorPage() {
   const updateDraft = useUpdateSalesDraft(scope);
   const issueInvoice = useIssueSalesInvoice(scope);
   const saveConstruction = useSaveConstructionDetails(scope);
+  const saveCommercial = useSaveCommercialDetails(scope);
 
   const [savedDraftId, setSavedDraftId] = useState<string | null>(
     invoiceId ?? null,
@@ -364,6 +496,7 @@ export function SalesInvoiceEditorPage() {
       round_off_enabled: true,
       invoice_discount_pct: "",
       notes: settingsQuery.data?.profile.invoice_terms ?? "",
+      ...emptyCommercialFormValues(),
       construction: emptyConstructionFormValues(),
       lines: [emptyLine()],
     },
@@ -413,6 +546,8 @@ export function SalesInvoiceEditorPage() {
         round_off_enabled: d.round_off_enabled,
         invoice_discount_pct: "",
         notes: d.notes ?? "",
+        ...emptyCommercialFormValues(),
+        ...(d.commercial ? commercialFormFromDto(d.commercial) : {}),
         lines:
           d.lines.length > 0
             ? d.lines.map((l) => ({
@@ -439,6 +574,7 @@ export function SalesInvoiceEditorPage() {
                 tax_inclusive: l.tax_inclusive,
                 treatment: toTreatment(l.treatment),
                 is_service: l.is_service_snapshot,
+                ...lineExtrasFromDto(l),
               }))
             : [emptyLine()],
         construction: d.construction
@@ -510,6 +646,8 @@ export function SalesInvoiceEditorPage() {
         round_off_enabled: src.round_off_enabled,
         invoice_discount_pct: "",
         notes: src.notes ?? "",
+        ...emptyCommercialFormValues(),
+        ...(src.commercial ? commercialFormFromDto(src.commercial) : {}),
         lines: src.lines.map((l) => ({
           item_id: l.item_id,
           item_name: l.item_name_snapshot,
@@ -534,6 +672,7 @@ export function SalesInvoiceEditorPage() {
           tax_inclusive: l.tax_inclusive,
           treatment: toTreatment(l.treatment),
           is_service: l.is_service_snapshot,
+          ...lineExtrasFromDto(l),
         })),
         construction: emptyConstructionFormValues(),
       });
@@ -560,6 +699,30 @@ export function SalesInvoiceEditorPage() {
   }, [append]);
 
   const watched = useWatch({ control });
+
+  // Default validity when the document type changes and the field is empty.
+  const lastDocTypeRef = useRef<string | null>(null);
+  useEffect(() => {
+    const docType = watched.doc_type;
+    if (!docType || lastDocTypeRef.current === docType) return;
+    lastDocTypeRef.current = docType;
+    if (docType === "proforma_invoice") {
+      if (!getValues("valid_until")?.trim()) {
+        setValue("valid_until", addDaysISO(todayISO(), 7), {
+          shouldDirty: false,
+        });
+      }
+      if (!getValues("advance_requested_percent")?.trim()) {
+        setValue("advance_requested_percent", "0", { shouldDirty: false });
+      }
+    } else if (docType === "quotation") {
+      if (!getValues("valid_until")?.trim()) {
+        setValue("valid_until", addDaysISO(todayISO(), 15), {
+          shouldDirty: false,
+        });
+      }
+    }
+  }, [watched.doc_type, getValues, setValue]);
 
   // Keep the parallel construction line-detail array aligned with invoice lines.
   useEffect(() => {
@@ -948,6 +1111,22 @@ export function SalesInvoiceEditorPage() {
     };
   }
 
+  // Persist commercial details after the draft row exists.
+  async function persistCommercialFor(
+    docId: string,
+    data: SalesInvoiceFormValues,
+  ) {
+    if (!isCommercialDocType(data.doc_type)) return;
+    await saveCommercial.mutateAsync({
+      doc_type: data.doc_type,
+      id: docId,
+      details: formToCommercialDetails(
+        data,
+        existingDraftQuery.data?.commercial ?? null,
+      ),
+    });
+  }
+
   // Debounced autosave draft to Rust (never localStorage)
   useEffect(() => {
     if (!isDirty || !financialYearId) return;
@@ -971,6 +1150,7 @@ export function SalesInvoiceEditorPage() {
               input: constructionPayload,
             });
           }
+          await persistCommercialFor(saved.id, parsed.data);
           setAutosaveStatus("Draft autosaved");
         })
         .catch(() => {
@@ -1128,6 +1308,7 @@ export function SalesInvoiceEditorPage() {
           input: constructionPayload,
         });
       }
+      await persistCommercialFor(saved.id, data);
       await persistTemplateConfigForDoc(saved.id);
       setAutosaveStatus("Draft saved");
       return saved.id;
@@ -1341,10 +1522,19 @@ export function SalesInvoiceEditorPage() {
           </Button>
       </PageActions>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
+        <div className="flex flex-wrap items-center gap-2">
           <h1 className="mt-1 mb-0">
             {savedDraftId ? "Edit draft" : "New sales document"}
           </h1>
+          {existingDraftQuery.data?.created_by_agent &&
+            existingDraftQuery.data.status === "draft" && (
+              <span
+                className="inline-flex items-center rounded border border-border bg-muted px-2 py-1 text-xs font-medium text-muted-foreground"
+                title={t("documentWorkflow.action.createdByAssistant")}
+              >
+                {t("documentWorkflow.action.createdByAssistant")}
+              </span>
+            )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {autosaveStatus && (
@@ -1762,6 +1952,21 @@ export function SalesInvoiceEditorPage() {
           </div>
         </div>
 
+        <CommercialDetailsPanel
+          control={control}
+          register={register}
+          errors={errors}
+          docType={watched.doc_type ?? initialDocType}
+          workflowStatus={existingDraftQuery.data?.workflow_status ?? "draft"}
+          revision={existingDraftQuery.data?.commercial?.revision ?? 0}
+          hasSuccessor={existingDraftQuery.data?.has_successor ?? false}
+          consignmentValue={
+            previewQuery.data?.grand_total ??
+            existingDraftQuery.data?.commercial?.consignment_value ??
+            "0.00"
+          }
+        />
+
         <TransportDispatchSection
           control={control}
           register={register}
@@ -1868,16 +2073,49 @@ export function SalesInvoiceEditorPage() {
           registerDiscountValue={(idx) => register(`lines.${idx}.discount_value`)}
           registerTreatment={(idx) => register(`lines.${idx}.treatment`)}
           registerTaxInclusive={(idx) => register(`lines.${idx}.tax_inclusive`)}
+          extraVersions={watched.lines?.map((line) => {
+            const rate = lastRatesByItem.get(line.item_id ?? "");
+            return [
+              line.item_id ?? "",
+              JSON.stringify(rate ?? null),
+              existingDraftQuery.data?.has_successor ?? false,
+            ].join("|");
+          })}
           renderLineExtra={(idx) => {
             const rate = lastRatesByItem.get(
               watched.lines?.[idx]?.item_id ?? "",
             );
-            return rate ? (
-              <p className="m-0 text-xs text-muted-foreground">
-                Last rate for this party: {formatINR(rate.unit_price)} on{" "}
-                {rate.doc_date} ({rate.doc_number})
-              </p>
-            ) : null;
+            return (
+              <div className="space-y-1">
+                {rate && (
+                  <p className="m-0 text-xs text-muted-foreground">
+                    Last rate for this party: {formatINR(rate.unit_price)} on{" "}
+                    {rate.doc_date} ({rate.doc_number})
+                  </p>
+                )}
+                <SalesLineExtras
+                  control={control}
+                  register={register}
+                  index={idx}
+                  docType={watched.doc_type ?? initialDocType}
+                  disabled={existingDraftQuery.data?.has_successor ?? false}
+                  lineErrors={
+                    (
+                      errors.lines as unknown as
+                        | Array<
+                            | {
+                                packages?: { message?: string };
+                                gross_weight?: { message?: string };
+                                net_weight?: { message?: string };
+                              }
+                            | undefined
+                          >
+                        | undefined
+                    )?.[idx]
+                  }
+                />
+              </div>
+            );
           }}
         />
 
@@ -2091,6 +2329,7 @@ export function SalesInvoiceEditorPage() {
         open={quickAddPartyOpen}
         onOpenChange={setQuickAddPartyOpen}
         defaultType="customer"
+        allowProspect={watched.doc_type === "quotation"}
         onCreated={(party) => {
           setExtraParties((prev) => [...prev, party]);
           handlePartySelected(party.id, party);

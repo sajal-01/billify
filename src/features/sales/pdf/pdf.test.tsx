@@ -130,6 +130,12 @@ const sampleInvoice: SalesInvoiceDto = {
   cancel_reason: null,
   created_at: "2026-06-15T09:50:00Z",
   updated_at: "2026-06-15T10:00:00Z",
+  workflow_status: "issued",
+  workflow_expired: false,
+  allowed_workflow_transitions: [],
+  has_successor: false,
+  commercial: null,
+  created_by_agent: false,
   lines: [
     {
       id: "line-1",
@@ -157,6 +163,14 @@ const sampleInvoice: SalesInvoiceDto = {
       cess: "0.00",
       total_tax: "179.60",
       line_total: "1179.60",
+      is_optional: false,
+      packages: null,
+      gross_weight: null,
+      net_weight: null,
+      batch_no: null,
+      serial_no: null,
+      expiry_date: null,
+      condition_note: null,
     },
   ],
 };
@@ -646,7 +660,7 @@ describe("InvoicePrintPreviewDialog UI flow", () => {
       { id: "construction_work", expectedText: "Bank Account Details" },
       { id: "proforma_invoice", expectedText: "EarlyPay Amount" },
       { id: "quotation", expectedText: "Quotation#" },
-      { id: "delivery_challan", expectedText: "Payment due Date" },
+      { id: "delivery_challan", expectedText: "Expected return" },
       { id: "purchase_order", expectedText: "Purchase Order No#" },
     ];
 

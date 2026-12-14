@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/sortable-table-heading";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   FileUp,
   Printer,
@@ -21,8 +22,11 @@ import {
   FileXCorner,
   PencilLine,
   ScanSearch,
+  RefreshCw,
+  Truck,
+  Link2,
 } from "lucide-react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import {
   Dialog,
   DialogContent,
@@ -30,17 +34,45 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useReveal } from "@/lib/animation";
 import { formatDate, formatINR, formatQuantity } from "@/lib/format";
-import { IpcError } from "@/lib/ipc";
+import { IpcError, unwrapCommand } from "@/lib/ipc";
+import { commands } from "@/types/generated/bindings";
+import { useQuery } from "@tanstack/react-query";
 import { useUIStore } from "@/stores/ui-store";
 import {
   useCancelSalesInvoice,
-  useDuplicateSalesAsDocType,
   useDuplicateSalesInvoice,
   useIssueSalesInvoice,
   useSalesInvoiceDetail,
 } from "@/features/sales/api/sales-api";
+import {
+  useAdvanceReceiptCandidates,
+  useConvertDocument,
+  useDocumentLinks,
+  useDocumentWorkflow,
+  useLinkAdvanceReceipt,
+  useMarkChallanDelivered,
+  useReviseQuotation,
+  useTransitionDocument,
+  type ConversionSelection,
+} from "@/features/documents/api/workflow-api";
+import { WorkflowStatusBadge } from "@/features/documents/components/WorkflowStatusBadge";
+import { IssueConfirmDialog } from "@/features/documents/components/IssueConfirmDialog";
+import { DocumentLineage } from "@/features/documents/components/DocumentLineage";
+import {
+  ConversionDialog,
+  formatQuantityThousandths,
+  remainingQuantityString,
+  sumConvertedQuantities,
+  type ConversionTarget,
+} from "@/features/documents/components/ConversionDialog";
 import { GstPortalExport } from "@/features/sales/components/GstPortalExport";
 import { InvoicePrintPreviewDialog } from "@/features/sales/components/InvoicePrintPreviewDialog";
 import { RecordReceiptDialog } from "@/features/payments/components/RecordReceiptDialog";
@@ -50,9 +82,92 @@ function todayISO(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+function nowLocalDateTimeInput(): string {
+  const d = new Date();
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+const COMMERCIAL_DOC_TYPES = new Set([
+  "quotation",
+  "proforma_invoice",
+  "delivery_challan",
+]);
+
+/** Source types that can convert selected lines/quantities. */
+const PARTIAL_CONVERSION_DOC_TYPES = new Set([
+  "quotation",
+  "proforma_invoice",
+  "delivery_challan",
+]);
+
+const TERMINAL_WORKFLOW_STATUSES = new Set([
+  "paid",
+  "converted",
+  "rejected",
+  "expired",
+  "cancelled",
+  "billed",
+  "superseded",
+]);
+
+const TRANSITION_ACTION_KEYS: Record<string, string> = {
+  sent: "send",
+  accepted: "accept",
+  rejected: "reject",
+  paid: "markPaid",
+  delivered: "markDelivered",
+  returned: "returnDocument",
+  approved: "approve",
+  closed: "close",
+};
+
+const CONFIRM_TRANSITION_STATUSES = new Set([
+  "paid",
+  "delivered",
+  "returned",
+  "closed",
+]);
+
+const CONVERSION_TARGETS: Record<
+  string,
+  ReadonlyArray<{ docType: string; labelKey: string }>
+> = {
+  quotation: [
+    { docType: "proforma_invoice", labelKey: "documentTypes.PROFORMA" },
+    { docType: "sales_invoice", labelKey: "documentTypes.SALES_TAX_INVOICE" },
+    {
+      docType: "construction_invoice",
+      labelKey: "documentTypes.CONSTRUCTION_INVOICE",
+    },
+  ],
+  proforma_invoice: [
+    { docType: "sales_invoice", labelKey: "documentTypes.SALES_TAX_INVOICE" },
+  ],
+  delivery_challan: [
+    { docType: "sales_invoice", labelKey: "documentTypes.SALES_TAX_INVOICE" },
+  ],
+};
+
+function transitionConsequence(status: string): string {
+  switch (status) {
+    case "paid":
+      return "This marks the document as paid. It does not create or change any ledger entry.";
+    case "delivered":
+      return "This records that the goods reached the receiver. Confirm the goods were delivered before continuing.";
+    case "returned":
+      return "This marks the goods as returned. Stock and ledger postings are not changed by this status.";
+    case "closed":
+      return "This closes the document. No further commercial transitions will be available.";
+    default:
+      return "This changes the commercial status of the document.";
+  }
+}
+
 export function SalesInvoiceDetailPage() {
   const { invoiceId } = useParams();
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const pageRef = useRef<HTMLElement | null>(null);
   useReveal(pageRef, "pageEnter", ".sales-detail-reveal");
 
@@ -65,21 +180,96 @@ export function SalesInvoiceDetailPage() {
   const issueMutation = useIssueSalesInvoice(scope);
   const cancelMutation = useCancelSalesInvoice(scope);
   const duplicateMutation = useDuplicateSalesInvoice(scope);
-  const convertMutation = useDuplicateSalesAsDocType(scope);
+  const convertMutation = useConvertDocument(scope);
+  const transitionMutation = useTransitionDocument(scope);
+  const reviseMutation = useReviseQuotation(scope);
+  const deliverMutation = useMarkChallanDelivered(scope);
+  const linkAdvanceMutation = useLinkAdvanceReceipt(scope);
 
   const [cancelOpen, setCancelOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [issueConfirmManual, setIssueConfirmManual] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
   const [previewSidebarOpen, setPreviewSidebarOpen] = useState(false);
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
   const [cancelFieldErr, setCancelFieldErr] = useState<string | null>(null);
+  const [transitionTarget, setTransitionTarget] = useState<string | null>(null);
+  const [deliverOpen, setDeliverOpen] = useState(false);
+  const [receiverName, setReceiverName] = useState("");
+  const [ackAt, setAckAt] = useState(nowLocalDateTimeInput());
+  const [deliverErr, setDeliverErr] = useState<string | null>(null);
+  const [advanceOpen, setAdvanceOpen] = useState(false);
+  const [conversionTarget, setConversionTarget] = useState<string | null>(null);
+  const [constructionProjectId, setConstructionProjectId] = useState("");
+  const [constructionWorkOrderId, setConstructionWorkOrderId] = useState("");
+  const [constructionBillType, setConstructionBillType] = useState("running");
+
+  const isConstructionConversion = conversionTarget === "construction_invoice";
+  // Project and work-order lists are only needed for the construction target,
+  // so they stay idle for every other conversion flow.
+  const projectsQuery = useQuery({
+    queryKey: ["document-workflow", "conversion-projects"],
+    queryFn: () => unwrapCommand(commands.listProjects(null)),
+    enabled: isConstructionConversion,
+  });
+  const workOrdersQuery = useQuery({
+    queryKey: [
+      "document-workflow",
+      "conversion-work-orders",
+      constructionProjectId,
+    ],
+    queryFn: () =>
+      unwrapCommand(
+        commands.listWorkOrders({
+          project_id: constructionProjectId || null,
+        }),
+      ),
+    enabled: isConstructionConversion && Boolean(constructionProjectId),
+  });
+
+  function resetConstructionSelection() {
+    setConstructionProjectId("");
+    setConstructionWorkOrderId("");
+    setConstructionBillType("running");
+  }
 
   const selection = useLineSelection(
     detailQuery.data?.id,
     detailQuery.data?.lines,
   );
   const [lineDirection, setLineDirection] = useState<SortDirection>("asc");
+
+  const docData = detailQuery.data;
+  const linksQuery = useDocumentLinks(
+    docData?.doc_type ?? "",
+    docData?.id ?? "",
+    Boolean(docData),
+  );
+  const isCommercialDoc = docData
+    ? COMMERCIAL_DOC_TYPES.has(docData.doc_type)
+    : false;
+  const workflowQuery = useDocumentWorkflow(
+    docData?.doc_type ?? "",
+    docData?.id ?? "",
+    Boolean(
+      docData &&
+        isCommercialDoc &&
+        docData.allowed_workflow_transitions.length === 0,
+    ),
+  );
+  const canLinkAdvanceReceipt = Boolean(
+    docData?.doc_type === "proforma_invoice" &&
+      !docData.has_successor &&
+      (docData.workflow_status === "draft" ||
+        docData.workflow_status === "sent"),
+  );
+  const advanceCandidatesQuery = useAdvanceReceiptCandidates(
+    scope,
+    docData?.party_id ?? "",
+    advanceOpen && canLinkAdvanceReceipt,
+  );
 
   if (detailQuery.isPending) {
     return <p role="status">Loading document…</p>;
@@ -94,6 +284,71 @@ export function SalesInvoiceDetailPage() {
   }
 
   const doc = detailQuery.data;
+  // P13: the assistant can only request issuing. Its deep link opens this page
+  // with ?confirmIssue=1, so the confirmation is derived from the URL rather
+  // than set from an effect.
+  const issueConfirmOpen =
+    issueConfirmManual ||
+    (doc.status === "draft" && searchParams.get("confirmIssue") === "1");
+
+  const transitionStatuses = (
+    doc.allowed_workflow_transitions.length > 0
+      ? doc.allowed_workflow_transitions
+      : (workflowQuery.data?.allowed_transitions ?? [])
+  ).filter(
+    (status) =>
+      Boolean(TRANSITION_ACTION_KEYS[status]) &&
+      !(doc.doc_type === "delivery_challan" && status === "delivered"),
+  );
+  const showEditLink =
+    doc.status === "draft" ||
+    (doc.status === "issued" &&
+      COMMERCIAL_DOC_TYPES.has(doc.doc_type) &&
+      !TERMINAL_WORKFLOW_STATUSES.has(doc.workflow_status));
+  const showRevise =
+    doc.doc_type === "quotation" &&
+    (doc.status === "draft" || doc.status === "issued") &&
+    !doc.has_successor &&
+    !TERMINAL_WORKFLOW_STATUSES.has(doc.workflow_status);
+  const showMarkDelivered =
+    doc.doc_type === "delivery_challan" &&
+    ["issued", "partially_billed", "billed"].includes(doc.workflow_status);
+  const conversionTargets = CONVERSION_TARGETS[doc.doc_type] ?? [];
+  const workflowExpired =
+    doc.workflow_expired || Boolean(workflowQuery.data?.expired);
+  const receiverAck = doc.commercial;
+
+  // Already-converted quantities come from the persisted line links, so the
+  // dialog offers only what remains and the lineage can show partial progress.
+  const convertedTotals = sumConvertedQuantities(
+    linksQuery.data ?? [],
+    doc.doc_type,
+    doc.id,
+  );
+  const conversionSourceLines = doc.lines.map((line) => ({
+    line_no: line.line_no,
+    item_name: line.item_name_snapshot,
+    unit_code: line.unit_code_snapshot,
+    quantity: line.quantity,
+    already_converted_quantity: formatQuantityThousandths(
+      convertedTotals.get(line.id) ?? 0n,
+    ),
+    is_optional: line.is_optional,
+  }));
+  const lineageRemainingLines = doc.lines.map((line) => ({
+    line_no: line.line_no,
+    item_name: line.item_name_snapshot,
+    remaining_quantity: remainingQuantityString(
+      line.quantity,
+      formatQuantityThousandths(convertedTotals.get(line.id) ?? 0n),
+    ),
+  }));
+  const conversionDialogTargets: ConversionTarget[] = conversionTargets.map(
+    (target) => ({
+      doc_type: target.docType,
+      label: t(target.labelKey),
+    }),
+  );
 
   async function handleCancel() {
     setCancelFieldErr(null);
@@ -133,34 +388,174 @@ export function SalesInvoiceDetailPage() {
     }
   }
 
-  async function handleConvertToInvoice() {
+  async function handleConvert(
+    targetDocType: string,
+    selection?: ConversionSelection,
+  ) {
     if (!financialYearId) return;
     setActionError(null);
     try {
       const converted = await convertMutation.mutateAsync({
-        sourceId: doc.id,
-        targetDocType: "sales_invoice",
-        targetDocDate: todayISO(),
-        targetFinancialYearId: financialYearId,
+        source_doc_type: doc.doc_type,
+        source_doc_id: doc.id,
+        target_doc_type: targetDocType,
+        target_doc_date: todayISO(),
+        target_financial_year_id: financialYearId,
+        line_numbers: [],
+        lock_quoted_prices: doc.commercial?.lock_quoted_prices ?? false,
+        ...(selection ? { line_quantities: selection.lines } : {}),
+        ...(targetDocType === "construction_invoice"
+          ? {
+              construction: {
+                project_id: constructionProjectId,
+                work_order_id: constructionWorkOrderId,
+                bill_type: constructionBillType,
+              },
+            }
+          : {}),
       });
-      void navigate(`/sales/${converted.id}/edit`);
+      setConversionTarget(null);
+      resetConstructionSelection();
+      // Refresh the source so its workflow status and remaining quantities
+      // reflect the new links before the user comes back.
+      await detailQuery.refetch().catch(() => undefined);
+      void navigate(`/sales/${converted}/edit`);
     } catch (err: unknown) {
       setActionError(
         err instanceof IpcError
           ? err.message
-          : "Unable to convert to tax invoice.",
+          : "Unable to convert this document.",
       );
     }
   }
 
-  async function handleIssueDraft() {
+  function handleStartConversion(targetDocType: string) {
+    setActionError(null);
+    // A construction invoice always needs a project and work order, so it
+    // opens the picker even for a single-line document.
+    if (targetDocType === "construction_invoice") {
+      setConversionTarget(targetDocType);
+      return;
+    }
+    // Multi-line commercial documents get the partial picker; a single-line
+    // document keeps the one-click full conversion with an empty selection.
+    if (
+      PARTIAL_CONVERSION_DOC_TYPES.has(doc.doc_type) &&
+      doc.lines.length > 1
+    ) {
+      setConversionTarget(targetDocType);
+      return;
+    }
+    void handleConvert(targetDocType);
+  }
+
+  async function performTransition(status: string) {
+    setActionError(null);
+    try {
+      await transitionMutation.mutateAsync({
+        doc_type: doc.doc_type,
+        id: doc.id,
+        to_status: status,
+        note: null,
+      });
+      setTransitionTarget(null);
+    } catch (err: unknown) {
+      setTransitionTarget(null);
+      setActionError(
+        err instanceof IpcError
+          ? err.message
+          : "Unable to change the document status.",
+      );
+    }
+  }
+
+  function handleTransition(status: string) {
+    if (CONFIRM_TRANSITION_STATUSES.has(status)) {
+      setTransitionTarget(status);
+      return;
+    }
+    void performTransition(status);
+  }
+
+  async function handleRevise() {
+    setActionError(null);
+    try {
+      const revised = await reviseMutation.mutateAsync(doc.id);
+      void navigate(`/sales/${revised.id}/edit`);
+    } catch (err: unknown) {
+      setActionError(
+        err instanceof IpcError
+          ? err.message
+          : "Unable to revise this quotation.",
+      );
+    }
+  }
+
+  async function handleDeliver() {
+    setDeliverErr(null);
+    setActionError(null);
+    if (!receiverName.trim()) {
+      setDeliverErr("Enter the name of the person who received the goods.");
+      return;
+    }
+    const ackTimestamp = ackAt.length === 16 ? `${ackAt}:00` : ackAt;
+    try {
+      await deliverMutation.mutateAsync({
+        id: doc.id,
+        receiverName: receiverName.trim(),
+        ackAt: ackTimestamp,
+      });
+      setDeliverOpen(false);
+    } catch (err: unknown) {
+      setDeliverErr(
+        err instanceof IpcError
+          ? err.message
+          : "Unable to record delivery for this challan.",
+      );
+    }
+  }
+
+  async function handleLinkAdvance(paymentId: string) {
+    setActionError(null);
+    try {
+      await linkAdvanceMutation.mutateAsync({
+        proformaId: doc.id,
+        paymentId,
+      });
+      setAdvanceOpen(false);
+    } catch (err: unknown) {
+      setActionError(
+        err instanceof IpcError
+          ? err.message
+          : "Unable to link the advance receipt.",
+      );
+    }
+  }
+
+  async function handleIssueDraft(): Promise<boolean> {
     setActionError(null);
     try {
       await issueMutation.mutateAsync(doc.id);
+      return true;
     } catch (err: unknown) {
       setActionError(
         err instanceof IpcError ? err.message : "Unable to issue document.",
       );
+      return false;
+    }
+  }
+
+  function clearIssueConfirmParam() {
+    if (searchParams.get("confirmIssue") !== "1") return;
+    const next = new URLSearchParams(searchParams);
+    next.delete("confirmIssue");
+    setSearchParams(next, { replace: true });
+  }
+
+  async function confirmIssue() {
+    if (await handleIssueDraft()) {
+      setIssueConfirmManual(false);
+      clearIssueConfirmParam();
     }
   }
 
@@ -182,25 +577,26 @@ export function SalesInvoiceDetailPage() {
               Discard
             </Button>
           )}
+          {showEditLink && (
+            <Link
+              to={`/sales/${doc.id}/edit`}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              <PencilLine className="me-2" size={20} aria-hidden="true" />
+              {doc.status === "draft" ? "Edit draft" : "Edit document"}
+            </Link>
+          )}
           {doc.status === "draft" && (
-            <>
-              <Link
-                to={`/sales/${doc.id}/edit`}
-                className={buttonVariants({ variant: "outline" })}
-              >
-                <PencilLine className="me-2" size={20} aria-hidden="true" /> Edit draft
-              </Link>
-              <Button
-                type="button"
-                disabled={issueMutation.isPending}
-                onClick={() => {
-                  void handleIssueDraft();
-                }}
-                variant="default"
-              >
-                <Send size={20} aria-hidden="true" /> Issue now
-              </Button>
-            </>
+            <Button
+              type="button"
+              disabled={issueMutation.isPending}
+              onClick={() => {
+                setIssueConfirmManual(true);
+              }}
+              variant="default"
+            >
+              <Send size={20} aria-hidden="true" /> Issue now
+            </Button>
           )}
           {doc.status === "issued" && (
             <>
@@ -242,20 +638,84 @@ export function SalesInvoiceDetailPage() {
               )}
             </>
           )}
-          {(doc.doc_type === "quotation" ||
-            doc.doc_type === "proforma_invoice" ||
-            doc.doc_type === "delivery_challan") && (
+          {transitionStatuses.map((status) => (
+            <Button
+              key={status}
+              type="button"
+              variant="outline"
+              disabled={transitionMutation.isPending}
+              onClick={() => handleTransition(status)}
+            >
+              <RefreshCw size={18} aria-hidden="true" />
+              {t(`documentWorkflow.action.${TRANSITION_ACTION_KEYS[status]}`)}
+            </Button>
+          ))}
+          {showRevise && (
             <Button
               type="button"
-              disabled={convertMutation.isPending}
+              variant="outline"
+              disabled={reviseMutation.isPending}
               onClick={() => {
-                void handleConvertToInvoice();
+                void handleRevise();
               }}
-              variant="default"
             >
-              <FileUp className="size-4" aria-hidden="true" /> Convert to Tax
-              Invoice
+              <RefreshCw size={18} aria-hidden="true" />
+              {t("documentWorkflow.action.revise")}
             </Button>
+          )}
+          {showMarkDelivered && (
+            <Button
+              type="button"
+              variant="success"
+              disabled={deliverMutation.isPending}
+              onClick={() => {
+                setDeliverErr(null);
+                setAckAt(nowLocalDateTimeInput());
+                setDeliverOpen(true);
+              }}
+            >
+              <Truck size={18} aria-hidden="true" />
+              {t("documentWorkflow.action.markDelivered")}
+            </Button>
+          )}
+          {canLinkAdvanceReceipt && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={linkAdvanceMutation.isPending}
+              onClick={() => setAdvanceOpen(true)}
+            >
+              <Link2 size={18} aria-hidden="true" />
+              {t("documentWorkflow.action.linkAdvanceReceipt")}
+            </Button>
+          )}
+          {conversionTargets.length > 0 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                className={buttonVariants({ variant: "default" })}
+                aria-label="Convert document"
+              >
+                <FileUp className="size-4" aria-hidden="true" />
+                {t("documentWorkflow.action.convertTo", {
+                  target: "",
+                }).trim()}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                {conversionTargets.map((target) => (
+                  <DropdownMenuItem
+                    key={target.docType}
+                    disabled={convertMutation.isPending}
+                    onClick={() => {
+                      handleStartConversion(target.docType);
+                    }}
+                  >
+                    {t("documentWorkflow.action.convertTo", {
+                      target: t(target.labelKey),
+                    })}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
           <Button
             type="button"
@@ -289,6 +749,13 @@ export function SalesInvoiceDetailPage() {
         </p>
       )}
 
+      <DocumentLineage
+        docType={doc.doc_type}
+        docId={doc.id}
+        scope={scope}
+        remainingLines={lineageRemainingLines}
+      />
+
       <div className="min-w-0 overflow-hidden rounded-xl border border-border bg-card">
         <div className="grid min-w-0 md:grid-cols-[minmax(0,7fr)_minmax(0,13fr)]">
           <div className="min-w-0 p-4 sm:p-5">
@@ -296,6 +763,11 @@ export function SalesInvoiceDetailPage() {
               <h1 className="m-0 wrap-break-words">
                 {doc.doc_number ?? "Draft Document"}
               </h1>
+              <WorkflowStatusBadge
+                status={doc.workflow_status}
+                fallbackStatus={doc.status}
+                expired={workflowExpired}
+              />
               <button
                 type="button"
                 className="rounded cursor-pointer flex border-dashed  border-foreground items-center gap-x-1 py-0!  text-base text-foreground"
@@ -329,6 +801,14 @@ export function SalesInvoiceDetailPage() {
               >
                 {doc.status}
               </span>
+              {doc.created_by_agent && (
+                <span
+                  className="inline-flex items-center rounded border border-border bg-muted px-2 py-1 text-xs font-medium text-muted-foreground"
+                  title={t("documentWorkflow.action.createdByAssistant")}
+                >
+                  {t("documentWorkflow.action.createdByAssistant")}
+                </span>
+              )}
               {doc.is_reverse_charge && (
                 <span className="rounded border border-warning px-2 py-1">
                   Reverse Charge
@@ -395,6 +875,26 @@ export function SalesInvoiceDetailPage() {
               <dd>{doc.due_date ? formatDate(doc.due_date) : "—"}</dd>
               <dt>Tax regime</dt>
               <dd>{doc.tax_regime.replace(/_/g, " ")}</dd>
+              {doc.commercial?.valid_until && (
+                <>
+                  <dt>Valid until</dt>
+                  <dd>{formatDate(doc.commercial.valid_until)}</dd>
+                </>
+              )}
+              {receiverAck?.receiver_name && (
+                <>
+                  <dt>Received by</dt>
+                  <dd>{receiverAck.receiver_name}</dd>
+                </>
+              )}
+              {receiverAck?.receiver_ack_at && (
+                <>
+                  <dt>Received at</dt>
+                  <dd>
+                    {formatDate(receiverAck.receiver_ack_at.slice(0, 10))}
+                  </dd>
+                </>
+              )}
               {doc.linked_invoice_id && (
                 <>
                   <dt>Linked invoice</dt>
@@ -562,6 +1062,49 @@ export function SalesInvoiceDetailPage() {
         </div>
       </div>
 
+      <ConversionDialog
+        open={conversionTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setConversionTarget(null);
+            resetConstructionSelection();
+          }
+        }}
+        sourceDocType={doc.doc_type}
+        sourceDocNumber={doc.doc_number}
+        sourceLines={conversionSourceLines}
+        allowedTargets={conversionDialogTargets}
+        defaultTargetType={conversionTarget ?? undefined}
+        onConfirm={(selection, targetDocType) =>
+          handleConvert(targetDocType, selection)
+        }
+        isPending={convertMutation.isPending}
+        error={actionError}
+        construction={
+          conversionTarget === "construction_invoice"
+            ? {
+                projects: (projectsQuery.data ?? []).map((project) => ({
+                  id: project.id,
+                  label: project.name,
+                })),
+                workOrders: (workOrdersQuery.data ?? []).map((workOrder) => ({
+                  id: workOrder.id,
+                  label: workOrder.wo_no,
+                })),
+                projectId: constructionProjectId,
+                workOrderId: constructionWorkOrderId,
+                billType: constructionBillType,
+                onProjectChange: (id) => {
+                  setConstructionProjectId(id);
+                  setConstructionWorkOrderId("");
+                },
+                onWorkOrderChange: setConstructionWorkOrderId,
+                onBillTypeChange: setConstructionBillType,
+              }
+            : undefined
+        }
+      />
+
       <InvoicePrintPreviewDialog
         open={previewOpen}
         onOpenChange={setPreviewOpen}
@@ -637,6 +1180,177 @@ export function SalesInvoiceDetailPage() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <Dialog
+        open={transitionTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setTransitionTarget(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {transitionTarget
+                ? t(
+                    `documentWorkflow.action.${
+                      TRANSITION_ACTION_KEYS[transitionTarget] ?? ""
+                    }`,
+                  )
+                : "Confirm status change"}
+            </DialogTitle>
+            <DialogDescription>
+              {transitionTarget
+                ? transitionConsequence(transitionTarget)
+                : "Confirm this status change."}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setTransitionTarget(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={transitionMutation.isPending}
+              onClick={() => {
+                if (transitionTarget) {
+                  void performTransition(transitionTarget);
+                }
+              }}
+            >
+              {transitionMutation.isPending ? "Saving…" : "Confirm"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={deliverOpen} onOpenChange={setDeliverOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t("documentWorkflow.action.markDelivered")}</DialogTitle>
+            <DialogDescription>
+              Record the receiver acknowledgement for{" "}
+              {doc.doc_number ?? "this challan"}. The issued document is not
+              edited.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <label
+                htmlFor="challan_receiver_name"
+                className="block text-sm font-medium"
+              >
+                {t("documentWorkflow.action.receiverName")} *
+              </label>
+              <input
+                id="challan_receiver_name"
+                value={receiverName}
+                onChange={(event) => setReceiverName(event.target.value)}
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="challan_ack_at"
+                className="block text-sm font-medium"
+              >
+                Received at *
+              </label>
+              <input
+                id="challan_ack_at"
+                type="datetime-local"
+                value={ackAt}
+                onChange={(event) => setAckAt(event.target.value)}
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+              />
+            </div>
+            {deliverErr && (
+              <p role="alert" className="text-sm text-destructive">
+                {deliverErr}
+              </p>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setDeliverOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                disabled={deliverMutation.isPending}
+                onClick={() => {
+                  void handleDeliver();
+                }}
+              >
+                {deliverMutation.isPending ? "Saving…" : "Confirm delivery"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={advanceOpen} onOpenChange={setAdvanceOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>
+              {t("documentWorkflow.action.linkAdvanceReceipt")}
+            </DialogTitle>
+            <DialogDescription>
+              Select a posted receipt from {doc.party_name_snapshot}. Linking
+              it moves the proforma to Paid.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            {advanceCandidatesQuery.isPending ? (
+              <p role="status" className="text-sm">
+                Loading receipts…
+              </p>
+            ) : (advanceCandidatesQuery.data?.items ?? []).length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No posted receipts for this party. Record an advance receipt
+                first.
+              </p>
+            ) : (
+              <ul className="max-h-80 space-y-2 overflow-y-auto">
+                {(advanceCandidatesQuery.data?.items ?? []).map((receipt) => (
+                  <li key={receipt.id}>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-auto w-full justify-between gap-3 py-2 text-left"
+                      disabled={linkAdvanceMutation.isPending}
+                      onClick={() => {
+                        void handleLinkAdvance(receipt.id);
+                      }}
+                    >
+                      <span className="font-medium">{receipt.doc_number}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {formatDate(receipt.payment_date)} · {receipt.mode} ·{" "}
+                        {formatINR(receipt.amount)}
+                      </span>
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+      <IssueConfirmDialog
+        open={issueConfirmOpen}
+        onOpenChange={(open) => {
+          setIssueConfirmManual(open);
+          if (!open) clearIssueConfirmParam();
+        }}
+        onConfirm={confirmIssue}
+        isPending={issueMutation.isPending}
+        error={actionError}
+      />
     </section>
   );
 }

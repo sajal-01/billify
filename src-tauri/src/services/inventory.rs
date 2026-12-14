@@ -311,6 +311,14 @@ fn resolve_warehouse(
     default_wh.ok_or_else(|| AppError::internal("no_default_warehouse"))
 }
 
+/// Public wrapper so document workflow code can resolve the default warehouse.
+pub(crate) fn resolve_warehouse_pub(
+    conn: &Connection,
+    warehouse_id: Option<&str>,
+) -> Result<(String, String), AppError> {
+    resolve_warehouse(conn, warehouse_id)
+}
+
 pub fn load_negative_stock_policy(conn: &Connection) -> Result<NegativeStockPolicy, AppError> {
     let raw: Option<String> = conn
         .query_row(

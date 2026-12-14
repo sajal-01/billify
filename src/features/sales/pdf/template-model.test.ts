@@ -9,7 +9,10 @@ import {
 } from "@/components/common/ColorWheelPicker";
 import {
   TEMPLATE_CATALOG,
+  formatDocumentNumberWithRevision,
   resolveAccentPalette,
+  resolvePayNowAmount,
+  type PrintableDocumentModel,
 } from "./template-model";
 
 const AA_NORMAL_TEXT = 4.5;
@@ -52,5 +55,34 @@ describe("P05 accent contrast", () => {
     const accent = "#0284C7";
     expect(resolveAccentPalette(accent).textOnAccent).toBe("#000000");
     expectAa("#000000", accent, "mid-luminance");
+  });
+});
+
+function payNowDoc(
+  grandTotal: string,
+  advanceRequested: string | null,
+): PrintableDocumentModel {
+  return {
+    docType: "proforma_invoice",
+    grandTotal,
+    commercial: advanceRequested
+      ? ({ advance_requested: advanceRequested } as PrintableDocumentModel["commercial"])
+      : null,
+  } as unknown as PrintableDocumentModel;
+}
+
+describe("proforma pay-now amount", () => {
+  it("uses the advance requested when it is positive", () => {
+    expect(resolvePayNowAmount(payNowDoc("1180.00", "500.00"))).toBe("500.00");
+  });
+
+  it("falls back to the grand total when no advance is set", () => {
+    expect(resolvePayNowAmount(payNowDoc("1180.00", null))).toBe("1180.00");
+    expect(resolvePayNowAmount(payNowDoc("1180.00", "0.00"))).toBe("1180.00");
+  });
+
+  it("formats quotation revisions only when revision is greater than zero", () => {
+    expect(formatDocumentNumberWithRevision("QT-0012", 0)).toBe("QT-0012");
+    expect(formatDocumentNumberWithRevision("QT-0012", 2)).toBe("QT-0012 Rev 2");
   });
 });

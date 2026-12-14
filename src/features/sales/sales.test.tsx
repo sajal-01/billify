@@ -3,6 +3,7 @@
 
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { invoke } from "@tauri-apps/api/core";
@@ -13,8 +14,17 @@ import {
   emptyConstructionFormValues,
   salesInvoiceFormSchema,
 } from "@/features/sales/schemas/sales-schema";
+import {
+  ConversionDialog,
+  parseQuantityThousandths,
+  remainingQuantityString,
+  remainingQuantityThousandths,
+  sumConvertedQuantities,
+  type ConversionSourceLine,
+} from "@/features/documents/components/ConversionDialog";
 import { useUIStore } from "@/stores/ui-store";
 import type {
+  DocumentLinkDto,
   ItemDto,
   PartyDto,
   SalesInvoiceDto,
@@ -46,6 +56,7 @@ const sampleParty: PartyDto = {
   opening_balance: "0.00",
   opening_balance_type: "dr",
   is_active: true,
+  is_prospect: false,
   deleted_at: null,
   created_at: "2026-12-01T00:00:00Z",
   updated_at: "2026-12-01T00:00:00Z",
@@ -89,6 +100,11 @@ const sampleSummary: SalesInvoiceSummaryDto = {
   total_tax: "36.00",
   grand_total: "236.00",
   status: "issued",
+  workflow_status: "issued",
+  valid_until: null,
+  expired: false,
+  project_id: null,
+  project_name: null,
 };
 
 const sampleDetail: SalesInvoiceDto = {
@@ -157,6 +173,12 @@ const sampleDetail: SalesInvoiceDto = {
   cancel_reason: null,
   created_at: "2026-06-15T09:50:00Z",
   updated_at: "2026-06-15T10:00:00Z",
+  workflow_status: "issued",
+  workflow_expired: false,
+  allowed_workflow_transitions: [],
+  has_successor: false,
+  commercial: null,
+  created_by_agent: false,
   lines: [
     {
       id: "line-1",
@@ -184,6 +206,14 @@ const sampleDetail: SalesInvoiceDto = {
       cess: "0.00",
       total_tax: "36.00",
       line_total: "236.00",
+      is_optional: false,
+      packages: null,
+      gross_weight: null,
+      net_weight: null,
+      batch_no: null,
+      serial_no: null,
+      expiry_date: null,
+      condition_note: null,
     },
   ],
 };
@@ -468,6 +498,265 @@ describe("Money safety regression check", () => {
   });
 });
 
+describe("conversion remaining-quantity helpers", () => {
+  it("parses decimal quantities into integer thousandths without floats", () => {
+    expect(parseQuantityThousandths("1.234")).toBe(1234n);
+    expect(parseQuantityThousandths("")).toBe(0n);
+    expect(parseQuantityThousandths("abc")).toBeNull();
+    expect(parseQuantityThousandths("1.2345")).toBeNull();
+  });
+
+  it("computes full, partial and over-converted remaining quantities", () => {
+    expect(remainingQuantityString("4", "0")).toBe("4");
+    expect(remainingQuantityString("4", "1.5")).toBe("2.5");
+    expect(remainingQuantityString("2.5", "0.75")).toBe("1.75");
+    expect(remainingQuantityString("4", "4")).toBe("0");
+    // Over-converted lines are floored at zero rather than going negative.
+    expect(remainingQuantityString("4", "5.5")).toBe("0");
+    expect(remainingQuantityThousandths("1", "3")).toBe(0n);
+  });
+
+  it("sums converted quantities only for links sourced from this document", () => {
+    const links: DocumentLinkDto[] = [
+      {
+        id: "link-1",
+        source_doc_type: "quotation",
+        source_doc_id: "q-1",
+        target_doc_type: "proforma_invoice",
+        target_doc_id: "pi-1",
+        target_doc_number: "PI-0001",
+        moved_stock: false,
+        lines: [
+          {
+            source_line_id: "line-1",
+            target_line_id: "target-1",
+            converted_qty: "1.5",
+          },
+        ],
+      },
+      {
+        id: "link-2",
+        source_doc_type: "quotation",
+        source_doc_id: "q-1",
+        target_doc_type: "proforma_invoice",
+        target_doc_id: "pi-2",
+        target_doc_number: "PI-0002",
+        moved_stock: false,
+        lines: [
+          {
+            source_line_id: "line-1",
+            target_line_id: "target-2",
+            converted_qty: "0.5",
+          },
+          {
+            source_line_id: "line-2",
+            target_line_id: "target-3",
+            converted_qty: "2",
+          },
+        ],
+      },
+      {
+        id: "link-3",
+        source_doc_type: "proforma_invoice",
+        source_doc_id: "pi-1",
+        target_doc_type: "sales_invoice",
+        target_doc_id: "inv-1",
+        target_doc_number: "INV-0001",
+        moved_stock: false,
+        lines: [
+          {
+            source_line_id: "line-1",
+            target_line_id: "target-4",
+            converted_qty: "9",
+          },
+        ],
+      },
+    ];
+
+    const totals = sumConvertedQuantities(links, "quotation", "q-1");
+    expect(totals.get("line-1")).toBe(2000n);
+    expect(totals.get("line-2")).toBe(2000n);
+    expect(totals.has("missing")).toBe(false);
+  });
+});
+
+describe("ConversionDialog", () => {
+  const sourceLines: ConversionSourceLine[] = [
+    {
+      line_no: 1,
+      item_name: "Router X",
+      unit_code: "NOS",
+      quantity: "4",
+      already_converted_quantity: "1",
+      is_optional: false,
+    },
+    {
+      line_no: 2,
+      item_name: "Cable",
+      unit_code: "MTR",
+      quantity: "2",
+      already_converted_quantity: "2",
+      is_optional: false,
+    },
+    {
+      line_no: 3,
+      item_name: "Installation",
+      unit_code: "LS",
+      quantity: "1",
+      already_converted_quantity: "0",
+      is_optional: true,
+    },
+  ];
+
+  function renderDialog() {
+    const onConfirm = vi.fn();
+    render(
+      <AppProviders>
+        <ConversionDialog
+          open
+          onOpenChange={() => undefined}
+          sourceDocType="quotation"
+          sourceDocNumber="QT-0012"
+          sourceLines={sourceLines}
+          allowedTargets={[
+            { doc_type: "sales_invoice", label: "Sales Tax Invoice" },
+          ]}
+          onConfirm={onConfirm}
+        />
+      </AppProviders>,
+    );
+    return { onConfirm };
+  }
+
+  it("disables fully converted lines and keeps optional lines unticked", () => {
+    renderDialog();
+
+    expect(screen.getByLabelText("Convert quantity 1")).toHaveValue("3");
+    expect(screen.getByLabelText("Convert quantity 2")).toBeDisabled();
+    expect(screen.getByText("Fully converted")).toBeInTheDocument();
+
+    const optionalLine = screen.getByRole("checkbox", {
+      name: "Select line 3: Installation",
+    });
+    expect(optionalLine).not.toBeChecked();
+    expect(
+      screen.getByRole("checkbox", { name: "Select line 1: Router X" }),
+    ).toBeChecked();
+  });
+
+  it("rejects over-remaining and zero quantities inline", async () => {
+    const user = userEvent.setup();
+    const { onConfirm } = renderDialog();
+
+    const quantity = screen.getByLabelText("Convert quantity 1");
+    await user.clear(quantity);
+    await user.type(quantity, "4");
+    expect(
+      screen.getByText("Quantity cannot exceed the remaining 3."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Create draft" }),
+    ).toBeDisabled();
+
+    await user.clear(quantity);
+    await user.type(quantity, "0");
+    expect(
+      screen.getByRole("button", { name: "Create draft" }),
+    ).toBeDisabled();
+
+    await user.clear(quantity);
+    await user.type(quantity, "2");
+    const confirm = screen.getByRole("button", { name: "Create draft" });
+    expect(confirm).toBeEnabled();
+    await user.click(confirm);
+    expect(onConfirm).toHaveBeenCalledWith(
+      { lines: [{ line_no: 1, quantity: "2" }] },
+      "sales_invoice",
+    );
+  });
+
+  it("selects every remaining line, including optional ones", async () => {
+    const user = userEvent.setup();
+    renderDialog();
+
+    await user.click(
+      screen.getByRole("button", { name: "Convert all remaining" }),
+    );
+    expect(
+      screen.getByRole("checkbox", { name: "Select line 3: Installation" }),
+    ).toBeChecked();
+    expect(screen.getByLabelText("Convert quantity 3")).toHaveValue("1");
+    expect(
+      screen.getByRole("checkbox", { name: "Select line 2: Cable" }),
+    ).not.toBeChecked();
+  });
+
+  it("requires a project and work order before creating a construction invoice", async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn();
+
+    function Harness() {
+      const [projectId, setProjectId] = useState("");
+      const [workOrderId, setWorkOrderId] = useState("");
+      const [billType, setBillType] = useState("running");
+      return (
+        <ConversionDialog
+          open
+          onOpenChange={() => undefined}
+          sourceDocType="quotation"
+          sourceDocNumber="QT-0012"
+          sourceLines={sourceLines}
+          allowedTargets={[
+            { doc_type: "construction_invoice", label: "Construction Invoice" },
+          ]}
+          defaultTargetType="construction_invoice"
+          construction={{
+            projects: [{ id: "proj-1", label: "Metro Tower" }],
+            workOrders: [{ id: "wo-1", label: "WO-100" }],
+            projectId,
+            workOrderId,
+            billType,
+            onProjectChange: (id) => {
+              setProjectId(id);
+              setWorkOrderId("");
+            },
+            onWorkOrderChange: setWorkOrderId,
+            onBillTypeChange: setBillType,
+          }}
+          onConfirm={onConfirm}
+        />
+      );
+    }
+
+    render(
+      <AppProviders>
+        <Harness />
+      </AppProviders>,
+    );
+
+    const createDraft = screen.getByRole("button", { name: "Create draft" });
+    expect(createDraft).toBeDisabled();
+    expect(
+      screen.getByText(
+        "Select a project and work order to create the construction invoice.",
+      ),
+    ).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText(/Project/), "proj-1");
+    expect(createDraft).toBeDisabled();
+
+    await user.selectOptions(screen.getByLabelText(/Work order/), "wo-1");
+    expect(createDraft).toBeEnabled();
+
+    await user.selectOptions(screen.getByLabelText("Bill type"), "final");
+    await user.click(createDraft);
+    expect(onConfirm).toHaveBeenCalledWith(
+      { lines: [{ line_no: 1, quantity: "3" }] },
+      "construction_invoice",
+    );
+  });
+});
+
 describe("SalesPage, SalesInvoiceEditorPage, and SalesInvoiceDetailPage", () => {
   beforeEach(() => {
     useUIStore.setState({
@@ -554,6 +843,55 @@ describe("SalesPage, SalesInvoiceEditorPage, and SalesInvoiceDetailPage", () => 
       if (command === "get_last_sale_rates") {
         return [];
       }
+      if (command === "get_document_workflow") {
+        return {
+          id: "inv-1",
+          doc_type: "sales_invoice",
+          doc_number: "INV-0001",
+          status: "issued",
+          workflow_status: "issued",
+          allowed_statuses: [],
+          valid_until: null,
+          expired: false,
+          allowed_transitions: [],
+          has_successor: false,
+        };
+      }
+      if (command === "transition_document") {
+        return {
+          id: "inv-1",
+          doc_type: "sales_invoice",
+          doc_number: "INV-0001",
+          status: "issued",
+          workflow_status: "sent",
+          allowed_statuses: [],
+          valid_until: null,
+          expired: false,
+          allowed_transitions: [],
+          has_successor: false,
+        };
+      }
+      if (command === "convert_document") {
+        return "converted-1";
+      }
+      if (command === "list_document_links") {
+        return [];
+      }
+      if (command === "link_advance_receipt") {
+        return null;
+      }
+      if (command === "revise_quotation") {
+        return { ...sampleDetail, id: "revised-1", status: "draft" };
+      }
+      if (command === "mark_challan_delivered") {
+        return sampleDetail;
+      }
+      if (command === "list_pending_returns") {
+        return [];
+      }
+      if (command === "list_payments") {
+        return { items: [], total: 0 };
+      }
       if (command === "calc_invoice_preview") {
         return {
           document_kind: "tax_invoice",
@@ -633,6 +971,369 @@ describe("SalesPage, SalesInvoiceEditorPage, and SalesInvoiceDetailPage", () => 
     await user.keyboard("{Enter}");
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/sales/inv-1"),
+    );
+  });
+
+  it("shows the workflow badge, expired chip, and allowed transition buttons", async () => {
+    const user = userEvent.setup();
+    mockSalesCommands((cmd) =>
+      cmd === "get_sales_invoice"
+        ? {
+            ...sampleDetail,
+            doc_type: "quotation",
+            doc_number: "QT-0007",
+            workflow_status: "sent",
+            workflow_expired: true,
+            allowed_workflow_transitions: ["accepted", "rejected"],
+          }
+        : undefined,
+    );
+    mount("/sales/inv-1");
+
+    expect(
+      await screen.findByLabelText("Workflow status: Sent"),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Expired")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Mark accepted" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Mark rejected" }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Mark accepted" }));
+    await waitFor(() =>
+      expect(invoke).toHaveBeenCalledWith(
+        "transition_document",
+        {
+          input: {
+            doc_type: "quotation",
+            id: "inv-1",
+            to_status: "accepted",
+            note: null,
+          },
+        },
+        undefined,
+      ),
+    );
+  });
+
+  it("renders a lineage strip that resolves the source document number", async () => {
+    mockSalesCommands((cmd, args) => {
+      if (cmd === "get_sales_invoice") {
+        const id = (args as { id: string }).id;
+        if (id === "source-1") {
+          return {
+            ...sampleDetail,
+            id: "source-1",
+            doc_type: "quotation",
+            doc_number: "QT-0012",
+          };
+        }
+        return {
+          ...sampleDetail,
+          id: "pi-1",
+          doc_type: "proforma_invoice",
+          doc_number: "PI-0007",
+          workflow_status: "sent",
+        };
+      }
+      if (cmd === "list_document_links") {
+        return [
+          {
+            id: "link-1",
+            source_doc_type: "quotation",
+            source_doc_id: "source-1",
+            target_doc_type: "proforma_invoice",
+            target_doc_id: "pi-1",
+            target_doc_number: "PI-0007",
+            moved_stock: false,
+            lines: [],
+          },
+        ];
+      }
+      return undefined;
+    });
+    mount("/sales/pi-1");
+
+    const sourceLink = await screen.findByRole("link", {
+      name: "From QT-0012",
+    });
+    expect(sourceLink).toHaveAttribute("href", "/sales/source-1");
+    expect(
+      screen.getByRole("navigation", { name: "Document lineage" }),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps one-click full conversion with an empty line selection for a single-line document", async () => {
+    const user = userEvent.setup();
+    mockSalesCommands((cmd) =>
+      cmd === "get_sales_invoice"
+        ? {
+            ...sampleDetail,
+            doc_type: "quotation",
+            doc_number: "QT-0001",
+            workflow_status: "sent",
+          }
+        : undefined,
+    );
+    mount("/sales/inv-1");
+
+    await screen.findByRole("heading", { name: "QT-0001" });
+    await user.click(
+      screen.getByRole("button", { name: "Convert document" }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", {
+        name: "Convert to Proforma Invoice",
+      }),
+    );
+
+    await waitFor(() =>
+      expect(invoke).toHaveBeenCalledWith(
+        "convert_document",
+        {
+          input: expect.objectContaining({
+            source_doc_type: "quotation",
+            target_doc_type: "proforma_invoice",
+            line_numbers: [],
+          }),
+        },
+        undefined,
+      ),
+    );
+    const convertCall = vi
+      .mocked(invoke)
+      .mock.calls.find(([command]) => command === "convert_document");
+    expect(convertCall?.[1]).not.toHaveProperty("input.line_quantities");
+  });
+
+  it("converts a quotation into a construction invoice with the chosen project and work order", async () => {
+    const user = userEvent.setup();
+    mockSalesCommands((cmd) => {
+      if (cmd === "get_sales_invoice") {
+        return {
+          ...sampleDetail,
+          doc_type: "quotation",
+          doc_number: "QT-0009",
+          workflow_status: "sent",
+        };
+      }
+      if (cmd === "list_projects") {
+        return [
+          {
+            id: "proj-1",
+            name: "Metro Tower",
+            party_id: "party-1",
+            party_name: "Acme Traders",
+            site_address: null,
+            default_sac: null,
+            is_active: true,
+            created_at: "2026-06-01T00:00:00Z",
+            updated_at: "2026-06-01T00:00:00Z",
+          },
+        ];
+      }
+      if (cmd === "list_work_orders") {
+        return [
+          {
+            id: "wo-1",
+            project_id: "proj-1",
+            wo_no: "WO-100",
+            wo_date: "2026-06-01",
+            contract_value: "100000.00",
+            approved_variations: "0.00",
+            notes: null,
+            created_at: "2026-06-01T00:00:00Z",
+            updated_at: "2026-06-01T00:00:00Z",
+          },
+        ];
+      }
+      return undefined;
+    });
+    mount("/sales/inv-1");
+
+    await screen.findByRole("heading", { name: "QT-0009" });
+    await user.click(
+      screen.getByRole("button", { name: "Convert document" }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", {
+        name: "Convert to Construction Invoice",
+      }),
+    );
+
+    // The dialog opens even though the quotation has a single line, because a
+    // project and work order must be chosen first.
+    expect(
+      await screen.findByRole("heading", {
+        name: "Convert Construction Invoice",
+      }),
+    ).toBeInTheDocument();
+
+    await screen.findByRole("option", { name: "Metro Tower" });
+    await user.selectOptions(screen.getByLabelText(/Project/), "proj-1");
+
+    await screen.findByRole("option", { name: "WO-100" });
+    await user.selectOptions(screen.getByLabelText(/Work order/), "wo-1");
+
+    await user.click(screen.getByRole("button", { name: "Create draft" }));
+
+    await waitFor(() =>
+      expect(invoke).toHaveBeenCalledWith(
+        "convert_document",
+        {
+          input: expect.objectContaining({
+            source_doc_type: "quotation",
+            target_doc_type: "construction_invoice",
+            construction: {
+              project_id: "proj-1",
+              work_order_id: "wo-1",
+              bill_type: "running",
+            },
+          }),
+        },
+        undefined,
+      ),
+    );
+  });
+
+  it("sends the selected lines and quantities from the partial conversion dialog", async () => {
+    const user = userEvent.setup();
+    const secondLine = {
+      ...sampleDetail.lines[0],
+      id: "line-2",
+      line_no: 2,
+      item_name_snapshot: "Switch",
+      quantity: "2",
+    };
+    mockSalesCommands((cmd) =>
+      cmd === "get_sales_invoice"
+        ? {
+            ...sampleDetail,
+            doc_type: "quotation",
+            doc_number: "QT-0012",
+            workflow_status: "sent",
+            lines: [sampleDetail.lines[0], secondLine],
+          }
+        : undefined,
+    );
+    mount("/sales/inv-1");
+
+    await screen.findByRole("heading", { name: "QT-0012" });
+    await user.click(
+      screen.getByRole("button", { name: "Convert document" }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", {
+        name: "Convert to Proforma Invoice",
+      }),
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "Convert Proforma Invoice" }),
+    ).toBeInTheDocument();
+    const quantity = screen.getByLabelText("Convert quantity 1");
+    await user.clear(quantity);
+    await user.type(quantity, "0.5");
+    const submit = screen.getByRole("button", { name: "Create draft" });
+    expect(submit).toBeEnabled();
+    await user.click(submit);
+
+    await waitFor(() =>
+      expect(invoke).toHaveBeenCalledWith(
+        "convert_document",
+        {
+          input: expect.objectContaining({
+            source_doc_type: "quotation",
+            target_doc_type: "proforma_invoice",
+            line_numbers: [],
+            line_quantities: [
+              { line_no: 1, quantity: "0.5" },
+              { line_no: 2, quantity: "2" },
+            ],
+          }),
+        },
+        undefined,
+      ),
+    );
+  });
+
+  it("surfaces a backend conversion rejection in the action error region", async () => {
+    const user = userEvent.setup();
+    const secondLine = {
+      ...sampleDetail.lines[0],
+      id: "line-2",
+      line_no: 2,
+      item_name_snapshot: "Switch",
+      quantity: "2",
+    };
+    mockSalesCommands((cmd) => {
+      if (cmd === "convert_document") {
+        return Promise.reject({
+          code: "VALIDATION_ERROR",
+          message: "Quantity exceeds the remaining quantity.",
+          fields: null,
+        });
+      }
+      if (cmd === "get_sales_invoice") {
+        return {
+          ...sampleDetail,
+          doc_type: "delivery_challan",
+          doc_number: "DC-0005",
+          workflow_status: "issued",
+          lines: [sampleDetail.lines[0], secondLine],
+        };
+      }
+      return undefined;
+    });
+    mount("/sales/inv-1");
+
+    await screen.findByRole("heading", { name: "DC-0005" });
+    await user.click(
+      screen.getByRole("button", { name: "Convert document" }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", {
+        name: "Convert to Sales Tax Invoice",
+      }),
+    );
+    await user.click(await screen.findByRole("button", { name: "Create draft" }));
+
+    expect(
+      await screen.findAllByText("Quantity exceeds the remaining quantity."),
+    ).not.toHaveLength(0);
+  });
+
+  it("lists pending returns in a collapsible section", async () => {
+    const user = userEvent.setup();
+    mockSalesCommands((cmd) =>
+      cmd === "list_pending_returns"
+        ? [
+            {
+              id: "dc-1",
+              doc_number: "DC-0007",
+              party_id: "party-1",
+              party_name: "Acme Traders",
+              expected_return_date: "2026-06-10",
+              days_overdue: 5,
+            },
+          ]
+        : undefined,
+    );
+    mount("/sales");
+
+    await user.click(
+      await screen.findByRole("button", { name: /Pending returns/ }),
+    );
+    expect(await screen.findByText("DC-0007")).toBeInTheDocument();
+    const panel = document.getElementById("pending-returns-panel");
+    expect(panel).not.toBeNull();
+    expect(within(panel as HTMLElement).getByText("Acme Traders")).toBeInTheDocument();
+    expect(screen.getByText("5 days overdue")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "DC-0007" })).toHaveAttribute(
+      "href",
+      "/sales/dc-1",
     );
   });
 
@@ -1200,5 +1901,93 @@ describe("SalesPage, SalesInvoiceEditorPage, and SalesInvoiceDetailPage", () => 
       "aria-haspopup",
       "dialog",
     );
+  });
+
+  it("shows the assistant badge on an agent-created draft in the editor", async () => {
+    mockSalesCommands((cmd) =>
+      cmd === "get_sales_invoice"
+        ? {
+            ...sampleDetail,
+            status: "draft",
+            doc_number: null,
+            created_by_agent: true,
+          }
+        : undefined,
+    );
+    mount("/sales/inv-1/edit");
+
+    expect(
+      await screen.findByRole("heading", { name: "Edit draft" }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText("Created by assistant"),
+    ).toBeInTheDocument();
+  });
+
+  it.each([{ status: "issued" }, { status: "draft" }])(
+    "shows the assistant badge on the detail page for a $status document created by the assistant",
+    async ({ status }) => {
+      mockSalesCommands((cmd) =>
+        cmd === "get_sales_invoice"
+          ? { ...sampleDetail, status, created_by_agent: true }
+          : undefined,
+      );
+      mount("/sales/inv-1");
+
+      expect(await screen.findByText("Created by assistant")).toBeInTheDocument();
+    },
+  );
+
+  it("does not show the assistant badge for a user-created document", async () => {
+    mockSalesCommands();
+    mount("/sales/inv-1");
+
+    await screen.findByRole("heading", { name: "INV-0001" });
+    expect(screen.queryByText("Created by assistant")).not.toBeInTheDocument();
+  });
+
+  it("opens the issue confirmation dialog and issues only on confirm", async () => {
+    const user = userEvent.setup();
+    mockSalesCommands((cmd) => {
+      if (cmd === "get_sales_invoice") {
+        return { ...sampleDetail, id: "inv-1", status: "draft" };
+      }
+      if (cmd === "issue_sales_invoice") {
+        return { ...sampleDetail, id: "inv-1", status: "issued" };
+      }
+      return undefined;
+    });
+    mount("/sales/inv-1");
+    await user.click(await screen.findByRole("button", { name: /Issue now/ }));
+    const dialog = await screen.findByRole("dialog", {
+      name: "Issue this document?",
+    });
+    expect(invoke).not.toHaveBeenCalledWith(
+      "issue_sales_invoice",
+      expect.anything(),
+    );
+    await user.click(
+      within(dialog).getByRole("button", { name: "Issue document" }),
+    );
+    await waitFor(() =>
+      expect(invoke).toHaveBeenCalledWith(
+        "issue_sales_invoice",
+        { id: "inv-1", caller: null },
+        undefined,
+      ),
+    );
+  });
+
+  it("opens the issue confirmation from the assistant deep link", async () => {
+    mockSalesCommands((cmd) => {
+      if (cmd === "get_sales_invoice") {
+        return { ...sampleDetail, id: "inv-1", status: "draft" };
+      }
+      return undefined;
+    });
+    mount("/sales/inv-1?confirmIssue=1");
+    expect(
+      await screen.findByRole("dialog", { name: "Issue this document?" }),
+    ).toBeInTheDocument();
   });
 });

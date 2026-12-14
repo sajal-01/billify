@@ -684,7 +684,8 @@ const MAX_TOOL_ROUNDS: usize = 4;
 /// Each round is one model call. Proposed tools are executed against the
 /// database, their compact results are fed back as an observation turn, and the
 /// loop stops when the model answers without proposing another tool. Tool calls
-/// are *read-only or draft-preview*; nothing here issues or posts a document.
+/// may read or create/edit a **draft**; nothing here issues or posts a document,
+/// and `documents.issue.request` only records a pending user confirmation.
 pub fn run_with_tools(
     db: &Database,
     conversation_id: &str,
@@ -696,6 +697,7 @@ pub fn run_with_tools(
 ) -> Result<ChatResult, AppError> {
     let (mut request, _guard) = build_request(db, conversation_id, run_id, locale)?;
     let mut observations: Vec<(String, String)> = Vec::new();
+    let mut link_parts: Vec<Part> = Vec::new();
     let mut last: Option<ChatResult> = None;
 
     for round in 0..=MAX_TOOL_ROUNDS {
@@ -714,13 +716,38 @@ pub fn run_with_tools(
         // After the final allowed round, stop calling and let the model explain.
         let is_last_round = round == MAX_TOOL_ROUNDS;
         for proposal in proposals {
-            let observation = crate::services::agent_tools::execute(db, &proposal);
+            let observation = crate::services::agent_tools::execute(db, &proposal, conversation_id);
             sink(ChatChunk::Activity {
                 part: Part::ToolCall {
                     name: proposal.action_key.clone(),
                     summary: observation.summary.clone(),
                 },
             });
+            sink(ChatChunk::Activity {
+                part: Part::ToolResult {
+                    name: proposal.action_key.clone(),
+                    summary: observation.summary.clone(),
+                    ok: observation.ok,
+                },
+            });
+            // A created draft or a pending issue request is actionable. Stream
+            // a link so the user can open it; the assistant never follows it.
+            if let Some(link) = observation
+                .outcome
+                .as_ref()
+                .and_then(|outcome| outcome.record.as_ref())
+            {
+                let label = link
+                    .number
+                    .clone()
+                    .unwrap_or_else(|| "Open document".to_string());
+                let part = Part::DeepLink {
+                    label,
+                    href: link.deep_link.clone(),
+                };
+                sink(ChatChunk::Activity { part: part.clone() });
+                link_parts.push(part);
+            }
             observations.push((
                 proposal.action_key,
                 if observation.ok {
@@ -751,6 +778,11 @@ pub fn run_with_tools(
         .truncated(6_000);
     }
 
+    if let Some(result) = last.as_mut() {
+        // Keep the document links with the persisted assistant message so the
+        // user can reopen them after a reload.
+        result.message.parts.extend(link_parts);
+    }
     last.ok_or_else(|| AppError::internal("wally_tool_loop"))
 }
 

@@ -70,6 +70,7 @@ fn seed_party_and_invoices(db: &Database) -> (String, String, String, String) {
     let party = create_party(
         db,
         PartyInput {
+            is_prospect: None,
             name: "Apex Buyers".into(),
             party_type: "customer".into(),
             gstin: Some(valid_gstin("27", "BBPFU0939F")),
@@ -148,6 +149,14 @@ fn seed_party_and_invoices(db: &Database) -> (String, String, String, String) {
                 idempotency_key: None,
                 client_expected_grand_total: None,
                 lines: vec![SalesInvoiceLineInput {
+                    is_optional: None,
+                    packages: None,
+                    gross_weight: None,
+                    net_weight: None,
+                    batch_no: None,
+                    serial_no: None,
+                    expiry_date: None,
+                    condition_note: None,
                     item_id: item.id.clone(),
                     quantity: qty.into(),
                     unit_price: None,

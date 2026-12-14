@@ -403,6 +403,7 @@ mod tests {
         let party = create_party(
             &database,
             PartyInput {
+                is_prospect: None,
                 name: "Apex Traders".into(),
                 party_type: "customer".into(),
                 gstin: Some(valid_gstin("27", "BGLPS1234A")),
@@ -482,6 +483,14 @@ mod tests {
                 idempotency_key: None,
                 client_expected_grand_total: None,
                 lines: vec![SalesInvoiceLineInput {
+                    is_optional: None,
+                    packages: None,
+                    gross_weight: None,
+                    net_weight: None,
+                    batch_no: None,
+                    serial_no: None,
+                    expiry_date: None,
+                    condition_note: None,
                     item_id: item.id,
                     quantity: "1.000".into(),
                     unit_price: None,

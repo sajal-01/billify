@@ -124,7 +124,14 @@ describe("P01 document contracts", () => {
     ["DELIVERY_CHALLAN", "delivery_challan"],
   ] as const)("%s retains existing form validation", (id, doc_type) => {
     const schema = configs[id].zodSchema;
-    const form = { ...sale, doc_type };
+    const form = {
+      ...sale,
+      doc_type,
+      // P07–P09 document-specific commercial fields.
+      valid_until: "2026-02-01",
+      purpose: "advance_request",
+      challan_purpose: "other",
+    };
     expect(schema.parse(form).lines[0].unit_price).toBe("3.20");
     expect(
       schema.safeParse({
@@ -158,7 +165,30 @@ describe("P01 document contracts", () => {
       round_off_enabled: false,
       bill_discount_pct: "",
       notes: "",
-      lines: [{ ...line, itc_eligibility: "eligible", itc_reason: "" }],
+      delivery_location: "",
+      expected_delivery_date: "",
+      vendor_quote_ref: "",
+      vendor_quote_date: "",
+      indent_no: "",
+      cost_centre: "",
+      advance_percent: "",
+      net_days: "",
+      freight_paid_by: "",
+      packing_terms: "",
+      insurance_terms: "",
+      quality_requirements: "",
+      test_certificate_required: false,
+      approved_by: "",
+      approved_on: "",
+      lines: [
+        {
+          ...line,
+          itc_eligibility: "eligible",
+          itc_reason: "",
+          vendor_part_code: "",
+          required_by_date: "",
+        },
+      ],
     };
     expect(schema.safeParse(form).success).toBe(true);
     expect(

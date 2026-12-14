@@ -11,10 +11,13 @@ import { unwrapCommand } from "@/lib/ipc";
 import { type QueryScope } from "@/lib/ipc/query-keys";
 import {
   commands,
+  type CommercialDetailsDto_Deserialize,
   type ExportPurchasePdfInput,
+  type LastPoRateDto,
   type ListPurchaseBillsInput,
   type PurchaseBillInput,
 } from "@/types/generated/bindings";
+import { formatINR } from "@/lib/format";
 import { purchasesKeys } from "@/features/purchases/api/query-keys";
 import { paymentsKeys } from "@/features/payments/api/query-keys";
 import { inventoryKeys } from "@/features/inventory/api/query-keys";
@@ -154,10 +157,104 @@ export function useUpdatePurchaseDraft(scope: QueryScope | null) {
   });
 }
 
+export function useLastPoRates(vendorId: string, itemIds: string[]) {
+  const uniqueItemIds = Array.from(
+    new Set(itemIds.map((id) => id.trim()).filter(Boolean)),
+  ).sort();
+  return useQuery({
+    queryKey: [
+      ...purchasesKeys.all,
+      "last-po-rates",
+      vendorId.trim(),
+      uniqueItemIds,
+    ],
+    queryFn: () =>
+      unwrapCommand(commands.lastPoRates(vendorId.trim(), uniqueItemIds)),
+    enabled: Boolean(vendorId.trim()) && uniqueItemIds.length > 0,
+    staleTime: 5 * 60_000,
+  });
+}
+
+const PO_HINT_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+/** `YYYY-MM-DD` -> `DD MMM YYYY`; leaves unexpected input untouched. */
+export function formatPoHintDate(value: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const monthIndex = parseInt(value.slice(5, 7), 10) - 1;
+  const month = PO_HINT_MONTHS[monthIndex];
+  return month
+    ? `${value.slice(8, 10)} ${month} ${value.slice(0, 4)}`
+    : value;
+}
+
+/**
+ * Read-only vendor history hint for a purchase-order line. Never feeds the
+ * price input; it only tells the buyer what was agreed last time.
+ */
+export function formatLastPoRateHint(rate: LastPoRateDto): string {
+  let money: string;
+  try {
+    money = formatINR(rate.unit_price);
+  } catch {
+    money = `₹${rate.unit_price}`;
+  }
+  const parts = [
+    `Last PO rate ${money} on ${formatPoHintDate(rate.po_date)}`,
+  ];
+  if (
+    rate.average_lead_time_days !== null &&
+    rate.average_lead_time_days !== undefined
+  ) {
+    parts.push(`typical lead time ${rate.average_lead_time_days} days`);
+  }
+  return parts.join(" · ");
+}
+
+export function useSavePurchaseCommercialDetails(scope: QueryScope | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      details,
+    }: {
+      id: string;
+      details: CommercialDetailsDto_Deserialize;
+    }) =>
+      unwrapCommand(
+        commands.saveCommercialDetails({
+          doc_type: "purchase_order",
+          id,
+          details,
+        }),
+      ),
+    onSuccess: (_saved, variables) => {
+      if (scope) {
+        void qc.invalidateQueries({
+          queryKey: purchasesKeys.detail(scope, variables.id),
+        });
+        void qc.invalidateQueries({ queryKey: purchasesKeys.lists(scope) });
+      }
+    },
+  });
+}
+
 export function usePostPurchaseBill(scope: QueryScope | null) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => unwrapCommand(commands.postPurchaseBill(id)),
+    mutationFn: (id: string) => unwrapCommand(commands.postPurchaseBill(id, null)),
     onSuccess: (posted) => {
       if (scope) {
         void qc.invalidateQueries({ queryKey: purchasesKeys.lists(scope) });
@@ -173,7 +270,7 @@ export function useCancelPurchaseBill(scope: QueryScope | null) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, reason }: { id: string; reason: string }) =>
-      unwrapCommand(commands.cancelPurchaseBill(id, reason)),
+      unwrapCommand(commands.cancelPurchaseBill(id, reason, null)),
     onSuccess: (cancelled) => {
       if (scope) {
         void qc.invalidateQueries({ queryKey: purchasesKeys.lists(scope) });

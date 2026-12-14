@@ -64,33 +64,74 @@ fn seed_master_data(database: &Database) -> (String, String, String, String) {
     )
     .unwrap();
 
-    let party = create_party(
-        database,
-        PartyInput {
-            name: "Buyer Corp".into(),
-            party_type: "customer".into(),
-            gstin: Some(valid_gstin("27", "BBPFU0939F")),
-            pan: None,
-            billing_address_line1: Some("10 FC Road".into()),
-            billing_address_line2: None,
-            billing_city: Some("Pune".into()),
-            billing_state_code: Some("27".into()),
-            billing_pincode: Some("411004".into()),
-            shipping_address_line1: None,
-            shipping_address_line2: None,
-            shipping_city: None,
-            shipping_state_code: None,
-            shipping_pincode: None,
-            phone: None,
-            email: None,
-            credit_days: 30,
-            credit_limit: "0.00".into(),
-            opening_balance: "0.00".into(),
-            opening_balance_type: "dr".into(),
-        },
-    )
-    .unwrap()
-    .party;
+    // Upgrade tests seed a pre-0022 schema, where `is_prospect` does not exist.
+    // The current writer always targets the latest schema, so use a compatible
+    // raw insert when seeding a legacy database.
+    let has_prospect = {
+        let conn = database.0.lock().unwrap();
+        conn.query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('parties') WHERE name = 'is_prospect'",
+            [],
+            |r| r.get::<_, i64>(0),
+        )
+        .unwrap()
+            > 0
+    };
+    let party_id = if has_prospect {
+        create_party(
+            database,
+            PartyInput {
+                is_prospect: None,
+                name: "Buyer Corp".into(),
+                party_type: "customer".into(),
+                gstin: Some(valid_gstin("27", "BBPFU0939F")),
+                pan: None,
+                billing_address_line1: Some("10 FC Road".into()),
+                billing_address_line2: None,
+                billing_city: Some("Pune".into()),
+                billing_state_code: Some("27".into()),
+                billing_pincode: Some("411004".into()),
+                shipping_address_line1: None,
+                shipping_address_line2: None,
+                shipping_city: None,
+                shipping_state_code: None,
+                shipping_pincode: None,
+                phone: None,
+                email: None,
+                credit_days: 30,
+                credit_limit: "0.00".into(),
+                opening_balance: "0.00".into(),
+                opening_balance_type: "dr".into(),
+            },
+        )
+        .unwrap()
+        .party
+        .id
+    } else {
+        let conn = database.0.lock().unwrap();
+        let device: String = conn
+            .query_row(
+                "SELECT device_id FROM device_info WHERE singleton = 1",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        conn.execute(
+            "INSERT INTO parties (
+                id, name, party_type, gstin, billing_address_line1, billing_city,
+                billing_state_code, billing_pincode, credit_days, credit_limit_paise,
+                opening_balance_paise, opening_balance_type, is_active, device_id,
+                created_at, updated_at
+             ) VALUES (
+                'seed-party-1', 'Buyer Corp', 'customer', ?1, '10 FC Road', 'Pune',
+                '27', '411004', 30, 0, 0, 'dr', 1, ?2, '2026-06-15T00:00:00Z', '2026-06-15T00:00:00Z'
+             )",
+            rusqlite::params![valid_gstin("27", "BBPFU0939F"), device],
+        )
+        .unwrap();
+        drop(conn);
+        "seed-party-1".to_string()
+    };
 
     let hsn_id = search_hsn_sac(database, Some("8471".into()), None).unwrap()[0]
         .id
@@ -113,7 +154,7 @@ fn seed_master_data(database: &Database) -> (String, String, String, String) {
     )
     .unwrap();
 
-    (setup.financial_year_id.unwrap(), party.id, item.id, hsn_id)
+    (setup.financial_year_id.unwrap(), party_id, item.id, hsn_id)
 }
 
 fn draft_input(fy_id: &str, party_id: &str, item_id: &str) -> SalesInvoiceInput {
@@ -145,6 +186,14 @@ fn draft_input(fy_id: &str, party_id: &str, item_id: &str) -> SalesInvoiceInput 
         idempotency_key: None,
         client_expected_grand_total: Some("999.99".into()), // Must be ignored
         lines: vec![SalesInvoiceLineInput {
+            is_optional: None,
+            packages: None,
+            gross_weight: None,
+            net_weight: None,
+            batch_no: None,
+            serial_no: None,
+            expiry_date: None,
+            condition_note: None,
             item_id: item_id.to_owned(),
             quantity: "2.500".into(),
             unit_price: None,
@@ -282,7 +331,7 @@ fn upgrade_from_v9_preserves_issued_sales_and_freezes_new_addresses() {
 
     {
         let conn = upgraded.0.lock().unwrap();
-        assert_eq!(schema(&conn), 19);
+        assert_eq!(schema(&conn), 24);
         assert_eq!(legacy_state(&conn), legacy_state(&backup));
         assert_eq!(
             conn.query_row("SELECT count(*) FROM einvoice_address_snapshots", [], |r| r
@@ -452,6 +501,7 @@ fn server_recomputes_totals_snapshots_and_enforces_immutability_triggers() {
         &database,
         party_id.clone(),
         PartyInput {
+            is_prospect: None,
             name: "Buyer Corp Renamed".into(),
             party_type: "customer".into(),
             gstin: Some(valid_gstin("27", "BBPFU0939F")),
@@ -660,6 +710,7 @@ fn credit_debit_notes_fy_lock_backdating_and_filters() {
             financial_year_id: Some(fy_id.clone()),
             doc_type: Some("sales_invoice".into()),
             status: Some("issued".into()),
+            workflow_status: None,
             party_id: Some(party_id.clone()),
             date_from: Some("2026-06-01".into()),
             date_to: Some("2026-06-30".into()),
@@ -728,7 +779,7 @@ fn upgrade_from_schema_v3_with_data_preserves_master_data_and_takes_backup() {
         let ver: u32 = conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(ver, 19);
+        assert_eq!(ver, 24);
         let dev: String = conn
             .query_row(
                 "SELECT device_id FROM device_info WHERE singleton=1",
@@ -955,6 +1006,7 @@ fn p03_supply_type_validation_threshold_and_pos_reason() {
     let unregistered = create_party(
         &database,
         PartyInput {
+            is_prospect: None,
             name: "Walk-in buyer".into(),
             party_type: "customer".into(),
             gstin: None,
@@ -983,6 +1035,7 @@ fn p03_supply_type_validation_threshold_and_pos_reason() {
     let without_state = create_party(
         &database,
         PartyInput {
+            is_prospect: None,
             name: "State-less buyer".into(),
             party_type: "customer".into(),
             gstin: None,

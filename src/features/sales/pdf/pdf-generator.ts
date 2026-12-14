@@ -18,6 +18,7 @@ import type {
   PrintableDocumentModel,
   PrintableTemplateMeta,
 } from "./template-model";
+import { resolvePayNowAmount } from "./template-model";
 import { buildUpiPaymentUri, generateUpiQrSvg } from "./upi-qr";
 import type {
   BusinessProfileDto,
@@ -86,10 +87,20 @@ export async function generateSalesInvoicePdfBytes(
   input: GenerateInvoicePdfInput,
 ): Promise<Uint8Array> {
   const payeeName = input.business.trade_name?.trim() || input.business.legal_name;
+  // The legacy path receives the raw DTO, so honour an explicit proforma
+  // advance without doing any money arithmetic in the frontend.
+  const legacyAdvance =
+    input.invoice.doc_type === "proforma_invoice"
+      ? input.invoice.commercial?.advance_requested
+      : undefined;
+  const legacyPayNow =
+    legacyAdvance && !/^0(?:\.0+)?$/.test(legacyAdvance.trim())
+      ? legacyAdvance
+      : input.invoice.grand_total;
   const upiUri = buildUpiPaymentUri({
     upiId: input.business.bank_upi_id,
     payeeName,
-    amount: input.invoice.grand_total,
+    amount: legacyPayNow,
     docNumber: input.invoice.doc_number,
   });
   const upiQrSvg = upiUri ? await generateUpiQrSvg(upiUri) : null;
@@ -119,7 +130,7 @@ export async function generatePrintableDocumentPdfBytes(input: {
   const upiUri = buildUpiPaymentUri({
     upiId: input.business.bank_upi_id,
     payeeName: input.doc.issuerName,
-    amount: input.doc.grandTotal,
+    amount: resolvePayNowAmount(input.doc),
     docNumber: input.doc.docNumber,
   });
   const upiQrSvg = upiUri ? await generateUpiQrSvg(upiUri) : null;

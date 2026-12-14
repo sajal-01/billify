@@ -31,6 +31,10 @@ const MIGRATION_SQL: &[&str] = &[
     include_str!("0018.sql"),
     include_str!("0019.sql"),
     include_str!("0020.sql"),
+    include_str!("0021.sql"),
+    include_str!("0022.sql"),
+    include_str!("0023.sql"),
+    include_str!("0024.sql"),
 ];
 
 fn migrations() -> Migrations<'static> {
@@ -102,8 +106,9 @@ fn open_with_backup(
         backup(&conn, &backup_path)?;
     }
     if (version as usize) < MIGRATION_SQL.len() {
-        // Table-rebuild migrations (e.g. 0008.sql rebuilding document_series) require
-        // foreign_keys=OFF outside the migration transaction, then immediate FK verification.
+        // Table-rebuild migrations (e.g. 0008.sql rebuilding document_series)
+        // require foreign_keys=OFF outside the migration transaction, then
+        // immediate FK verification.
         conn.execute_batch("PRAGMA foreign_keys=OFF;")?;
         migrations().to_latest(&mut conn)?;
         conn.execute_batch("PRAGMA foreign_keys=ON;")?;

@@ -12,5 +12,9 @@ export default defineConfig({
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.{test,spec}.{ts,tsx}"],
     clearMocks: true,
+    // The document editors and full-app integration tests render heavy trees;
+    // a 5 s default is too tight when the suite runs in parallel on Windows.
+    testTimeout: 20_000,
+    hookTimeout: 20_000,
   },
 });

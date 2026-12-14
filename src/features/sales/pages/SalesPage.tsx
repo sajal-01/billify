@@ -22,6 +22,8 @@ import { Link, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
   BookOpenText,
+  ChevronDown,
+  ChevronRight,
   ClipboardList,
   FilePlus,
   FileText,
@@ -51,6 +53,8 @@ import {
   type SalesListFilters,
 } from "@/features/sales/api/sales-api";
 import { InvoicePrintPreviewDialog } from "@/features/sales/components/InvoicePrintPreviewDialog";
+import { WorkflowStatusBadge } from "@/features/documents/components/WorkflowStatusBadge";
+import { usePendingReturns } from "@/features/documents/api/workflow-api";
 import type { SalesInvoiceSummaryDto } from "@/types/generated/bindings";
 
 const features = tableFeatures({});
@@ -61,17 +65,6 @@ const columnHelper = createColumnHelper<
 const PAGE_SIZE = 100;
 const ROW_HEIGHT = 52;
 const getInvoiceId = (row: SalesInvoiceSummaryDto) => row.id;
-
-function statusChipClass(status: string): string {
-  switch (status) {
-    case "issued":
-      return "border-success text-success";
-    case "cancelled":
-      return "border-destructive text-destructive";
-    default:
-      return "border-border text-muted-foreground";
-  }
-}
 
 function todayISO(): string {
   const d = new Date();
@@ -96,6 +89,8 @@ export function SalesPage() {
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [docType, setDocType] = useState<SalesListFilters["docType"]>("all");
   const [status, setStatus] = useState<SalesListFilters["status"]>("all");
+  const [workflowFilter, setWorkflowFilter] = useState("all");
+  const [pendingReturnsOpen, setPendingReturnsOpen] = useState(false);
   const [projectId, setProjectId] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -148,15 +143,25 @@ export function SalesPage() {
   const projectsQuery = useProjects(scope);
   const previewInvoiceQuery = useSalesInvoiceDetail(scope, previewInvoiceId);
   const duplicateMutation = useDuplicateSalesInvoice(scope);
+  const pendingReturnsQuery = usePendingReturns(todayISO(), pendingReturnsOpen);
   useEffect(() => {
     if (previewInvoiceQuery.data?.id === previewInvoiceId && previewInvoiceId) {
       setPreviewOpen(true);
     }
   }, [previewInvoiceId, previewInvoiceQuery.data]);
-  const items = useMemo(
-    () => listQuery.data?.items ?? [],
-    [listQuery.data?.items],
-  );
+  const items = useMemo(() => {
+    const loaded = listQuery.data?.items ?? [];
+    if (workflowFilter === "all") return loaded;
+    if (workflowFilter === "expired") {
+      return loaded.filter((item) => item.expired);
+    }
+    return loaded.filter(
+      (item) => item.workflow_status === workflowFilter,
+    );
+  }, [listQuery.data?.items, workflowFilter]);
+  const pendingReturns = Array.isArray(pendingReturnsQuery.data)
+    ? pendingReturnsQuery.data
+    : [];
   const total = listQuery.data?.total ?? 0;
 
   async function handleQuickDuplicate(sourceId: string) {
@@ -222,13 +227,13 @@ export function SalesPage() {
         columnHelper.accessor("status", {
           header: "Status",
           cell: (info) => {
-            const st = info.getValue();
+            const row = info.row.original;
             return (
-              <span
-                className={`inline-block rounded border px-2 py-0.5 text-xs font-medium uppercase ${statusChipClass(st)}`}
-              >
-                {st}
-              </span>
+              <WorkflowStatusBadge
+                status={row.workflow_status}
+                fallbackStatus={info.getValue()}
+                expired={row.expired}
+              />
             );
           },
         }),
@@ -241,33 +246,52 @@ export function SalesPage() {
           header: "Actions",
           cell: (info) => {
             const row = info.row.original;
+            const isQuotation = row.doc_type === "quotation";
+            const openAction = (
+              <button
+                key="open"
+                title={row.status === "draft" ? "Edit document" : "View document"}
+                aria-label={
+                  row.status === "draft"
+                    ? `Edit ${row.doc_number ?? "draft"}`
+                    : `View ${row.doc_number ?? "draft"}`
+                }
+                type="button"
+                onClick={() =>
+                  void navigate(
+                    row.status === "draft"
+                      ? `/sales/${row.id}/edit`
+                      : `/sales/${row.id}`,
+                  )
+                }
+                className="border-none"
+              >
+                {row.status === "draft" ? (
+                  <SquarePen size={25} />
+                ) : (
+                  <BookOpenText size={25} />
+                )}
+              </button>
+            );
+            const duplicateAction = (
+              <button
+                key="duplicate"
+                title="Duplicate document"
+                aria-label={`Duplicate ${row.doc_number ?? "document"}`}
+                type="button"
+                onClick={() => {
+                  void handleQuickDuplicate(row.id);
+                }}
+                className="border-none"
+              >
+                <Layers2 size={25} />
+              </button>
+            );
             return (
-              <div className="flex gap-2 " onClick={(e) => e.stopPropagation()}>
-                <button
-                  title={row.status === "draft" ? "Edit Invoice" : "View Invoice"}
-                  type="button"
-                  onClick={() =>
-                    void navigate(
-                      row.status === "draft"
-                        ? `/sales/${row.id}/edit`
-                        : `/sales/${row.id}`,
-                    )
-                  }
-                  className="border-none"
-                >
-                  {row.status === "draft" ? <SquarePen size={25} /> : <BookOpenText size={25} />}
-                </button>
-                <button
-                  title="Duplicate Invoice"
-                  type="button"
-                  onClick={() => {
-                    void handleQuickDuplicate(row.id);
-                  }}
-                  className=" border-none"
-                >
-                  <Layers2 size={25} />
-                </button>
-                
+              <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
+                {isQuotation
+                  ? [duplicateAction, openAction]
+                  : [openAction, duplicateAction]}
               </div>
             );
           },
@@ -437,6 +461,24 @@ export function SalesPage() {
           <option value="cancelled">Cancelled</option>
         </select>
         <select
+          aria-label="Filter by workflow status"
+          value={workflowFilter}
+          onChange={(e) => {
+            setWorkflowFilter(e.target.value);
+            setOffset(0);
+          }}
+          className="min-h-11 shrink-0 rounded-md border border-input bg-background px-3 py-2"
+        >
+          <option value="all">All workflow statuses</option>
+          <option value="sent">Sent</option>
+          <option value="accepted">Accepted</option>
+          <option value="rejected">Rejected</option>
+          <option value="expired">Expired</option>
+          <option value="paid">Paid</option>
+          <option value="converted">Converted</option>
+          <option value="superseded">Superseded</option>
+        </select>
+        <select
           aria-label="Filter by project"
           value={projectId}
           onChange={(e) => {
@@ -452,6 +494,69 @@ export function SalesPage() {
             </option>
           ))}
         </select>
+      </div>
+
+      <div className="rounded-lg border border-border">
+        <button
+          type="button"
+          className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-medium"
+          aria-expanded={pendingReturnsOpen}
+          aria-controls="pending-returns-panel"
+          onClick={() => setPendingReturnsOpen((open) => !open)}
+        >
+          {pendingReturnsOpen ? (
+            <ChevronDown className="size-4" aria-hidden="true" />
+          ) : (
+            <ChevronRight className="size-4" aria-hidden="true" />
+          )}
+          {t("documentWorkflow.action.pendingReturns")}
+          {pendingReturnsOpen && pendingReturns.length > 0 && (
+            <span className="rounded-full bg-muted px-2 py-0.5 text-xs">
+              {pendingReturns.length}
+            </span>
+          )}
+        </button>
+        {pendingReturnsOpen && (
+          <div
+            id="pending-returns-panel"
+            className="border-t border-border p-3"
+          >
+            {pendingReturnsQuery.isPending ? (
+              <p role="status" className="m-0 text-sm">
+                Loading pending returns…
+              </p>
+            ) : pendingReturnsQuery.isError ? (
+              <p role="alert" className="m-0 text-sm text-destructive">
+                Unable to load pending returns.
+              </p>
+            ) : pendingReturns.length === 0 ? (
+              <p className="m-0 text-sm text-muted-foreground">
+                No returnable challans are past their expected return date.
+              </p>
+            ) : (
+              <ul className="m-0 list-none space-y-1 p-0 text-sm">
+                {pendingReturns.map((pending) => (
+                  <li key={pending.id} className="flex flex-wrap gap-2">
+                    <Link
+                      to={`/sales/${pending.id}`}
+                      className="font-medium text-primary underline underline-offset-2"
+                    >
+                      {pending.doc_number ?? "Draft challan"}
+                    </Link>
+                    <span>{pending.party_name}</span>
+                    <span className="text-muted-foreground">
+                      Expected{" "}
+                      {formatDate(pending.expected_return_date)}
+                    </span>
+                    <span className="font-medium text-destructive">
+                      {pending.days_overdue} days overdue
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
       </div>
 
       <Tabs

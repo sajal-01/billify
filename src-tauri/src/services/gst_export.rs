@@ -9,7 +9,7 @@ use std::io::Write;
 use std::path::Path;
 
 use chrono::{FixedOffset, NaiveDate, Utc};
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, OptionalExtension, params};
 use serde::Deserialize;
 use specta::Type;
 use uuid::Uuid;
@@ -56,16 +56,53 @@ fn check_issued(conn: &Connection, input: &GstPortalExportInput) -> Result<(), A
             |r| r.get(0),
         )
         .map_err(|_| AppError::internal("gst_export_invoice_scope"))?;
-    if !is_issued {
+    if is_issued {
+        return Ok(());
+    }
+
+    // DLC-08: a delivery challan is only a candidate when it is an issued
+    // supply-with-invoice-to-follow challan. The current NIC builder emits
+    // invoice document/sub-supply codes, so challan export stays disabled until
+    // the verified NIC challan codes are added; never guess them.
+    let challan: Option<(String, String, Option<String>)> = conn
+        .query_row(
+            "SELECT status, doc_type, challan_purpose FROM sales_invoices
+             WHERE id = ?1 AND business_id = ?2 AND financial_year_id = ?3
+               AND doc_type = 'delivery_challan'",
+            params![input.invoice_id, input.business_id, input.financial_year_id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .optional()
+        .map_err(|_| AppError::internal("gst_export_challan_scope"))?;
+    if let Some((status, _doc_type, purpose)) = challan {
+        if status != "issued" {
+            return Err(AppError {
+                code: "GST_EXPORT_VALIDATION".into(),
+                message: "Issue the delivery challan before exporting an e-way bill.".into(),
+                fields: None,
+            });
+        }
+        if purpose.as_deref() != Some("supply_invoice_to_follow") {
+            return Err(AppError {
+                code: "GST_EXPORT_UNSUPPORTED".into(),
+                message: "E-way bill export is not available for this challan purpose yet.".into(),
+                fields: None,
+            });
+        }
         return Err(AppError {
-            code: "GST_EXPORT_VALIDATION".into(),
-            message:
-                "An issued sales invoice was not found in the selected business and financial year."
-                    .into(),
+            code: "GST_EXPORT_UNSUPPORTED".into(),
+            message: "E-way bill export from a delivery challan is not available yet.".into(),
             fields: None,
         });
     }
-    Ok(())
+
+    Err(AppError {
+        code: "GST_EXPORT_VALIDATION".into(),
+        message:
+            "An issued sales invoice was not found in the selected business and financial year."
+                .into(),
+        fields: None,
+    })
 }
 
 pub(crate) fn prepare(

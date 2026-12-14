@@ -111,6 +111,8 @@ fn seed_business(f: &Fixture) {
             idempotency_key: None,
             client_expected_grand_total: None,
             lines: vec![PurchaseBillLineInput {
+                vendor_part_code: None,
+                required_by_date: None,
                 item_id: raw.clone(),
                 quantity: "5".into(),
                 unit_price: Some("100.00".into()),
@@ -155,6 +157,14 @@ fn seed_business(f: &Fixture) {
             idempotency_key: None,
             client_expected_grand_total: None,
             lines: vec![SalesInvoiceLineInput {
+                is_optional: None,
+                packages: None,
+                gross_weight: None,
+                net_weight: None,
+                batch_no: None,
+                serial_no: None,
+                expiry_date: None,
+                condition_note: None,
                 item_id: raw.clone(),
                 quantity: "2".into(),
                 unit_price: Some("100.00".into()),

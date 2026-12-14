@@ -131,7 +131,7 @@ export function useDeactivateParty(scope: QueryScope | null) {
 export function useRestoreParty(scope: QueryScope | null) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => unwrapCommand(commands.restoreParty(id)),
+    mutationFn: (id: string) => unwrapCommand(commands.restoreParty(id, null)),
     onSuccess: () => {
       if (scope) {
         void queryClient.invalidateQueries({ queryKey: partiesKeys.scope(scope) });

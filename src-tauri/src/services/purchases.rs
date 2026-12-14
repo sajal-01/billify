@@ -43,6 +43,10 @@ pub struct PurchaseBillLineInput {
     /// `"eligible"` | `"ineligible"` | `"blocked_17_5"`
     pub itc_eligibility: String,
     pub itc_reason: Option<String>,
+    #[serde(default)]
+    pub vendor_part_code: Option<String>,
+    #[serde(default)]
+    pub required_by_date: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Type)]
@@ -101,6 +105,8 @@ pub struct PurchaseBillLineDto {
     pub line_total: String,
     pub itc_eligibility: String,
     pub itc_reason: Option<String>,
+    pub vendor_part_code: Option<String>,
+    pub required_by_date: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Type)]
@@ -155,6 +161,10 @@ pub struct PurchaseBillDto {
     pub created_at: String,
     pub updated_at: String,
     pub lines: Vec<PurchaseBillLineDto>,
+    /// Commercial state for purchase orders (approved, sent, closed, …).
+    pub workflow_status: String,
+    /// Purchase-order tracking; present only for purchase orders.
+    pub po_tracking: Option<crate::services::documents::CommercialDetailsDto>,
 }
 
 #[derive(Debug, Clone, Serialize, Type)]
@@ -177,6 +187,11 @@ pub struct PurchaseBillSummaryDto {
     pub blocked_itc_17_5: String,
     pub is_reverse_charge: bool,
     pub status: String,
+    /// Commercial lifecycle (purchase-order approval/receipt states).
+    pub workflow_status: String,
+    pub expected_delivery_date: Option<String>,
+    /// Purchase-order overdue flag (expected date in the past with pending qty).
+    pub overdue: bool,
 }
 
 #[derive(Debug, Clone, Deserialize, Type)]
@@ -527,6 +542,8 @@ struct PreparedPurchaseLine {
     treatment_str: String,
     itc_eligibility: ItcEligibility,
     itc_reason: Option<String>,
+    vendor_part_code: Option<String>,
+    required_by_date: Option<String>,
 }
 
 struct ComputedPurchaseBill {
@@ -777,6 +794,16 @@ fn compute_authoritative_purchase(
             )
         })?;
         let itc_reason = opt_trimmed(line_in.itc_reason.clone());
+        let required_by_date = opt_trimmed(line_in.required_by_date.clone());
+        if let Some(ref date) = required_by_date
+            && validate_iso_date(date).is_err()
+        {
+            return Err(field_err(
+                &format!("lines.{idx}.required_by_date"),
+                "Use YYYY-MM-DD format for the required-by date.",
+            ));
+        }
+        let vendor_part_code = opt_trimmed(line_in.vendor_part_code.clone());
 
         // If vendor is composition or unregistered and forward-charge (not RCM), ITC cannot be claimed
         if !input.is_reverse_charge
@@ -792,6 +819,7 @@ fn compute_authoritative_purchase(
         let tax_inclusive = line_in.tax_inclusive.unwrap_or(item.tax_inclusive);
 
         core_lines.push(LineInput {
+            is_optional: false,
             hsn_sac: item.hsn_sac_code.clone(),
             quantity: qty,
             unit_price_paise,
@@ -810,6 +838,8 @@ fn compute_authoritative_purchase(
             treatment_str,
             itc_eligibility: itc_elig,
             itc_reason,
+            vendor_part_code,
+            required_by_date,
         });
     }
 
@@ -924,14 +954,15 @@ fn insert_purchase_lines_tx(
                 quantity_str, unit_price_paise, discount_kind, discount_value, discount_paise,
                 gross_paise, taxable_value_paise, gst_rate_bps, cess_bps, tax_inclusive, treatment,
                 cgst_paise, sgst_paise, igst_paise, cess_paise, total_tax_paise, line_total_paise,
-                itc_eligibility, itc_reason, device_id, created_at, updated_at
+                itc_eligibility, itc_reason, vendor_part_code, required_by_date,
+                device_id, created_at, updated_at
              ) VALUES (
                 ?1, ?2, ?3, ?4,
                 ?5, ?6, ?7, ?8, ?9,
                 ?10, ?11, ?12, ?13, ?14,
                 ?15, ?16, ?17, ?18, ?19, ?20,
                 ?21, ?22, ?23, ?24, ?25, ?26,
-                ?27, ?28, ?29, ?30, ?31
+                ?27, ?28, ?29, ?30, ?31, ?32, ?33
              )",
             params![
                 uuid::Uuid::now_v7().to_string(),
@@ -962,6 +993,8 @@ fn insert_purchase_lines_tx(
                 res.line_total_paise,
                 prep.itc_eligibility.as_str(),
                 prep.itc_reason,
+                prep.vendor_part_code,
+                prep.required_by_date,
                 dev_id,
                 now,
                 now
@@ -972,7 +1005,10 @@ fn insert_purchase_lines_tx(
     Ok(())
 }
 
-fn query_purchase_bill_by_id(conn: &Connection, id: &str) -> Result<PurchaseBillDto, AppError> {
+pub(super) fn query_purchase_bill_by_id(
+    conn: &Connection,
+    id: &str,
+) -> Result<PurchaseBillDto, AppError> {
     let mut header = conn
         .query_row(
             "SELECT pb.id, pb.doc_type, pb.linked_bill_id, linked.doc_number, pb.return_reason,
@@ -987,7 +1023,7 @@ fn query_purchase_bill_by_id(conn: &Connection, id: &str) -> Result<PurchaseBill
                     pb.total_tax_paise, pb.round_off_paise, pb.grand_total_paise, pb.vendor_payable_paise,
                     pb.eligible_itc_paise, pb.ineligible_itc_paise, pb.blocked_itc_17_5_paise,
                     pb.notes, pb.status, pb.posted_at, pb.cancelled_at, pb.cancel_reason,
-                    pb.created_at, pb.updated_at
+                    pb.created_at, pb.updated_at, pb.workflow_status
              FROM purchase_bills pb
              LEFT JOIN purchase_bills linked ON linked.id = pb.linked_bill_id
              WHERE pb.id = ?1",
@@ -1045,6 +1081,8 @@ fn query_purchase_bill_by_id(conn: &Connection, id: &str) -> Result<PurchaseBill
                     created_at: r.get(45)?,
                     updated_at: r.get(46)?,
                     lines: vec![],
+                    workflow_status: r.get(47)?,
+                    po_tracking: None,
                 })
             },
         )
@@ -1063,7 +1101,7 @@ fn query_purchase_bill_by_id(conn: &Connection, id: &str) -> Result<PurchaseBill
                     quantity_str, unit_price_paise, discount_kind, discount_value, discount_paise,
                     gross_paise, taxable_value_paise, gst_rate_bps, cess_bps, tax_inclusive, treatment,
                     cgst_paise, sgst_paise, igst_paise, cess_paise, total_tax_paise, line_total_paise,
-                    itc_eligibility, itc_reason
+                    itc_eligibility, itc_reason, vendor_part_code, required_by_date
              FROM purchase_bill_lines WHERE bill_id = ?1 ORDER BY line_no ASC",
         )
         .map_err(|_| AppError::internal("get_purchase_lines"))?;
@@ -1097,6 +1135,8 @@ fn query_purchase_bill_by_id(conn: &Connection, id: &str) -> Result<PurchaseBill
                 line_total: money_string(r.get::<_, i64>(24)?),
                 itc_eligibility: r.get(25)?,
                 itc_reason: r.get(26)?,
+                vendor_part_code: r.get(27)?,
+                required_by_date: r.get(28)?,
             };
             let core_row = LineResult {
                 hsn_sac: dto.hsn_sac_snapshot.clone(),
@@ -1128,6 +1168,9 @@ fn query_purchase_bill_by_id(conn: &Connection, id: &str) -> Result<PurchaseBill
     let hsn_rows =
         summarize_hsn_rows(&core_lines).map_err(|_| AppError::internal("purchase_hsn"))?;
     header.hsn_summary = map_hsn_summary_rows(hsn_rows);
+    if header.doc_type == "purchase_order" {
+        header.po_tracking = crate::services::documents::load_po_commercial(conn, &header.id)?;
+    }
     Ok(header)
 }
 
@@ -1138,6 +1181,21 @@ pub fn create_purchase_draft(
     let mut conn =
         db.0.lock()
             .map_err(|_| AppError::internal("database_lock"))?;
+    let tx = conn
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(|_| AppError::internal("purchase_draft_tx"))?;
+    let dto = create_purchase_draft_tx(&tx, input)?;
+    tx.commit()
+        .map_err(|_| AppError::internal("commit_purchase_create"))?;
+    Ok(dto)
+}
+
+/// Create a purchase draft inside an existing transaction. Conversion uses
+/// this so the target bill, its links and the PO status change commit together.
+pub(crate) fn create_purchase_draft_tx(
+    conn: &Connection,
+    input: PurchaseBillInput,
+) -> Result<PurchaseBillDto, AppError> {
     if let Some(ref idem) = opt_trimmed(input.idempotency_key.clone())
         && let Some(existing_id) = conn
             .query_row(
@@ -1148,19 +1206,15 @@ pub fn create_purchase_draft(
             .optional()
             .map_err(|_| AppError::internal("purchase_idem"))?
     {
-        return query_purchase_bill_by_id(&conn, &existing_id);
+        return query_purchase_bill_by_id(conn, &existing_id);
     }
 
-    let computed = compute_authoritative_purchase(&conn, &input, None)?;
-    let dev_id = load_device_id(&conn)?;
+    let computed = compute_authoritative_purchase(conn, &input, None)?;
+    let dev_id = load_device_id(conn)?;
     let now = chrono::Utc::now().to_rfc3339();
     let bill_id = uuid::Uuid::now_v7().to_string();
 
-    let tx = conn
-        .transaction_with_behavior(TransactionBehavior::Immediate)
-        .map_err(|_| AppError::internal("purchase_draft_tx"))?;
-
-    tx.execute(
+    conn.execute(
         "INSERT INTO purchase_bills (
             id, doc_type, linked_bill_id, return_reason, series_id, doc_number,
             vendor_invoice_no, vendor_invoice_date, bill_date, due_date,
@@ -1236,9 +1290,9 @@ pub fn create_purchase_draft(
     )
     .map_err(|_| AppError::internal("insert_purchase_bill"))?;
 
-    insert_purchase_lines_tx(&tx, &bill_id, &computed, &dev_id, &now)?;
+    insert_purchase_lines_tx(conn, &bill_id, &computed, &dev_id, &now)?;
     record_audit(
-        &tx,
+        conn,
         "purchase_bills",
         &bill_id,
         "create",
@@ -1256,9 +1310,7 @@ pub fn create_purchase_draft(
     )
     .map_err(|_| AppError::internal("audit_purchase_create"))?;
 
-    tx.commit()
-        .map_err(|_| AppError::internal("commit_purchase_create"))?;
-    query_purchase_bill_by_id(&conn, &bill_id)
+    query_purchase_bill_by_id(conn, &bill_id)
 }
 
 pub fn update_purchase_draft(
@@ -1494,6 +1546,11 @@ pub fn post_purchase_bill(db: &Database, id: String) -> Result<PurchaseBillDto, 
         crate::services::accounting::post_purchase_journal_tx(&tx, &id, &dev_id, &now, false)?;
     }
 
+    // Receiving against a purchase order advances its status.
+    if let Some(po_id) = crate::services::documents::source_po_for_bill(&tx, &id)? {
+        crate::services::documents::refresh_po_status_tx(&tx, &existing.financial_year_id, &po_id)?;
+    }
+
     tx.commit()
         .map_err(|_| AppError::internal("commit_purchase_post"))?;
     query_purchase_bill_by_id(&conn, &id)
@@ -1664,10 +1721,152 @@ pub fn duplicate_purchase_as_doc_type(
                     treatment: Some(l.treatment),
                     itc_eligibility: l.itc_eligibility,
                     itc_reason: l.itc_reason,
+                    vendor_part_code: l.vendor_part_code,
+                    required_by_date: l.required_by_date,
                 })
                 .collect(),
         },
     )
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct LastPoRateDto {
+    pub item_id: String,
+    pub unit_price: String,
+    pub po_date: String,
+    /// Average days from PO date to the linked posted vendor-bill date for this
+    /// vendor and item; null when no completed receipt exists.
+    pub average_lead_time_days: Option<u32>,
+}
+
+/// Last purchase-order rate and typical lead time per item for a vendor (PUR-02).
+/// Read-only.
+pub fn last_po_rates(
+    db: &Database,
+    vendor_id: String,
+    item_ids: Vec<String>,
+) -> Result<Vec<LastPoRateDto>, AppError> {
+    let vendor_id = vendor_id.trim().to_owned();
+    if vendor_id.is_empty() {
+        return Err(field_err("vendor_id", "Select a vendor."));
+    }
+    let mut item_ids: Vec<String> = item_ids
+        .into_iter()
+        .map(|id| id.trim().to_owned())
+        .filter(|id| !id.is_empty())
+        .collect();
+    item_ids.sort();
+    item_ids.dedup();
+    if item_ids.is_empty() {
+        return Ok(vec![]);
+    }
+    if item_ids.len() > 500 {
+        return Err(field_err(
+            "item_ids",
+            "Rate lookup supports at most 500 items at a time.",
+        ));
+    }
+
+    let conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let placeholders = (0..item_ids.len())
+        .map(|idx| format!("?{}", idx + 2))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let sql = format!(
+        "WITH ranked AS (
+            SELECT pbl.item_id, pbl.unit_price_paise, pb.bill_date, pb.doc_number,
+                   ROW_NUMBER() OVER (
+                       PARTITION BY pbl.item_id
+                       ORDER BY pb.bill_date DESC, COALESCE(pb.doc_number, '') DESC, pbl.line_no DESC
+                   ) AS rn
+            FROM purchase_bill_lines pbl
+            JOIN purchase_bills pb ON pb.id = pbl.bill_id
+            WHERE pb.vendor_id = ?1
+              AND pb.doc_type = 'purchase_order'
+              AND pbl.item_id IN ({placeholders})
+        )
+        SELECT item_id, unit_price_paise, bill_date
+        FROM ranked WHERE rn = 1
+        ORDER BY item_id"
+    );
+    let mut values: Vec<Value> = Vec::with_capacity(item_ids.len() + 1);
+    values.push(Value::Text(vendor_id.clone()));
+    values.extend(item_ids.iter().cloned().map(Value::Text));
+    let mut stmt = conn
+        .prepare(&sql)
+        .map_err(|_| AppError::internal("last_po_rates_prepare"))?;
+    let base: Vec<(String, i64, String)> = stmt
+        .query_map(rusqlite::params_from_iter(values.iter()), |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+        })
+        .map_err(|_| AppError::internal("last_po_rates_query"))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| AppError::internal("last_po_rates_collect"))?;
+    drop(stmt);
+
+    // Lead time: source PO date -> linked posted vendor-bill date.
+    let lead_sql = format!(
+        "SELECT pbl.item_id, po.bill_date, pb.bill_date
+         FROM document_line_links dll
+         JOIN document_links dl ON dl.id = dll.link_id
+         JOIN purchase_bill_lines pbl ON pbl.id = dll.source_line_id
+         JOIN purchase_bills po ON po.id = dl.source_doc_id
+         JOIN purchase_bills pb ON pb.id = dl.target_doc_id
+         WHERE dl.source_doc_type = 'purchase_order'
+           AND dl.target_doc_type = 'purchase_bill'
+           AND po.doc_type = 'purchase_order'
+           AND pb.doc_type = 'purchase_bill'
+           AND pb.status = 'posted'
+           AND po.vendor_id = ?1
+           AND pbl.item_id IN ({placeholders})"
+    );
+    let mut lead_stmt = conn
+        .prepare(&lead_sql)
+        .map_err(|_| AppError::internal("last_po_lead_prepare"))?;
+    let lead_rows: Vec<(String, String, String)> = lead_stmt
+        .query_map(rusqlite::params_from_iter(values.iter()), |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+        })
+        .map_err(|_| AppError::internal("last_po_lead_query"))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| AppError::internal("last_po_lead_collect"))?;
+    drop(lead_stmt);
+
+    let mut lead_totals: BTreeMap<String, (i64, i64)> = BTreeMap::new();
+    for (item_id, po_date, bill_date) in lead_rows {
+        let Ok(po_date) = chrono::NaiveDate::parse_from_str(&po_date, "%Y-%m-%d") else {
+            continue;
+        };
+        let Ok(bill_date) = chrono::NaiveDate::parse_from_str(&bill_date, "%Y-%m-%d") else {
+            continue;
+        };
+        let days = (bill_date - po_date).num_days().max(0);
+        let entry = lead_totals.entry(item_id).or_insert((0, 0));
+        entry.0 += days;
+        entry.1 += 1;
+    }
+
+    Ok(base
+        .into_iter()
+        .map(|(item_id, unit_price_paise, po_date)| {
+            let average_lead_time_days = lead_totals.get(&item_id).map(|(sum, count)| {
+                let average = if *count > 0 {
+                    (*sum + *count / 2) / *count
+                } else {
+                    0
+                };
+                u32::try_from(average.max(0)).unwrap_or(u32::MAX)
+            });
+            LastPoRateDto {
+                item_id,
+                unit_price: money_string(unit_price_paise),
+                po_date,
+                average_lead_time_days,
+            }
+        })
+        .collect())
 }
 
 pub fn get_purchase_bill(db: &Database, id: String) -> Result<PurchaseBillDto, AppError> {
@@ -1788,7 +1987,8 @@ pub fn list_purchase_bills(
         "SELECT id, doc_type, doc_number, vendor_invoice_no, vendor_invoice_date, bill_date, due_date,
                 vendor_id, vendor_name_snapshot, vendor_gstin_snapshot,
                 total_taxable_paise, total_tax_paise, grand_total_paise, vendor_payable_paise,
-                eligible_itc_paise, blocked_itc_17_5_paise, is_reverse_charge, status
+                eligible_itc_paise, blocked_itc_17_5_paise, is_reverse_charge, status,
+                workflow_status, expected_delivery_date
          FROM purchase_bills
          {where_clause}
          ORDER BY {order_col} {order_dir}, created_at {order_dir}, id {order_dir}
@@ -1822,6 +2022,9 @@ pub fn list_purchase_bills(
                 blocked_itc_17_5: money_string(r.get::<_, i64>(15)?),
                 is_reverse_charge: r.get::<_, i64>(16)? != 0,
                 status: r.get(17)?,
+                workflow_status: r.get(18)?,
+                expected_delivery_date: r.get(19)?,
+                overdue: false,
             })
         })
         .map_err(|_| AppError::internal("list_purchase_bills"))?;
@@ -1829,6 +2032,20 @@ pub fn list_purchase_bills(
     let mut items = Vec::new();
     for r in rows {
         items.push(r.map_err(|_| AppError::internal("list_purchase_bills"))?);
+    }
+    // The overdue flag needs derived pending quantity, so fill it after the
+    // row scan rather than adding a correlated aggregate to every list query.
+    let today = chrono::Local::now().format("%Y-%m-%d").to_string();
+    for item in &mut items {
+        if item.doc_type == "purchase_order"
+            && item
+                .expected_delivery_date
+                .as_deref()
+                .is_some_and(|date| date < today.as_str())
+        {
+            let (has_pending, _) = crate::services::documents::po_pending_summary(&conn, &item.id)?;
+            item.overdue = has_pending;
+        }
     }
     Ok(ListPurchaseBillsResult { items, total })
 }

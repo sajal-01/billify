@@ -10,9 +10,9 @@ export const backupCommands = {
   setSettings: (settings: BackupSettings) =>
     unwrapCommand(commands.setBackupSettings(settings)),
   create: (password: string | null) =>
-    unwrapCommand(commands.createManualBackup(password)),
+    unwrapCommand(commands.createManualBackup(password, null)),
   restore: (password: string | null) =>
-    unwrapCommand(commands.restoreBackup(password)),
+    unwrapCommand(commands.restoreBackup(password, null)),
   saveExport: () => unwrapCommand(commands.exportAllData()),
 };
 

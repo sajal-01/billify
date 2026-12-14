@@ -103,6 +103,9 @@ pub struct PreviewLineInput {
     pub cess_bps: u32,
     pub tax_inclusive: bool,
     pub treatment: PreviewTaxTreatment,
+    /// Quotation optional line: previewed but excluded from totals.
+    #[serde(default)]
+    pub is_optional: Option<bool>,
 }
 
 #[derive(Debug, Deserialize, Type)]
@@ -221,6 +224,7 @@ pub fn calc_invoice_preview(input: InvoicePreviewInput) -> Result<InvoicePreview
             }
         };
         parsed_lines.push(LineInput {
+            is_optional: line.is_optional.unwrap_or(false),
             hsn_sac: line.hsn_sac,
             quantity,
             unit_price_paise,
@@ -342,6 +346,7 @@ mod tests {
             round_off_enabled: true,
             received_now: None,
             lines: vec![PreviewLineInput {
+                is_optional: None,
                 hsn_sac: "8471".into(),
                 quantity: "2".into(),
                 unit_price: "100.00".into(),
@@ -371,6 +376,7 @@ mod tests {
             round_off_enabled: true,
             received_now: None,
             lines: vec![PreviewLineInput {
+                is_optional: None,
                 hsn_sac: "8471".into(),
                 quantity: "1".into(),
                 unit_price: "1,000".into(),

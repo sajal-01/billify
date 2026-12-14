@@ -77,6 +77,7 @@ impl Fixture {
         create_party(
             &self.db,
             PartyInput {
+                is_prospect: None,
                 name: name.into(),
                 party_type: kind.into(),
                 gstin: (!pan.is_empty()).then(|| gstin(state, pan)),

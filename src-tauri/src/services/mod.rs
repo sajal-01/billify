@@ -4,6 +4,7 @@
 pub mod accounting;
 pub mod accounting_reports;
 pub mod agent;
+pub mod agent_documents;
 pub mod agent_registry;
 pub mod agent_schemas;
 pub mod agent_tools;
@@ -15,6 +16,7 @@ pub mod catalog;
 pub mod construction;
 mod data_export;
 pub mod data_safety;
+pub mod documents;
 pub(crate) mod einvoice_snapshot;
 pub(crate) mod gst_export;
 pub mod gst_preview;
@@ -150,7 +152,7 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let db = crate::db::open(&temp.path().join("billing.sqlite")).unwrap();
         let info = app_info(&db).unwrap();
-        assert_eq!(info.schema_version, 20);
+        assert_eq!(info.schema_version, 24);
         assert_eq!(info.platform, std::env::consts::OS);
         assert_eq!(info.architecture, std::env::consts::ARCH);
         assert!(!info.sqlite_version.is_empty());

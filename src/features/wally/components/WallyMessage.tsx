@@ -1,6 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import { Link } from "react-router";
 import { cn } from "@/lib/utils";
 import type { TranscriptEntry } from "../lib/transcript";
 import { timeLabel } from "../lib/transcript";
@@ -52,6 +53,19 @@ export function WallyMessage({
             </span>
           ) : null}
         </div>
+        {!isUser && entry.links.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {entry.links.map((link) => (
+              <Link
+                key={`${link.href}:${link.label}`}
+                to={link.href}
+                className="inline-flex min-h-9 items-center rounded-md border border-border bg-background px-2 py-1 text-xs font-medium text-primary underline underline-offset-2 hover:bg-muted"
+              >
+                Open {link.label}
+              </Link>
+            ))}
+          </div>
+        )}
         {entry.createdAt && (
           <span className="px-1 text-[11px] text-muted-foreground tabular-nums">
             {timeLabel(entry.createdAt)}

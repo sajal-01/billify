@@ -42,6 +42,7 @@ const sampleParties: PartyDto[] = [
     deleted_at: null,
     created_at: "2026-12-01T00:00:00Z",
     updated_at: "2026-12-01T00:00:00Z",
+    is_prospect: false,
   },
 ];
 

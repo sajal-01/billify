@@ -18,7 +18,7 @@ use ai_runtime::{Cancellation, ChunkSink, ModelEngine};
 use agent_core::{
     AgentError, AgentErrorCode, ChatChunk, ChatRequest, ChatResult, EngineCapability, EngineKind,
     EngineProbe, Message, ModelInfo, ModelState, ModelTier, Part, Role, TokenUsage,
-    ToolStreamFilter, new_id, parse_tool_proposals, prompt::WALLY_SYSTEM_PROMPT_V1, tools_prompt,
+    ToolStreamFilter, new_id, parse_tool_proposals, prompt::WALLY_SYSTEM_PROMPT_V2, tools_prompt,
 };
 use serde_json::{Value, json};
 use std::{
@@ -125,7 +125,7 @@ impl Bridge {
         let payload = json!({
             "id": request_id,
             "prompt": build_prompt(&prompt, &history),
-            "system": format!("{WALLY_SYSTEM_PROMPT_V1}\n\n{}", tools_prompt(&request.tools)),
+            "system": format!("{WALLY_SYSTEM_PROMPT_V2}\n\n{}", tools_prompt(&request.tools)),
             "max_tokens": request.max_output_tokens,
             "locale": request.normalized_locale(),
             "history": history,

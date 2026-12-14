@@ -124,9 +124,23 @@ export const sampleInvoice: SalesInvoiceDto = {
       cess: "0.00",
       total_tax: "179.60",
       line_total: "1179.60",
+      is_optional: false,
+      packages: null,
+      gross_weight: null,
+      net_weight: null,
+      batch_no: null,
+      serial_no: null,
+      expiry_date: null,
+      condition_note: null,
     },
   ],
   construction: null,
+  workflow_status: "issued",
+  workflow_expired: false,
+  allowed_workflow_transitions: [],
+  has_successor: false,
+  commercial: null,
+  created_by_agent: false,
 };
 
 export const stateNames = {
