@@ -48,6 +48,25 @@ export const itemFormSchema = z
       )
       .optional(),
     mrp_inclusive: z.boolean().optional(),
+    track_batch: z.boolean().optional(),
+    track_serial: z.boolean().optional(),
+    has_expiry: z.boolean().optional(),
+    /** Set to make this item a variant of an existing parent. */
+    parent_item_id: z.string().trim().optional().or(z.literal("")),
+    variant_attributes: z
+      .array(
+        z.object({
+          attribute_name: z
+            .string()
+            .trim()
+            .max(40, "Attribute name must be 40 characters or fewer."),
+          attribute_value: z
+            .string()
+            .trim()
+            .max(80, "Attribute value must be 80 characters or fewer."),
+        }),
+      )
+      .optional(),
     alternate_units: z
       .array(
         z.object({
@@ -77,6 +96,56 @@ export const itemFormSchema = z
         code: z.ZodIssueCode.custom,
         path: ["track_stock"],
         message: "Services cannot track physical stock.",
+      });
+    }
+    // Variant attributes belong to a child, which needs a parent, and each
+    // axis appears once.
+    const variantAttrs = (data.variant_attributes ?? []).filter(
+      (a) => a.attribute_name.trim() || a.attribute_value.trim(),
+    );
+    if (variantAttrs.length > 0 && !data.parent_item_id?.trim()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["parent_item_id"],
+        message: "Choose a parent item before giving this item variant attributes.",
+      });
+    }
+    const seenAttributes = new Set<string>();
+    variantAttrs.forEach((attr, index) => {
+      const key = attr.attribute_name.trim().toLowerCase();
+      if (!key) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["variant_attributes", index, "attribute_name"],
+          message: "Name the attribute (size, colour, and so on).",
+        });
+        return;
+      }
+      if (!attr.attribute_value.trim()) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["variant_attributes", index, "attribute_value"],
+          message: "Enter the attribute value.",
+        });
+      }
+      if (seenAttributes.has(key)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["variant_attributes", index, "attribute_name"],
+          message: "Each attribute appears once per variant.",
+        });
+      }
+      seenAttributes.add(key);
+    });
+
+    if (
+      (data.track_batch || data.track_serial || data.has_expiry) &&
+      (data.is_service || !data.track_stock)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["track_batch"],
+        message: "Enable stock tracking before batch, serial or expiry tracking.",
       });
     }
     const seenUnits = new Set<string>();

@@ -32,3 +32,4 @@ export {
   type DocumentTemplateDraftState,
 } from "@/components/common/DocumentTemplateFieldsPanel";
 export { TransportDispatchSection } from "@/components/common/TransportDispatchSection";
+export { VariantGridDialog } from "@/components/common/VariantGridDialog";

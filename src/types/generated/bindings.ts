@@ -139,6 +139,35 @@ export const commands = {
 	getNegativeStockPolicy: (options?: InvokeOptions) => typedError<NegativeStockPolicyDto, AppError_Serialize>(__TAURI_INVOKE("get_negative_stock_policy", undefined, options)),
 	setNegativeStockPolicy: (policy: string, options?: InvokeOptions) => typedError<NegativeStockPolicyDto, AppError_Serialize>(__TAURI_INVOKE("set_negative_stock_policy", { policy }, options)),
 	updateItemTrackingFlags: (input: UpdateItemTrackingFlagsInput, options?: InvokeOptions) => typedError<StockSummaryItemDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_item_tracking_flags", { input }, options)),
+	createItemBatch: (input: CreateItemBatchInput_Deserialize, options?: InvokeOptions) => typedError<ItemBatchDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_item_batch", { input }, options)),
+	listItemBatches: (input: ListItemBatchesInput_Deserialize, options?: InvokeOptions) => typedError<ListItemBatchesResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("list_item_batches", { input }, options)),
+	getExpiringBatches: (input: GetExpiringBatchesInput_Deserialize, options?: InvokeOptions) => typedError<ExpiringBatchesResult, AppError_Serialize>(__TAURI_INVOKE("get_expiring_batches", { input }, options)),
+	getBatchPickSuggestions: (input: GetBatchPickSuggestionsInput_Deserialize, options?: InvokeOptions) => typedError<BatchPickSuggestionsResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_batch_pick_suggestions", { input }, options)),
+	listItemSerials: (input: ListItemSerialsInput_Deserialize, options?: InvokeOptions) => typedError<ListItemSerialsResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("list_item_serials", { input }, options)),
+	setSerialWarranty: (input: SetSerialWarrantyInput_Deserialize, options?: InvokeOptions) => typedError<ItemSerialDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("set_serial_warranty", { input }, options)),
+	assignItemStockToBatch: (input: AssignItemStockToBatchInput_Deserialize, caller: string | null, options?: InvokeOptions) => typedError<ItemBatchDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("assign_item_stock_to_batch", { input, caller }, options)),
+	assignItemStockToSerials: (input: AssignItemStockToSerialsInput_Deserialize, caller: string | null, options?: InvokeOptions) => typedError<ListItemSerialsResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("assign_item_stock_to_serials", { input, caller }, options)),
+	createPriceList: (input: PriceListInput_Deserialize, options?: InvokeOptions) => typedError<PriceListDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_price_list", { input }, options)),
+	listPriceLists: (includeInactive: boolean, options?: InvokeOptions) => typedError<PriceListDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_price_lists", { includeInactive }, options)),
+	setPriceListActive: (id: string, isActive: boolean, options?: InvokeOptions) => typedError<PriceListDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("set_price_list_active", { id, isActive }, options)),
+	listPriceListSlabs: (priceListId: string, options?: InvokeOptions) => typedError<PriceListSlabDto[], AppError_Serialize>(__TAURI_INVOKE("list_price_list_slabs", { priceListId }, options)),
+	setPriceListSlabs: (input: SetPriceListSlabsInput, options?: InvokeOptions) => typedError<PriceListSlabDto[], AppError_Serialize>(__TAURI_INVOKE("set_price_list_slabs", { input }, options)),
+	assignPartyPriceList: (input: AssignPartyPriceListInput_Deserialize, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("assign_party_price_list", { input }, options)),
+	setPartyItemPrice: (input: SetPartyItemPriceInput_Deserialize, options?: InvokeOptions) => typedError<PartyItemPriceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("set_party_item_price", { input }, options)),
+	createScheme: (input: SchemeInput_Deserialize, options?: InvokeOptions) => typedError<SchemeDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_scheme", { input }, options)),
+	listSchemes: (includeInactive: boolean, options?: InvokeOptions) => typedError<SchemeDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_schemes", { includeInactive }, options)),
+	setSchemeActive: (id: string, isActive: boolean, options?: InvokeOptions) => typedError<SchemeDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("set_scheme_active", { id, isActive }, options)),
+	resolvePrices: (input: ResolvePricesInput_Deserialize, options?: InvokeOptions) => typedError<ResolvePricesResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("resolve_prices", { input }, options)),
+	getPartyItemHistory: (input: PartyItemHistoryInput_Deserialize, options?: InvokeOptions) => typedError<PartyItemHistoryDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("get_party_item_history", { input }, options)),
+	getCreditCheck: (input: CreditCheckInput, options?: InvokeOptions) => typedError<CreditCheckDto, AppError_Serialize>(__TAURI_INVOKE("get_credit_check", { input }, options)),
+	updateCreditActions: (input: UpdateCreditActionsInput, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("update_credit_actions", { input }, options)),
+	createVariantMatrix: (input: CreateVariantMatrixInput_Deserialize, options?: InvokeOptions) => typedError<VariantGridDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_variant_matrix", { input }, options)),
+	listItemVariants: (input: ListItemVariantsInput_Deserialize, options?: InvokeOptions) => typedError<VariantGridDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("list_item_variants", { input }, options)),
+	setItemVariantParent: (input: SetItemVariantParentInput_Deserialize, options?: InvokeOptions) => typedError<ItemDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("set_item_variant_parent", { input }, options)),
+	getVariantRollup: (warehouseId: string | null, options?: InvokeOptions) => typedError<VariantRollupDto[], AppError_Serialize>(__TAURI_INVOKE("get_variant_rollup", { warehouseId }, options)),
+	getStockAgeing: (input: StockAgeingInput_Deserialize, options?: InvokeOptions) => typedError<StockAgeingResult, AppError_Serialize>(__TAURI_INVOKE("get_stock_ageing", { input }, options)),
+	getSlowMovingStock: (input: SlowMovingStockInput_Deserialize, options?: InvokeOptions) => typedError<SlowMovingStockResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_slow_moving_stock", { input }, options)),
+	getReorderReport: (input: ReorderReportInput_Deserialize, options?: InvokeOptions) => typedError<ReorderReportResult, AppError_Serialize>(__TAURI_INVOKE("get_reorder_report", { input }, options)),
 	createStockTransfer: (input: StockTransferInput_Deserialize, caller: string | null, options?: InvokeOptions) => typedError<StockTransferDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_stock_transfer", { input, caller }, options)),
 	getStockTransfer: (id: string, options?: InvokeOptions) => typedError<StockTransferDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_stock_transfer", { id }, options)),
 	listStockTransfers: (input: ListStockTransfersInput_Deserialize, options?: InvokeOptions) => typedError<ListStockTransfersResult, AppError_Serialize>(__TAURI_INVOKE("list_stock_transfers", { input }, options)),
@@ -471,6 +500,54 @@ export type AppInfo_Serialize = {
 	app_binary_size_bytes: string | null,
 };
 
+export type AssignItemStockToBatchInput = AssignItemStockToBatchInput_Serialize | AssignItemStockToBatchInput_Deserialize;
+
+export type AssignItemStockToBatchInput_Deserialize = {
+	item_id: string,
+	warehouse_id?: string | null,
+	batch_no: string,
+	expiry_date?: string | null,
+	/**  Quantity to pin; the whole unassigned balance when omitted. */
+	quantity?: string | null,
+};
+
+export type AssignItemStockToBatchInput_Serialize = {
+	item_id: string,
+	warehouse_id: string | null,
+	batch_no: string,
+	expiry_date: string | null,
+	/**  Quantity to pin; the whole unassigned balance when omitted. */
+	quantity: string | null,
+};
+
+export type AssignItemStockToSerialsInput = AssignItemStockToSerialsInput_Serialize | AssignItemStockToSerialsInput_Deserialize;
+
+export type AssignItemStockToSerialsInput_Deserialize = {
+	item_id: string,
+	warehouse_id?: string | null,
+	/**  One entry per unit of on-hand stock to pin. */
+	serials: string[],
+};
+
+export type AssignItemStockToSerialsInput_Serialize = {
+	item_id: string,
+	warehouse_id: string | null,
+	/**  One entry per unit of on-hand stock to pin. */
+	serials: string[],
+};
+
+export type AssignPartyPriceListInput = AssignPartyPriceListInput_Serialize | AssignPartyPriceListInput_Deserialize;
+
+export type AssignPartyPriceListInput_Deserialize = {
+	party_id: string,
+	price_list_id?: string | null,
+};
+
+export type AssignPartyPriceListInput_Serialize = {
+	party_id: string,
+	price_list_id: string | null,
+};
+
 export type AuthCredentials = {
 	username: string,
 	password: string,
@@ -582,6 +659,42 @@ export type BalanceSheetInput_Deserialize = {
 export type BalanceSheetInput_Serialize = {
 	financial_year_id: string | null,
 	as_of_date: string | null,
+};
+
+export type BatchPickSuggestionDto = BatchPickSuggestionDto_Serialize | BatchPickSuggestionDto_Deserialize;
+
+export type BatchPickSuggestionDto_Deserialize = {
+	batch_no: string,
+	expiry_date?: string | null,
+	quantity: string,
+	is_expired: boolean,
+};
+
+export type BatchPickSuggestionDto_Serialize = {
+	batch_no: string,
+	expiry_date: string | null,
+	quantity: string,
+	is_expired: boolean,
+};
+
+export type BatchPickSuggestionsResult = BatchPickSuggestionsResult_Serialize | BatchPickSuggestionsResult_Deserialize;
+
+export type BatchPickSuggestionsResult_Deserialize = {
+	item_id: string,
+	warehouse_id: string,
+	/**  Earliest-expiring batch that covers the requested quantity; None when none does. */
+	suggested_batch_no?: string | null,
+	suggested_expiry_date?: string | null,
+	batches: BatchPickSuggestionDto_Deserialize[],
+};
+
+export type BatchPickSuggestionsResult_Serialize = {
+	item_id: string,
+	warehouse_id: string,
+	/**  Earliest-expiring batch that covers the requested quantity; None when none does. */
+	suggested_batch_no: string | null,
+	suggested_expiry_date: string | null,
+	batches: BatchPickSuggestionDto_Serialize[],
 };
 
 export type BomComponentDto = BomComponentDto_Serialize | BomComponentDto_Deserialize;
@@ -973,6 +1086,11 @@ export type CompleteProductionOrderInput_Deserialize = {
 	overhead_cost?: string | null,
 	wastage_qty?: string | null,
 	wastage_notes?: string | null,
+	/**  Component batches consumed, one entry per batch-tracked component. */
+	component_batches?: ProductionComponentBatchInput_Deserialize[] | null,
+	/**  Batch the produced goods go into; used when the item tracks batches. */
+	finished_batch_no?: string | null,
+	finished_expiry_date?: string | null,
 	allow_negative_stock_warning: boolean,
 };
 
@@ -984,6 +1102,11 @@ export type CompleteProductionOrderInput_Serialize = {
 	overhead_cost: string | null,
 	wastage_qty: string | null,
 	wastage_notes: string | null,
+	/**  Component batches consumed, one entry per batch-tracked component. */
+	component_batches: ProductionComponentBatchInput_Serialize[] | null,
+	/**  Batch the produced goods go into; used when the item tracks batches. */
+	finished_batch_no: string | null,
+	finished_expiry_date: string | null,
 	allow_negative_stock_warning: boolean,
 };
 
@@ -1438,9 +1561,80 @@ export type CreateHsnSacInput_Serialize = {
 	default_rate_id: string | null,
 };
 
+export type CreateItemBatchInput = CreateItemBatchInput_Serialize | CreateItemBatchInput_Deserialize;
+
+export type CreateItemBatchInput_Deserialize = {
+	item_id: string,
+	warehouse_id?: string | null,
+	batch_no: string,
+	mfg_date?: string | null,
+	expiry_date?: string | null,
+	mrp?: string | null,
+};
+
+export type CreateItemBatchInput_Serialize = {
+	item_id: string,
+	warehouse_id: string | null,
+	batch_no: string,
+	mfg_date: string | null,
+	expiry_date: string | null,
+	mrp: string | null,
+};
+
 export type CreateUnitInput = {
 	code: string,
 	description: string,
+};
+
+export type CreateVariantMatrixInput = CreateVariantMatrixInput_Serialize | CreateVariantMatrixInput_Deserialize;
+
+export type CreateVariantMatrixInput_Deserialize = {
+	parent_name: string,
+	sku_prefix: string,
+	hsn_sac_id?: string | null,
+	unit_code: string,
+	tax_rate_id?: string | null,
+	sale_price: string,
+	purchase_price: string,
+	reorder_level: number,
+	tax_inclusive: boolean,
+	axes: VariantAxisInput[],
+	/**  Set a per-variant sale price override keyed by the generated SKU. */
+	price_overrides?: { [key in string]: string } | null,
+};
+
+export type CreateVariantMatrixInput_Serialize = {
+	parent_name: string,
+	sku_prefix: string,
+	hsn_sac_id: string | null,
+	unit_code: string,
+	tax_rate_id: string | null,
+	sale_price: string,
+	purchase_price: string,
+	reorder_level: number,
+	tax_inclusive: boolean,
+	axes: VariantAxisInput[],
+	/**  Set a per-variant sale price override keyed by the generated SKU. */
+	price_overrides: { [key in string]: string } | null,
+};
+
+export type CreditCheckDto = {
+	credit_limit: string,
+	outstanding: string,
+	/**  Outstanding plus the document being issued. */
+	projected: string,
+	exceeded: boolean,
+	overdue_invoices: number,
+	overdue_amount: string,
+	/**  `warn` | `block` */
+	credit_action: string,
+	overdue_action: string,
+};
+
+export type CreditCheckInput = {
+	party_id: string,
+	/**  Grand total of the document about to be issued. */
+	document_total: string,
 };
 
 export type Dashboard = {
@@ -1557,6 +1751,22 @@ export type DayBookLineDto_Serialize = {
 
 export type DbHealth = {
 	healthy: boolean,
+};
+
+export type DiscountStepDto = {
+	kind: string,
+	value: number,
+	label: string,
+};
+
+/**
+ *  One scheme discount step sent by the editor. A compound discount is these
+ *  steps in order; a single step behaves exactly like a plain percentage.
+ */
+export type DiscountStepInput = {
+	/**  `percent_bps` | `amount_paise` */
+	kind: string,
+	value: number,
 };
 
 export type DocumentLineLinkDto = {
@@ -1792,6 +2002,28 @@ export type EngineProbe =
 /**  Not usable here, with a safe reason that the UI maps to guidance. */
 { kind: "unavailable"; reason: string };
 
+export type ExpiringBatchDto = {
+	item_id: string,
+	item_name: string,
+	unit_code: string,
+	warehouse_id: string,
+	warehouse_name: string,
+	batch_no: string,
+	expiry_date: string,
+	quantity: string,
+	days_to_expiry: number,
+	is_expired: boolean,
+};
+
+export type ExpiringBatchesResult = {
+	within_days: number,
+	batches: ExpiringBatchDto[],
+	expired_count: number,
+	within_30_days: number,
+	within_60_days: number,
+	within_90_days: number,
+};
+
 export type ExportPartyLedgerPdfInput = {
 	party_id: string,
 	pdf_bytes: number[],
@@ -1847,6 +2079,36 @@ export type GenerateRcmSelfInvoiceInput_Serialize = {
 	supply_type: string,
 	/**  Two-letter ISO country of origin. Required for RCMIMP and must not be IN. */
 	origin_country_code: string | null,
+};
+
+export type GetBatchPickSuggestionsInput = GetBatchPickSuggestionsInput_Serialize | GetBatchPickSuggestionsInput_Deserialize;
+
+export type GetBatchPickSuggestionsInput_Deserialize = {
+	item_id: string,
+	warehouse_id?: string | null,
+	quantity?: string | null,
+};
+
+export type GetBatchPickSuggestionsInput_Serialize = {
+	item_id: string,
+	warehouse_id: string | null,
+	quantity: string | null,
+};
+
+export type GetExpiringBatchesInput = GetExpiringBatchesInput_Serialize | GetExpiringBatchesInput_Deserialize;
+
+export type GetExpiringBatchesInput_Deserialize = {
+	/**  One of 30, 60 or 90; defaults to 90. */
+	within_days?: number | null,
+	warehouse_id?: string | null,
+	limit?: number | null,
+};
+
+export type GetExpiringBatchesInput_Serialize = {
+	/**  One of 30, 60 or 90; defaults to 90. */
+	within_days: number | null,
+	warehouse_id: string | null,
+	limit: number | null,
 };
 
 export type GstPortalExportInput = GstPortalExportInput_Serialize | GstPortalExportInput_Deserialize;
@@ -2055,6 +2317,42 @@ export type ItemBarcodeDto_Serialize = {
 	is_active: boolean,
 };
 
+export type ItemBatchDto = ItemBatchDto_Serialize | ItemBatchDto_Deserialize;
+
+export type ItemBatchDto_Deserialize = {
+	id: string,
+	item_id: string,
+	item_name: string,
+	warehouse_id: string,
+	warehouse_name: string,
+	batch_no: string,
+	mfg_date?: string | null,
+	expiry_date?: string | null,
+	mrp: string,
+	/**  Derived balance across the append-only ledger, in the item base unit. */
+	quantity: string,
+	is_expired: boolean,
+	days_to_expiry?: number | null,
+	is_active: boolean,
+};
+
+export type ItemBatchDto_Serialize = {
+	id: string,
+	item_id: string,
+	item_name: string,
+	warehouse_id: string,
+	warehouse_name: string,
+	batch_no: string,
+	mfg_date: string | null,
+	expiry_date: string | null,
+	mrp: string,
+	/**  Derived balance across the append-only ledger, in the item base unit. */
+	quantity: string,
+	is_expired: boolean,
+	days_to_expiry: number | null,
+	is_active: boolean,
+};
+
 export type ItemCsvCommitResult = {
 	imported_count: number,
 };
@@ -2123,6 +2421,18 @@ export type ItemDto_Deserialize = {
 	mrp_inclusive: boolean,
 	alternate_units: ItemUnitDto[],
 	barcodes: ItemBarcodeDto_Deserialize[],
+	/**  Batch / serial / expiry tracking flags. Only meaningful for stock-tracked goods. */
+	track_batch: boolean,
+	track_serial: boolean,
+	has_expiry: boolean,
+	/**  Parent item when this row is a variant child; None for an ordinary item. */
+	parent_item_id?: string | null,
+	parent_item_name?: string | null,
+	/**  Size / colour / custom axes of a variant child. */
+	variant_attributes: ItemVariantAttributeDto[],
+	/**  True when other items point at this row as their parent. */
+	is_variant_parent: boolean,
+	variant_count: number,
 	is_active: boolean,
 	deleted_at?: string | null,
 	created_at: string,
@@ -2153,6 +2463,18 @@ export type ItemDto_Serialize = {
 	mrp_inclusive: boolean,
 	alternate_units: ItemUnitDto[],
 	barcodes: ItemBarcodeDto_Serialize[],
+	/**  Batch / serial / expiry tracking flags. Only meaningful for stock-tracked goods. */
+	track_batch: boolean,
+	track_serial: boolean,
+	has_expiry: boolean,
+	/**  Parent item when this row is a variant child; None for an ordinary item. */
+	parent_item_id: string | null,
+	parent_item_name: string | null,
+	/**  Size / colour / custom axes of a variant child. */
+	variant_attributes: ItemVariantAttributeDto[],
+	/**  True when other items point at this row as their parent. */
+	is_variant_parent: boolean,
+	variant_count: number,
 	is_active: boolean,
 	deleted_at: string | null,
 	created_at: string,
@@ -2179,6 +2501,9 @@ export type ItemInput_Deserialize = {
 	mrp_inclusive?: boolean | null,
 	alternate_units?: ItemUnitInput[] | null,
 	barcodes?: string[] | null,
+	/**  Set to make this row a variant of an existing parent item. */
+	parent_item_id?: string | null,
+	variant_attributes?: ItemVariantAttributeInput[] | null,
 };
 
 export type ItemInput_Serialize = {
@@ -2199,6 +2524,37 @@ export type ItemInput_Serialize = {
 	mrp_inclusive: boolean | null,
 	alternate_units: ItemUnitInput[] | null,
 	barcodes: string[] | null,
+	/**  Set to make this row a variant of an existing parent item. */
+	parent_item_id: string | null,
+	variant_attributes: ItemVariantAttributeInput[] | null,
+};
+
+export type ItemSerialDto = ItemSerialDto_Serialize | ItemSerialDto_Deserialize;
+
+export type ItemSerialDto_Deserialize = {
+	id: string,
+	item_id: string,
+	item_name: string,
+	serial_no: string,
+	warehouse_id: string,
+	warehouse_name: string,
+	status: string,
+	warranty_start_date?: string | null,
+	warranty_end_date?: string | null,
+	warranty_notes?: string | null,
+};
+
+export type ItemSerialDto_Serialize = {
+	id: string,
+	item_id: string,
+	item_name: string,
+	serial_no: string,
+	warehouse_id: string,
+	warehouse_name: string,
+	status: string,
+	warranty_start_date: string | null,
+	warranty_end_date: string | null,
+	warranty_notes: string | null,
 };
 
 export type ItemStockLedgerInput = ItemStockLedgerInput_Serialize | ItemStockLedgerInput_Deserialize;
@@ -2245,6 +2601,17 @@ export type ItemUnitDto = {
 export type ItemUnitInput = {
 	unit_code: string,
 	conversion_ratio_thousandths: number,
+};
+
+/**  One attribute of a variant child, e.g. Size = M or Colour = Blue. */
+export type ItemVariantAttributeDto = {
+	attribute_name: string,
+	attribute_value: string,
+};
+
+export type ItemVariantAttributeInput = {
+	attribute_name: string,
+	attribute_value: string,
 };
 
 export type LastPoRateDto = LastPoRateDto_Serialize | LastPoRateDto_Deserialize;
@@ -2319,6 +2686,82 @@ export type ListBomsResult_Deserialize = {
 export type ListBomsResult_Serialize = {
 	items: BomDto_Serialize[],
 	total: number,
+};
+
+export type ListItemBatchesInput = ListItemBatchesInput_Serialize | ListItemBatchesInput_Deserialize;
+
+export type ListItemBatchesInput_Deserialize = {
+	item_id?: string | null,
+	warehouse_id?: string | null,
+	search?: string | null,
+	/**  Include batches whose derived balance is zero. */
+	include_empty?: boolean | null,
+	limit?: number | null,
+	offset?: number | null,
+};
+
+export type ListItemBatchesInput_Serialize = {
+	item_id: string | null,
+	warehouse_id: string | null,
+	search: string | null,
+	/**  Include batches whose derived balance is zero. */
+	include_empty: boolean | null,
+	limit: number | null,
+	offset: number | null,
+};
+
+export type ListItemBatchesResult = ListItemBatchesResult_Serialize | ListItemBatchesResult_Deserialize;
+
+export type ListItemBatchesResult_Deserialize = {
+	batches: ItemBatchDto_Deserialize[],
+	total: number,
+};
+
+export type ListItemBatchesResult_Serialize = {
+	batches: ItemBatchDto_Serialize[],
+	total: number,
+};
+
+export type ListItemSerialsInput = ListItemSerialsInput_Serialize | ListItemSerialsInput_Deserialize;
+
+export type ListItemSerialsInput_Deserialize = {
+	item_id?: string | null,
+	serial_no?: string | null,
+	status?: string | null,
+	limit?: number | null,
+	offset?: number | null,
+};
+
+export type ListItemSerialsInput_Serialize = {
+	item_id: string | null,
+	serial_no: string | null,
+	status: string | null,
+	limit: number | null,
+	offset: number | null,
+};
+
+export type ListItemSerialsResult = ListItemSerialsResult_Serialize | ListItemSerialsResult_Deserialize;
+
+export type ListItemSerialsResult_Deserialize = {
+	serials: ItemSerialDto_Deserialize[],
+	total: number,
+};
+
+export type ListItemSerialsResult_Serialize = {
+	serials: ItemSerialDto_Serialize[],
+	total: number,
+};
+
+export type ListItemVariantsInput = ListItemVariantsInput_Serialize | ListItemVariantsInput_Deserialize;
+
+export type ListItemVariantsInput_Deserialize = {
+	parent_item_id: string,
+	warehouse_id?: string | null,
+};
+
+export type ListItemVariantsInput_Serialize = {
+	parent_item_id: string,
+	warehouse_id: string | null,
 };
 
 export type ListItemsInput = ListItemsInput_Serialize | ListItemsInput_Deserialize;
@@ -2652,6 +3095,8 @@ export type ListStockSummaryResult_Deserialize = {
 	total: number,
 	total_stock_value: string,
 	low_stock_count: number,
+	/**  B06: one row per variant parent, summed across its active children. */
+	variant_rollup: VariantRollupDto[],
 };
 
 export type ListStockSummaryResult_Serialize = {
@@ -2659,6 +3104,8 @@ export type ListStockSummaryResult_Serialize = {
 	total: number,
 	total_stock_value: string,
 	low_stock_count: number,
+	/**  B06: one row per variant parent, summed across its active children. */
+	variant_rollup: VariantRollupDto[],
 };
 
 export type ListStockTransfersInput = ListStockTransfersInput_Serialize | ListStockTransfersInput_Deserialize;
@@ -2975,6 +3422,8 @@ export type PartyDto_Deserialize = {
 	email?: string | null,
 	credit_days: number,
 	credit_limit: string,
+	/**  The price list this party buys at; None falls back to the default list. */
+	price_list_id?: string | null,
 	opening_balance: string,
 	opening_balance_type: string,
 	is_active: boolean,
@@ -3008,6 +3457,8 @@ export type PartyDto_Serialize = {
 	email: string | null,
 	credit_days: number,
 	credit_limit: string,
+	/**  The price list this party buys at; None falls back to the default list. */
+	price_list_id: string | null,
 	opening_balance: string,
 	opening_balance_type: string,
 	is_active: boolean,
@@ -3048,6 +3499,7 @@ export type PartyInput_Deserialize = {
 	email?: string | null,
 	credit_days: number,
 	credit_limit: string,
+	price_list_id?: string | null,
 	opening_balance: string,
 	opening_balance_type: string,
 	/**
@@ -3076,6 +3528,7 @@ export type PartyInput_Serialize = {
 	email: string | null,
 	credit_days: number,
 	credit_limit: string,
+	price_list_id: string | null,
 	opening_balance: string,
 	opening_balance_type: string,
 	/**
@@ -3083,6 +3536,62 @@ export type PartyInput_Serialize = {
 	 *  omitted and defaults are applied. Defaults to `false`.
 	 */
 	is_prospect: boolean | null,
+};
+
+export type PartyItemHistoryDto = PartyItemHistoryDto_Serialize | PartyItemHistoryDto_Deserialize;
+
+export type PartyItemHistoryDto_Deserialize = {
+	doc_date: string,
+	doc_number?: string | null,
+	quantity: string,
+	unit_price: string,
+	discount_paise: string,
+};
+
+export type PartyItemHistoryDto_Serialize = {
+	doc_date: string,
+	doc_number: string | null,
+	quantity: string,
+	unit_price: string,
+	discount_paise: string,
+};
+
+export type PartyItemHistoryInput = PartyItemHistoryInput_Serialize | PartyItemHistoryInput_Deserialize;
+
+export type PartyItemHistoryInput_Deserialize = {
+	party_id: string,
+	item_id: string,
+	limit?: number | null,
+};
+
+export type PartyItemHistoryInput_Serialize = {
+	party_id: string,
+	item_id: string,
+	limit: number | null,
+};
+
+export type PartyItemPriceDto = PartyItemPriceDto_Serialize | PartyItemPriceDto_Deserialize;
+
+export type PartyItemPriceDto_Deserialize = {
+	id: string,
+	party_id: string,
+	item_id: string,
+	item_name: string,
+	unit_code: string,
+	price: string,
+	effective_from: string,
+	effective_to?: string | null,
+};
+
+export type PartyItemPriceDto_Serialize = {
+	id: string,
+	party_id: string,
+	item_id: string,
+	item_name: string,
+	unit_code: string,
+	price: string,
+	effective_from: string,
+	effective_to: string | null,
 };
 
 export type PartyLedgerDto = PartyLedgerDto_Serialize | PartyLedgerDto_Deserialize;
@@ -3439,7 +3948,12 @@ export type PreviewDiscount = { kind: "none" } |
 /**  Percentage in basis points (`0..=10000`). */
 { kind: "percent_bps"; value: number } | 
 /**  Fixed discount amount as decimal rupee string. */
-{ kind: "amount"; value: string };
+{ kind: "amount"; value: string } | 
+/**  Ordered steps, each applied to what is left after the previous one. */
+{ kind: "compound"; value: PreviewDiscountStep[] };
+
+/**  One step of a compound preview discount. */
+export type PreviewDiscountStep = { kind: "percent_bps"; value: number } | { kind: "amount"; value: string };
 
 export type PreviewHsnSummaryRow = {
 	hsn_sac: string,
@@ -3511,6 +4025,77 @@ export type PreviewRegistrationType = "regular" | "composition" | "unregistered"
 
 export type PreviewTaxTreatment = "taxable" | "exempt" | "nil_rated" | "zero_rated" | "non_gst";
 
+export type PriceListDto = PriceListDto_Serialize | PriceListDto_Deserialize;
+
+export type PriceListDto_Deserialize = {
+	id: string,
+	name: string,
+	description?: string | null,
+	effective_from: string,
+	effective_to?: string | null,
+	is_default: boolean,
+	is_active: boolean,
+	item_count: number,
+};
+
+export type PriceListDto_Serialize = {
+	id: string,
+	name: string,
+	description: string | null,
+	effective_from: string,
+	effective_to: string | null,
+	is_default: boolean,
+	is_active: boolean,
+	item_count: number,
+};
+
+export type PriceListInput = PriceListInput_Serialize | PriceListInput_Deserialize;
+
+export type PriceListInput_Deserialize = {
+	name: string,
+	description?: string | null,
+	effective_from: string,
+	effective_to?: string | null,
+	is_default: boolean,
+};
+
+export type PriceListInput_Serialize = {
+	name: string,
+	description: string | null,
+	effective_from: string,
+	effective_to: string | null,
+	is_default: boolean,
+};
+
+export type PriceListSlabDto = {
+	id: string,
+	item_id: string,
+	item_name: string,
+	unit_code: string,
+	min_quantity: string,
+	price: string,
+};
+
+export type PriceListSlabInput = {
+	item_id: string,
+	min_quantity: string,
+	price: string,
+};
+
+export type ProductionComponentBatchInput = ProductionComponentBatchInput_Serialize | ProductionComponentBatchInput_Deserialize;
+
+export type ProductionComponentBatchInput_Deserialize = {
+	component_item_id: string,
+	batch_no: string,
+	expiry_date?: string | null,
+};
+
+export type ProductionComponentBatchInput_Serialize = {
+	component_item_id: string,
+	batch_no: string,
+	expiry_date: string | null,
+};
+
 export type ProductionFeasibilityComponentDto = {
 	component_item_id: string,
 	component_item_name: string,
@@ -3544,7 +4129,9 @@ export type ProductionFeasibilityDto = {
 	components: ProductionFeasibilityComponentDto[],
 };
 
-export type ProductionOrderComponentDto = {
+export type ProductionOrderComponentDto = ProductionOrderComponentDto_Serialize | ProductionOrderComponentDto_Deserialize;
+
+export type ProductionOrderComponentDto_Deserialize = {
 	id: string,
 	line_no: number,
 	component_item_id: string,
@@ -3557,6 +4144,25 @@ export type ProductionOrderComponentDto = {
 	unit_cost: string,
 	line_cost: string,
 	is_cost_estimated: boolean,
+	batch_no?: string | null,
+	expiry_date?: string | null,
+};
+
+export type ProductionOrderComponentDto_Serialize = {
+	id: string,
+	line_no: number,
+	component_item_id: string,
+	item_name_snapshot: string,
+	unit_code_snapshot: string,
+	bom_qty: string,
+	scrap_bp: number,
+	required_qty: string,
+	consumed_qty: string,
+	unit_cost: string,
+	line_cost: string,
+	is_cost_estimated: boolean,
+	batch_no: string | null,
+	expiry_date: string | null,
 };
 
 export type ProductionOrderDto = ProductionOrderDto_Serialize | ProductionOrderDto_Deserialize;
@@ -3575,6 +4181,8 @@ export type ProductionOrderDto_Deserialize = {
 	financial_year_id: string,
 	warehouse_id?: string | null,
 	warehouse_name?: string | null,
+	finished_batch_no?: string | null,
+	finished_expiry_date?: string | null,
 	planned_qty: string,
 	produced_qty?: string | null,
 	start_date: string,
@@ -3594,7 +4202,7 @@ export type ProductionOrderDto_Deserialize = {
 	cancelled_at?: string | null,
 	created_at: string,
 	updated_at: string,
-	components: ProductionOrderComponentDto[],
+	components: ProductionOrderComponentDto_Deserialize[],
 };
 
 export type ProductionOrderDto_Serialize = {
@@ -3611,6 +4219,8 @@ export type ProductionOrderDto_Serialize = {
 	financial_year_id: string,
 	warehouse_id: string | null,
 	warehouse_name: string | null,
+	finished_batch_no: string | null,
+	finished_expiry_date: string | null,
 	planned_qty: string,
 	produced_qty: string | null,
 	start_date: string,
@@ -3630,7 +4240,7 @@ export type ProductionOrderDto_Serialize = {
 	cancelled_at: string | null,
 	created_at: string,
 	updated_at: string,
-	components: ProductionOrderComponentDto[],
+	components: ProductionOrderComponentDto_Serialize[],
 };
 
 export type ProductionOrderInput = ProductionOrderInput_Serialize | ProductionOrderInput_Deserialize;
@@ -3650,6 +4260,9 @@ export type ProductionOrderInput_Deserialize = {
 	labour_cost: string,
 	overhead_cost: string,
 	notes?: string | null,
+	/**  Batch the finished goods go into; used when the item tracks batches. */
+	finished_batch_no?: string | null,
+	finished_expiry_date?: string | null,
 	idempotency_key?: string | null,
 };
 
@@ -3668,6 +4281,9 @@ export type ProductionOrderInput_Serialize = {
 	labour_cost: string,
 	overhead_cost: string,
 	notes: string | null,
+	/**  Batch the finished goods go into; used when the item tracks batches. */
+	finished_batch_no: string | null,
+	finished_expiry_date: string | null,
 	idempotency_key: string | null,
 };
 
@@ -3980,6 +4596,9 @@ export type PurchaseBillLineDto_Deserialize = {
 	itc_reason?: string | null,
 	vendor_part_code?: string | null,
 	required_by_date?: string | null,
+	batch_no?: string | null,
+	serial_no?: string | null,
+	expiry_date?: string | null,
 };
 
 export type PurchaseBillLineDto_Serialize = {
@@ -4016,6 +4635,9 @@ export type PurchaseBillLineDto_Serialize = {
 	itc_reason: string | null,
 	vendor_part_code: string | null,
 	required_by_date: string | null,
+	batch_no: string | null,
+	serial_no: string | null,
+	expiry_date: string | null,
 };
 
 export type PurchaseBillLineInput = PurchaseBillLineInput_Serialize | PurchaseBillLineInput_Deserialize;
@@ -4037,6 +4659,10 @@ export type PurchaseBillLineInput_Deserialize = {
 	itc_reason?: string | null,
 	vendor_part_code?: string | null,
 	required_by_date?: string | null,
+	/**  Batch / expiry received on this line; used when the item tracks them. */
+	batch_no?: string | null,
+	serial_no?: string | null,
+	expiry_date?: string | null,
 };
 
 export type PurchaseBillLineInput_Serialize = {
@@ -4056,6 +4682,10 @@ export type PurchaseBillLineInput_Serialize = {
 	itc_reason: string | null,
 	vendor_part_code: string | null,
 	required_by_date: string | null,
+	/**  Batch / expiry received on this line; used when the item tracks them. */
+	batch_no: string | null,
+	serial_no: string | null,
+	expiry_date: string | null,
 };
 
 export type PurchaseBillSummaryDto = PurchaseBillSummaryDto_Serialize | PurchaseBillSummaryDto_Deserialize;
@@ -4358,6 +4988,38 @@ export type RecordPortalCancellationInput_Serialize = {
 	reference: string | null,
 };
 
+export type ReorderReportInput = ReorderReportInput_Serialize | ReorderReportInput_Deserialize;
+
+export type ReorderReportInput_Deserialize = {
+	warehouse_id?: string | null,
+	limit?: number | null,
+	offset?: number | null,
+};
+
+export type ReorderReportInput_Serialize = {
+	warehouse_id: string | null,
+	limit: number | null,
+	offset: number | null,
+};
+
+export type ReorderReportResult = {
+	rows: ReorderReportRow[],
+};
+
+export type ReorderReportRow = {
+	item_id: string,
+	item_name: string,
+	unit_code: string,
+	warehouse_id: string,
+	warehouse_name: string,
+	on_hand: string,
+	reorder_level: number,
+	/**  `reorder_level − on_hand`, floored at zero. A suggestion only. */
+	suggested_qty: string,
+	suggested_value: string,
+	wac: string,
+};
+
 export type ReportColumn = {
 	label: string,
 	money: boolean,
@@ -4409,6 +5071,86 @@ export type Requirement_Serialize = {
 	terms_accepted: boolean,
 	installed: boolean,
 	partial_bytes: string | null,
+};
+
+export type ResolvePriceResult = ResolvePriceResult_Serialize | ResolvePriceResult_Deserialize;
+
+export type ResolvePriceResult_Deserialize = {
+	item_id: string,
+	unit_price: string,
+	/**  `item_price` | `party_item_price` | `party_price_list` | `default_price_list` */
+	price_source: string,
+	price_list_id?: string | null,
+	price_list_name?: string | null,
+	/**  Scheme discount steps in application order, ready for a compound discount. */
+	discount_steps: ResolvedDiscountStep[],
+	/**  Buy-X-get-Y free quantity, in the line's unit. */
+	free_quantity: string,
+	scheme_id?: string | null,
+	scheme_label?: string | null,
+	/**  True when the scheme's GST treatment has not been signed off by the CA. */
+	scheme_gst_unconfirmed: boolean,
+};
+
+export type ResolvePriceResult_Serialize = {
+	item_id: string,
+	unit_price: string,
+	/**  `item_price` | `party_item_price` | `party_price_list` | `default_price_list` */
+	price_source: string,
+	price_list_id: string | null,
+	price_list_name: string | null,
+	/**  Scheme discount steps in application order, ready for a compound discount. */
+	discount_steps: ResolvedDiscountStep[],
+	/**  Buy-X-get-Y free quantity, in the line's unit. */
+	free_quantity: string,
+	scheme_id: string | null,
+	scheme_label: string | null,
+	/**  True when the scheme's GST treatment has not been signed off by the CA. */
+	scheme_gst_unconfirmed: boolean,
+};
+
+export type ResolvePricesInput = ResolvePricesInput_Serialize | ResolvePricesInput_Deserialize;
+
+export type ResolvePricesInput_Deserialize = {
+	party_id?: string | null,
+	doc_date: string,
+	lines: ResolvePricesLine_Deserialize[],
+};
+
+export type ResolvePricesInput_Serialize = {
+	party_id: string | null,
+	doc_date: string,
+	lines: ResolvePricesLine_Serialize[],
+};
+
+export type ResolvePricesLine = ResolvePricesLine_Serialize | ResolvePricesLine_Deserialize;
+
+export type ResolvePricesLine_Deserialize = {
+	item_id: string,
+	quantity: string,
+	unit_code?: string | null,
+};
+
+export type ResolvePricesLine_Serialize = {
+	item_id: string,
+	quantity: string,
+	unit_code: string | null,
+};
+
+export type ResolvePricesResult = ResolvePricesResult_Serialize | ResolvePricesResult_Deserialize;
+
+export type ResolvePricesResult_Deserialize = {
+	lines: ResolvePriceResult_Deserialize[],
+};
+
+export type ResolvePricesResult_Serialize = {
+	lines: ResolvePriceResult_Serialize[],
+};
+
+export type ResolvedDiscountStep = {
+	kind: string,
+	value: number,
+	label: string,
 };
 
 export type RoadTransportInput = RoadTransportInput_Serialize | RoadTransportInput_Deserialize;
@@ -4793,6 +5535,16 @@ export type SalesInvoiceLineDto_Deserialize = {
 	serial_no?: string | null,
 	expiry_date?: string | null,
 	condition_note?: string | null,
+	/**
+	 *  Why this line was priced as it was: `manual` | `item_price` |
+	 *  `party_item_price` | `party_price_list` | `default_price_list`.
+	 */
+	price_source?: string | null,
+	price_list_id?: string | null,
+	scheme_id?: string | null,
+	scheme_label?: string | null,
+	/**  The ordered discount steps, so a reader can replay the calculation. */
+	discount_detail: DiscountStepDto[],
 };
 
 export type SalesInvoiceLineDto_Serialize = {
@@ -4834,6 +5586,16 @@ export type SalesInvoiceLineDto_Serialize = {
 	serial_no: string | null,
 	expiry_date: string | null,
 	condition_note: string | null,
+	/**
+	 *  Why this line was priced as it was: `manual` | `item_price` |
+	 *  `party_item_price` | `party_price_list` | `default_price_list`.
+	 */
+	price_source: string | null,
+	price_list_id: string | null,
+	scheme_id: string | null,
+	scheme_label: string | null,
+	/**  The ordered discount steps, so a reader can replay the calculation. */
+	discount_detail: DiscountStepDto[],
 };
 
 export type SalesInvoiceLineInput = SalesInvoiceLineInput_Serialize | SalesInvoiceLineInput_Deserialize;
@@ -4861,6 +5623,8 @@ export type SalesInvoiceLineInput_Deserialize = {
 	serial_no?: string | null,
 	expiry_date?: string | null,
 	condition_note?: string | null,
+	/**  Discount steps resolved from schemes, in application order. */
+	scheme_discount_steps?: DiscountStepInput[] | null,
 };
 
 export type SalesInvoiceLineInput_Serialize = {
@@ -4886,6 +5650,8 @@ export type SalesInvoiceLineInput_Serialize = {
 	serial_no: string | null,
 	expiry_date: string | null,
 	condition_note: string | null,
+	/**  Discount steps resolved from schemes, in application order. */
+	scheme_discount_steps: DiscountStepInput[] | null,
 };
 
 export type SalesInvoiceSummaryDto = SalesInvoiceSummaryDto_Serialize | SalesInvoiceSummaryDto_Deserialize;
@@ -5014,11 +5780,130 @@ export type SaveTemplateDesignSettingsInput_Serialize = {
 	saved_presets_json: string | null,
 };
 
+export type SchemeDto = SchemeDto_Serialize | SchemeDto_Deserialize;
+
+export type SchemeDto_Deserialize = {
+	id: string,
+	name: string,
+	/**  `buy_x_get_y` | `item_discount` | `category_discount` */
+	scheme_type: string,
+	item_id?: string | null,
+	item_name?: string | null,
+	category?: string | null,
+	buy_qty?: string | null,
+	free_qty?: string | null,
+	discount_bps: number,
+	effective_from: string,
+	effective_to?: string | null,
+	free_line_gst_treatment: string,
+	gst_confirmed: boolean,
+	is_active: boolean,
+};
+
+export type SchemeDto_Serialize = {
+	id: string,
+	name: string,
+	/**  `buy_x_get_y` | `item_discount` | `category_discount` */
+	scheme_type: string,
+	item_id: string | null,
+	item_name: string | null,
+	category: string | null,
+	buy_qty: string | null,
+	free_qty: string | null,
+	discount_bps: number,
+	effective_from: string,
+	effective_to: string | null,
+	free_line_gst_treatment: string,
+	gst_confirmed: boolean,
+	is_active: boolean,
+};
+
+export type SchemeInput = SchemeInput_Serialize | SchemeInput_Deserialize;
+
+export type SchemeInput_Deserialize = {
+	name: string,
+	scheme_type: string,
+	item_id?: string | null,
+	category?: string | null,
+	buy_qty?: string | null,
+	free_qty?: string | null,
+	discount_bps: number,
+	effective_from: string,
+	effective_to?: string | null,
+	free_line_gst_treatment: string,
+	gst_confirmed?: boolean | null,
+};
+
+export type SchemeInput_Serialize = {
+	name: string,
+	scheme_type: string,
+	item_id: string | null,
+	category: string | null,
+	buy_qty: string | null,
+	free_qty: string | null,
+	discount_bps: number,
+	effective_from: string,
+	effective_to: string | null,
+	free_line_gst_treatment: string,
+	gst_confirmed: boolean | null,
+};
+
 export type SetHsnRateInput = {
 	hsn_sac_id: string,
 	tax_rate_id: string,
 	/**  `YYYY-MM-DD` date from which the rate applies. */
 	effective_from: string,
+};
+
+export type SetItemVariantParentInput = SetItemVariantParentInput_Serialize | SetItemVariantParentInput_Deserialize;
+
+export type SetItemVariantParentInput_Deserialize = {
+	item_id: string,
+	parent_item_id?: string | null,
+};
+
+export type SetItemVariantParentInput_Serialize = {
+	item_id: string,
+	parent_item_id: string | null,
+};
+
+export type SetPartyItemPriceInput = SetPartyItemPriceInput_Serialize | SetPartyItemPriceInput_Deserialize;
+
+export type SetPartyItemPriceInput_Deserialize = {
+	party_id: string,
+	item_id: string,
+	price: string,
+	effective_from: string,
+	effective_to?: string | null,
+};
+
+export type SetPartyItemPriceInput_Serialize = {
+	party_id: string,
+	item_id: string,
+	price: string,
+	effective_from: string,
+	effective_to: string | null,
+};
+
+export type SetPriceListSlabsInput = {
+	price_list_id: string,
+	slabs: PriceListSlabInput[],
+};
+
+export type SetSerialWarrantyInput = SetSerialWarrantyInput_Serialize | SetSerialWarrantyInput_Deserialize;
+
+export type SetSerialWarrantyInput_Deserialize = {
+	serial_id: string,
+	warranty_start_date?: string | null,
+	warranty_end_date?: string | null,
+	warranty_notes?: string | null,
+};
+
+export type SetSerialWarrantyInput_Serialize = {
+	serial_id: string,
+	warranty_start_date: string | null,
+	warranty_end_date: string | null,
+	warranty_notes: string | null,
 };
 
 export type SetupStatus = SetupStatus_Serialize | SetupStatus_Deserialize;
@@ -5033,6 +5918,66 @@ export type SetupStatus_Serialize = {
 	is_complete: boolean,
 	business_id: string | null,
 	financial_year_id: string | null,
+};
+
+export type SlowMovingStockInput = SlowMovingStockInput_Serialize | SlowMovingStockInput_Deserialize;
+
+export type SlowMovingStockInput_Deserialize = {
+	/**  Days without an outward movement after which stock counts as slow. */
+	days?: number | null,
+	warehouse_id?: string | null,
+	limit?: number | null,
+	offset?: number | null,
+};
+
+export type SlowMovingStockInput_Serialize = {
+	/**  Days without an outward movement after which stock counts as slow. */
+	days: number | null,
+	warehouse_id: string | null,
+	limit: number | null,
+	offset: number | null,
+};
+
+export type SlowMovingStockResult = SlowMovingStockResult_Serialize | SlowMovingStockResult_Deserialize;
+
+export type SlowMovingStockResult_Deserialize = {
+	days: number,
+	rows: SlowMovingStockRow_Deserialize[],
+};
+
+export type SlowMovingStockResult_Serialize = {
+	days: number,
+	rows: SlowMovingStockRow_Serialize[],
+};
+
+export type SlowMovingStockRow = SlowMovingStockRow_Serialize | SlowMovingStockRow_Deserialize;
+
+export type SlowMovingStockRow_Deserialize = {
+	item_id: string,
+	item_name: string,
+	unit_code: string,
+	warehouse_id: string,
+	warehouse_name: string,
+	quantity: string,
+	value: string,
+	last_outward_date?: string | null,
+	days_since_outward?: number | null,
+	/**  True when there was no outward movement inside the window at all. */
+	is_dead: boolean,
+};
+
+export type SlowMovingStockRow_Serialize = {
+	item_id: string,
+	item_name: string,
+	unit_code: string,
+	warehouse_id: string,
+	warehouse_name: string,
+	quantity: string,
+	value: string,
+	last_outward_date: string | null,
+	days_since_outward: number | null,
+	/**  True when there was no outward movement inside the window at all. */
+	is_dead: boolean,
 };
 
 export type StartProductionOrderInput = {
@@ -5085,6 +6030,51 @@ export type StockAdjustmentInput_Serialize = {
 	serial_no: string | null,
 	expiry_date: string | null,
 	idempotency_key: string | null,
+};
+
+export type StockAgeingInput = StockAgeingInput_Serialize | StockAgeingInput_Deserialize;
+
+export type StockAgeingInput_Deserialize = {
+	warehouse_id?: string | null,
+	item_id?: string | null,
+	/**  Buckets are measured from this date; defaults to today. */
+	as_of_date?: string | null,
+	limit?: number | null,
+	offset?: number | null,
+};
+
+export type StockAgeingInput_Serialize = {
+	warehouse_id: string | null,
+	item_id: string | null,
+	/**  Buckets are measured from this date; defaults to today. */
+	as_of_date: string | null,
+	limit: number | null,
+	offset: number | null,
+};
+
+export type StockAgeingResult = {
+	as_of_date: string,
+	rows: StockAgeingRow[],
+	/**  Totals in bucket order: 0-30, 31-60, 61-90, 91-180, 181-365, 365+. */
+	bucket_totals: string[],
+	total_quantity: string,
+	total_value: string,
+};
+
+export type StockAgeingRow = {
+	item_id: string,
+	item_name: string,
+	unit_code: string,
+	warehouse_id: string,
+	warehouse_name: string,
+	quantity: string,
+	value: string,
+	bucket_0_30: string,
+	bucket_31_60: string,
+	bucket_61_90: string,
+	bucket_91_180: string,
+	bucket_181_365: string,
+	bucket_over_365: string,
 };
 
 export type StockMovementDto = StockMovementDto_Serialize | StockMovementDto_Deserialize;
@@ -5207,7 +6197,7 @@ export type StockTransferDto_Deserialize = {
 	cancel_reason?: string | null,
 	cancelled_at?: string | null,
 	created_at: string,
-	lines: StockTransferLineDto[],
+	lines: StockTransferLineDto_Deserialize[],
 };
 
 export type StockTransferDto_Serialize = {
@@ -5224,7 +6214,7 @@ export type StockTransferDto_Serialize = {
 	cancel_reason: string | null,
 	cancelled_at: string | null,
 	created_at: string,
-	lines: StockTransferLineDto[],
+	lines: StockTransferLineDto_Serialize[],
 };
 
 export type StockTransferInput = StockTransferInput_Serialize | StockTransferInput_Deserialize;
@@ -5247,7 +6237,9 @@ export type StockTransferInput_Serialize = {
 	lines: StockTransferLineInput_Serialize[],
 };
 
-export type StockTransferLineDto = {
+export type StockTransferLineDto = StockTransferLineDto_Serialize | StockTransferLineDto_Deserialize;
+
+export type StockTransferLineDto_Deserialize = {
 	id: string,
 	line_no: number,
 	item_id: string,
@@ -5256,6 +6248,21 @@ export type StockTransferLineDto = {
 	quantity: string,
 	/**  Quantity expressed in the item base unit, in thousandths. */
 	base_quantity_thousandths: number,
+	batch_no?: string | null,
+	expiry_date?: string | null,
+};
+
+export type StockTransferLineDto_Serialize = {
+	id: string,
+	line_no: number,
+	item_id: string,
+	item_name_snapshot: string,
+	unit_code_snapshot: string,
+	quantity: string,
+	/**  Quantity expressed in the item base unit, in thousandths. */
+	base_quantity_thousandths: number,
+	batch_no: string | null,
+	expiry_date: string | null,
 };
 
 export type StockTransferLineInput = StockTransferLineInput_Serialize | StockTransferLineInput_Deserialize;
@@ -5265,6 +6272,9 @@ export type StockTransferLineInput_Deserialize = {
 	quantity: string,
 	/**  Optional alternate unit; the base unit when omitted. */
 	unit_code?: string | null,
+	/**  Batch picked from the source godown; required for batch-tracked items. */
+	batch_no?: string | null,
+	expiry_date?: string | null,
 };
 
 export type StockTransferLineInput_Serialize = {
@@ -5272,6 +6282,9 @@ export type StockTransferLineInput_Serialize = {
 	quantity: string,
 	/**  Optional alternate unit; the base unit when omitted. */
 	unit_code: string | null,
+	/**  Batch picked from the source godown; required for batch-tracked items. */
+	batch_no: string | null,
+	expiry_date: string | null,
 };
 
 export type StockTransferSummaryDto = {
@@ -5468,6 +6481,11 @@ export type UpdateBusinessProfileInput_Serialize = {
 	hsn_min_digits: number | null,
 };
 
+export type UpdateCreditActionsInput = {
+	credit_limit_action: string,
+	overdue_invoice_action: string,
+};
+
 export type UpdateItemTrackingFlagsInput = {
 	item_id: string,
 	track_batch: boolean,
@@ -5478,6 +6496,48 @@ export type UpdateItemTrackingFlagsInput = {
 export type UpdateSeriesPrefixInput = {
 	id: string,
 	prefix: string,
+};
+
+export type VariantAxisInput = {
+	name: string,
+	values: string[],
+};
+
+export type VariantGridDto = VariantGridDto_Serialize | VariantGridDto_Deserialize;
+
+export type VariantGridDto_Deserialize = {
+	parent: ItemDto_Deserialize,
+	variants: VariantGridRow_Deserialize[],
+};
+
+export type VariantGridDto_Serialize = {
+	parent: ItemDto_Serialize,
+	variants: VariantGridRow_Serialize[],
+};
+
+export type VariantGridRow = VariantGridRow_Serialize | VariantGridRow_Deserialize;
+
+export type VariantGridRow_Deserialize = {
+	item: ItemDto_Deserialize,
+	on_hand: string,
+};
+
+export type VariantGridRow_Serialize = {
+	item: ItemDto_Serialize,
+	on_hand: string,
+};
+
+/**
+ *  Parent + children roll-up used by the stock summary: the summed on-hand and
+ *  analysis value of every active variant, for one godown. Derived from the
+ *  children's movements; the parent itself never holds stock.
+ */
+export type VariantRollupDto = {
+	parent_item_id: string,
+	parent_item_name: string,
+	child_count: number,
+	on_hand: string,
+	stock_value: string,
 };
 
 /**  One narrated agent action, reduced for the System health timeline. */

@@ -202,6 +202,17 @@ export function ClassicInvoicePreview({
                   {line.item_name_snapshot}
                   {line.item_sku_snapshot ? ` (${line.item_sku_snapshot})` : ""}
                 </div>
+                {(line.batch_no || line.serial_no || line.expiry_date) && (
+                  <div className="text-[11px] text-slate-500">
+                    {[
+                      line.batch_no ? `Batch: ${line.batch_no}` : null,
+                      line.serial_no ? `Serial: ${line.serial_no}` : null,
+                      line.expiry_date ? `Expiry: ${line.expiry_date}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </div>
+                )}
                 <div className="text-[11px] text-slate-500">
                   HSN: {line.hsn_sac_snapshot || "—"}
                   {line.discount_amount !== "0.00"

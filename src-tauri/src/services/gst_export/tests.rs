@@ -121,6 +121,7 @@ impl Fixture {
                 credit_limit: "0.00".into(),
                 opening_balance: "0.00".into(),
                 opening_balance_type: "dr".into(),
+                price_list_id: None,
             },
         )
         .unwrap()
@@ -155,6 +156,8 @@ impl Fixture {
                 mrp_inclusive: None,
                 alternate_units: None,
                 barcodes: None,
+                parent_item_id: None,
+                variant_attributes: None,
             },
         )
         .unwrap();
@@ -218,6 +221,7 @@ impl Fixture {
                     discount: PreviewDiscount::PercentBps(1000),
                     tax_inclusive: None,
                     treatment: None,
+                    scheme_discount_steps: None,
                 }],
             },
         )
@@ -258,6 +262,7 @@ impl Fixture {
                 credit_limit: "0.00".into(),
                 opening_balance: "0.00".into(),
                 opening_balance_type: "cr".into(),
+                price_list_id: None,
             },
         )
         .unwrap()
@@ -303,6 +308,8 @@ impl Fixture {
                     mrp_inclusive: None,
                     alternate_units: None,
                     barcodes: None,
+                    parent_item_id: None,
+                    variant_attributes: None,
                 },
             )
             .unwrap()
@@ -344,6 +351,9 @@ impl Fixture {
                     itc_reason: None,
                     vendor_part_code: None,
                     required_by_date: None,
+                    batch_no: None,
+                    serial_no: None,
+                    expiry_date: None,
                 }],
             },
         )

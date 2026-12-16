@@ -368,6 +368,7 @@ fn setup_test_env(
             credit_limit: "0.00".into(),
             opening_balance: "200.00".into(),
             opening_balance_type: "dr".into(),
+            price_list_id: None,
         },
     )
     .unwrap()
@@ -397,6 +398,7 @@ fn setup_test_env(
             credit_limit: "0.00".into(),
             opening_balance: "150.00".into(),
             opening_balance_type: "cr".into(),
+            price_list_id: None,
         },
     )
     .unwrap()
@@ -426,6 +428,7 @@ fn setup_test_env(
             credit_limit: "0.00".into(),
             opening_balance: "0.00".into(),
             opening_balance_type: "cr".into(),
+            price_list_id: None,
         },
     )
     .unwrap()
@@ -462,6 +465,8 @@ fn setup_test_env(
             mrp_inclusive: None,
             alternate_units: None,
             barcodes: None,
+            parent_item_id: None,
+            variant_attributes: None,
         },
     )
     .unwrap();
@@ -486,6 +491,8 @@ fn setup_test_env(
             mrp_inclusive: None,
             alternate_units: None,
             barcodes: None,
+            parent_item_id: None,
+            variant_attributes: None,
         },
     )
     .unwrap();
@@ -510,6 +517,8 @@ fn setup_test_env(
             mrp_inclusive: None,
             alternate_units: None,
             barcodes: None,
+            parent_item_id: None,
+            variant_attributes: None,
         },
     )
     .unwrap();
@@ -654,6 +663,9 @@ fn custom_accounts_immutability_reversals_and_reconciliations_hold() {
                     itc_eligibility: "eligible".into(),
                     itc_reason: None,
                     unit_code: None,
+                    batch_no: None,
+                    serial_no: None,
+                    expiry_date: None,
                 },
                 PurchaseBillLineInput {
                     vendor_part_code: None,
@@ -667,6 +679,9 @@ fn custom_accounts_immutability_reversals_and_reconciliations_hold() {
                     itc_eligibility: "blocked_17_5".into(),
                     itc_reason: Some("Blocked 17(5)".into()),
                     unit_code: None,
+                    batch_no: None,
+                    serial_no: None,
+                    expiry_date: None,
                 },
                 PurchaseBillLineInput {
                     vendor_part_code: None,
@@ -680,6 +695,9 @@ fn custom_accounts_immutability_reversals_and_reconciliations_hold() {
                     itc_eligibility: "ineligible".into(),
                     itc_reason: Some("Non-business".into()),
                     unit_code: None,
+                    batch_no: None,
+                    serial_no: None,
+                    expiry_date: None,
                 },
             ],
         },
@@ -721,6 +739,9 @@ fn custom_accounts_immutability_reversals_and_reconciliations_hold() {
                 itc_eligibility: "eligible".into(),
                 itc_reason: None,
                 unit_code: None,
+                batch_no: None,
+                serial_no: None,
+                expiry_date: None,
             }],
         },
     )
@@ -760,6 +781,9 @@ fn custom_accounts_immutability_reversals_and_reconciliations_hold() {
                 itc_eligibility: "eligible".into(),
                 itc_reason: None,
                 unit_code: None,
+                batch_no: None,
+                serial_no: None,
+                expiry_date: None,
             }],
         },
     )
@@ -796,6 +820,8 @@ fn custom_accounts_immutability_reversals_and_reconciliations_hold() {
             overhead_cost: "25.01".into(),
             notes: None,
             idempotency_key: None,
+            finished_batch_no: None,
+            finished_expiry_date: None,
         },
     )
     .unwrap();
@@ -818,6 +844,9 @@ fn custom_accounts_immutability_reversals_and_reconciliations_hold() {
             wastage_qty: None,
             wastage_notes: None,
             allow_negative_stock_warning: true,
+            component_batches: None,
+            finished_batch_no: None,
+            finished_expiry_date: None,
         },
     )
     .unwrap();
@@ -836,6 +865,8 @@ fn custom_accounts_immutability_reversals_and_reconciliations_hold() {
             overhead_cost: "0.00".into(),
             notes: None,
             idempotency_key: None,
+            finished_batch_no: None,
+            finished_expiry_date: None,
         },
     )
     .unwrap();
@@ -858,6 +889,9 @@ fn custom_accounts_immutability_reversals_and_reconciliations_hold() {
             wastage_qty: None,
             wastage_notes: None,
             allow_negative_stock_warning: true,
+            component_batches: None,
+            finished_batch_no: None,
+            finished_expiry_date: None,
         },
     )
     .unwrap();
@@ -919,6 +953,7 @@ fn custom_accounts_immutability_reversals_and_reconciliations_hold() {
                 tax_inclusive: Some(false),
                 treatment: Some("taxable".into()),
                 unit_code: None,
+                scheme_discount_steps: None,
             }],
         },
     )
@@ -971,6 +1006,7 @@ fn custom_accounts_immutability_reversals_and_reconciliations_hold() {
                 tax_inclusive: Some(false),
                 treatment: Some("taxable".into()),
                 unit_code: None,
+                scheme_discount_steps: None,
             }],
         },
     )
@@ -1023,6 +1059,7 @@ fn custom_accounts_immutability_reversals_and_reconciliations_hold() {
                 tax_inclusive: Some(false),
                 treatment: Some("taxable".into()),
                 unit_code: None,
+                scheme_discount_steps: None,
             }],
         },
     )
@@ -1336,6 +1373,9 @@ proptest::proptest! {
                                 itc_eligibility: if blocked { "blocked_17_5" } else { "eligible" }.into(),
                                 itc_reason: if blocked { Some("Blocked 17(5)".into()) } else { None },
     unit_code: None,
+                                batch_no: None,
+                                serial_no: None,
+                                expiry_date: None,
                             }],
                         },
                     )
@@ -1360,6 +1400,8 @@ proptest::proptest! {
                             overhead_cost: "3.01".into(),
                             notes: None,
                             idempotency_key: None,
+                            finished_batch_no: None,
+                            finished_expiry_date: None,
                         },
                     )
                     .unwrap();
@@ -1382,6 +1424,9 @@ proptest::proptest! {
                             wastage_qty: None,
                             wastage_notes: None,
                             allow_negative_stock_warning: true,
+                            component_batches: None,
+                            finished_batch_no: None,
+                            finished_expiry_date: None,
                         },
                     )
                     .unwrap();
@@ -1446,6 +1491,7 @@ proptest::proptest! {
                                 tax_inclusive: Some(false),
                                 treatment: Some("taxable".into()),
     unit_code: None,
+                                scheme_discount_steps: None,
                             }],
                         },
                     )

@@ -38,6 +38,8 @@ export const partyFormSchema = z
       .int()
       .min(0, "Credit days cannot be negative.")
       .optional(),
+    /** Price list this party buys at; empty uses the default list. */
+    price_list_id: z.string().trim().optional().or(z.literal("")),
     credit_limit: z
       .string()
       .trim()

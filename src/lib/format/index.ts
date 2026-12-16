@@ -29,6 +29,30 @@ export function formatINR(value: string): string {
   return `${sign}₹${groupIndian(integer)}.${fraction.padEnd(2, "0")}`;
 }
 
+/**
+ * Compares two ungrouped decimal strings exactly, without floats. Returns a
+ * negative number when `a < b`, zero when equal, positive when `a > b`.
+ * Used by the billing screen for price-versus-cost checks.
+ */
+export function compareDecimalStrings(a: string, b: string): number {
+  const left = decimalParts(a);
+  const right = decimalParts(b);
+  const scale = (part: { integer: string; fraction: string }) =>
+    `${part.integer}.${part.fraction.padEnd(6, "0")}`;
+  if (left.fraction.length > 6 || right.fraction.length > 6) {
+    throw new RangeError("Comparison supports at most six decimal places");
+  }
+  const l = BigInt(scale(left).replace(".", ""));
+  const r = BigInt(scale(right).replace(".", ""));
+  if (left.negative) {
+    return l === r ? 0 : r < l ? 1 : -1;
+  }
+  if (right.negative && !/^0+$/.test(right.integer + right.fraction)) {
+    return 1;
+  }
+  return l === r ? 0 : l < r ? -1 : 1;
+}
+
 /** Preserve quantity precision without floating-point conversion. */
 export function formatQuantity(value: string): string {
   const { negative, integer, fraction } = decimalParts(value);

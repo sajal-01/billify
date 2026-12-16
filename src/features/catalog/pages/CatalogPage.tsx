@@ -124,7 +124,29 @@ export function CatalogPage() {
       columnHelper.columns([
         columnHelper.accessor("name", {
           header: "Name",
-          cell: (info) => info.getValue(),
+          cell: (info) => {
+            const row = info.row.original;
+            const label = info.getValue();
+            const variantLabel = row.variant_attributes
+              .map((attr) => attr.attribute_value)
+              .join(" / ");
+            return (
+              <span className="flex flex-wrap items-center gap-1">
+                <span>{label}</span>
+                {row.parent_item_name && (
+                  <span className="rounded border border-border px-1 text-[11px] text-muted-foreground">
+                    Variant of {row.parent_item_name}
+                    {variantLabel ? ` · ${variantLabel}` : ""}
+                  </span>
+                )}
+                {row.is_variant_parent && (
+                  <span className="rounded border border-border px-1 text-[11px]">
+                    {row.variant_count} variants
+                  </span>
+                )}
+              </span>
+            );
+          },
         }),
         columnHelper.accessor("sku", {
           header: "SKU",

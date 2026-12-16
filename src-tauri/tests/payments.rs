@@ -91,6 +91,7 @@ fn seed_party_and_invoices(db: &Database) -> (String, String, String, String) {
             credit_limit: "0.00".into(),
             opening_balance: "100.00".into(),
             opening_balance_type: "dr".into(),
+            price_list_id: None,
         },
     )
     .unwrap()
@@ -120,6 +121,8 @@ fn seed_party_and_invoices(db: &Database) -> (String, String, String, String) {
             mrp_inclusive: None,
             alternate_units: None,
             barcodes: None,
+            parent_item_id: None,
+            variant_attributes: None,
         },
     )
     .unwrap();
@@ -171,6 +174,7 @@ fn seed_party_and_invoices(db: &Database) -> (String, String, String, String) {
                     tax_inclusive: None,
                     treatment: Some("taxable".into()),
                     unit_code: None,
+                    scheme_discount_steps: None,
                 }],
             },
         )

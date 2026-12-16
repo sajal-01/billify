@@ -57,6 +57,8 @@ fn catalog_persists_across_reopen_and_item_edits_do_not_alter_snapshots() {
                 mrp_inclusive: None,
                 alternate_units: None,
                 barcodes: None,
+                parent_item_id: None,
+                variant_attributes: None,
             },
         )
         .unwrap();
@@ -114,6 +116,8 @@ fn catalog_persists_across_reopen_and_item_edits_do_not_alter_snapshots() {
             mrp_inclusive: None,
             alternate_units: None,
             barcodes: None,
+            parent_item_id: None,
+            variant_attributes: None,
         },
     )
     .unwrap();
@@ -155,6 +159,8 @@ fn catalog_persists_across_reopen_and_item_edits_do_not_alter_snapshots() {
             mrp_inclusive: None,
             alternate_units: None,
             barcodes: None,
+            parent_item_id: None,
+            variant_attributes: None,
         },
     )
     .unwrap();

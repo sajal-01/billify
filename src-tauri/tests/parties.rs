@@ -48,6 +48,7 @@ fn parties_persist_across_reopen_and_enforce_restore_gstin_uniqueness() {
                 credit_limit: "500000.00".into(),
                 opening_balance: "15000.25".into(),
                 opening_balance_type: "cr".into(),
+                price_list_id: None,
             },
         )
         .unwrap();
@@ -79,6 +80,7 @@ fn parties_persist_across_reopen_and_enforce_restore_gstin_uniqueness() {
                 credit_limit: "0.00".into(),
                 opening_balance: "0.00".into(),
                 opening_balance_type: "dr".into(),
+                price_list_id: None,
             },
         )
         .unwrap();

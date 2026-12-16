@@ -39,6 +39,8 @@ pub struct PartyDto {
     pub email: Option<String>,
     pub credit_days: u32,
     pub credit_limit: String,
+    /// The price list this party buys at; None falls back to the default list.
+    pub price_list_id: Option<String>,
     pub opening_balance: String,
     pub opening_balance_type: String,
     pub is_active: bool,
@@ -83,6 +85,8 @@ pub struct PartyInput {
     pub email: Option<String>,
     pub credit_days: u32,
     pub credit_limit: String,
+    #[serde(default)]
+    pub price_list_id: Option<String>,
     pub opening_balance: String,
     pub opening_balance_type: String,
     /// Quote-only party. Name is enough; GSTIN, address and balances may be
@@ -177,6 +181,7 @@ struct ValidatedParty {
     opening_balance_paise: i64,
     opening_balance_type: String,
     is_prospect: bool,
+    price_list_id: Option<String>,
 }
 
 fn validate_party_input(input: PartyInput) -> Result<ValidatedParty, BTreeMap<String, String>> {
@@ -374,6 +379,7 @@ fn validate_party_input(input: PartyInput) -> Result<ValidatedParty, BTreeMap<St
         opening_balance_paise,
         opening_balance_type,
         is_prospect,
+        price_list_id: opt_trimmed(input.price_list_id),
     })
 }
 
@@ -407,6 +413,7 @@ fn map_party_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<PartyDto> {
         email: r.get(16)?,
         credit_days: u32::try_from(r.get::<_, i64>(17)?).unwrap_or(0),
         credit_limit: money_string(r.get::<_, i64>(18)?),
+        price_list_id: r.get(26)?,
         opening_balance: money_string(r.get::<_, i64>(19)?),
         opening_balance_type: r.get(20)?,
         is_active: r.get::<_, i64>(21)? != 0,
@@ -421,7 +428,7 @@ const PARTY_SELECT_COLS: &str = "id, name, party_type, gstin, pan,
     billing_address_line1, billing_address_line2, billing_city, billing_state_code, billing_pincode,
     shipping_address_line1, shipping_address_line2, shipping_city, shipping_state_code, shipping_pincode,
     phone, email, credit_days, credit_limit_paise, opening_balance_paise, opening_balance_type,
-    is_active, deleted_at, created_at, updated_at, is_prospect";
+    is_active, deleted_at, created_at, updated_at, is_prospect, price_list_id";
 
 fn query_party_by_id(conn: &Connection, id: &str) -> Result<PartyDto, AppError> {
     let sql = format!("SELECT {PARTY_SELECT_COLS} FROM parties WHERE id = ?1");
@@ -523,13 +530,13 @@ fn insert_party_tx(
             billing_address_line1, billing_address_line2, billing_city, billing_state_code, billing_pincode,
             shipping_address_line1, shipping_address_line2, shipping_city, shipping_state_code, shipping_pincode,
             phone, email, credit_days, credit_limit_paise, opening_balance_paise, opening_balance_type,
-            is_active, is_prospect, device_id, created_at, updated_at
+            is_active, is_prospect, price_list_id, device_id, created_at, updated_at
         ) VALUES (
             ?1, ?2, ?3, ?4, ?5,
             ?6, ?7, ?8, ?9, ?10,
             ?11, ?12, ?13, ?14, ?15,
             ?16, ?17, ?18, ?19, ?20, ?21,
-            1, ?22, ?23, ?24, ?24
+            1, ?22, ?25, ?23, ?24, ?24
         )",
         params![
             id,
@@ -556,6 +563,7 @@ fn insert_party_tx(
             i64::from(v.is_prospect),
             dev_id,
             now,
+            v.price_list_id,
         ],
     )
     .map_err(|_| AppError::internal("insert_party"))?;
@@ -637,6 +645,7 @@ pub fn create_prospect(
             opening_balance: "0".into(),
             opening_balance_type: "dr".into(),
             is_prospect: Some(true),
+            price_list_id: None,
         },
     )
 }
@@ -687,7 +696,7 @@ pub fn update_party(
             shipping_state_code = ?13, shipping_pincode = ?14,
             phone = ?15, email = ?16, credit_days = ?17, credit_limit_paise = ?18,
             opening_balance_paise = ?19, opening_balance_type = ?20,
-            is_prospect = ?21, updated_at = ?22
+            is_prospect = ?21, updated_at = ?22, price_list_id = ?24
          WHERE id = ?23",
         params![
             validated.name,
@@ -713,6 +722,7 @@ pub fn update_party(
             i64::from(validated.is_prospect),
             now,
             id,
+            validated.price_list_id,
         ],
     )
     .map_err(|_| AppError::internal("update_party_exec"))?;
@@ -1135,6 +1145,7 @@ fn parse_csv_parties(
             opening_balance_type: get(row, idx("opening_balance_type"))
                 .filter(|s| !s.is_empty())
                 .unwrap_or_else(|| "dr".into()),
+            price_list_id: None,
         };
 
         match validate_party_input(input) {
@@ -1327,6 +1338,7 @@ mod tests {
             credit_limit: "100000.00".into(),
             opening_balance: "2500.50".into(),
             opening_balance_type: "dr".into(),
+            price_list_id: None,
         }
     }
 

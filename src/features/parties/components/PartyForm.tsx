@@ -5,6 +5,9 @@ import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { PhoneInput } from "@/components";
+import { useQuery } from "@tanstack/react-query";
+import { unwrapCommand } from "@/lib/ipc";
+import { commands } from "@/types/generated/bindings";
 import { IpcError } from "@/lib/ipc";
 import { useUIStore } from "@/stores/ui-store";
 import { useStates } from "@/features/setup/api/setup-api";
@@ -45,6 +48,7 @@ function toPartyInput(data: PartyFormValues): PartyInput {
     email: optNull(data.email),
     credit_days: data.credit_days ?? 0,
     credit_limit: data.credit_limit.trim() || "0.00",
+    price_list_id: data.price_list_id?.trim() || null,
     opening_balance: data.opening_balance.trim() || "0.00",
     opening_balance_type: data.opening_balance_type,
   };
@@ -65,6 +69,11 @@ export function PartyForm({
   onSuccess,
   onCancel,
 }: PartyFormProps) {
+  const priceListsQuery = useQuery({
+    queryKey: ["pricing", "lists"],
+    queryFn: () => unwrapCommand(commands.listPriceLists(false)),
+  });
+
   const businessId = useUIStore((s) => s.activeBusinessId);
   const financialYearId = useUIStore((s) => s.activeFinancialYearId);
   const scope =
@@ -109,6 +118,7 @@ export function PartyForm({
           email: initialParty.email ?? "",
           credit_days: initialParty.credit_days,
           credit_limit: initialParty.credit_limit,
+          price_list_id: initialParty.price_list_id ?? "",
           opening_balance: initialParty.opening_balance,
           opening_balance_type:
             initialParty.opening_balance_type === "cr" ? "cr" : "dr",
@@ -132,6 +142,7 @@ export function PartyForm({
           email: "",
           credit_days: undefined,
           credit_limit: "",
+          price_list_id: "",
           opening_balance: "",
           opening_balance_type: defaultType === "vendor" ? "cr" : "dr",
         },
@@ -540,6 +551,28 @@ export function PartyForm({
                   {errors.credit_limit.message}
                 </p>
               )}
+            </div>
+            <div>
+              <label
+                htmlFor="party_price_list"
+                className="block text-sm font-medium"
+              >
+                Price list
+              </label>
+              <select
+                id="party_price_list"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                {...register("price_list_id")}
+              >
+                <option value="">Default price list</option>
+                {(priceListsQuery.data ?? [])
+                  .filter((list) => list.is_active)
+                  .map((list) => (
+                    <option key={list.id} value={list.id}>
+                      {list.name}
+                    </option>
+                  ))}
+              </select>
             </div>
             <div>
               <label

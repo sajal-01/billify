@@ -112,6 +112,7 @@ fn seed_all(db: &Database) -> Seeded {
             credit_limit: "0.00".into(),
             opening_balance: "0.00".into(),
             opening_balance_type: "dr".into(),
+            price_list_id: None,
         },
     )
     .unwrap()
@@ -141,6 +142,7 @@ fn seed_all(db: &Database) -> Seeded {
             credit_limit: "0.00".into(),
             opening_balance: "0.00".into(),
             opening_balance_type: "cr".into(),
+            price_list_id: None,
         },
     )
     .unwrap()
@@ -173,6 +175,8 @@ fn seed_all(db: &Database) -> Seeded {
             mrp_inclusive: None,
             alternate_units: None,
             barcodes: None,
+            parent_item_id: None,
+            variant_attributes: None,
         },
     )
     .unwrap();
@@ -197,6 +201,8 @@ fn seed_all(db: &Database) -> Seeded {
             mrp_inclusive: None,
             alternate_units: None,
             barcodes: None,
+            parent_item_id: None,
+            variant_attributes: None,
         },
     )
     .unwrap();
@@ -221,6 +227,8 @@ fn seed_all(db: &Database) -> Seeded {
             mrp_inclusive: None,
             alternate_units: None,
             barcodes: None,
+            parent_item_id: None,
+            variant_attributes: None,
         },
     )
     .unwrap();
@@ -326,6 +334,9 @@ fn ledger_reconciliation_sales_purchases_returns_and_cancel_flows() {
                     itc_eligibility: "eligible".into(),
                     itc_reason: None,
                     unit_code: None,
+                    batch_no: None,
+                    serial_no: None,
+                    expiry_date: None,
                 },
                 PurchaseBillLineInput {
                     vendor_part_code: None,
@@ -339,6 +350,9 @@ fn ledger_reconciliation_sales_purchases_returns_and_cancel_flows() {
                     itc_eligibility: "eligible".into(),
                     itc_reason: None,
                     unit_code: None,
+                    batch_no: None,
+                    serial_no: None,
+                    expiry_date: None,
                 },
             ],
         },
@@ -412,6 +426,7 @@ fn ledger_reconciliation_sales_purchases_returns_and_cancel_flows() {
                     tax_inclusive: None,
                     treatment: None,
                     unit_code: None,
+                    scheme_discount_steps: None,
                 },
                 SalesInvoiceLineInput {
                     is_optional: None,
@@ -429,6 +444,7 @@ fn ledger_reconciliation_sales_purchases_returns_and_cancel_flows() {
                     tax_inclusive: None,
                     treatment: None,
                     unit_code: None,
+                    scheme_discount_steps: None,
                 },
             ],
         },
@@ -502,6 +518,9 @@ fn ledger_reconciliation_sales_purchases_returns_and_cancel_flows() {
                 itc_eligibility: "eligible".into(),
                 itc_reason: None,
                 unit_code: None,
+                batch_no: None,
+                serial_no: None,
+                expiry_date: None,
             }],
         },
     )
@@ -572,6 +591,9 @@ fn ledger_reconciliation_sales_purchases_returns_and_cancel_flows() {
                 itc_eligibility: "eligible".into(),
                 itc_reason: None,
                 unit_code: None,
+                batch_no: None,
+                serial_no: None,
+                expiry_date: None,
             }],
         },
     )
@@ -625,6 +647,7 @@ fn ledger_reconciliation_sales_purchases_returns_and_cancel_flows() {
                 tax_inclusive: None,
                 treatment: None,
                 unit_code: None,
+                scheme_discount_steps: None,
             }],
         },
     )
@@ -677,6 +700,7 @@ fn ledger_reconciliation_sales_purchases_returns_and_cancel_flows() {
                 tax_inclusive: None,
                 treatment: None,
                 unit_code: None,
+                scheme_discount_steps: None,
             }],
         },
     )
@@ -845,6 +869,7 @@ fn negative_stock_policy_block_warn_and_allow() {
                 tax_inclusive: None,
                 treatment: None,
                 unit_code: None,
+                scheme_discount_steps: None,
             }],
         },
     )
@@ -1147,6 +1172,7 @@ fn transactional_helpers_unit_costs_fy_lock_and_audit_log() {
                 tax_inclusive: None,
                 treatment: None,
                 unit_code: None,
+                scheme_discount_steps: None,
             }],
         },
     )
@@ -1197,6 +1223,8 @@ fn transactional_helpers_unit_costs_fy_lock_and_audit_log() {
             mrp_inclusive: None,
             alternate_units: None,
             barcodes: None,
+            parent_item_id: None,
+            variant_attributes: None,
         },
     )
     .unwrap();
@@ -1271,6 +1299,8 @@ fn carton_to_piece_issue_reconciles_in_base_units_and_keeps_old_rate() {
             conversion_ratio_thousandths: 24_000,
         }]),
         barcodes: None,
+        parent_item_id: None,
+        variant_attributes: None,
     };
     input.sku = Some("CTN-01".into());
     let carton_item = create_item(&db, input).unwrap();
@@ -1292,6 +1322,7 @@ fn carton_to_piece_issue_reconciles_in_base_units_and_keeps_old_rate() {
         serial_no: None,
         expiry_date: None,
         condition_note: None,
+        scheme_discount_steps: None,
     };
     let purchase = create_purchase_draft(
         &db,
@@ -1326,6 +1357,9 @@ fn carton_to_piece_issue_reconciles_in_base_units_and_keeps_old_rate() {
                 itc_reason: None,
                 vendor_part_code: None,
                 required_by_date: None,
+                batch_no: None,
+                serial_no: None,
+                expiry_date: None,
             }],
         },
     )
@@ -1637,6 +1671,8 @@ fn stock_transfer_moves_between_godowns_and_reverses_on_cancel() {
                 item_id: s.tracked_item_id.clone(),
                 quantity: "4".into(),
                 unit_code: None,
+                batch_no: None,
+                expiry_date: None,
             }],
         },
     )
@@ -1781,6 +1817,8 @@ fn stock_transfer_across_gstin_godowns_is_blocked() {
                 item_id: s.tracked_item_id,
                 quantity: "1".into(),
                 unit_code: None,
+                batch_no: None,
+                expiry_date: None,
             }],
         },
     )

@@ -59,6 +59,11 @@ pub struct StockTransferLineInput {
     pub quantity: String,
     /// Optional alternate unit; the base unit when omitted.
     pub unit_code: Option<String>,
+    /// Batch picked from the source godown; required for batch-tracked items.
+    #[serde(default)]
+    pub batch_no: Option<String>,
+    #[serde(default)]
+    pub expiry_date: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Type)]
@@ -81,6 +86,8 @@ pub struct StockTransferLineDto {
     pub quantity: String,
     /// Quantity expressed in the item base unit, in thousandths.
     pub base_quantity_thousandths: u32,
+    pub batch_no: Option<String>,
+    pub expiry_date: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Type)]
@@ -164,6 +171,8 @@ pub struct ListStockSummaryResult {
     pub total: u32,
     pub total_stock_value: String,
     pub low_stock_count: u32,
+    /// B06: one row per variant parent, summed across its active children.
+    pub variant_rollup: Vec<crate::services::variants::VariantRollupDto>,
 }
 
 #[derive(Debug, Clone, Serialize, Type)]
@@ -611,7 +620,23 @@ pub fn record_stock_movement_tx(
         load_current_stock_and_wac(tx, params.item_id, &warehouse_id)?;
     let policy = load_negative_stock_policy_for(tx, &warehouse_id)?;
 
-    let (effective_unit_cost, new_stock, new_wac, warning) = match params.direction {
+    // B05: batch, expiry and serial rules run before the ledger row is
+    // appended, so a rejected pick never touches stock.
+    let pick_check = crate::services::batches::validate_pick_tx(
+        tx,
+        crate::services::batches::PickCheck {
+            item_id: params.item_id,
+            warehouse_id: &warehouse_id,
+            direction: params.direction,
+            quantity_thousandths: params.quantity_thousandths,
+            batch_no: params.batch_no,
+            serial_no: params.serial_no,
+            movement_date: params.movement_date,
+            negative_stock_policy: policy,
+        },
+    )?;
+
+    let (effective_unit_cost, new_stock, new_wac, base_warning) = match params.direction {
         StockDirection::In => {
             let cost = params.unit_cost_paise.max(0);
             let next_stock = current_stock
@@ -673,6 +698,40 @@ pub fn record_stock_movement_tx(
         }
     };
 
+    let warning = match (base_warning, pick_check.warning) {
+        (Some(a), Some(b)) => Some(format!("{a} {b}")),
+        (Some(a), None) => Some(a),
+        (None, Some(b)) => Some(b),
+        (None, None) => None,
+    };
+
+    // Receipts register the batch and serial before the movement exists, so an
+    // outward pick in the same transaction can already resolve them.
+    if params.direction == StockDirection::In {
+        if let Some(batch_no) = params.batch_no.map(str::trim).filter(|s| !s.is_empty()) {
+            crate::services::batches::ensure_batch_tx(
+                tx,
+                params.item_id,
+                &warehouse_id,
+                batch_no,
+                params.expiry_date,
+                params.device_id,
+                params.now,
+            )?;
+        }
+        if let Some(serial_no) = params.serial_no.map(str::trim).filter(|s| !s.is_empty()) {
+            crate::services::batches::set_serial_status_tx(
+                tx,
+                params.item_id,
+                serial_no,
+                &warehouse_id,
+                "in_stock",
+                params.device_id,
+                params.now,
+            )?;
+        }
+    }
+
     let movement_id = uuid::Uuid::now_v7().to_string();
     tx.execute(
         "INSERT INTO stock_movements (
@@ -732,6 +791,22 @@ pub fn record_stock_movement_tx(
     )
     .map_err(|_| AppError::internal("audit_stock_movement"))?;
 
+    // An outward serial leaves the register. Inward serials were registered
+    // as `in_stock` above, so only the issue needs a status change here.
+    if params.direction == StockDirection::Out
+        && let Some(serial_no) = params.serial_no.map(str::trim).filter(|s| !s.is_empty())
+    {
+        crate::services::batches::set_serial_status_tx(
+            tx,
+            params.item_id,
+            serial_no,
+            &warehouse_id,
+            "issued",
+            params.device_id,
+            params.now,
+        )?;
+    }
+
     Ok(StockMovementRecorded {
         movement_id,
         unit_cost_paise: effective_unit_cost,
@@ -773,7 +848,8 @@ pub fn apply_sales_stock_hook(
                 .prepare(
                     "SELECT l.id, l.item_id, l.quantity_str, l.is_service_snapshot,
                             i.track_stock, i.purchase_price_paise,
-                            l.base_quantity_thousandths, l.unit_conversion_ratio_thousandths
+                            l.base_quantity_thousandths, l.unit_conversion_ratio_thousandths,
+                            l.batch_no, l.serial_no, l.expiry_date
                      FROM sales_invoice_lines l
                      JOIN items i ON i.id = l.item_id
                      WHERE l.invoice_id = ?1
@@ -781,7 +857,19 @@ pub fn apply_sales_stock_hook(
                 )
                 .map_err(|_| AppError::internal("sales_stock_lines"))?;
 
-            type SalesLineTuple = (String, String, String, i64, i64, i64, i64, i64);
+            type SalesLineTuple = (
+                String,
+                String,
+                String,
+                i64,
+                i64,
+                i64,
+                i64,
+                i64,
+                Option<String>,
+                Option<String>,
+                Option<String>,
+            );
             let lines: Vec<SalesLineTuple> = stmt
                 .query_map([invoice_id], |r| {
                     Ok((
@@ -793,6 +881,9 @@ pub fn apply_sales_stock_hook(
                         r.get(5)?,
                         r.get(6)?,
                         r.get(7)?,
+                        r.get(8)?,
+                        r.get(9)?,
+                        r.get(10)?,
                     ))
                 })
                 .map_err(|_| AppError::internal("sales_stock_lines_map"))?
@@ -808,6 +899,9 @@ pub fn apply_sales_stock_hook(
                 purchase_price_paise,
                 base_qty_thousandths,
                 ratio_thousandths,
+                batch_no,
+                serial_no,
+                expiry_date,
             ) in lines
             {
                 if is_service != 0 || track_stock == 0 {
@@ -856,9 +950,9 @@ pub fn apply_sales_stock_hook(
                         unit_cost_paise: inward_cost,
                         outward_cost_mode: OutwardCostMode::IssueAtCurrentWac,
                         reason: None,
-                        batch_no: None,
-                        serial_no: None,
-                        expiry_date: None,
+                        batch_no: batch_no.as_deref(),
+                        serial_no: serial_no.as_deref(),
+                        expiry_date: expiry_date.as_deref(),
                         idempotency_key: None,
                         device_id,
                         now,
@@ -880,14 +974,15 @@ pub fn apply_sales_stock_hook(
             let mut stmt = tx
                 .prepare(
                     "SELECT item_id, warehouse_id, direction, quantity_thousandths,
-                            source_line_id, unit_cost_paise
+                            source_line_id, unit_cost_paise,
+                            batch_no, serial_no, expiry_date
                      FROM stock_movements
                      WHERE source_doc_type = ?1 AND source_doc_id = ?2
                      ORDER BY rowid",
                 )
                 .map_err(|_| AppError::internal("sales_cancel_stock_lookup"))?;
 
-            let orig: Vec<(String, String, String, i64, Option<String>, i64)> = stmt
+            let orig: Vec<CancelLine> = stmt
                 .query_map(params![doc_type, invoice_id], |r| {
                     Ok((
                         r.get(0)?,
@@ -896,6 +991,9 @@ pub fn apply_sales_stock_hook(
                         r.get(3)?,
                         r.get(4)?,
                         r.get(5)?,
+                        r.get(6)?,
+                        r.get(7)?,
+                        r.get(8)?,
                     ))
                 })
                 .map_err(|_| AppError::internal("sales_cancel_stock_map"))?
@@ -903,7 +1001,18 @@ pub fn apply_sales_stock_hook(
                 .map_err(|_| AppError::internal("sales_cancel_stock_collect"))?;
 
             let cancel_type = format!("{doc_type}_cancel");
-            for (item_id, wh_id, orig_dir, qty_thou, line_id, orig_cost) in orig {
+            for (
+                item_id,
+                wh_id,
+                orig_dir,
+                qty_thou,
+                line_id,
+                orig_cost,
+                batch_no,
+                serial_no,
+                expiry_date,
+            ) in orig
+            {
                 let reverse_dir = if orig_dir == "out" {
                     StockDirection::In
                 } else {
@@ -928,9 +1037,9 @@ pub fn apply_sales_stock_hook(
                         unit_cost_paise: orig_cost,
                         outward_cost_mode: outward_mode,
                         reason: Some(reason),
-                        batch_no: None,
-                        serial_no: None,
-                        expiry_date: None,
+                        batch_no: batch_no.as_deref(),
+                        serial_no: serial_no.as_deref(),
+                        expiry_date: expiry_date.as_deref(),
                         idempotency_key: None,
                         device_id,
                         now,
@@ -964,7 +1073,8 @@ pub fn apply_purchase_stock_hook(
                     "SELECT l.id, l.item_id, l.quantity_str, l.is_service_snapshot,
                             l.taxable_value_paise, l.total_tax_paise, l.itc_eligibility,
                             i.track_stock, l.base_quantity_thousandths,
-                            l.unit_conversion_ratio_thousandths
+                            l.unit_conversion_ratio_thousandths,
+                            l.batch_no, l.serial_no, l.expiry_date
                      FROM purchase_bill_lines l
                      JOIN items i ON i.id = l.item_id
                      WHERE l.bill_id = ?1
@@ -985,6 +1095,9 @@ pub fn apply_purchase_stock_hook(
                 track_stock: i64,
                 base_qty_thousandths: i64,
                 ratio_thousandths: i64,
+                batch_no: Option<String>,
+                serial_no: Option<String>,
+                expiry_date: Option<String>,
             }
 
             let lines: Vec<PurchaseHookLine> = stmt
@@ -1000,6 +1113,9 @@ pub fn apply_purchase_stock_hook(
                         track_stock: r.get(7)?,
                         base_qty_thousandths: r.get(8)?,
                         ratio_thousandths: r.get(9)?,
+                        batch_no: r.get(10)?,
+                        serial_no: r.get(11)?,
+                        expiry_date: r.get(12)?,
                     })
                 })
                 .map_err(|_| AppError::internal("purchase_stock_lines_map"))?
@@ -1054,9 +1170,9 @@ pub fn apply_purchase_stock_hook(
                         unit_cost_paise,
                         outward_cost_mode: outward_mode,
                         reason: None,
-                        batch_no: None,
-                        serial_no: None,
-                        expiry_date: None,
+                        batch_no: line.batch_no.as_deref(),
+                        serial_no: line.serial_no.as_deref(),
+                        expiry_date: line.expiry_date.as_deref(),
                         idempotency_key: None,
                         device_id,
                         now,
@@ -1078,14 +1194,15 @@ pub fn apply_purchase_stock_hook(
             let mut stmt = tx
                 .prepare(
                     "SELECT item_id, warehouse_id, direction, quantity_thousandths,
-                            source_line_id, unit_cost_paise
+                            source_line_id, unit_cost_paise,
+                            batch_no, serial_no, expiry_date
                      FROM stock_movements
                      WHERE source_doc_type = ?1 AND source_doc_id = ?2
                      ORDER BY rowid",
                 )
                 .map_err(|_| AppError::internal("purchase_cancel_stock_lookup"))?;
 
-            let orig: Vec<(String, String, String, i64, Option<String>, i64)> = stmt
+            let orig: Vec<CancelLine> = stmt
                 .query_map(params![doc_type, bill_id], |r| {
                     Ok((
                         r.get(0)?,
@@ -1094,6 +1211,9 @@ pub fn apply_purchase_stock_hook(
                         r.get(3)?,
                         r.get(4)?,
                         r.get(5)?,
+                        r.get(6)?,
+                        r.get(7)?,
+                        r.get(8)?,
                     ))
                 })
                 .map_err(|_| AppError::internal("purchase_cancel_stock_map"))?
@@ -1101,7 +1221,18 @@ pub fn apply_purchase_stock_hook(
                 .map_err(|_| AppError::internal("purchase_cancel_stock_collect"))?;
 
             let cancel_type = format!("{doc_type}_cancel");
-            for (item_id, wh_id, orig_dir, qty_thou, line_id, orig_cost) in orig {
+            for (
+                item_id,
+                wh_id,
+                orig_dir,
+                qty_thou,
+                line_id,
+                orig_cost,
+                batch_no,
+                serial_no,
+                expiry_date,
+            ) in orig
+            {
                 let (reverse_dir, outward_mode) = if orig_dir == "in" {
                     (StockDirection::Out, OutwardCostMode::ReverseReceipt)
                 } else {
@@ -1121,9 +1252,9 @@ pub fn apply_purchase_stock_hook(
                         unit_cost_paise: orig_cost,
                         outward_cost_mode: outward_mode,
                         reason: Some(reason),
-                        batch_no: None,
-                        serial_no: None,
-                        expiry_date: None,
+                        batch_no: batch_no.as_deref(),
+                        serial_no: serial_no.as_deref(),
+                        expiry_date: expiry_date.as_deref(),
                         idempotency_key: None,
                         device_id,
                         now,
@@ -1137,6 +1268,18 @@ pub fn apply_purchase_stock_hook(
     }
     Ok(warnings)
 }
+
+type CancelLine = (
+    String,
+    String,
+    String,
+    i64,
+    Option<String>,
+    i64,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+);
 
 fn query_movement_by_id(conn: &Connection, id: &str) -> Result<StockMovementDto, AppError> {
     conn.query_row(
@@ -1505,6 +1648,16 @@ pub fn get_stock_summary(
     db: &Database,
     input: ListStockSummaryInput,
 ) -> Result<ListStockSummaryResult, AppError> {
+    get_stock_summary_with_rollup(db, input, false)
+}
+
+/// `with_variant_rollup` lets the summary screen hydrate the parent roll-up in
+/// the same lock, without a second IPC call.
+pub fn get_stock_summary_with_rollup(
+    db: &Database,
+    input: ListStockSummaryInput,
+    with_variant_rollup: bool,
+) -> Result<ListStockSummaryResult, AppError> {
     let conn =
         db.0.lock()
             .map_err(|_| AppError::internal("database_lock"))?;
@@ -1629,6 +1782,11 @@ pub fn get_stock_summary(
         total,
         total_stock_value: money_string(total_value_paise),
         low_stock_count,
+        variant_rollup: if with_variant_rollup {
+            crate::services::variants::rollup_with_conn(&conn, Some(wh_id.as_str()))?
+        } else {
+            Vec::new()
+        },
     })
 }
 
@@ -2094,6 +2252,67 @@ pub fn set_negative_stock_policy(
     })
 }
 
+/// Existing stock blocks batch tracking until every on-hand unit sits in a
+/// named batch. The user assigns stock through `batches::assign_item_stock_to_batch`.
+fn ensure_stock_is_batch_assigned(conn: &Connection, item_id: &str) -> Result<(), AppError> {
+    let unassigned: i64 = conn
+        .query_row(
+            "SELECT COALESCE(SUM(CASE WHEN direction = 'in' THEN quantity_thousandths
+                                      ELSE -quantity_thousandths END), 0)
+             FROM stock_movements
+             WHERE item_id = ?1 AND batch_no IS NULL",
+            [item_id],
+            |r| r.get(0),
+        )
+        .map_err(|_| AppError::internal("unassigned_batch_stock"))?;
+    if unassigned > 0 {
+        return Err(AppError {
+            code: "TRACKING_REQUIRES_BATCH_ASSIGNMENT".into(),
+            message: format!(
+                "This item holds {} unit(s) with no batch. Assign that stock to a batch before turning batch tracking on.",
+                quantity_string(unassigned)
+            ),
+            fields: None,
+        });
+    }
+    Ok(())
+}
+
+/// Existing stock blocks serial tracking until each on-hand unit has its own
+/// in-stock serial row.
+fn ensure_stock_is_serial_assigned(conn: &Connection, item_id: &str) -> Result<(), AppError> {
+    let on_hand: i64 = conn
+        .query_row(
+            "SELECT COALESCE(SUM(CASE WHEN direction = 'in' THEN quantity_thousandths
+                                      ELSE -quantity_thousandths END), 0)
+             FROM stock_movements WHERE item_id = ?1",
+            [item_id],
+            |r| r.get(0),
+        )
+        .map_err(|_| AppError::internal("on_hand_serial_check"))?;
+    if on_hand <= 0 {
+        return Ok(());
+    }
+    let serial_count: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM item_serials WHERE item_id = ?1 AND status = 'in_stock'",
+            [item_id],
+            |r| r.get(0),
+        )
+        .map_err(|_| AppError::internal("serial_count_check"))?;
+    if serial_count < (on_hand + 999) / 1000 {
+        return Err(AppError {
+            code: "TRACKING_REQUIRES_SERIAL_ASSIGNMENT".into(),
+            message: format!(
+                "This item holds {} unit(s) with no serial. Register those serials before turning serial tracking on.",
+                quantity_string(on_hand)
+            ),
+            fields: None,
+        });
+    }
+    Ok(())
+}
+
 pub fn update_item_tracking_flags(
     db: &Database,
     input: UpdateItemTrackingFlagsInput,
@@ -2122,6 +2341,18 @@ pub fn update_item_tracking_flags(
             "item_id",
             "Services cannot enable batch, serial, or expiry tracking.",
         ));
+    }
+
+    // B05: switching tracking on for an item that already holds stock is only
+    // allowed once that stock has been assigned, otherwise the ledger would
+    // carry unbatched balances that no pick can ever satisfy.
+    let enabling_batch = (input.track_batch && p_batch == 0) || (input.has_expiry && p_expiry == 0);
+    let enabling_serial = input.track_serial && p_serial == 0;
+    if enabling_batch {
+        ensure_stock_is_batch_assigned(&tx, input.item_id.trim())?;
+    }
+    if enabling_serial {
+        ensure_stock_is_serial_assigned(&tx, input.item_id.trim())?;
     }
 
     tx.execute(
@@ -2311,8 +2542,9 @@ pub fn create_stock_transfer(
             "INSERT INTO stock_transfer_lines (
                 id, transfer_id, line_no, item_id, item_name_snapshot,
                 unit_code_snapshot, quantity_str, quantity_thousandths,
+                batch_no, expiry_date,
                 device_id, created_at, updated_at
-             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10)",
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12)",
             params![
                 line_id,
                 transfer_id,
@@ -2322,6 +2554,8 @@ pub fn create_stock_transfer(
                 unit_code,
                 line.quantity.trim(),
                 qty_thou,
+                opt_trimmed(line.batch_no.clone()),
+                opt_trimmed(line.expiry_date.clone()),
                 dev_id,
                 now,
             ],
@@ -2342,9 +2576,17 @@ pub fn create_stock_transfer(
                 unit_cost_paise: source_wac.max(0),
                 outward_cost_mode: OutwardCostMode::IssueAtCurrentWac,
                 reason: Some(&format!("Transfer {transfer_no}")),
-                batch_no: None,
+                batch_no: line
+                    .batch_no
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty()),
                 serial_no: None,
-                expiry_date: None,
+                expiry_date: line
+                    .expiry_date
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty()),
                 idempotency_key: None,
                 device_id: &dev_id,
                 now: &now,
@@ -2364,9 +2606,17 @@ pub fn create_stock_transfer(
                 unit_cost_paise: source_wac.max(0),
                 outward_cost_mode: OutwardCostMode::IssueAtCurrentWac,
                 reason: Some(&format!("Transfer {transfer_no}")),
-                batch_no: None,
+                batch_no: line
+                    .batch_no
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty()),
                 serial_no: None,
-                expiry_date: None,
+                expiry_date: line
+                    .expiry_date
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty()),
                 idempotency_key: None,
                 device_id: &dev_id,
                 now: &now,
@@ -2449,7 +2699,7 @@ fn query_stock_transfer(conn: &Connection, id: &str) -> Result<StockTransferDto,
     let mut stmt = conn
         .prepare(
             "SELECT id, line_no, item_id, item_name_snapshot, unit_code_snapshot,
-                    quantity_str, quantity_thousandths
+                    quantity_str, quantity_thousandths, batch_no, expiry_date
              FROM stock_transfer_lines WHERE transfer_id = ?1 ORDER BY line_no",
         )
         .map_err(|_| AppError::internal("transfer_lines_prepare"))?;
@@ -2463,6 +2713,8 @@ fn query_stock_transfer(conn: &Connection, id: &str) -> Result<StockTransferDto,
                 unit_code_snapshot: r.get(4)?,
                 quantity: r.get(5)?,
                 base_quantity_thousandths: u32::try_from(r.get::<_, i64>(6)?).unwrap_or(0),
+                batch_no: r.get(7)?,
+                expiry_date: r.get(8)?,
             })
         })
         .map_err(|_| AppError::internal("transfer_lines_map"))?
@@ -2589,13 +2841,13 @@ pub fn cancel_stock_transfer(
     let mut stmt = tx
         .prepare(
             "SELECT item_id, warehouse_id, direction, quantity_thousandths,
-                    source_line_id, unit_cost_paise
+                    source_line_id, unit_cost_paise, batch_no, serial_no, expiry_date
              FROM stock_movements
              WHERE source_doc_type = 'stock_transfer' AND source_doc_id = ?1
              ORDER BY rowid",
         )
         .map_err(|_| AppError::internal("transfer_movements_prepare"))?;
-    let originals: Vec<(String, String, String, i64, Option<String>, i64)> = stmt
+    let originals: Vec<CancelLine> = stmt
         .query_map([&id], |r| {
             Ok((
                 r.get(0)?,
@@ -2604,6 +2856,9 @@ pub fn cancel_stock_transfer(
                 r.get(3)?,
                 r.get(4)?,
                 r.get(5)?,
+                r.get(6)?,
+                r.get(7)?,
+                r.get(8)?,
             ))
         })
         .map_err(|_| AppError::internal("transfer_movements_map"))?
@@ -2611,7 +2866,18 @@ pub fn cancel_stock_transfer(
         .map_err(|_| AppError::internal("transfer_movements_collect"))?;
     drop(stmt);
 
-    for (item_id, warehouse_id, direction, qty_thou, line_id, unit_cost_paise) in originals {
+    for (
+        item_id,
+        warehouse_id,
+        direction,
+        qty_thou,
+        line_id,
+        unit_cost_paise,
+        batch_no,
+        serial_no,
+        expiry_date,
+    ) in originals
+    {
         let (reverse_dir, mode) = if direction == "out" {
             (StockDirection::In, OutwardCostMode::ReverseReceipt)
         } else {
@@ -2631,9 +2897,9 @@ pub fn cancel_stock_transfer(
                 unit_cost_paise,
                 outward_cost_mode: mode,
                 reason: Some(&cancel_reason),
-                batch_no: None,
-                serial_no: None,
-                expiry_date: None,
+                batch_no: batch_no.as_deref(),
+                serial_no: serial_no.as_deref(),
+                expiry_date: expiry_date.as_deref(),
                 idempotency_key: None,
                 device_id: &dev_id,
                 now: &now,
@@ -2663,4 +2929,425 @@ pub fn cancel_stock_transfer(
     tx.commit()
         .map_err(|_| AppError::internal("cancel_transfer_commit"))?;
     query_stock_transfer(&conn, &id)
+}
+
+// ============================================================================
+// Stock analytics (B06): ageing, slow/dead stock and reorder. Read-only.
+// ============================================================================
+
+#[derive(Debug, Clone, Deserialize, Type)]
+pub struct StockAgeingInput {
+    pub warehouse_id: Option<String>,
+    pub item_id: Option<String>,
+    /// Buckets are measured from this date; defaults to today.
+    pub as_of_date: Option<String>,
+    pub limit: Option<u32>,
+    pub offset: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct StockAgeingRow {
+    pub item_id: String,
+    pub item_name: String,
+    pub unit_code: String,
+    pub warehouse_id: String,
+    pub warehouse_name: String,
+    pub quantity: String,
+    pub value: String,
+    pub bucket_0_30: String,
+    pub bucket_31_60: String,
+    pub bucket_61_90: String,
+    pub bucket_91_180: String,
+    pub bucket_181_365: String,
+    pub bucket_over_365: String,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct StockAgeingResult {
+    pub as_of_date: String,
+    pub rows: Vec<StockAgeingRow>,
+    /// Totals in bucket order: 0-30, 31-60, 61-90, 91-180, 181-365, 365+.
+    pub bucket_totals: Vec<String>,
+    pub total_quantity: String,
+    pub total_value: String,
+}
+
+/// One FIFO layer left open after replaying the ledger.
+struct OpenLayer {
+    remaining: i64,
+    unit_cost_paise: i64,
+    movement_date: String,
+}
+
+fn ageing_bucket(age_days: i64) -> usize {
+    match age_days {
+        i64::MIN..=30 => 0,
+        31..=60 => 1,
+        61..=90 => 2,
+        91..=180 => 3,
+        181..=365 => 4,
+        _ => 5,
+    }
+}
+
+pub fn get_stock_ageing(
+    db: &Database,
+    input: StockAgeingInput,
+) -> Result<StockAgeingResult, AppError> {
+    let as_of = match opt_trimmed(input.as_of_date) {
+        Some(raw) => {
+            validate_iso_date(&raw)
+                .map_err(|_| field_err("as_of_date", "Enter date in YYYY-MM-DD format."))?;
+            raw
+        }
+        None => chrono::Utc::now().format("%Y-%m-%d").to_string(),
+    };
+    let conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let (wh_id, wh_name) = resolve_warehouse(&conn, opt_trimmed(input.warehouse_id).as_deref())?;
+    let only_item = opt_trimmed(input.item_id);
+
+    // Every movement for the godown (one item when filtered), oldest first.
+    let mut sql = String::from(
+        "SELECT m.item_id, i.name, i.unit_code, m.direction, m.quantity_thousandths,
+                m.unit_cost_paise, m.movement_date
+         FROM stock_movements m
+         JOIN items i ON i.id = m.item_id
+         WHERE m.warehouse_id = ?1 AND m.movement_date <= ?2",
+    );
+    let mut values: Vec<Value> = vec![Value::Text(wh_id.clone()), Value::Text(as_of.clone())];
+    if let Some(item) = &only_item {
+        values.push(Value::Text(item.clone()));
+        sql.push_str(&format!(" AND m.item_id = ?{}", values.len()));
+    }
+    sql.push_str(" ORDER BY m.rowid ASC");
+
+    let mut stmt = conn
+        .prepare(&sql)
+        .map_err(|_| AppError::internal("ageing_prepare"))?;
+    type Move = (String, String, String, String, i64, i64, String);
+    let movements: Vec<Move> = stmt
+        .query_map(rusqlite::params_from_iter(values.iter()), |r| {
+            Ok((
+                r.get(0)?,
+                r.get(1)?,
+                r.get(2)?,
+                r.get(3)?,
+                r.get(4)?,
+                r.get(5)?,
+                r.get(6)?,
+            ))
+        })
+        .map_err(|_| AppError::internal("ageing_map"))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| AppError::internal("ageing_collect"))?;
+    drop(stmt);
+
+    // Replay: each inward opens a layer, each outward consumes oldest-first.
+    let mut layers: BTreeMap<String, (String, String, Vec<OpenLayer>)> = BTreeMap::new();
+    for (item_id, name, unit, direction, qty, cost, date) in movements {
+        let entry = layers
+            .entry(item_id)
+            .or_insert_with(|| (name, unit, Vec::new()));
+        if direction == "in" {
+            entry.2.push(OpenLayer {
+                remaining: qty,
+                unit_cost_paise: cost.max(0),
+                movement_date: date,
+            });
+        } else {
+            let mut to_consume = qty;
+            let queue = &mut entry.2;
+            while to_consume > 0 && !queue.is_empty() {
+                let take = queue[0].remaining.min(to_consume);
+                queue[0].remaining -= take;
+                to_consume -= take;
+                if queue[0].remaining == 0 {
+                    queue.remove(0);
+                }
+            }
+        }
+    }
+
+    let parse_date = |raw: &str| chrono::NaiveDate::parse_from_str(raw, "%Y-%m-%d").ok();
+    let as_of_date = parse_date(&as_of)
+        .ok_or_else(|| field_err("as_of_date", "Enter date in YYYY-MM-DD format."))?;
+
+    let mut rows: Vec<StockAgeingRow> = Vec::new();
+    let mut bucket_totals = [0i64; 6];
+    let (mut total_qty, mut total_value) = (0i64, 0i64);
+    for (item_id, (item_name, unit_code, open)) in layers {
+        let mut buckets = [0i64; 6];
+        let mut row_qty = 0i64;
+        let mut row_value = 0i64;
+        for layer in &open {
+            if layer.remaining <= 0 {
+                continue;
+            }
+            row_qty += layer.remaining;
+            row_value += stock_valuation_paise(layer.remaining, layer.unit_cost_paise);
+            let age = parse_date(&layer.movement_date)
+                .map(|d| (as_of_date - d).num_days())
+                .unwrap_or(0);
+            buckets[ageing_bucket(age)] += layer.remaining;
+        }
+        if row_qty == 0 {
+            continue;
+        }
+        for (bucket, total) in buckets.iter().zip(bucket_totals.iter_mut()) {
+            *total += bucket;
+        }
+        total_qty += row_qty;
+        total_value += row_value;
+        rows.push(StockAgeingRow {
+            item_id,
+            item_name,
+            unit_code,
+            warehouse_id: wh_id.clone(),
+            warehouse_name: wh_name.clone(),
+            quantity: quantity_string(row_qty),
+            value: money_string(row_value),
+            bucket_0_30: quantity_string(buckets[0]),
+            bucket_31_60: quantity_string(buckets[1]),
+            bucket_61_90: quantity_string(buckets[2]),
+            bucket_91_180: quantity_string(buckets[3]),
+            bucket_181_365: quantity_string(buckets[4]),
+            bucket_over_365: quantity_string(buckets[5]),
+        });
+    }
+
+    let offset = usize::try_from(input.offset.unwrap_or(0)).unwrap_or(0);
+    let limit = usize::try_from(input.limit.unwrap_or(200).clamp(1, 500)).unwrap_or(200);
+    let rows = rows.into_iter().skip(offset).take(limit).collect();
+    Ok(StockAgeingResult {
+        as_of_date: as_of,
+        rows,
+        bucket_totals: bucket_totals.iter().map(|v| quantity_string(*v)).collect(),
+        total_quantity: quantity_string(total_qty),
+        total_value: money_string(total_value),
+    })
+}
+
+#[derive(Debug, Clone, Deserialize, Type)]
+pub struct SlowMovingStockInput {
+    /// Days without an outward movement after which stock counts as slow.
+    pub days: Option<u32>,
+    pub warehouse_id: Option<String>,
+    pub limit: Option<u32>,
+    pub offset: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct SlowMovingStockRow {
+    pub item_id: String,
+    pub item_name: String,
+    pub unit_code: String,
+    pub warehouse_id: String,
+    pub warehouse_name: String,
+    pub quantity: String,
+    pub value: String,
+    pub last_outward_date: Option<String>,
+    pub days_since_outward: Option<i32>,
+    /// True when there was no outward movement inside the window at all.
+    pub is_dead: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct SlowMovingStockResult {
+    pub days: u32,
+    pub rows: Vec<SlowMovingStockRow>,
+}
+
+pub fn get_slow_moving_stock(
+    db: &Database,
+    input: SlowMovingStockInput,
+) -> Result<SlowMovingStockResult, AppError> {
+    let days = input.days.unwrap_or(90).clamp(1, 3650);
+    let conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let (wh_id, wh_name) = resolve_warehouse(&conn, opt_trimmed(input.warehouse_id).as_deref())?;
+    let cutoff = (chrono::Utc::now().date_naive() - chrono::Duration::days(i64::from(days)))
+        .format("%Y-%m-%d")
+        .to_string();
+
+    let mut stmt = conn
+        .prepare(
+            "SELECT i.id, i.name, i.unit_code,
+                    COALESCE(qty.balance, 0),
+                    last_out.last_date,
+                    COALESCE(wac.running_wac_paise, 0)
+             FROM items i
+             JOIN (
+                 SELECT item_id, SUM(CASE WHEN direction = 'in' THEN quantity_thousandths
+                                          ELSE -quantity_thousandths END) AS balance
+                 FROM stock_movements WHERE warehouse_id = ?1
+                 GROUP BY item_id
+             ) qty ON qty.item_id = i.id
+             LEFT JOIN (
+                 SELECT item_id, MAX(movement_date) AS last_date
+                 FROM stock_movements
+                 WHERE warehouse_id = ?1 AND direction = 'out'
+                 GROUP BY item_id
+             ) last_out ON last_out.item_id = i.id
+             LEFT JOIN (
+                 SELECT item_id, running_wac_paise,
+                        ROW_NUMBER() OVER (PARTITION BY item_id ORDER BY rowid DESC) AS rn
+                 FROM stock_movements WHERE warehouse_id = ?1
+             ) wac ON wac.item_id = i.id AND wac.rn = 1
+             WHERE i.is_active = 1 AND i.is_service = 0 AND qty.balance > 0
+               AND (last_out.last_date IS NULL OR last_out.last_date < ?2)
+             ORDER BY qty.balance DESC, i.name COLLATE NOCASE",
+        )
+        .map_err(|_| AppError::internal("slow_moving_prepare"))?;
+    let raw: Vec<(String, String, String, i64, Option<String>, i64)> = stmt
+        .query_map(params![wh_id, cutoff], |r| {
+            Ok((
+                r.get(0)?,
+                r.get(1)?,
+                r.get(2)?,
+                r.get(3)?,
+                r.get(4)?,
+                r.get(5)?,
+            ))
+        })
+        .map_err(|_| AppError::internal("slow_moving_map"))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| AppError::internal("slow_moving_collect"))?;
+    drop(stmt);
+
+    let today = chrono::Utc::now().date_naive();
+    let rows: Vec<SlowMovingStockRow> = raw
+        .into_iter()
+        .map(|(id, name, unit, qty, last_out, wac)| {
+            let days_since = last_out.as_deref().and_then(|d| {
+                chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d")
+                    .ok()
+                    .map(|parsed| (today - parsed).num_days())
+            });
+            SlowMovingStockRow {
+                item_id: id,
+                item_name: name,
+                unit_code: unit,
+                warehouse_id: wh_id.clone(),
+                warehouse_name: wh_name.clone(),
+                quantity: quantity_string(qty),
+                value: money_string(stock_valuation_paise(qty, wac)),
+                last_outward_date: last_out,
+                days_since_outward: days_since.and_then(|d| i32::try_from(d).ok()),
+                is_dead: days_since.is_none(),
+            }
+        })
+        .collect();
+
+    let offset = usize::try_from(input.offset.unwrap_or(0)).unwrap_or(0);
+    let limit = usize::try_from(input.limit.unwrap_or(200).clamp(1, 500)).unwrap_or(200);
+    Ok(SlowMovingStockResult {
+        days,
+        rows: rows.into_iter().skip(offset).take(limit).collect(),
+    })
+}
+
+#[derive(Debug, Clone, Deserialize, Type)]
+pub struct ReorderReportInput {
+    pub warehouse_id: Option<String>,
+    pub limit: Option<u32>,
+    pub offset: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct ReorderReportRow {
+    pub item_id: String,
+    pub item_name: String,
+    pub unit_code: String,
+    pub warehouse_id: String,
+    pub warehouse_name: String,
+    pub on_hand: String,
+    pub reorder_level: u32,
+    /// `reorder_level − on_hand`, floored at zero. A suggestion only.
+    pub suggested_qty: String,
+    pub suggested_value: String,
+    pub wac: String,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct ReorderReportResult {
+    pub rows: Vec<ReorderReportRow>,
+}
+
+pub fn get_reorder_report(
+    db: &Database,
+    input: ReorderReportInput,
+) -> Result<ReorderReportResult, AppError> {
+    let conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let (wh_id, wh_name) = resolve_warehouse(&conn, opt_trimmed(input.warehouse_id).as_deref())?;
+
+    let mut stmt = conn
+        .prepare(
+            "SELECT i.id, i.name, i.unit_code, i.reorder_level,
+                    COALESCE(qty.balance, 0),
+                    COALESCE(wac.running_wac_paise, 0)
+             FROM items i
+             LEFT JOIN (
+                 SELECT item_id, SUM(CASE WHEN direction = 'in' THEN quantity_thousandths
+                                          ELSE -quantity_thousandths END) AS balance
+                 FROM stock_movements WHERE warehouse_id = ?1
+                 GROUP BY item_id
+             ) qty ON qty.item_id = i.id
+             LEFT JOIN (
+                 SELECT item_id, running_wac_paise,
+                        ROW_NUMBER() OVER (PARTITION BY item_id ORDER BY rowid DESC) AS rn
+                 FROM stock_movements WHERE warehouse_id = ?1
+             ) wac ON wac.item_id = i.id AND wac.rn = 1
+             WHERE i.is_active = 1 AND i.is_service = 0 AND i.track_stock = 1
+               AND i.reorder_level > 0
+               AND COALESCE(qty.balance, 0) <= i.reorder_level * 1000
+             ORDER BY (i.reorder_level * 1000 - COALESCE(qty.balance, 0)) DESC,
+                      i.name COLLATE NOCASE",
+        )
+        .map_err(|_| AppError::internal("reorder_prepare"))?;
+    let raw: Vec<(String, String, String, i64, i64, i64)> = stmt
+        .query_map([&wh_id], |r| {
+            Ok((
+                r.get(0)?,
+                r.get(1)?,
+                r.get(2)?,
+                r.get(3)?,
+                r.get(4)?,
+                r.get(5)?,
+            ))
+        })
+        .map_err(|_| AppError::internal("reorder_map"))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| AppError::internal("reorder_collect"))?;
+    drop(stmt);
+
+    let rows: Vec<ReorderReportRow> = raw
+        .into_iter()
+        .map(|(id, name, unit, level, on_hand, wac)| {
+            let level_thou = level.saturating_mul(1000);
+            let suggested = (level_thou - on_hand).max(0);
+            ReorderReportRow {
+                item_id: id,
+                item_name: name,
+                unit_code: unit,
+                warehouse_id: wh_id.clone(),
+                warehouse_name: wh_name.clone(),
+                on_hand: quantity_string(on_hand),
+                reorder_level: u32::try_from(level).unwrap_or(0),
+                suggested_qty: quantity_string(suggested),
+                suggested_value: money_string(stock_valuation_paise(suggested, wac)),
+                wac: money_string(wac),
+            }
+        })
+        .collect();
+
+    let offset = usize::try_from(input.offset.unwrap_or(0)).unwrap_or(0);
+    let limit = usize::try_from(input.limit.unwrap_or(200).clamp(1, 500)).unwrap_or(200);
+    Ok(ReorderReportResult {
+        rows: rows.into_iter().skip(offset).take(limit).collect(),
+    })
 }

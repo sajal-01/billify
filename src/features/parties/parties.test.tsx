@@ -142,6 +142,9 @@ describe("PartiesPage, QuickAddPartyDialog, and CSV Import", () => {
       if (command === "get_party") {
         return sampleParties[0];
       }
+      if (command === "list_price_lists") {
+        return [];
+      }
       if (command === "check_party_duplicates") {
         return { duplicate_gstin: false, duplicate_name: false, warnings: [] };
       }

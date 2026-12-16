@@ -15,6 +15,13 @@ use crate::{
             AccountingReconciliationDto, BalanceSheetDto, BalanceSheetInput, DayBookDto,
             DayBookInput, ProfitAndLossDto, TrialBalanceDto,
         },
+        batches::{
+            AssignItemStockToBatchInput, AssignItemStockToSerialsInput, BatchPickSuggestionsResult,
+            CreateItemBatchInput, ExpiringBatchesResult, GetBatchPickSuggestionsInput,
+            GetExpiringBatchesInput, ItemBatchDto, ItemSerialDto, ListItemBatchesInput,
+            ListItemBatchesResult, ListItemSerialsInput, ListItemSerialsResult,
+            SetSerialWarrantyInput,
+        },
         catalog::{
             BulkUpdateItemsInput, BulkUpdateItemsResult, CreateHsnSacInput, CreateUnitInput,
             HsnRateHistoryDto, HsnSacDto, ItemCsvCommitResult, ItemCsvPreviewResult, ItemDto,
@@ -39,9 +46,10 @@ use crate::{
         inventory::{
             ItemStockLedgerInput, ItemStockLedgerResult, ListStockSummaryInput,
             ListStockSummaryResult, ListStockTransfersInput, ListStockTransfersResult,
-            NegativeStockPolicyDto, OpeningStockInput, StockAdjustmentInput, StockMutationResult,
-            StockSummaryItemDto, StockTransferDto, StockTransferInput,
-            UpdateItemTrackingFlagsInput, WarehouseDto, WarehouseInput,
+            NegativeStockPolicyDto, OpeningStockInput, ReorderReportInput, ReorderReportResult,
+            SlowMovingStockInput, SlowMovingStockResult, StockAdjustmentInput, StockAgeingInput,
+            StockAgeingResult, StockMutationResult, StockSummaryItemDto, StockTransferDto,
+            StockTransferInput, UpdateItemTrackingFlagsInput, WarehouseDto, WarehouseInput,
         },
         invoice_templates::{
             DocumentTemplateConfigDto, LayoutDefaultOwner, LayoutId,
@@ -67,6 +75,12 @@ use crate::{
             ExportPartyLedgerPdfInput, ExportPurchasePdfInput, ExportSalesInvoicePdfInput,
             ExportedPdfResult,
         },
+        pricing::{
+            AssignPartyPriceListInput, CreditCheckDto, CreditCheckInput, PartyItemHistoryDto,
+            PartyItemHistoryInput, PartyItemPriceDto, PriceListDto, PriceListInput,
+            PriceListSlabDto, ResolvePricesInput, ResolvePricesResult, SchemeDto, SchemeInput,
+            SetPartyItemPriceInput, SetPriceListSlabsInput, UpdateCreditActionsInput,
+        },
         purchases::{
             LastPoRateDto, ListPurchaseBillsInput, ListPurchaseBillsResult, PurchaseBillDto,
             PurchaseBillInput,
@@ -80,6 +94,10 @@ use crate::{
         setup::{
             BusinessSettingsDto, CompleteSetupInput, InvoiceTemplatePreferenceDto, SetupStatus,
             StateOption, UpdateBusinessProfileInput, UpdateSeriesPrefixInput,
+        },
+        variants::{
+            CreateVariantMatrixInput, ListItemVariantsInput, SetItemVariantParentInput,
+            VariantGridDto, VariantRollupDto,
         },
     },
 };
@@ -1880,9 +1898,11 @@ pub async fn get_stock_summary(
     input: ListStockSummaryInput,
 ) -> Result<ListStockSummaryResult, AppError> {
     let db = Arc::clone(&db);
-    tauri::async_runtime::spawn_blocking(move || services::inventory::get_stock_summary(&db, input))
-        .await
-        .map_err(|_| AppError::internal("database_worker"))?
+    tauri::async_runtime::spawn_blocking(move || {
+        services::inventory::get_stock_summary_with_rollup(&db, input, true)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
 }
 
 #[tauri::command]
@@ -1975,6 +1995,398 @@ pub async fn update_item_tracking_flags(
     let db = Arc::clone(&db);
     tauri::async_runtime::spawn_blocking(move || {
         services::inventory::update_item_tracking_flags(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_item_batch(
+    db: tauri::State<'_, Arc<Database>>,
+    input: CreateItemBatchInput,
+) -> Result<ItemBatchDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::batches::create_item_batch(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_item_batches(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ListItemBatchesInput,
+) -> Result<ListItemBatchesResult, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::batches::list_item_batches(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_expiring_batches(
+    db: tauri::State<'_, Arc<Database>>,
+    input: GetExpiringBatchesInput,
+) -> Result<ExpiringBatchesResult, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::batches::get_expiring_batches(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_batch_pick_suggestions(
+    db: tauri::State<'_, Arc<Database>>,
+    input: GetBatchPickSuggestionsInput,
+) -> Result<BatchPickSuggestionsResult, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::batches::get_batch_pick_suggestions(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_item_serials(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ListItemSerialsInput,
+) -> Result<ListItemSerialsResult, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::batches::list_item_serials(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_serial_warranty(
+    db: tauri::State<'_, Arc<Database>>,
+    input: SetSerialWarrantyInput,
+) -> Result<ItemSerialDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::batches::set_serial_warranty(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn assign_item_stock_to_batch(
+    db: tauri::State<'_, Arc<Database>>,
+    input: AssignItemStockToBatchInput,
+    caller: Option<String>,
+) -> Result<ItemBatchDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::batches::assign_item_stock_to_batch(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn assign_item_stock_to_serials(
+    db: tauri::State<'_, Arc<Database>>,
+    input: AssignItemStockToSerialsInput,
+    caller: Option<String>,
+) -> Result<ListItemSerialsResult, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::batches::assign_item_stock_to_serials(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_price_list(
+    db: tauri::State<'_, Arc<Database>>,
+    input: PriceListInput,
+) -> Result<PriceListDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::pricing::create_price_list(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_price_lists(
+    db: tauri::State<'_, Arc<Database>>,
+    include_inactive: bool,
+) -> Result<Vec<PriceListDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::pricing::list_price_lists(&db, include_inactive)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_price_list_active(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+    is_active: bool,
+) -> Result<PriceListDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::pricing::set_price_list_active(&db, id, is_active)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_price_list_slabs(
+    db: tauri::State<'_, Arc<Database>>,
+    price_list_id: String,
+) -> Result<Vec<PriceListSlabDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::pricing::list_price_list_slabs(&db, price_list_id)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_price_list_slabs(
+    db: tauri::State<'_, Arc<Database>>,
+    input: SetPriceListSlabsInput,
+) -> Result<Vec<PriceListSlabDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::pricing::set_price_list_slabs(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn assign_party_price_list(
+    db: tauri::State<'_, Arc<Database>>,
+    input: AssignPartyPriceListInput,
+) -> Result<(), AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::pricing::assign_party_price_list(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_party_item_price(
+    db: tauri::State<'_, Arc<Database>>,
+    input: SetPartyItemPriceInput,
+) -> Result<PartyItemPriceDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::pricing::set_party_item_price(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_scheme(
+    db: tauri::State<'_, Arc<Database>>,
+    input: SchemeInput,
+) -> Result<SchemeDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::pricing::create_scheme(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_schemes(
+    db: tauri::State<'_, Arc<Database>>,
+    include_inactive: bool,
+) -> Result<Vec<SchemeDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::pricing::list_schemes(&db, include_inactive)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_scheme_active(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+    is_active: bool,
+) -> Result<SchemeDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::pricing::set_scheme_active(&db, id, is_active)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn resolve_prices(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ResolvePricesInput,
+) -> Result<ResolvePricesResult, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::pricing::resolve_prices(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_party_item_history(
+    db: tauri::State<'_, Arc<Database>>,
+    input: PartyItemHistoryInput,
+) -> Result<Vec<PartyItemHistoryDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::pricing::get_party_item_history(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_credit_check(
+    db: tauri::State<'_, Arc<Database>>,
+    input: CreditCheckInput,
+) -> Result<CreditCheckDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::pricing::get_credit_check(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn update_credit_actions(
+    db: tauri::State<'_, Arc<Database>>,
+    input: UpdateCreditActionsInput,
+) -> Result<(), AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::pricing::update_credit_actions(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_variant_matrix(
+    db: tauri::State<'_, Arc<Database>>,
+    input: CreateVariantMatrixInput,
+) -> Result<VariantGridDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::variants::create_variant_matrix(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_item_variants(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ListItemVariantsInput,
+) -> Result<VariantGridDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::variants::list_item_variants(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_item_variant_parent(
+    db: tauri::State<'_, Arc<Database>>,
+    input: SetItemVariantParentInput,
+) -> Result<ItemDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::variants::set_item_variant_parent(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_variant_rollup(
+    db: tauri::State<'_, Arc<Database>>,
+    warehouse_id: Option<String>,
+) -> Result<Vec<VariantRollupDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::variants::get_variant_rollup(&db, warehouse_id)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_stock_ageing(
+    db: tauri::State<'_, Arc<Database>>,
+    input: StockAgeingInput,
+) -> Result<StockAgeingResult, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::inventory::get_stock_ageing(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_slow_moving_stock(
+    db: tauri::State<'_, Arc<Database>>,
+    input: SlowMovingStockInput,
+) -> Result<SlowMovingStockResult, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::inventory::get_slow_moving_stock(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_reorder_report(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ReorderReportInput,
+) -> Result<ReorderReportResult, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::inventory::get_reorder_report(&db, input)
     })
     .await
     .map_err(|_| AppError::internal("database_worker"))?

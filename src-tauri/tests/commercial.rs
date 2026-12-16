@@ -118,6 +118,7 @@ fn fixture() -> Fixture {
             opening_balance: "0.00".into(),
             opening_balance_type: "dr".into(),
             is_prospect: None,
+            price_list_id: None,
         },
     )
     .unwrap()
@@ -145,6 +146,8 @@ fn fixture() -> Fixture {
             mrp_inclusive: None,
             alternate_units: None,
             barcodes: None,
+            parent_item_id: None,
+            variant_attributes: None,
         },
     )
     .unwrap();
@@ -190,6 +193,7 @@ fn line(item_id: &str, optional: bool) -> SalesInvoiceLineInput {
         expiry_date: Some("2027-03-31".into()),
         condition_note: Some("Keep upright".into()),
         unit_code: None,
+        scheme_discount_steps: None,
     }
 }
 
@@ -986,6 +990,7 @@ fn vendor_fixture(fx: &Fixture) -> String {
             opening_balance: "0.00".into(),
             opening_balance_type: "dr".into(),
             is_prospect: None,
+            price_list_id: None,
         },
     )
     .unwrap()
@@ -1025,6 +1030,9 @@ fn po_input(fx: &Fixture, vendor_id: &str, qty: &str, invoice_no: &str) -> Purch
             vendor_part_code: Some("VP-1".into()),
             required_by_date: Some("2026-07-10".into()),
             unit_code: None,
+            batch_no: None,
+            serial_no: None,
+            expiry_date: None,
         }],
     }
 }
@@ -1534,6 +1542,8 @@ fn last_po_rates_reports_latest_rate_and_average_lead_time_from_two_orders() {
             mrp_inclusive: None,
             alternate_units: None,
             barcodes: None,
+            parent_item_id: None,
+            variant_attributes: None,
         },
     )
     .unwrap();

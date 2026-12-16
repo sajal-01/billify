@@ -12,7 +12,15 @@ import { unwrapCommand } from "@/lib/ipc";
 import type { QueryScope } from "@/lib/ipc/query-keys";
 import {
   commands,
+  type AssignItemStockToBatchInput,
+  type AssignItemStockToSerialsInput,
+  type CreateItemBatchInput,
+  type GetBatchPickSuggestionsInput,
+  type GetExpiringBatchesInput,
   type ItemStockLedgerInput,
+  type ListItemBatchesInput,
+  type ListItemSerialsInput,
+  type SetSerialWarrantyInput,
   type ListStockSummaryInput,
   type ListStockTransfersInput,
   type OpeningStockInput,
@@ -297,6 +305,152 @@ export function useCancelStockTransfer(scope: QueryScope | null) {
   return useMutation({
     mutationFn: ({ id, reason }: { id: string; reason: string }) =>
       unwrapCommand(commands.cancelStockTransfer(id, reason, null)),
+    onSuccess: () => {
+      if (scope) {
+        void qc.invalidateQueries({ queryKey: inventoryKeys.scope(scope) });
+        void qc.invalidateQueries({ queryKey: catalogKeys.scope(scope) });
+      }
+    },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// B05: batches, expiry and serials
+// ---------------------------------------------------------------------------
+
+export function useItemBatches(
+  scope: QueryScope | null,
+  input: ListItemBatchesInput,
+) {
+  return useQuery({
+    queryKey: scope
+      ? [
+          ...inventoryKeys.lists(scope),
+          "batches",
+          input.item_id ?? "",
+          input.warehouse_id ?? "",
+          input.search ?? "",
+          input.include_empty ?? true,
+          input.limit ?? 100,
+          input.offset ?? 0,
+        ]
+      : ["inventory", "batches", "disabled"],
+    queryFn: () => unwrapCommand(commands.listItemBatches(input)),
+    enabled: scope !== null,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useCreateItemBatch(scope: QueryScope | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateItemBatchInput) =>
+      unwrapCommand(commands.createItemBatch(input)),
+    onSuccess: () => {
+      if (scope) {
+        void qc.invalidateQueries({ queryKey: inventoryKeys.scope(scope) });
+      }
+    },
+  });
+}
+
+export function useExpiringBatches(
+  scope: QueryScope | null,
+  input: GetExpiringBatchesInput,
+) {
+  return useQuery({
+    queryKey: scope
+      ? [
+          ...inventoryKeys.lists(scope),
+          "expiring-batches",
+          input.within_days ?? 90,
+          input.warehouse_id ?? "",
+        ]
+      : ["inventory", "expiring-batches", "disabled"],
+    queryFn: () => unwrapCommand(commands.getExpiringBatches(input)),
+    enabled: scope !== null,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** FEFO suggestion for one line: earliest-expiring batch covering the quantity. */
+export function useBatchPickSuggestions(
+  scope: QueryScope | null,
+  input: GetBatchPickSuggestionsInput | null,
+) {
+  return useQuery({
+    queryKey:
+      scope && input
+        ? [
+            ...inventoryKeys.lists(scope),
+            "batch-suggestions",
+            input.item_id,
+            input.warehouse_id ?? "",
+            input.quantity ?? "",
+          ]
+        : ["inventory", "batch-suggestions", "disabled"],
+    queryFn: () => {
+      if (!input) throw new Error("Batch suggestion query missing input.");
+      return unwrapCommand(commands.getBatchPickSuggestions(input));
+    },
+    enabled: scope !== null && input !== null && input.item_id.length > 0,
+  });
+}
+
+export function useItemSerials(
+  scope: QueryScope | null,
+  input: ListItemSerialsInput,
+) {
+  return useQuery({
+    queryKey: scope
+      ? [
+          ...inventoryKeys.lists(scope),
+          "serials",
+          input.item_id ?? "",
+          input.serial_no ?? "",
+          input.status ?? "",
+          input.limit ?? 100,
+          input.offset ?? 0,
+        ]
+      : ["inventory", "serials", "disabled"],
+    queryFn: () => unwrapCommand(commands.listItemSerials(input)),
+    enabled: scope !== null,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useSetSerialWarranty(scope: QueryScope | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: SetSerialWarrantyInput) =>
+      unwrapCommand(commands.setSerialWarranty(input)),
+    onSuccess: () => {
+      if (scope) {
+        void qc.invalidateQueries({ queryKey: inventoryKeys.scope(scope) });
+      }
+    },
+  });
+}
+
+export function useAssignStockToBatch(scope: QueryScope | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: AssignItemStockToBatchInput) =>
+      unwrapCommand(commands.assignItemStockToBatch(input, null)),
+    onSuccess: () => {
+      if (scope) {
+        void qc.invalidateQueries({ queryKey: inventoryKeys.scope(scope) });
+        void qc.invalidateQueries({ queryKey: catalogKeys.scope(scope) });
+      }
+    },
+  });
+}
+
+export function useAssignStockToSerials(scope: QueryScope | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: AssignItemStockToSerialsInput) =>
+      unwrapCommand(commands.assignItemStockToSerials(input, null)),
     onSuccess: () => {
       if (scope) {
         void qc.invalidateQueries({ queryKey: inventoryKeys.scope(scope) });

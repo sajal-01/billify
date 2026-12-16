@@ -76,7 +76,7 @@ fn migrations_are_idempotent_and_pragmas_are_per_connection() {
             ("foreign_keys", 1),
             ("busy_timeout", 5000),
             ("synchronous", 2),
-            ("user_version", 28),
+            ("user_version", 31),
         ] {
             let actual: u32 = conn
                 .query_row(&format!("PRAGMA {pragma}"), [], |r| r.get(0))
@@ -253,7 +253,7 @@ fn upgrade_from_v7_preserves_stock_movements_triggers_and_series() {
     assert_eq!(
         conn.query_row("PRAGMA user_version", [], |r| r.get::<_, u32>(0))
             .unwrap(),
-        28
+        31
     );
 
     // Existing stock_movements row survives & triggers stay active
@@ -351,7 +351,7 @@ fn assert_schema_version(conn: &Connection, version: u32) {
 }
 
 fn assert_backfilled_opening(conn: &Connection) -> (String, String) {
-    assert_schema_version(conn, 28);
+    assert_schema_version(conn, 31);
     let entry_id: String = conn
         .query_one(
             "SELECT id FROM journal_entries WHERE source_doc_type = 'party_opening' AND source_doc_id = 'p-1'
@@ -557,7 +557,7 @@ fn migration_0026_adds_irn_evidence_and_immutable_portal_cancellations() {
     let temp = tempfile::tempdir().unwrap();
     let database = db::open(&temp.path().join("billing.sqlite")).unwrap();
     let conn = database.0.lock().unwrap();
-    assert_schema_version(&conn, 28);
+    assert_schema_version(&conn, 31);
 
     // The 30-day reporting-limit setting lives on the business profile.
     let turnover_columns: i64 = conn
@@ -633,7 +633,7 @@ fn migration_0027_adds_item_master_depth_and_effective_rates() {
     let temp = tempfile::tempdir().unwrap();
     let database = db::open(&temp.path().join("billing.sqlite")).unwrap();
     let conn = database.0.lock().unwrap();
-    assert_schema_version(&conn, 28);
+    assert_schema_version(&conn, 31);
 
     // Item master attributes.
     for column in ["category", "brand", "mrp_paise", "mrp_inclusive"] {
@@ -714,4 +714,286 @@ fn migration_0027_adds_item_master_depth_and_effective_rates() {
         [],
     )
     .unwrap();
+}
+
+#[test]
+fn migration_0029_adds_batches_serials_and_warranty() {
+    let temp = tempfile::tempdir().unwrap();
+    let database = db::open(&temp.path().join("billing.sqlite")).unwrap();
+    let conn = database.0.lock().unwrap();
+    assert_schema_version(&conn, 31);
+
+    for table in ["item_batches", "item_serials"] {
+        let found: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_schema WHERE type='table' AND name=?1",
+                [table],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(found, 1, "missing {table} table");
+    }
+
+    for (table, column) in [
+        ("purchase_bill_lines", "batch_no"),
+        ("purchase_bill_lines", "serial_no"),
+        ("purchase_bill_lines", "expiry_date"),
+        ("stock_transfer_lines", "batch_no"),
+        ("stock_transfer_lines", "expiry_date"),
+        ("production_order_components", "batch_no"),
+        ("production_orders", "finished_batch_no"),
+        ("business_profile", "expired_batch_policy"),
+    ] {
+        let found: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM pragma_table_info(?1) WHERE name=?2",
+                [table, column],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(found, 1, "missing {table}.{column}");
+    }
+
+    for trigger in [
+        "item_batches_no_delete",
+        "item_batches_immutable_identity",
+        "item_serials_no_delete",
+        "item_serials_immutable_identity",
+    ] {
+        let found: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_schema WHERE type='trigger' AND name=?1",
+                [trigger],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(found, 1, "missing {trigger} trigger");
+    }
+
+    // A serial can be in stock in only one row at a time.
+    conn.execute(
+        "INSERT INTO items (id, name, unit_code, is_active, device_id, created_at, updated_at)
+         VALUES ('itm-serial', 'Serial widget', 'NOS', 1, 'dev', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+        [],
+    )
+    .unwrap();
+    let insert_serial = |id: &str, status: &str| {
+        conn.execute(
+            "INSERT INTO item_serials (id, item_id, serial_no, warehouse_id, status,
+                                       device_id, created_at, updated_at)
+             VALUES (?1, 'itm-serial', 'SN-DUP', 'wh-main', ?2, 'dev',
+                     '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            rusqlite::params![id, status],
+        )
+    };
+    insert_serial("ser-1", "in_stock").unwrap();
+    assert!(
+        insert_serial("ser-2", "in_stock").is_err(),
+        "a serial must not be in stock twice"
+    );
+    // A serial keeps one register row for its whole life; the status moves
+    // on that row as it is issued and returned.
+    assert!(
+        insert_serial("ser-3", "issued").is_err(),
+        "a serial must keep one register row"
+    );
+    conn.execute(
+        "UPDATE item_serials SET status = 'issued' WHERE id = 'ser-1'",
+        [],
+    )
+    .unwrap();
+    let status: String = conn
+        .query_row(
+            "SELECT status FROM item_serials WHERE id = 'ser-1'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(status, "issued");
+
+    // Batches keep their identity and cannot be deleted.
+    conn.execute(
+        "INSERT INTO item_batches (id, item_id, warehouse_id, batch_no, device_id, created_at, updated_at)
+         VALUES ('bat-1', 'itm-serial', 'wh-main', 'B-1', 'dev', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+        [],
+    )
+    .unwrap();
+    assert!(
+        conn.execute(
+            "UPDATE item_batches SET batch_no = 'B-2' WHERE id = 'bat-1'",
+            []
+        )
+        .is_err(),
+        "a batch cannot be renamed"
+    );
+    assert!(
+        conn.execute("DELETE FROM item_batches WHERE id = 'bat-1'", [])
+            .is_err(),
+        "a batch cannot be deleted"
+    );
+}
+
+#[test]
+fn migration_0030_adds_variants_and_attribute_registers() {
+    let temp = tempfile::tempdir().unwrap();
+    let database = db::open(&temp.path().join("billing.sqlite")).unwrap();
+    let conn = database.0.lock().unwrap();
+    assert_schema_version(&conn, 31);
+
+    let parent_col: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('items') WHERE name='parent_item_id'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(parent_col, 1, "missing items.parent_item_id");
+
+    let table: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM sqlite_schema WHERE type='table' AND name='item_variant_attributes'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(table, 1, "missing item_variant_attributes table");
+
+    for trigger in [
+        "items_variant_depth_is_two",
+        "items_variant_parent_cannot_move",
+        "items_variant_parent_cannot_be_self",
+        "item_variant_attributes_no_delete",
+    ] {
+        let found: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_schema WHERE type='trigger' AND name=?1",
+                [trigger],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(found, 1, "missing {trigger} trigger");
+    }
+
+    // Two levels only: a grandchild insert is refused by the trigger itself.
+    conn.execute(
+        "INSERT INTO items (id, name, unit_code, is_active, device_id, created_at, updated_at)
+         VALUES ('vp', 'Parent', 'NOS', 1, 'dev', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+        [],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO items (id, name, unit_code, is_active, parent_item_id, device_id, created_at, updated_at)
+         VALUES ('vc', 'Child', 'NOS', 1, 'vp', 'dev', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+        [],
+    )
+    .unwrap();
+    let grandchild = conn.execute(
+        "INSERT INTO items (id, name, unit_code, is_active, parent_item_id, device_id, created_at, updated_at)
+         VALUES ('vg', 'Grandchild', 'NOS', 1, 'vc', 'dev', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+        [],
+    );
+    assert!(grandchild.is_err(), "a variant cannot itself be a parent");
+
+    // One value per attribute axis per item, and attribute rows cannot vanish.
+    conn.execute(
+        "INSERT INTO item_variant_attributes
+            (id, item_id, attribute_name, attribute_value, device_id, created_at, updated_at)
+         VALUES ('va1', 'vc', 'Size', 'M', 'dev', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+        [],
+    )
+    .unwrap();
+    let dup = conn.execute(
+        "INSERT INTO item_variant_attributes
+            (id, item_id, attribute_name, attribute_value, device_id, created_at, updated_at)
+         VALUES ('va2', 'vc', 'Size', 'L', 'dev', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+        [],
+    );
+    assert!(dup.is_err(), "one value per attribute axis");
+    assert!(
+        conn.execute("DELETE FROM item_variant_attributes WHERE id = 'va1'", [])
+            .is_err(),
+        "variant attributes cannot be hard-deleted"
+    );
+}
+
+#[test]
+fn migration_0031_adds_price_lists_schemes_and_credit_actions() {
+    let temp = tempfile::tempdir().unwrap();
+    let database = db::open(&temp.path().join("billing.sqlite")).unwrap();
+    let conn = database.0.lock().unwrap();
+    assert_schema_version(&conn, 31);
+
+    for table in [
+        "price_lists",
+        "price_list_items",
+        "party_item_prices",
+        "schemes",
+    ] {
+        let found: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_schema WHERE type='table' AND name=?1",
+                [table],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(found, 1, "missing {table} table");
+    }
+
+    for (table, column) in [
+        ("parties", "price_list_id"),
+        ("sales_invoice_lines", "price_source"),
+        ("sales_invoice_lines", "price_list_id"),
+        ("sales_invoice_lines", "scheme_id"),
+        ("sales_invoice_lines", "scheme_label"),
+        ("sales_invoice_lines", "discount_detail_json"),
+        ("business_profile", "credit_limit_action"),
+        ("business_profile", "overdue_invoice_action"),
+    ] {
+        let found: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM pragma_table_info(?1) WHERE name=?2",
+                [table, column],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(found, 1, "missing {table}.{column}");
+    }
+
+    // Only one default price list at a time, and lists cannot vanish.
+    conn.execute(
+        "INSERT INTO price_lists (id, name, effective_from, is_default, is_active,
+                                  device_id, created_at, updated_at)
+         VALUES ('pl-1', 'Default', '2026-04-01', 1, 1, 'dev',
+                 '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+        [],
+    )
+    .unwrap();
+    let second_default = conn.execute(
+        "INSERT INTO price_lists (id, name, effective_from, is_default, is_active,
+                                  device_id, created_at, updated_at)
+         VALUES ('pl-2', 'Another', '2026-04-01', 1, 1, 'dev',
+                 '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+        [],
+    );
+    assert!(second_default.is_err(), "only one default price list");
+    assert!(
+        conn.execute("DELETE FROM price_lists WHERE id = 'pl-1'", [])
+            .is_err(),
+        "price lists cannot be hard-deleted"
+    );
+
+    // A buy-X-get-Y scheme needs both quantities; the CHECK enforces it.
+    let invalid_scheme = conn.execute(
+        "INSERT INTO schemes (id, name, scheme_type, item_id, discount_bps,
+                              effective_from, free_line_gst_treatment, gst_confirmed,
+                              is_active, device_id, created_at, updated_at)
+         VALUES ('sc-1', 'Bad', 'buy_x_get_y', NULL, 0, '2026-04-01',
+                 'same_as_item', 0, 1, 'dev', '2026-01-01T00:00:00Z',
+                 '2026-01-01T00:00:00Z')",
+        [],
+    );
+    assert!(
+        invalid_scheme.is_err(),
+        "buy-x-get-y needs quantities and an item"
+    );
 }

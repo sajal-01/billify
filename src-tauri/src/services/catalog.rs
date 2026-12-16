@@ -80,6 +80,19 @@ pub struct ItemUnitInput {
     pub conversion_ratio_thousandths: u32,
 }
 
+/// One attribute of a variant child, e.g. Size = M or Colour = Blue.
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct ItemVariantAttributeDto {
+    pub attribute_name: String,
+    pub attribute_value: String,
+}
+
+#[derive(Debug, Clone, Deserialize, Type)]
+pub struct ItemVariantAttributeInput {
+    pub attribute_name: String,
+    pub attribute_value: String,
+}
+
 #[derive(Debug, Clone, Serialize, Type)]
 pub struct ItemDto {
     pub id: String,
@@ -105,6 +118,18 @@ pub struct ItemDto {
     pub mrp_inclusive: bool,
     pub alternate_units: Vec<ItemUnitDto>,
     pub barcodes: Vec<ItemBarcodeDto>,
+    /// Batch / serial / expiry tracking flags. Only meaningful for stock-tracked goods.
+    pub track_batch: bool,
+    pub track_serial: bool,
+    pub has_expiry: bool,
+    /// Parent item when this row is a variant child; None for an ordinary item.
+    pub parent_item_id: Option<String>,
+    pub parent_item_name: Option<String>,
+    /// Size / colour / custom axes of a variant child.
+    pub variant_attributes: Vec<ItemVariantAttributeDto>,
+    /// True when other items point at this row as their parent.
+    pub is_variant_parent: bool,
+    pub variant_count: u32,
     pub is_active: bool,
     pub deleted_at: Option<String>,
     pub created_at: String,
@@ -130,6 +155,11 @@ pub struct ItemInput {
     pub mrp_inclusive: Option<bool>,
     pub alternate_units: Option<Vec<ItemUnitInput>>,
     pub barcodes: Option<Vec<String>>,
+    /// Set to make this row a variant of an existing parent item.
+    #[serde(default)]
+    pub parent_item_id: Option<String>,
+    #[serde(default)]
+    pub variant_attributes: Option<Vec<ItemVariantAttributeInput>>,
 }
 
 #[derive(Debug, Clone, Deserialize, Type)]
@@ -631,6 +661,8 @@ struct ValidatedItem {
     mrp_inclusive: bool,
     alternate_units: Vec<(String, i64)>,
     barcodes: Vec<String>,
+    parent_item_id: Option<String>,
+    variant_attributes: Vec<(String, String)>,
 }
 
 fn trimmed_max(v: Option<String>, max: usize) -> Option<String> {
@@ -857,6 +889,109 @@ fn validate_item_input(
         return Err(fields);
     }
 
+    // B06: a variant is an ordinary child item. One level only, shared unit,
+    // one value per attribute axis.
+    let parent_item_id = opt_trimmed(input.parent_item_id);
+    if let Some(ref parent_id) = parent_item_id {
+        let parent: Option<(String, i64, Option<String>)> = conn
+            .query_row(
+                "SELECT unit_code, is_service, parent_item_id FROM items
+                 WHERE id = ?1 AND is_active = 1",
+                [parent_id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .optional()
+            .unwrap_or(None);
+        match parent {
+            None => {
+                fields.insert(
+                    "parent_item_id".into(),
+                    "Select an active parent item.".into(),
+                );
+            }
+            Some((parent_unit, parent_service, grandparent)) => {
+                if parent_unit != unit_code {
+                    fields.insert(
+                        "unit_code".into(),
+                        "A variant must use the same unit as its parent.".into(),
+                    );
+                }
+                if parent_service != 0 || input.is_service {
+                    fields.insert(
+                        "parent_item_id".into(),
+                        "Services cannot have variants.".into(),
+                    );
+                }
+                if grandparent.is_some() {
+                    fields.insert(
+                        "parent_item_id".into(),
+                        "Variants are one level deep: this item is itself a variant.".into(),
+                    );
+                }
+            }
+        }
+    }
+
+    let mut variant_attributes: Vec<(String, String)> = Vec::new();
+    for (idx, raw) in input
+        .variant_attributes
+        .unwrap_or_default()
+        .into_iter()
+        .enumerate()
+    {
+        let key = raw.attribute_name.trim().to_owned();
+        let value = raw.attribute_value.trim().to_owned();
+        if key.is_empty() {
+            fields.insert(
+                format!("variant_attributes.{idx}.attribute_name"),
+                "Name the attribute (size, colour, and so on).".into(),
+            );
+            continue;
+        }
+        if key.chars().count() > 40 {
+            fields.insert(
+                format!("variant_attributes.{idx}.attribute_name"),
+                "Attribute name must be 40 characters or fewer.".into(),
+            );
+            continue;
+        }
+        if value.is_empty() {
+            fields.insert(
+                format!("variant_attributes.{idx}.attribute_value"),
+                "Enter the attribute value.".into(),
+            );
+            continue;
+        }
+        if value.chars().count() > 80 {
+            fields.insert(
+                format!("variant_attributes.{idx}.attribute_value"),
+                "Attribute value must be 80 characters or fewer.".into(),
+            );
+            continue;
+        }
+        if variant_attributes
+            .iter()
+            .any(|(k, _)| k.eq_ignore_ascii_case(&key))
+        {
+            fields.insert(
+                format!("variant_attributes.{idx}.attribute_name"),
+                "Each attribute appears once per variant.".into(),
+            );
+            continue;
+        }
+        variant_attributes.push((key, value));
+    }
+    if parent_item_id.is_none() && !variant_attributes.is_empty() {
+        fields.insert(
+            "parent_item_id".into(),
+            "Choose a parent item before giving an item variant attributes.".into(),
+        );
+    }
+
+    if !fields.is_empty() {
+        return Err(fields);
+    }
+
     Ok(ValidatedItem {
         name,
         sku,
@@ -875,6 +1010,8 @@ fn validate_item_input(
         mrp_inclusive: input.mrp_inclusive.unwrap_or(false),
         alternate_units,
         barcodes,
+        parent_item_id,
+        variant_attributes,
     })
 }
 
@@ -885,8 +1022,12 @@ const ITEM_SELECT_SQL: &str = "SELECT
     i.sale_price_paise, i.purchase_price_paise,
     i.is_service, i.track_stock, i.reorder_level, i.tax_inclusive,
     i.is_active, i.deleted_at, i.created_at, i.updated_at,
-    i.category, i.brand, i.mrp_paise, i.mrp_inclusive
+    i.category, i.brand, i.mrp_paise, i.mrp_inclusive,
+    i.track_batch, i.track_serial, i.has_expiry,
+    i.parent_item_id, p.name,
+    (SELECT COUNT(*) FROM items c WHERE c.parent_item_id = i.id AND c.is_active = 1)
 FROM items i
+LEFT JOIN items p ON p.id = i.parent_item_id
 LEFT JOIN hsn_sac_master h ON h.id = i.hsn_sac_id
 INNER JOIN units u ON u.code = i.unit_code
 LEFT JOIN tax_rates t ON t.id = i.tax_rate_id";
@@ -918,6 +1059,14 @@ fn map_item_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<ItemDto> {
         mrp_inclusive: r.get::<_, i64>(24)? != 0,
         alternate_units: Vec::new(),
         barcodes: Vec::new(),
+        track_batch: r.get::<_, i64>(25)? != 0,
+        track_serial: r.get::<_, i64>(26)? != 0,
+        has_expiry: r.get::<_, i64>(27)? != 0,
+        parent_item_id: r.get(28)?,
+        parent_item_name: r.get(29)?,
+        variant_attributes: Vec::new(),
+        is_variant_parent: r.get::<_, i64>(30)? > 0,
+        variant_count: u32::try_from(r.get::<_, i64>(30)?).unwrap_or(0),
         is_active: r.get::<_, i64>(17)? != 0,
         deleted_at: r.get(18)?,
         created_at: r.get(19)?,
@@ -975,10 +1124,110 @@ fn load_item_barcodes(conn: &Connection, item_id: &str) -> Result<Vec<ItemBarcod
     Ok(out)
 }
 
+fn load_item_variant_attributes(
+    conn: &Connection,
+    item_id: &str,
+) -> Result<Vec<ItemVariantAttributeDto>, AppError> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT attribute_name, attribute_value FROM item_variant_attributes
+             WHERE item_id = ?1 ORDER BY ordinal ASC, attribute_name ASC",
+        )
+        .map_err(|_| AppError::internal("item_variant_attributes_load"))?;
+    let rows = stmt
+        .query_map([item_id], |r| {
+            Ok(ItemVariantAttributeDto {
+                attribute_name: r.get(0)?,
+                attribute_value: r.get(1)?,
+            })
+        })
+        .map_err(|_| AppError::internal("item_variant_attributes_load"))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| AppError::internal("item_variant_attributes_load"))?;
+    Ok(rows)
+}
+
+fn replace_item_variant_attributes(
+    tx: &Connection,
+    item_id: &str,
+    attributes: &[(String, String)],
+    dev_id: &str,
+    now: &str,
+) -> Result<(), AppError> {
+    // Attribute rows cannot be deleted (trigger), so a removed axis is an
+    // error the caller sees rather than a silent loss of provenance.
+    let existing: Vec<String> = {
+        let mut stmt = tx
+            .prepare("SELECT attribute_name FROM item_variant_attributes WHERE item_id = ?1")
+            .map_err(|_| AppError::internal("variant_attr_existing"))?;
+        stmt.query_map([item_id], |r| r.get(0))
+            .map_err(|_| AppError::internal("variant_attr_existing"))?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|_| AppError::internal("variant_attr_existing"))?
+    };
+    for name in existing {
+        if !attributes
+            .iter()
+            .any(|(k, _)| k.eq_ignore_ascii_case(&name))
+        {
+            return Err(AppError {
+                code: "VALIDATION_ERROR".into(),
+                message:
+                    "A variant attribute cannot be removed once saved; edit its value instead."
+                        .into(),
+                fields: None,
+            });
+        }
+    }
+    for (ordinal, (name, value)) in attributes.iter().enumerate() {
+        tx.execute(
+            "INSERT INTO item_variant_attributes (
+                id, item_id, attribute_name, attribute_value, ordinal,
+                device_id, created_at, updated_at
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)
+             ON CONFLICT(item_id, attribute_name) DO UPDATE SET
+                attribute_value = excluded.attribute_value,
+                ordinal = excluded.ordinal,
+                updated_at = excluded.updated_at",
+            params![
+                uuid::Uuid::now_v7().to_string(),
+                item_id,
+                name,
+                value,
+                i64::try_from(ordinal + 1).unwrap_or(1),
+                dev_id,
+                now,
+            ],
+        )
+        .map_err(|_| AppError::internal("variant_attr_upsert"))?;
+    }
+    Ok(())
+}
+
 fn attach_item_relations(conn: &Connection, mut item: ItemDto) -> Result<ItemDto, AppError> {
     item.alternate_units = load_item_units(conn, &item.id)?;
     item.barcodes = load_item_barcodes(conn, &item.id)?;
+    item.variant_attributes = load_item_variant_attributes(conn, &item.id)?;
     Ok(item)
+}
+
+/// Inserts one item inside the caller's transaction. Shared with the variant
+/// matrix so a parent and all its children commit together.
+pub(crate) fn create_item_tx(
+    tx: &Connection,
+    input: ItemInput,
+    dev_id: &str,
+    now: &str,
+) -> Result<ItemDto, AppError> {
+    let validated = validate_item_input(tx, input)
+        .map_err(|f| validation_error(f, "Please fix the highlighted fields."))?;
+    let id = insert_item_tx(tx, &validated, dev_id, now)?;
+    query_item_by_id(tx, &id)
+}
+
+/// Reads one item by id inside an existing connection or transaction.
+pub(crate) fn query_item_by_id_pub(conn: &Connection, id: &str) -> Result<ItemDto, AppError> {
+    query_item_by_id(conn, id)
 }
 
 fn query_item_by_id(conn: &Connection, id: &str) -> Result<ItemDto, AppError> {
@@ -1201,12 +1450,12 @@ fn insert_item_tx(
             id, name, sku, hsn_sac_id, unit_code, tax_rate_id,
             sale_price_paise, purchase_price_paise, is_service, track_stock,
             reorder_level, tax_inclusive, is_active, device_id, created_at, updated_at,
-            category, brand, mrp_paise, mrp_inclusive
+            category, brand, mrp_paise, mrp_inclusive, parent_item_id
         ) VALUES (
             ?1, ?2, ?3, ?4, ?5, ?6,
             ?7, ?8, ?9, ?10,
             ?11, ?12, 1, ?13, ?14, ?14,
-            ?15, ?16, ?17, ?18
+            ?15, ?16, ?17, ?18, ?19
         )",
         params![
             id,
@@ -1227,12 +1476,14 @@ fn insert_item_tx(
             v.brand,
             v.mrp_paise,
             i64::from(v.mrp_inclusive),
+            v.parent_item_id,
         ],
     )
     .map_err(|_| AppError::internal("insert_item"))?;
 
     replace_item_units(tx, &id, &v.alternate_units, dev_id, now)?;
     replace_item_barcodes(tx, &id, &v.barcodes, dev_id, now)?;
+    replace_item_variant_attributes(tx, &id, &v.variant_attributes, dev_id, now)?;
 
     let after_json = serde_json::json!({
         "id": id,
@@ -1322,6 +1573,9 @@ pub fn update_item(db: &Database, id: String, input: ItemInput) -> Result<ItemDt
     .map_err(|_| AppError::internal("update_item_exec"))?;
     replace_item_units(&tx, &id, &validated.alternate_units, &dev_id, &now)?;
     replace_item_barcodes(&tx, &id, &validated.barcodes, &dev_id, &now)?;
+    // The parent link itself is immutable once set (trigger), so only the
+    // attribute values follow an item edit.
+    replace_item_variant_attributes(&tx, &id, &validated.variant_attributes, &dev_id, &now)?;
 
     let before_json = serde_json::json!({
         "name": before.name,
@@ -1367,6 +1621,22 @@ pub fn deactivate_item(db: &Database, id: String) -> Result<ItemDto, AppError> {
         return Err(AppError {
             code: "VALIDATION_ERROR".into(),
             message: "Item is already inactive.".into(),
+            fields: None,
+        });
+    }
+    // B06: a parent with active children cannot be retired, or its variants
+    // would point at a hidden row. Deactivate the children first.
+    let active_children: i64 = tx
+        .query_row(
+            "SELECT COUNT(*) FROM items WHERE parent_item_id = ?1 AND is_active = 1",
+            [&id],
+            |r| r.get(0),
+        )
+        .map_err(|_| AppError::internal("deactivate_item_children"))?;
+    if active_children > 0 {
+        return Err(AppError {
+            code: "VALIDATION_ERROR".into(),
+            message: "Deactivate this item's variants before retiring the parent.".into(),
             fields: None,
         });
     }
@@ -2195,6 +2465,8 @@ fn parse_csv_items(
             mrp_inclusive,
             alternate_units: Some(alternate_units),
             barcodes: Some(barcodes),
+            parent_item_id: None,
+            variant_attributes: None,
         };
 
         let mut errors = match validate_item_input(conn, input) {
@@ -2413,6 +2685,8 @@ mod tests {
                 mrp_inclusive: None,
                 alternate_units: None,
                 barcodes: None,
+                parent_item_id: None,
+                variant_attributes: None,
             },
         )
         .unwrap_err();
@@ -2439,6 +2713,8 @@ mod tests {
                 mrp_inclusive: None,
                 alternate_units: None,
                 barcodes: None,
+                parent_item_id: None,
+                variant_attributes: None,
             },
         )
         .unwrap();
@@ -2467,6 +2743,8 @@ mod tests {
                 mrp_inclusive: None,
                 alternate_units: None,
                 barcodes: None,
+                parent_item_id: None,
+                variant_attributes: None,
             },
         )
         .unwrap();
@@ -2534,6 +2812,8 @@ mod tests {
                 conversion_ratio_thousandths: 24_000,
             }]),
             barcodes: Some(vec!["8901234567890".into(), "ALT-1".into()]),
+            parent_item_id: None,
+            variant_attributes: None,
         }
     }
 

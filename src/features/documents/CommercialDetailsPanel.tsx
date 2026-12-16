@@ -605,7 +605,6 @@ export function CommercialDetailsPanel({
 }
 
 export interface SalesLineExtrasProps {
-  control: Control<SalesInvoiceFormValues>;
   register: UseFormRegister<SalesInvoiceFormValues>;
   index: number;
   docType: SalesInvoiceFormValues["doc_type"];
@@ -622,7 +621,6 @@ export interface SalesLineExtrasProps {
  * the parent form never needs to watch the whole document for it.
  */
 export function SalesLineExtras({
-  control,
   register,
   index,
   docType,
@@ -716,51 +714,6 @@ export function SalesLineExtras({
                   {lineErrors.net_weight.message}
                 </p>
               )}
-            </div>
-            <div>
-              <label
-                htmlFor={`line_batch_${index}`}
-                className="block text-xs font-medium"
-              >
-                Batch no.
-              </label>
-              <input
-                id={`line_batch_${index}`}
-                type="text"
-                disabled={disabled}
-                className="mt-1 min-h-11 w-full rounded border border-input bg-background px-2 py-1 text-sm"
-                {...register(`lines.${index}.batch_no`)}
-              />
-            </div>
-            <div>
-              <label
-                htmlFor={`line_serial_${index}`}
-                className="block text-xs font-medium"
-              >
-                Serial no.
-              </label>
-              <input
-                id={`line_serial_${index}`}
-                type="text"
-                disabled={disabled}
-                className="mt-1 min-h-11 w-full rounded border border-input bg-background px-2 py-1 text-sm"
-                {...register(`lines.${index}.serial_no`)}
-              />
-            </div>
-            <div>
-              <label
-                htmlFor={`line_expiry_${index}`}
-                className="block text-xs font-medium"
-              >
-                Expiry date
-              </label>
-              <FormDatePickerInput
-                id={`line_expiry_${index}`}
-                className="mt-1 w-full"
-                control={control}
-                name={`lines.${index}.expiry_date`}
-                disabled={disabled}
-              />
             </div>
             <div className="sm:col-span-2">
               <label

@@ -934,6 +934,7 @@ mod tests {
                     credit_limit: "0.00".into(),
                     opening_balance: "0.00".into(),
                     opening_balance_type: "dr".into(),
+                    price_list_id: None,
                 },
             )
             .unwrap()
@@ -963,6 +964,8 @@ mod tests {
                     mrp_inclusive: None,
                     alternate_units: None,
                     barcodes: None,
+                    parent_item_id: None,
+                    variant_attributes: None,
                 },
             )
             .unwrap()
@@ -1025,6 +1028,7 @@ mod tests {
                     discount: PreviewDiscount::None,
                     tax_inclusive: Some(false),
                     treatment: Some("taxable".into()),
+                    scheme_discount_steps: None,
                 }],
             }
         }

@@ -114,6 +114,7 @@ fn seed_mfg(db: &Database) -> MfgSeed {
             credit_limit: "0.00".into(),
             opening_balance: "0.00".into(),
             opening_balance_type: "dr".into(),
+            price_list_id: None,
         },
     )
     .unwrap()
@@ -143,6 +144,7 @@ fn seed_mfg(db: &Database) -> MfgSeed {
             credit_limit: "0.00".into(),
             opening_balance: "0.00".into(),
             opening_balance_type: "cr".into(),
+            price_list_id: None,
         },
     )
     .unwrap()
@@ -172,6 +174,8 @@ fn seed_mfg(db: &Database) -> MfgSeed {
             mrp_inclusive: None,
             alternate_units: None,
             barcodes: None,
+            parent_item_id: None,
+            variant_attributes: None,
         },
     )
     .unwrap();
@@ -196,6 +200,8 @@ fn seed_mfg(db: &Database) -> MfgSeed {
             mrp_inclusive: None,
             alternate_units: None,
             barcodes: None,
+            parent_item_id: None,
+            variant_attributes: None,
         },
     )
     .unwrap();
@@ -220,6 +226,8 @@ fn seed_mfg(db: &Database) -> MfgSeed {
             mrp_inclusive: None,
             alternate_units: None,
             barcodes: None,
+            parent_item_id: None,
+            variant_attributes: None,
         },
     )
     .unwrap();
@@ -244,6 +252,8 @@ fn seed_mfg(db: &Database) -> MfgSeed {
             mrp_inclusive: None,
             alternate_units: None,
             barcodes: None,
+            parent_item_id: None,
+            variant_attributes: None,
         },
     )
     .unwrap();
@@ -386,6 +396,8 @@ fn bom_versioning_self_ref_index_and_production_rollup_lifecycle() {
             overhead_cost: "20.00".into(),
             notes: Some("Batch 1".into()),
             idempotency_key: None,
+            finished_batch_no: None,
+            finished_expiry_date: None,
         },
     )
     .unwrap();
@@ -442,6 +454,8 @@ fn bom_versioning_self_ref_index_and_production_rollup_lifecycle() {
             overhead_cost: "20.00".into(),
             notes: None,
             idempotency_key: None,
+            finished_batch_no: None,
+            finished_expiry_date: None,
         },
     )
     .unwrap();
@@ -487,6 +501,9 @@ fn bom_versioning_self_ref_index_and_production_rollup_lifecycle() {
             wastage_qty: Some("0.2".into()),
             wastage_notes: Some("Edge trimmings".into()),
             allow_negative_stock_warning: false,
+            component_batches: None,
+            finished_batch_no: None,
+            finished_expiry_date: None,
         },
     )
     .unwrap();
@@ -578,6 +595,8 @@ fn bom_versioning_self_ref_index_and_production_rollup_lifecycle() {
             overhead_cost: "0.00".into(),
             notes: None,
             idempotency_key: None,
+            finished_batch_no: None,
+            finished_expiry_date: None,
         },
     )
     .unwrap();
@@ -601,6 +620,9 @@ fn bom_versioning_self_ref_index_and_production_rollup_lifecycle() {
             wastage_qty: None,
             wastage_notes: None,
             allow_negative_stock_warning: true,
+            component_batches: None,
+            finished_batch_no: None,
+            finished_expiry_date: None,
         },
     )
     .unwrap_err();
@@ -664,6 +686,8 @@ fn mid_completion_failure_rolls_back_all_movements_and_snapshots() {
             overhead_cost: "0.00".into(),
             notes: None,
             idempotency_key: None,
+            finished_batch_no: None,
+            finished_expiry_date: None,
         },
     )
     .unwrap();
@@ -694,6 +718,9 @@ fn mid_completion_failure_rolls_back_all_movements_and_snapshots() {
             wastage_qty: None,
             wastage_notes: None,
             allow_negative_stock_warning: false,
+            component_batches: None,
+            finished_batch_no: None,
+            finished_expiry_date: None,
         },
         Some(&hook),
     )
@@ -768,6 +795,8 @@ fn negative_stock_policy_start_complete_cancel_and_fy_lock() {
             overhead_cost: "0.00".into(),
             notes: None,
             idempotency_key: None,
+            finished_batch_no: None,
+            finished_expiry_date: None,
         },
     )
     .unwrap();
@@ -824,6 +853,9 @@ fn negative_stock_policy_start_complete_cancel_and_fy_lock() {
                 wastage_qty: None,
                 wastage_notes: None,
                 allow_negative_stock_warning: true,
+                component_batches: None,
+                finished_batch_no: None,
+                finished_expiry_date: None,
             },
         )
         .unwrap_err()
@@ -845,6 +877,9 @@ fn negative_stock_policy_start_complete_cancel_and_fy_lock() {
                 wastage_qty: None,
                 wastage_notes: None,
                 allow_negative_stock_warning: false,
+                component_batches: None,
+                finished_batch_no: None,
+                finished_expiry_date: None,
             },
         )
         .unwrap_err()
@@ -862,6 +897,9 @@ fn negative_stock_policy_start_complete_cancel_and_fy_lock() {
             wastage_qty: None,
             wastage_notes: None,
             allow_negative_stock_warning: true,
+            component_batches: None,
+            finished_batch_no: None,
+            finished_expiry_date: None,
         },
     )
     .unwrap();
@@ -914,6 +952,7 @@ fn negative_stock_policy_start_complete_cancel_and_fy_lock() {
                 tax_inclusive: None,
                 treatment: None,
                 unit_code: None,
+                scheme_discount_steps: None,
             }],
         },
     )
@@ -998,6 +1037,8 @@ fn negative_stock_policy_start_complete_cancel_and_fy_lock() {
             overhead_cost: "0.00".into(),
             notes: None,
             idempotency_key: None,
+            finished_batch_no: None,
+            finished_expiry_date: None,
         },
     )
     .unwrap();
@@ -1031,6 +1072,9 @@ fn negative_stock_policy_start_complete_cancel_and_fy_lock() {
                 wastage_qty: None,
                 wastage_notes: None,
                 allow_negative_stock_warning: false,
+                component_batches: None,
+                finished_batch_no: None,
+                finished_expiry_date: None,
             },
         )
         .unwrap_err()
@@ -1115,6 +1159,9 @@ proptest! {
                                 itc_eligibility: "eligible".into(),
                                 itc_reason: None,
     unit_code: None,
+                                batch_no: None,
+                                serial_no: None,
+                                expiry_date: None,
                             }],
                         },
                     ).unwrap();
@@ -1135,6 +1182,8 @@ proptest! {
                             overhead_cost: "5.00".into(),
                             notes: None,
                             idempotency_key: None,
+                            finished_batch_no: None,
+                            finished_expiry_date: None,
                         },
                     ).unwrap();
                     let started = start_production_order(
@@ -1155,6 +1204,9 @@ proptest! {
                             wastage_qty: None,
                             wastage_notes: None,
                             allow_negative_stock_warning: true,
+                            component_batches: None,
+                            finished_batch_no: None,
+                            finished_expiry_date: None,
                         },
                     ).unwrap();
                     if cancel_after {
@@ -1216,6 +1268,7 @@ proptest! {
                                 tax_inclusive: None,
                                 treatment: None,
     unit_code: None,
+                                scheme_discount_steps: None,
                             }],
                         },
                     ).unwrap();

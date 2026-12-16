@@ -26,8 +26,8 @@ use billing_core::{
     gstin::{is_valid_gst_state_code, validate_gstin},
     money_string, parse_money,
     tax::{
-        BuyerType, Discount, DocumentKind, InvoiceInput, LineInput, LineResult, RegistrationType,
-        TaxRegime, TaxTreatment, calculate_invoice, summarize_hsn_rows,
+        BuyerType, Discount, DiscountStep, DocumentKind, InvoiceInput, LineInput, LineResult,
+        RegistrationType, TaxRegime, TaxTreatment, calculate_invoice, summarize_hsn_rows,
     },
 };
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params, types::Value};
@@ -92,6 +92,18 @@ pub struct SalesInvoiceLineInput {
     pub expiry_date: Option<String>,
     #[serde(default)]
     pub condition_note: Option<String>,
+    /// Discount steps resolved from schemes, in application order.
+    #[serde(default)]
+    pub scheme_discount_steps: Option<Vec<DiscountStepInput>>,
+}
+
+/// One scheme discount step sent by the editor. A compound discount is these
+/// steps in order; a single step behaves exactly like a plain percentage.
+#[derive(Debug, Clone, Deserialize, Type)]
+pub struct DiscountStepInput {
+    /// `percent_bps` | `amount_paise`
+    pub kind: String,
+    pub value: u32,
 }
 
 #[derive(Debug, Clone, Deserialize, Type)]
@@ -174,6 +186,21 @@ pub struct SalesInvoiceLineDto {
     pub serial_no: Option<String>,
     pub expiry_date: Option<String>,
     pub condition_note: Option<String>,
+    /// Why this line was priced as it was: `manual` | `item_price` |
+    /// `party_item_price` | `party_price_list` | `default_price_list`.
+    pub price_source: Option<String>,
+    pub price_list_id: Option<String>,
+    pub scheme_id: Option<String>,
+    pub scheme_label: Option<String>,
+    /// The ordered discount steps, so a reader can replay the calculation.
+    pub discount_detail: Vec<DiscountStepDto>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct DiscountStepDto {
+    pub kind: String,
+    pub value: u32,
+    pub label: String,
 }
 
 #[derive(Debug, Clone, Serialize, Type)]
@@ -390,6 +417,7 @@ struct PartySnapshot {
     shipping_state_code: Option<String>,
 }
 
+#[derive(Clone)]
 struct ItemSnapshot {
     id: String,
     name: String,
@@ -398,12 +426,10 @@ struct ItemSnapshot {
     hsn_sac_code: String,
     unit_code: String,
     is_service: bool,
-    sale_price_paise: i64,
     tax_rate_id: Option<String>,
     gst_rate_bps: i64,
     cess_bps: i64,
     tax_inclusive: bool,
-    mrp_paise: i64,
     mrp_inclusive: bool,
 }
 
@@ -516,8 +542,8 @@ fn load_item_snapshot(
     let mut snapshot = conn
         .query_row(
             "SELECT i.id, i.name, i.sku, COALESCE(h.code, ''), i.unit_code, i.is_service,
-                    i.sale_price_paise, COALESCE(t.rate_bps, 0), COALESCE(t.cess_bps, 0),
-                    i.tax_inclusive, i.hsn_sac_id, i.tax_rate_id, i.mrp_paise, i.mrp_inclusive
+                    COALESCE(t.rate_bps, 0), COALESCE(t.cess_bps, 0),
+                    i.tax_inclusive, i.hsn_sac_id, i.tax_rate_id, i.mrp_inclusive
              FROM items i
              LEFT JOIN hsn_sac_master h ON h.id = i.hsn_sac_id
              LEFT JOIN tax_rates t ON t.id = i.tax_rate_id
@@ -531,14 +557,12 @@ fn load_item_snapshot(
                     hsn_sac_code: r.get(3)?,
                     unit_code: r.get(4)?,
                     is_service: r.get::<_, i64>(5)? != 0,
-                    sale_price_paise: r.get(6)?,
-                    tax_rate_id: r.get(11)?,
-                    gst_rate_bps: r.get(7)?,
-                    cess_bps: r.get(8)?,
-                    tax_inclusive: r.get::<_, i64>(9)? != 0,
-                    hsn_sac_id: r.get(10)?,
-                    mrp_paise: r.get(12)?,
-                    mrp_inclusive: r.get::<_, i64>(13)? != 0,
+                    gst_rate_bps: r.get(6)?,
+                    cess_bps: r.get(7)?,
+                    tax_inclusive: r.get::<_, i64>(8)? != 0,
+                    hsn_sac_id: r.get(9)?,
+                    tax_rate_id: r.get(10)?,
+                    mrp_inclusive: r.get::<_, i64>(11)? != 0,
                 })
             },
         )
@@ -743,6 +767,52 @@ fn normalize_transport(
     Ok(Some(transport))
 }
 
+/// Rebuilds a line's discount from its stored snapshot. A compound discount is
+/// stored in `discount_detail`; a single-step discount falls back to the legacy
+/// `discount_kind` / `discount_value` pair. Used wherever a draft or a converted
+/// document is recomputed, so a compound never collapses to "none".
+fn discount_from_line(l: &SalesInvoiceLineDto) -> PreviewDiscount {
+    if l.discount_detail.len() > 1 {
+        return PreviewDiscount::Compound(
+            l.discount_detail
+                .iter()
+                .filter_map(|step| match step.kind.as_str() {
+                    "percent_bps" => Some(
+                        crate::services::gst_preview::PreviewDiscountStep::PercentBps(step.value),
+                    ),
+                    "amount_paise" => {
+                        Some(crate::services::gst_preview::PreviewDiscountStep::Amount(
+                            money_string(i64::from(step.value)),
+                        ))
+                    }
+                    _ => None,
+                })
+                .collect(),
+        );
+    }
+    match l.discount_kind.as_str() {
+        "percent_bps" => PreviewDiscount::PercentBps(l.discount_value),
+        "amount_paise" => PreviewDiscount::Amount(l.discount_amount.clone()),
+        _ => PreviewDiscount::None,
+    }
+}
+
+/// The configured GST treatment for a scheme's free line, defaulting to the
+/// item's own rate until the CA confirms otherwise.
+fn scheme_free_treatment(conn: &Connection, scheme_id: Option<&str>) -> Result<String, AppError> {
+    let Some(scheme_id) = scheme_id else {
+        return Ok("same_as_item".into());
+    };
+    conn.query_row(
+        "SELECT free_line_gst_treatment FROM schemes WHERE id = ?1",
+        [scheme_id],
+        |r| r.get(0),
+    )
+    .optional()
+    .map_err(|_| AppError::internal("scheme_free_treatment"))
+    .map(|v| v.unwrap_or_else(|| "same_as_item".to_owned()))
+}
+
 fn parse_treatment(s: &str, idx: usize) -> Result<TaxTreatment, AppError> {
     match s {
         "taxable" => Ok(TaxTreatment::Taxable),
@@ -775,6 +845,11 @@ struct PreparedLine {
     serial_no: Option<String>,
     expiry_date: Option<String>,
     condition_note: Option<String>,
+    price_source: String,
+    price_list_id: Option<String>,
+    scheme_id: Option<String>,
+    scheme_label: Option<String>,
+    discount_detail: Vec<DiscountStepDto>,
 }
 
 struct ComputedInvoice {
@@ -1085,33 +1160,155 @@ fn compute_authoritative_invoice(
 
         let is_alternate =
             unit.ratio_thousandths != crate::services::item_rates::BASE_UNIT_RATIO_THOUSANDTHS;
-        let unit_price_paise = match line_in.unit_price.as_deref().map(str::trim) {
-            Some(s) if !s.is_empty() => parse_money(s).map_err(|_| {
+        // B07: a typed price always wins (manual entry is the top precedence).
+        // Otherwise resolve through the single price engine, which checks the
+        // party-item price, the party's list, the default list, then the item.
+        let manual_price = line_in
+            .unit_price
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+        let mut resolved_price: Option<crate::services::pricing::ResolvePriceResult> = None;
+        let unit_price_paise = match manual_price {
+            Some(s) => parse_money(s).map_err(|_| {
                 field_err(&format!("lines.{idx}.unit_price"), "Invalid unit price.")
             })?,
-            _ if is_alternate => crate::services::item_rates::scale_price_paise(
-                item.sale_price_paise,
-                unit.ratio_thousandths,
-            ),
-            _ if item.mrp_inclusive => item.mrp_paise,
-            _ => item.sale_price_paise,
+            _ => {
+                let resolved = crate::services::pricing::resolve_price_tx(
+                    conn,
+                    Some(&party.id),
+                    &item.id,
+                    base_qty_thousandths,
+                    &input.doc_date,
+                )?;
+                let resolved_paise = parse_money(&resolved.unit_price)
+                    .map_err(|_| AppError::internal("resolved_price_parse"))?;
+                // An alternate unit scales the base price; a resolved price is
+                // per base unit, so scale it the same way the item price is.
+                let paise = if is_alternate {
+                    crate::services::item_rates::scale_price_paise(
+                        resolved_paise,
+                        unit.ratio_thousandths,
+                    )
+                } else {
+                    resolved_paise
+                };
+                resolved_price = Some(resolved);
+                paise
+            }
         };
         // MRP-inclusive items default to inclusive pricing only when no
         // explicit tax-inclusive choice was supplied.
         let default_inclusive = item.tax_inclusive || item.mrp_inclusive;
 
-        let (discount, discount_kind, discount_value) = match &line_in.discount {
-            PreviewDiscount::None => (Discount::None, "none".into(), 0),
-            PreviewDiscount::PercentBps(bps) => (
-                Discount::PercentBps(i64::from(*bps)),
-                "percent_bps".into(),
-                i64::from(*bps),
-            ),
+        // Scheme steps arrive as an ordered list; the manual discount (when
+        // present) is the last step, so a typed 5% stacks on top of a scheme.
+        let mut steps: Vec<DiscountStep> = Vec::new();
+        let mut detail: Vec<DiscountStepDto> = Vec::new();
+        if let Some(scheme_steps) = line_in.scheme_discount_steps.as_ref() {
+            for (step_idx, step) in scheme_steps.iter().enumerate() {
+                match step.kind.trim() {
+                    "percent_bps" => {
+                        steps.push(DiscountStep::PercentBps(i64::from(step.value)));
+                        detail.push(DiscountStepDto {
+                            kind: "percent_bps".into(),
+                            value: step.value,
+                            label: format!("Scheme step {}", step_idx + 1),
+                        });
+                    }
+                    "amount_paise" => {
+                        steps.push(DiscountStep::AmountPaise(i64::from(step.value)));
+                        detail.push(DiscountStepDto {
+                            kind: "amount_paise".into(),
+                            value: step.value,
+                            label: format!("Scheme step {}", step_idx + 1),
+                        });
+                    }
+                    _ => {
+                        return Err(field_err(
+                            &format!("lines.{idx}.scheme_discount_steps.{step_idx}.kind"),
+                            "Invalid discount step kind.",
+                        ));
+                    }
+                }
+            }
+        }
+        match &line_in.discount {
+            PreviewDiscount::None => {}
+            PreviewDiscount::PercentBps(bps) => {
+                steps.push(DiscountStep::PercentBps(i64::from(*bps)));
+                detail.push(DiscountStepDto {
+                    kind: "percent_bps".into(),
+                    value: *bps,
+                    label: "Line discount".into(),
+                });
+            }
             PreviewDiscount::Amount(amt) => {
                 let paise = parse_money(amt.trim()).map_err(|_| {
                     field_err(&format!("lines.{idx}.discount"), "Invalid discount amount.")
                 })?;
-                (Discount::AmountPaise(paise), "amount_paise".into(), paise)
+                steps.push(DiscountStep::AmountPaise(paise));
+                detail.push(DiscountStepDto {
+                    kind: "amount_paise".into(),
+                    value: u32::try_from(paise).unwrap_or(0),
+                    label: "Line discount".into(),
+                });
+            }
+            PreviewDiscount::Compound(steps_in) => {
+                for step in steps_in {
+                    match step {
+                        crate::services::gst_preview::PreviewDiscountStep::PercentBps(bps) => {
+                            steps.push(DiscountStep::PercentBps(i64::from(*bps)));
+                            detail.push(DiscountStepDto {
+                                kind: "percent_bps".into(),
+                                value: *bps,
+                                label: "Line discount".into(),
+                            });
+                        }
+                        crate::services::gst_preview::PreviewDiscountStep::Amount(amt) => {
+                            let paise = parse_money(amt.trim()).map_err(|_| {
+                                field_err(
+                                    &format!("lines.{idx}.discount"),
+                                    "Invalid discount amount.",
+                                )
+                            })?;
+                            steps.push(DiscountStep::AmountPaise(paise));
+                            detail.push(DiscountStepDto {
+                                kind: "amount_paise".into(),
+                                value: u32::try_from(paise).unwrap_or(0),
+                                label: "Line discount".into(),
+                            });
+                        }
+                    }
+                }
+            }
+        }
+        // One step keeps the legacy single-discount storage; two or more become
+        // a compound discount applied in order.
+        let (discount, discount_kind, discount_value) = match steps.len() {
+            0 => (Discount::None, "none".to_owned(), 0),
+            1 => match steps[0] {
+                DiscountStep::PercentBps(bps) => {
+                    (Discount::PercentBps(bps), "percent_bps".into(), bps)
+                }
+                DiscountStep::AmountPaise(paise) => {
+                    (Discount::AmountPaise(paise), "amount_paise".into(), paise)
+                }
+            },
+            _ => {
+                let compound =
+                    billing_core::tax::CompoundDiscount::new(&steps).ok_or_else(|| {
+                        field_err(
+                            &format!("lines.{idx}.discount"),
+                            "A compound discount takes between one and four steps.",
+                        )
+                    })?;
+                let first = steps[0];
+                let (kind, value) = match first {
+                    DiscountStep::PercentBps(bps) => ("percent_bps", bps),
+                    DiscountStep::AmountPaise(paise) => ("amount_paise", paise),
+                };
+                (Discount::Compound(compound), kind.into(), value)
             }
         };
 
@@ -1147,6 +1344,8 @@ fn compute_authoritative_invoice(
             treatment,
         };
         core_lines.push(core_line);
+        let free_item = item.clone();
+        let free_unit_code = unit.unit_code.clone();
         prepared_lines.push(PreparedLine {
             item,
             quantity_str: qty.normalize().to_string(),
@@ -1165,7 +1364,100 @@ fn compute_authoritative_invoice(
             serial_no: opt_trimmed(line_in.serial_no.clone()),
             expiry_date,
             condition_note: opt_trimmed(line_in.condition_note.clone()),
+            price_source: match (&resolved_price, manual_price) {
+                (Some(resolved), _) => resolved.price_source.clone(),
+                (None, Some(_)) => "manual".to_owned(),
+                (None, None) => "item_price".to_owned(),
+            },
+            price_list_id: resolved_price
+                .as_ref()
+                .and_then(|r| r.price_list_id.clone()),
+            scheme_id: resolved_price.as_ref().and_then(|r| r.scheme_id.clone()),
+            scheme_label: resolved_price.as_ref().and_then(|r| r.scheme_label.clone()),
+            discount_detail: {
+                let mut detail = detail;
+                // Name the scheme on its own steps when one applied.
+                if let Some(label) = resolved_price.as_ref().and_then(|r| r.scheme_label.clone()) {
+                    for step in detail.iter_mut() {
+                        if step.label.starts_with("Scheme step") {
+                            step.label = label.clone();
+                        }
+                    }
+                }
+                detail
+            },
         });
+
+        // B07: a buy-X-get-Y scheme prints the free quantity as its own line at
+        // zero price, so the shopkeeper and the customer both see it. Free
+        // lines carry an explicit "0.00" price, which means they are manual and
+        // will not re-trigger a scheme when the draft is reissued.
+        if manual_price.is_none()
+            && let Some(ref resolved) = resolved_price
+            && resolved.free_quantity != "0"
+            && resolved.free_quantity != "0.000"
+        {
+            let free_qty = billing_core::stock::parse_quantity_thousandths(&resolved.free_quantity)
+                .map_err(|_| AppError::internal("scheme_free_quantity"))?;
+            if free_qty > 0 {
+                let free_decimal = Decimal::from_i128_with_scale(i128::from(free_qty), 3);
+                // The free line follows the scheme's GST treatment. Until the CA
+                // confirms it, the default keeps the item's own rate.
+                let (free_treatment, free_rate, free_cess) =
+                    match scheme_free_treatment(conn, resolved.scheme_id.as_deref())?.as_str() {
+                        "zero_rated" => (TaxTreatment::ZeroRated, 0, 0),
+                        "exempt" => (TaxTreatment::Exempt, 0, 0),
+                        "nil_rated" => (TaxTreatment::NilRated, 0, 0),
+                        _ => (
+                            TaxTreatment::Taxable,
+                            free_item.gst_rate_bps,
+                            free_item.cess_bps,
+                        ),
+                    };
+                core_lines.push(LineInput {
+                    is_optional: false,
+                    hsn_sac: free_item.hsn_sac_code.clone(),
+                    quantity: free_decimal,
+                    unit_price_paise: 0,
+                    discount: Discount::None,
+                    gst_rate_bps: free_rate,
+                    cess_bps: free_cess,
+                    tax_inclusive: false,
+                    treatment: free_treatment,
+                });
+                prepared_lines.push(PreparedLine {
+                    item: free_item.clone(),
+                    quantity_str: free_decimal.normalize().to_string(),
+                    unit_code: free_unit_code.clone(),
+                    unit_ratio_thousandths: unit.ratio_thousandths,
+                    base_quantity_thousandths: free_qty.saturating_mul(unit.ratio_thousandths)
+                        / 1000,
+                    discount_kind: "none".into(),
+                    discount_value: 0,
+                    tax_inclusive: false,
+                    treatment_str: match free_treatment {
+                        TaxTreatment::ZeroRated => "zero_rated",
+                        TaxTreatment::Exempt => "exempt",
+                        TaxTreatment::NilRated => "nil_rated",
+                        _ => "taxable",
+                    }
+                    .into(),
+                    is_optional: false,
+                    packages: None,
+                    gross_weight: None,
+                    net_weight: None,
+                    batch_no: None,
+                    serial_no: None,
+                    expiry_date: None,
+                    condition_note: Some("Scheme free goods".into()),
+                    price_source: "scheme_free".to_owned(),
+                    price_list_id: None,
+                    scheme_id: resolved.scheme_id.clone(),
+                    scheme_label: resolved.scheme_label.clone(),
+                    discount_detail: Vec::new(),
+                });
+            }
+        }
     }
 
     let calc = calculate_invoice(&InvoiceInput {
@@ -1362,7 +1654,9 @@ fn insert_lines_tx(
                     batch_no = ?28, serial_no = ?29, expiry_date = ?30,
                     condition_note = ?31,
                     unit_conversion_ratio_thousandths = ?32,
-                    base_quantity_thousandths = ?33, updated_at = ?34
+                    base_quantity_thousandths = ?33, updated_at = ?34,
+                    price_source = ?36, price_list_id = ?37, scheme_id = ?38,
+                    scheme_label = ?39, discount_detail_json = ?40
                  WHERE id = ?35",
                 params![
                     prep.item.id,
@@ -1400,6 +1694,11 @@ fn insert_lines_tx(
                     prep.base_quantity_thousandths,
                     now,
                     line_id,
+                    prep.price_source,
+                    prep.price_list_id,
+                    prep.scheme_id,
+                    prep.scheme_label,
+                    serde_json::to_string(&prep.discount_detail).ok(),
                 ],
             )
             .map_err(|_| AppError::internal("update_sales_line"))?;
@@ -1416,6 +1715,7 @@ fn insert_lines_tx(
                 is_optional, packages, gross_weight, net_weight, batch_no, serial_no,
                 expiry_date, condition_note,
                 unit_conversion_ratio_thousandths, base_quantity_thousandths,
+                price_source, price_list_id, scheme_id, scheme_label, discount_detail_json,
                 device_id, created_at, updated_at
             ) VALUES (
                 ?1, ?2, ?3, ?4,
@@ -1425,7 +1725,8 @@ fn insert_lines_tx(
                 ?21, ?22, ?23, ?24, ?25, ?26,
                 ?27, ?28, ?29, ?30, ?31, ?32,
                 ?33, ?34, ?35, ?36,
-                ?37, ?38, ?38
+                ?37, ?38, ?39, ?40, ?41,
+                ?42, ?43, ?43
             )",
             params![
                 line_id,
@@ -1464,6 +1765,11 @@ fn insert_lines_tx(
                 prep.condition_note,
                 prep.unit_ratio_thousandths,
                 prep.base_quantity_thousandths,
+                prep.price_source,
+                prep.price_list_id,
+                prep.scheme_id,
+                prep.scheme_label,
+                serde_json::to_string(&prep.discount_detail).ok(),
                 dev_id,
                 now,
             ],
@@ -1613,7 +1919,8 @@ pub(super) fn query_invoice_by_id(
                     cgst_paise, sgst_paise, igst_paise, cess_paise, total_tax_paise, line_total_paise,
                     is_optional, packages, gross_weight, net_weight, batch_no, serial_no,
                     expiry_date, condition_note,
-                    unit_conversion_ratio_thousandths, base_quantity_thousandths
+                    unit_conversion_ratio_thousandths, base_quantity_thousandths,
+                    price_source, price_list_id, scheme_id, scheme_label, discount_detail_json
              FROM sales_invoice_lines WHERE invoice_id = ?1 ORDER BY line_no ASC",
         )
         .map_err(|_| AppError::internal("get_sales_lines"))?;
@@ -1658,6 +1965,14 @@ pub(super) fn query_invoice_by_id(
                 serial_no: r.get(30)?,
                 expiry_date: r.get(31)?,
                 condition_note: r.get(32)?,
+                price_source: r.get(35)?,
+                price_list_id: r.get(36)?,
+                scheme_id: r.get(37)?,
+                scheme_label: r.get(38)?,
+                discount_detail: r
+                    .get::<_, Option<String>>(39)?
+                    .and_then(|raw| serde_json::from_str::<Vec<DiscountStepDto>>(&raw).ok())
+                    .unwrap_or_default(),
             };
             let core_row = LineResult {
                 hsn_sac: dto.hsn_sac_snapshot.clone(),
@@ -2193,11 +2508,7 @@ pub fn issue_sales_invoice(db: &Database, id: String) -> Result<SalesInvoiceDto,
                 quantity: l.quantity.clone(),
                 unit_code: Some(l.unit_code_snapshot.clone()),
                 unit_price: Some(l.unit_price.clone()),
-                discount: match l.discount_kind.as_str() {
-                    "percent_bps" => PreviewDiscount::PercentBps(l.discount_value),
-                    "amount_paise" => PreviewDiscount::Amount(l.discount_amount.clone()),
-                    _ => PreviewDiscount::None,
-                },
+                discount: discount_from_line(l),
                 tax_inclusive: Some(l.tax_inclusive),
                 treatment: Some(l.treatment.clone()),
                 is_optional: Some(l.is_optional),
@@ -2208,10 +2519,42 @@ pub fn issue_sales_invoice(db: &Database, id: String) -> Result<SalesInvoiceDto,
                 serial_no: l.serial_no.clone(),
                 expiry_date: l.expiry_date.clone(),
                 condition_note: l.condition_note.clone(),
+                scheme_discount_steps: None,
             })
             .collect(),
     };
     let computed = compute_authoritative_invoice(&tx, &recompute_input, true)?;
+
+    // B07: credit limit and overdue checks run on the authoritative total,
+    // before any number is allocated or stock moves. `warn` surfaces a code the
+    // caller confirms; `block` is final.
+    if computed.doc_type == "sales_invoice" && !computed.calc.grand_total_paise.eq(&0) {
+        let check = crate::services::pricing::credit_check_tx(
+            &tx,
+            &computed.party.id,
+            computed.calc.grand_total_paise,
+        )?;
+        if check.exceeded && check.credit_action == "block" {
+            return Err(AppError {
+                code: "CREDIT_LIMIT_EXCEEDED".into(),
+                message: format!(
+                    "This bill takes the party {} over their {} credit limit. Raise the limit or record a receipt first.",
+                    check.projected, check.credit_limit
+                ),
+                fields: None,
+            });
+        }
+        if check.overdue_invoices > 0 && check.overdue_action == "block" {
+            return Err(AppError {
+                code: "OVERDUE_INVOICES".into(),
+                message: format!(
+                    "{} overdue invoice(s) totalling {} must be settled before issuing a new bill.",
+                    check.overdue_invoices, check.overdue_amount
+                ),
+                fields: None,
+            });
+        }
+    }
 
     if computed.doc_type == "credit_note"
         && let Some(ref linked_id) = computed.linked_invoice_id
@@ -2614,26 +2957,26 @@ pub fn duplicate_sales_document_as_type(
         lines: source
             .lines
             .into_iter()
-            .map(|l| SalesInvoiceLineInput {
-                item_id: l.item_id,
-                quantity: l.quantity,
-                unit_code: Some(l.unit_code_snapshot),
-                unit_price: Some(l.unit_price),
-                discount: match l.discount_kind.as_str() {
-                    "percent_bps" => PreviewDiscount::PercentBps(l.discount_value),
-                    "amount_paise" => PreviewDiscount::Amount(l.discount_amount),
-                    _ => PreviewDiscount::None,
-                },
-                tax_inclusive: Some(l.tax_inclusive),
-                treatment: Some(l.treatment),
-                is_optional: Some(l.is_optional),
-                packages: l.packages,
-                gross_weight: l.gross_weight,
-                net_weight: l.net_weight,
-                batch_no: l.batch_no,
-                serial_no: l.serial_no,
-                expiry_date: l.expiry_date,
-                condition_note: l.condition_note,
+            .map(|l| {
+                let discount = discount_from_line(&l);
+                SalesInvoiceLineInput {
+                    item_id: l.item_id,
+                    quantity: l.quantity,
+                    unit_code: Some(l.unit_code_snapshot),
+                    unit_price: Some(l.unit_price),
+                    discount,
+                    tax_inclusive: Some(l.tax_inclusive),
+                    treatment: Some(l.treatment),
+                    is_optional: Some(l.is_optional),
+                    packages: l.packages,
+                    gross_weight: l.gross_weight,
+                    net_weight: l.net_weight,
+                    batch_no: l.batch_no,
+                    serial_no: l.serial_no,
+                    expiry_date: l.expiry_date,
+                    condition_note: l.condition_note,
+                    scheme_discount_steps: None,
+                }
             })
             .collect(),
     };

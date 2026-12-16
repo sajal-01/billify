@@ -116,6 +116,7 @@ fn fixture() -> Fixture {
             opening_balance: "0.00".into(),
             opening_balance_type: "dr".into(),
             is_prospect: None,
+            price_list_id: None,
         },
     )
     .unwrap()
@@ -145,6 +146,8 @@ fn fixture() -> Fixture {
             mrp_inclusive: None,
             alternate_units: None,
             barcodes: None,
+            parent_item_id: None,
+            variant_attributes: None,
         },
     )
     .unwrap()
@@ -317,6 +320,7 @@ fn input_from_dto(dto: &SalesInvoiceDto) -> SalesInvoiceInput {
                 expiry_date: line.expiry_date.clone(),
                 condition_note: line.condition_note.clone(),
                 unit_code: None,
+                scheme_discount_steps: None,
             })
             .collect(),
     }
@@ -984,6 +988,7 @@ fn a_prompt_injection_party_name_does_not_change_any_draft() {
             opening_balance: "0.00".into(),
             opening_balance_type: "dr".into(),
             is_prospect: None,
+            price_list_id: None,
         },
     )
     .unwrap();

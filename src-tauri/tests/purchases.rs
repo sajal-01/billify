@@ -90,6 +90,7 @@ fn seed_vendor_and_item(db: &Database) -> (String, String, String, String) {
             credit_limit: "0.00".into(),
             opening_balance: "0.00".into(),
             opening_balance_type: "cr".into(),
+            price_list_id: None,
         },
     )
     .unwrap()
@@ -119,6 +120,7 @@ fn seed_vendor_and_item(db: &Database) -> (String, String, String, String) {
             credit_limit: "0.00".into(),
             opening_balance: "0.00".into(),
             opening_balance_type: "dr".into(),
+            price_list_id: None,
         },
     )
     .unwrap()
@@ -148,6 +150,8 @@ fn seed_vendor_and_item(db: &Database) -> (String, String, String, String) {
             mrp_inclusive: None,
             alternate_units: None,
             barcodes: None,
+            parent_item_id: None,
+            variant_attributes: None,
         },
     )
     .unwrap();
@@ -195,6 +199,9 @@ fn purchase_bills_itc_uniqueness_returns_rcm_and_vendor_payments() {
                 itc_eligibility: "blocked_17_5".into(),
                 itc_reason: None,
                 unit_code: None,
+                batch_no: None,
+                serial_no: None,
+                expiry_date: None,
             }],
         },
     )
@@ -236,6 +243,9 @@ fn purchase_bills_itc_uniqueness_returns_rcm_and_vendor_payments() {
                     itc_eligibility: "eligible".into(),
                     itc_reason: None,
                     unit_code: None,
+                    batch_no: None,
+                    serial_no: None,
+                    expiry_date: None,
                 },
                 PurchaseBillLineInput {
                     vendor_part_code: None,
@@ -249,6 +259,9 @@ fn purchase_bills_itc_uniqueness_returns_rcm_and_vendor_payments() {
                     itc_eligibility: "blocked_17_5".into(),
                     itc_reason: Some("Office pantry / employee welfare".into()),
                     unit_code: None,
+                    batch_no: None,
+                    serial_no: None,
+                    expiry_date: None,
                 },
             ],
         },
@@ -309,6 +322,9 @@ fn purchase_bills_itc_uniqueness_returns_rcm_and_vendor_payments() {
                 itc_eligibility: "eligible".into(),
                 itc_reason: None,
                 unit_code: None,
+                batch_no: None,
+                serial_no: None,
+                expiry_date: None,
             }],
         },
     )
@@ -405,6 +421,9 @@ fn purchase_bills_itc_uniqueness_returns_rcm_and_vendor_payments() {
                 itc_eligibility: "eligible".into(),
                 itc_reason: None,
                 unit_code: None,
+                batch_no: None,
+                serial_no: None,
+                expiry_date: None,
             }],
         },
     )
@@ -503,6 +522,9 @@ fn purchase_order_issues_without_stock_or_gl_and_converts_to_purchase_bill() {
                 itc_eligibility: "eligible".into(),
                 itc_reason: None,
                 unit_code: None,
+                batch_no: None,
+                serial_no: None,
+                expiry_date: None,
             }],
         },
     )

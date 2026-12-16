@@ -765,6 +765,7 @@ fn build_sales_input(
             serial_no: None,
             expiry_date: None,
             condition_note: None,
+            scheme_discount_steps: None,
         });
     }
     if lines.is_empty() {

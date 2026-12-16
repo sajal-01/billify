@@ -132,6 +132,9 @@ fn seed_business(f: &Fixture) {
                 itc_eligibility: "eligible".into(),
                 itc_reason: None,
                 unit_code: None,
+                batch_no: None,
+                serial_no: None,
+                expiry_date: None,
             }],
         },
     )
@@ -171,6 +174,8 @@ fn seed_business(f: &Fixture) {
             mrp_inclusive: None,
             alternate_units: None,
             barcodes: None,
+            parent_item_id: None,
+            variant_attributes: None,
         },
     )
     .unwrap()
@@ -208,6 +213,9 @@ fn seed_business(f: &Fixture) {
                 itc_eligibility: "eligible".into(),
                 itc_reason: None,
                 unit_code: None,
+                batch_no: None,
+                serial_no: None,
+                expiry_date: None,
             }],
         },
     )
@@ -269,6 +277,7 @@ fn seed_business(f: &Fixture) {
                 tax_inclusive: Some(false),
                 treatment: Some("taxable".into()),
                 unit_code: None,
+                scheme_discount_steps: None,
             }],
         },
     )
@@ -343,6 +352,8 @@ fn seed_business(f: &Fixture) {
             overhead_cost: "0.00".into(),
             notes: None,
             idempotency_key: None,
+            finished_batch_no: None,
+            finished_expiry_date: None,
         },
     )
     .unwrap();
@@ -365,6 +376,9 @@ fn seed_business(f: &Fixture) {
             wastage_qty: None,
             wastage_notes: None,
             allow_negative_stock_warning: false,
+            component_batches: None,
+            finished_batch_no: None,
+            finished_expiry_date: None,
         },
     )
     .unwrap();

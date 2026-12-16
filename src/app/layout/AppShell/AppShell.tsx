@@ -119,10 +119,15 @@ const sectionDestinations: Record<AppSection, SectionDestination[]> = {
     },
   ],
   parties: [{ label: "Party register", to: "/parties" }],
-  items: [{ label: "Item catalog", to: "/items" }],
+  items: [
+    { label: "Item catalog", to: "/items" },
+    { label: "Price lists & schemes", to: "/pricing" },
+  ],
   inventory: [
     { label: "Stock summary", to: "/inventory" },
     { label: "Stock transfers", to: "/inventory/transfers" },
+    { label: "Batches & expiry", to: "/inventory/batches" },
+    { label: "Stock analytics", to: "/inventory/analytics" },
   ],
   production: [
     { label: "Production orders", to: "/production" },

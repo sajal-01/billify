@@ -98,6 +98,7 @@ impl Fixture {
                 credit_limit: "0.00".into(),
                 opening_balance: opening.into(),
                 opening_balance_type: if kind == "customer" { "dr" } else { "cr" }.into(),
+                price_list_id: None,
             },
         )
         .unwrap()
@@ -126,6 +127,8 @@ impl Fixture {
                 mrp_inclusive: None,
                 alternate_units: None,
                 barcodes: None,
+                parent_item_id: None,
+                variant_attributes: None,
             },
         )
         .unwrap()

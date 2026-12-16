@@ -246,6 +246,25 @@ export const salesLineFormSchema = z
       ),
     discount_kind: z.enum(discountKinds),
     discount_value: z.string().trim(),
+    /** Scheme steps resolved by Rust, applied before the typed discount. */
+    scheme_discount_steps: z
+      .array(
+        z.object({
+          kind: z.enum(["percent_bps", "amount_paise"]),
+          value: z.number().int().min(0),
+        }),
+      )
+      .optional(),
+    /**
+     * True when the line was priced by `resolve_prices` rather than typed, so
+     * Rust may re-resolve a list price at save time. Scratch only, never sent.
+     */
+    price_resolved: z.boolean().optional(),
+    /** Why the line is priced as it is, echoed from `resolve_prices`. */
+    price_source: z.string().trim().optional().or(z.literal("")),
+    price_list_label: z.string().trim().optional().or(z.literal("")),
+    scheme_label: z.string().trim().optional().or(z.literal("")),
+    scheme_gst_unconfirmed: z.boolean().optional(),
     tax_inclusive: z.boolean(),
     treatment: z.enum(taxTreatments),
     is_service: z.boolean(),
@@ -253,6 +272,8 @@ export const salesLineFormSchema = z
     packages: optionalWholeNumber,
     gross_weight: optionalWeight,
     net_weight: optionalWeight,
+    /** Variant attributes shown beside the item name on a grid-entered line. */
+    variant_label: z.string().trim().optional().or(z.literal("")),
     batch_no: z.string().trim().optional().or(z.literal("")),
     serial_no: z.string().trim().optional().or(z.literal("")),
     expiry_date: optionalDate,

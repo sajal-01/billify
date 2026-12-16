@@ -143,7 +143,19 @@ pub struct ProductionOrderInput {
     pub labour_cost: String,
     pub overhead_cost: String,
     pub notes: Option<String>,
+    /// Batch the finished goods go into; used when the item tracks batches.
+    #[serde(default)]
+    pub finished_batch_no: Option<String>,
+    #[serde(default)]
+    pub finished_expiry_date: Option<String>,
     pub idempotency_key: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, Type)]
+pub struct ProductionComponentBatchInput {
+    pub component_item_id: String,
+    pub batch_no: String,
+    pub expiry_date: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Type)]
@@ -161,6 +173,14 @@ pub struct CompleteProductionOrderInput {
     pub overhead_cost: Option<String>,
     pub wastage_qty: Option<String>,
     pub wastage_notes: Option<String>,
+    /// Component batches consumed, one entry per batch-tracked component.
+    #[serde(default)]
+    pub component_batches: Option<Vec<ProductionComponentBatchInput>>,
+    /// Batch the produced goods go into; used when the item tracks batches.
+    #[serde(default)]
+    pub finished_batch_no: Option<String>,
+    #[serde(default)]
+    pub finished_expiry_date: Option<String>,
     pub allow_negative_stock_warning: bool,
 }
 
@@ -199,6 +219,8 @@ pub struct ProductionOrderComponentDto {
     pub unit_cost: String,
     pub line_cost: String,
     pub is_cost_estimated: bool,
+    pub batch_no: Option<String>,
+    pub expiry_date: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Type)]
@@ -236,6 +258,8 @@ pub struct ProductionOrderDto {
     pub financial_year_id: String,
     pub warehouse_id: Option<String>,
     pub warehouse_name: Option<String>,
+    pub finished_batch_no: Option<String>,
+    pub finished_expiry_date: Option<String>,
     pub planned_qty: String,
     pub produced_qty: Option<String>,
     pub start_date: String,
@@ -1167,6 +1191,8 @@ fn query_production_order_by_id(
         updated_at: String,
         warehouse_id: Option<String>,
         warehouse_name: Option<String>,
+        finished_batch_no: Option<String>,
+        finished_expiry_date: Option<String>,
     }
 
     let row: Option<OrderRow> = conn
@@ -1179,7 +1205,8 @@ fn query_production_order_by_id(
                     po.cost_estimated, po.wastage_qty_thousandths, po.wastage_notes,
                     po.notes, po.cancel_reason, po.started_at, po.completed_at,
                     po.cancelled_at, po.created_at, po.updated_at,
-                    po.warehouse_id, w.name
+                    po.warehouse_id, w.name,
+                    po.finished_batch_no, po.finished_expiry_date
              FROM production_orders po
              JOIN items i ON i.id = po.finished_item_id
              LEFT JOIN warehouses w ON w.id = po.warehouse_id
@@ -1219,6 +1246,8 @@ fn query_production_order_by_id(
                     updated_at: r.get(29)?,
                     warehouse_id: r.get(30)?,
                     warehouse_name: r.get(31)?,
+                    finished_batch_no: r.get(32)?,
+                    finished_expiry_date: r.get(33)?,
                 })
             },
         )
@@ -1235,7 +1264,8 @@ fn query_production_order_by_id(
         .prepare(
             "SELECT id, line_no, component_item_id, item_name_snapshot, unit_code_snapshot,
                     bom_qty_thousandths, scrap_bp, required_qty_thousandths,
-                    consumed_qty_thousandths, unit_cost_paise, line_cost_paise, is_cost_estimated
+                    consumed_qty_thousandths, unit_cost_paise, line_cost_paise, is_cost_estimated,
+                    batch_no, expiry_date
              FROM production_order_components
              WHERE production_order_id = ?1
              ORDER BY line_no",
@@ -1257,6 +1287,8 @@ fn query_production_order_by_id(
                 unit_cost: money_string(r.get(9)?),
                 line_cost: money_string(r.get(10)?),
                 is_cost_estimated: r.get::<_, i64>(11)? != 0,
+                batch_no: r.get(12)?,
+                expiry_date: r.get(13)?,
             })
         })
         .map_err(|_| AppError::internal("load_po_comp_map"))?
@@ -1288,6 +1320,8 @@ fn query_production_order_by_id(
                 unit_cost: c.unit_cost,
                 line_cost: c.line_cost,
                 is_cost_estimated: c.is_cost_estimated,
+                batch_no: None,
+                expiry_date: None,
             })
             .collect();
     }
@@ -1325,6 +1359,8 @@ fn query_production_order_by_id(
         updated_at: o.updated_at,
         warehouse_id: o.warehouse_id,
         warehouse_name: o.warehouse_name,
+        finished_batch_no: o.finished_batch_no,
+        finished_expiry_date: o.finished_expiry_date,
         components,
     })
 }
@@ -1486,8 +1522,10 @@ pub fn create_production_order_draft(
         "INSERT INTO production_orders (
             id, series_id, status, bom_id, bom_version, finished_item_id, financial_year_id,
             planned_qty_thousandths, start_date, labour_cost_paise, overhead_cost_paise,
-            notes, idempotency_key, device_id, created_at, updated_at, warehouse_id
-         ) VALUES (?1, ?2, 'draft', ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?14, ?15)",
+            notes, idempotency_key, device_id, created_at, updated_at, warehouse_id,
+            finished_batch_no, finished_expiry_date
+         ) VALUES (?1, ?2, 'draft', ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?14, ?15,
+                   ?16, ?17)",
         params![
             id,
             v.series_id,
@@ -1504,6 +1542,8 @@ pub fn create_production_order_draft(
             dev_id,
             now,
             v.warehouse_id,
+            opt_trimmed(input.finished_batch_no.clone()),
+            opt_trimmed(input.finished_expiry_date.clone()),
         ],
     )
     .map_err(|_| AppError::internal("insert_po_draft"))?;
@@ -1561,7 +1601,7 @@ pub fn update_production_order_draft(
             series_id = ?1, bom_id = ?2, bom_version = ?3, finished_item_id = ?4,
             financial_year_id = ?5, planned_qty_thousandths = ?6, start_date = ?7,
             labour_cost_paise = ?8, overhead_cost_paise = ?9, notes = ?10, updated_at = ?11,
-            warehouse_id = ?13
+            warehouse_id = ?13, finished_batch_no = ?14, finished_expiry_date = ?15
          WHERE id = ?12",
         params![
             v.series_id,
@@ -1577,6 +1617,8 @@ pub fn update_production_order_draft(
             now,
             id,
             v.warehouse_id,
+            opt_trimmed(input.finished_batch_no.clone()),
+            opt_trimmed(input.finished_expiry_date.clone()),
         ],
     )
     .map_err(|_| AppError::internal("update_po_exec"))?;
@@ -1862,6 +1904,49 @@ pub fn complete_production_order_with_hook(
     }
 
     let comp_date = input.completion_date.trim().to_owned();
+
+    // B05: a component batch may be supplied per component item; the same
+    // batch is used for every consume movement of that component.
+    let mut component_batches: std::collections::BTreeMap<String, (String, Option<String>)> =
+        std::collections::BTreeMap::new();
+    if let Some(entries) = input.component_batches.as_ref() {
+        for entry in entries {
+            let batch_no = entry.batch_no.trim();
+            if batch_no.is_empty() {
+                continue;
+            }
+            if let Some(exp) = entry
+                .expiry_date
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
+                billing_core::ledger::validate_iso_date(exp).map_err(|_| {
+                    field_err(
+                        "component_batches.expiry_date",
+                        "Use YYYY-MM-DD format for the expiry date.",
+                    )
+                })?;
+            }
+            component_batches.insert(
+                entry.component_item_id.trim().to_owned(),
+                (
+                    batch_no.to_owned(),
+                    entry
+                        .expiry_date
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_owned),
+                ),
+            );
+        }
+    }
+    let finished_batch_no =
+        opt_trimmed(input.finished_batch_no.clone()).or_else(|| existing.finished_batch_no.clone());
+    let finished_expiry_date = opt_trimmed(input.finished_expiry_date.clone())
+        .or_else(|| existing.finished_expiry_date.clone());
+
     let mut snapshot_ids = Vec::with_capacity(metas.len());
     let mut movements: Vec<RecordStockMovementParams<'_>> = Vec::with_capacity(metas.len() + 1);
 
@@ -1876,8 +1961,9 @@ pub fn complete_production_order_with_hook(
                 id, production_order_id, line_no, component_item_id,
                 item_name_snapshot, unit_code_snapshot, bom_qty_thousandths, scrap_bp,
                 required_qty_thousandths, consumed_qty_thousandths, unit_cost_paise,
-                line_cost_paise, is_cost_estimated, device_id, created_at, updated_at
-             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?15)",
+                line_cost_paise, is_cost_estimated, batch_no, expiry_date,
+                device_id, created_at, updated_at
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?17)",
             params![
                 snap_id,
                 input.id,
@@ -1892,6 +1978,12 @@ pub fn complete_production_order_with_hook(
                 line_res.unit_cost_paise,
                 line_res.line_cost_paise,
                 i64::from(line_res.is_estimated),
+                component_batches
+                    .get(&meta.component_item_id)
+                    .map(|(batch, _)| batch.clone()),
+                component_batches
+                    .get(&meta.component_item_id)
+                    .and_then(|(_, exp)| exp.clone()),
                 dev_id,
                 now,
             ],
@@ -1913,9 +2005,13 @@ pub fn complete_production_order_with_hook(
             unit_cost_paise: 0,
             outward_cost_mode: OutwardCostMode::IssueAtCurrentWac,
             reason: existing.doc_number.as_deref(),
-            batch_no: None,
+            batch_no: component_batches
+                .get(&meta.component_item_id)
+                .map(|(batch, _)| batch.as_str()),
             serial_no: None,
-            expiry_date: None,
+            expiry_date: component_batches
+                .get(&meta.component_item_id)
+                .and_then(|(_, exp)| exp.as_deref()),
             idempotency_key: None,
             device_id: &dev_id,
             now: &now,
@@ -1935,9 +2031,9 @@ pub fn complete_production_order_with_hook(
         unit_cost_paise: rollup.unit_cost_paise,
         outward_cost_mode: OutwardCostMode::IssueAtCurrentWac,
         reason: existing.doc_number.as_deref(),
-        batch_no: None,
+        batch_no: finished_batch_no.as_deref(),
         serial_no: None,
-        expiry_date: None,
+        expiry_date: finished_expiry_date.as_deref(),
         idempotency_key: None,
         device_id: &dev_id,
         now: &now,
@@ -1950,7 +2046,8 @@ pub fn complete_production_order_with_hook(
             status = 'completed', produced_qty_thousandths = ?1, completion_date = ?2,
             labour_cost_paise = ?3, overhead_cost_paise = ?4, total_cost_paise = ?5,
             unit_cost_paise = ?6, rounding_remainder_paise = ?7, cost_estimated = ?8,
-            wastage_qty_thousandths = ?9, wastage_notes = ?10, completed_at = ?11, updated_at = ?11
+            wastage_qty_thousandths = ?9, wastage_notes = ?10, completed_at = ?11, updated_at = ?11,
+            finished_batch_no = ?13, finished_expiry_date = ?14
          WHERE id = ?12",
         params![
             produced_thou,
@@ -1965,6 +2062,8 @@ pub fn complete_production_order_with_hook(
             wastage_notes,
             now,
             input.id,
+            finished_batch_no,
+            finished_expiry_date,
         ],
     )
     .map_err(|_| AppError::internal("complete_po_update"))?;
@@ -2054,10 +2153,14 @@ pub fn cancel_production_order(
             qty_thou: i64,
             line_id: Option<String>,
             unit_cost_paise: i64,
+            batch_no: Option<String>,
+            serial_no: Option<String>,
+            expiry_date: Option<String>,
         }
         let mut stmt = tx
             .prepare(
-                "SELECT item_id, direction, quantity_thousandths, source_line_id, unit_cost_paise
+                "SELECT item_id, direction, quantity_thousandths, source_line_id, unit_cost_paise,
+                        batch_no, serial_no, expiry_date
                  FROM stock_movements
                  WHERE source_doc_id = ?1
                    AND source_doc_type IN ('production_consume', 'production_output')
@@ -2073,6 +2176,9 @@ pub fn cancel_production_order(
                     qty_thou: r.get(2)?,
                     line_id: r.get(3)?,
                     unit_cost_paise: r.get(4)?,
+                    batch_no: r.get(5)?,
+                    serial_no: r.get(6)?,
+                    expiry_date: r.get(7)?,
                 })
             })
             .map_err(|_| AppError::internal("po_cancel_mov_map"))?
@@ -2121,9 +2227,9 @@ pub fn cancel_production_order(
                 unit_cost_paise: m.unit_cost_paise,
                 outward_cost_mode: outward_mode,
                 reason: Some(&reason),
-                batch_no: None,
-                serial_no: None,
-                expiry_date: None,
+                batch_no: m.batch_no.as_deref(),
+                serial_no: m.serial_no.as_deref(),
+                expiry_date: m.expiry_date.as_deref(),
                 idempotency_key: None,
                 device_id: &dev_id,
                 now: &now,

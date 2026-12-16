@@ -341,6 +341,17 @@ export default function TaxInvoiceFormatTemplate({
                 </td>
                 <td className="border-r border-slate-800 px-2 py-1.5 text-left font-medium">
                   {line.name}
+                  {(line.batch_no || line.serial_no || line.expiry_date) && (
+                    <div className="text-[10px] font-normal text-slate-600">
+                      {[
+                        line.batch_no ? `Batch: ${line.batch_no}` : null,
+                        line.serial_no ? `Serial: ${line.serial_no}` : null,
+                        line.expiry_date ? `Expiry: ${line.expiry_date}` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </div>
+                  )}
                   {(meta.line_notes[line.id] || editMode) && (
                     <div className="text-[10px] text-slate-600">
                       <EditableText

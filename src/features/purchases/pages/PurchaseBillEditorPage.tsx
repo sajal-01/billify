@@ -29,6 +29,9 @@ import {
   type DocumentTemplateDraftState,
 } from "@/components";
 import { normalizeHexColor } from "@/components/common/ColorWheelPicker";
+import { BatchTrackingFields } from "@/components/common/BatchTrackingFields";
+import { VariantGridDialog } from "@/components/common/VariantGridDialog";
+import { useItemsList } from "@/features/catalog/api/catalog-api";
 import {
   emptyTemplateMeta,
   normalizeInvoiceDesignTemplate,
@@ -255,6 +258,8 @@ export function PurchaseBillEditorPage() {
     billId ?? null,
   );
   const [pickingLineIndex, setPickingLineIndex] = useState<number | null>(null);
+  // B06 grid entry: the parent whose variants are being received.
+  const [gridParent, setGridParent] = useState<ItemDto | null>(null);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [postConfirmOpen, setPostConfirmOpen] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -721,6 +726,32 @@ export function PurchaseBillEditorPage() {
 
   const previewQuery = useInvoicePreview(debouncedPreviewInput);
 
+  // B05: goods receipt records the batch and serial the supplier delivered.
+  const itemsQuery = useItemsList(scope, {
+    search: "",
+    itemType: "all",
+    activeFilter: "active",
+    lowStockOnly: false,
+    sortBy: "name",
+    sortDir: "asc",
+    limit: 500,
+    offset: 0,
+  });
+  const trackingByItem = useMemo(() => {
+    const out = new Map<
+      string,
+      { track_batch: boolean; track_serial: boolean; has_expiry: boolean }
+    >();
+    for (const item of itemsQuery.data?.items ?? []) {
+      out.set(item.id, {
+        track_batch: item.track_batch,
+        track_serial: item.track_serial,
+        has_expiry: item.has_expiry,
+      });
+    }
+    return out;
+  }, [itemsQuery.data?.items]);
+
   function buildPurchaseInput(
     data: PurchaseBillFormValues,
   ): PurchaseBillInput | null {
@@ -754,6 +785,9 @@ export function PurchaseBillEditorPage() {
         treatment: l.treatment,
         itc_eligibility: l.itc_eligibility,
         itc_reason: l.itc_reason?.trim() || null,
+        batch_no: l.batch_no?.trim() || null,
+        serial_no: l.serial_no?.trim() || null,
+        expiry_date: l.expiry_date?.trim() || null,
         // Purchase-order line extras travel with the document payload. The
         // current draft command ignores unknown line fields; `po_tracking`
         // stays the source of truth until the Rust line input accepts them.
@@ -827,6 +861,35 @@ export function PurchaseBillEditorPage() {
     setTimeout(() => {
       qtyRefs.current[idx]?.focus();
     }, 0);
+  }
+
+  function appendVariantLines(lines: { item: ItemDto; quantity: string }[]) {
+    for (const { item, quantity } of lines) {
+      const line = emptyPurchaseLine();
+      append({
+        ...line,
+        item_id: item.id,
+        item_name: item.name,
+        hsn_sac: item.hsn_sac_code ?? "",
+        unit_code: item.unit_code,
+        unit_options: [
+          { unit_code: item.unit_code, conversion_ratio_thousandths: 1000 },
+          ...item.alternate_units.map((alt) => ({
+            unit_code: alt.unit_code,
+            unit_description: alt.unit_description,
+            conversion_ratio_thousandths: alt.conversion_ratio_thousandths,
+          })),
+        ],
+        gst_rate_bps: item.tax_rate_bps ?? 0,
+        cess_bps: item.cess_bps ?? 0,
+        quantity,
+        unit_price: item.purchase_price,
+        tax_inclusive: item.tax_inclusive,
+        variant_label: item.variant_attributes
+          .map((a) => a.attribute_value)
+          .join(" / "),
+      });
+    }
   }
 
   function applyBillDiscountToLines() {
@@ -1598,6 +1661,36 @@ export function PurchaseBillEditorPage() {
           </section>
         )}
 
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            variant="secondary"
+            className="min-h-11"
+            disabled={
+              !watched.lines?.some((line) => {
+                const item = itemsQuery.data?.items.find(
+                  (candidate) => candidate.id === line.item_id,
+                );
+                return item?.is_variant_parent ?? false;
+              })
+            }
+            onClick={() => {
+              const parentLine = (watched.lines ?? []).find((line) => {
+                const item = itemsQuery.data?.items.find(
+                  (candidate) => candidate.id === line.item_id,
+                );
+                return item?.is_variant_parent ?? false;
+              });
+              const parentItem = itemsQuery.data?.items.find(
+                (candidate) => candidate.id === parentLine?.item_id,
+              );
+              if (parentItem) setGridParent(parentItem);
+            }}
+          >
+            Grid entry (variants)
+          </Button>
+        </div>
+
         <DocumentLineItemsSection
           fields={fields}
           lines={watched.lines ?? []}
@@ -1647,6 +1740,18 @@ export function PurchaseBillEditorPage() {
             );
             return (
               <>
+                {watched.lines?.[idx]?.variant_label && (
+                  <p className="m-0 text-xs text-muted-foreground">
+                    Variant: {watched.lines[idx]?.variant_label}
+                  </p>
+                )}
+                <BatchTrackingFields
+                  index={idx}
+                  line={watched.lines?.[idx]}
+                  flags={trackingByItem.get(watched.lines?.[idx]?.item_id ?? "")}
+                  register={register}
+                  setValue={setValue}
+                />
                 <div className="grid gap-2 border-t border-border/60 pt-2 sm:grid-cols-12">
                   <div className="sm:col-span-4">
                     <label
@@ -1832,6 +1937,13 @@ export function PurchaseBillEditorPage() {
         />
 
       </form>
+
+      <VariantGridDialog
+        open={gridParent !== null}
+        parent={gridParent}
+        onClose={() => setGridParent(null)}
+        onConfirm={appendVariantLines}
+      />
 
       <Dialog
         open={pickingLineIndex !== null}

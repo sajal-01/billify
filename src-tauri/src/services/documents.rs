@@ -898,6 +898,7 @@ fn sales_input_from_source(
             serial_no: line.serial_no.clone(),
             expiry_date: line.expiry_date.clone(),
             condition_note: line.condition_note.clone(),
+            scheme_discount_steps: None,
         });
     }
 
@@ -973,6 +974,9 @@ fn purchase_input_from_source(
             itc_reason: line.itc_reason.clone(),
             vendor_part_code: line.vendor_part_code.clone(),
             required_by_date: line.required_by_date.clone(),
+            batch_no: line.batch_no.clone(),
+            serial_no: line.serial_no.clone(),
+            expiry_date: line.expiry_date.clone(),
         });
     }
 
@@ -1880,6 +1884,31 @@ fn challan_stock_mode(purpose: &str) -> Option<&'static str> {
     }
 }
 
+/// One challan line as the stock hook reads it, including its batch snapshot.
+type ChallanLine = (
+    String,
+    String,
+    String,
+    i64,
+    i64,
+    i64,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+);
+
+/// One original challan movement as the reverse hook reads it.
+type ChallanMove = (
+    String,
+    String,
+    String,
+    i64,
+    String,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+);
+
 /// Apply the challan's stock movements inside the issue transaction.
 pub fn apply_challan_stock_tx(conn: &Connection, challan_id: &str) -> Result<(), AppError> {
     let Some((purpose, doc_date, dev)) = conn
@@ -1912,14 +1941,14 @@ pub fn apply_challan_stock_tx(conn: &Connection, challan_id: &str) -> Result<(),
     let mut stmt = conn
         .prepare(
             "SELECT l.id, l.item_id, l.quantity_str, l.is_service_snapshot, i.track_stock,
-                    i.purchase_price_paise
+                    i.purchase_price_paise, l.batch_no, l.serial_no, l.expiry_date
              FROM sales_invoice_lines l
              JOIN items i ON i.id = l.item_id
              WHERE l.invoice_id = ?1
              ORDER BY l.line_no",
         )
         .map_err(|_| internal("challan_stock_lines_prepare"))?;
-    let lines: Vec<(String, String, String, i64, i64, i64)> = stmt
+    let lines: Vec<ChallanLine> = stmt
         .query_map([challan_id], |r| {
             Ok((
                 r.get(0)?,
@@ -1928,6 +1957,9 @@ pub fn apply_challan_stock_tx(conn: &Connection, challan_id: &str) -> Result<(),
                 r.get(3)?,
                 r.get(4)?,
                 r.get(5)?,
+                r.get(6)?,
+                r.get(7)?,
+                r.get(8)?,
             ))
         })
         .map_err(|_| internal("challan_stock_lines_query"))?
@@ -1937,7 +1969,18 @@ pub fn apply_challan_stock_tx(conn: &Connection, challan_id: &str) -> Result<(),
 
     let (main_wh, _) = crate::services::inventory::resolve_warehouse_pub(conn, None)?;
     let transit_wh = "wh-at-party";
-    for (line_id, item_id, qty_str, is_service, track_stock, purchase_price) in lines {
+    for (
+        line_id,
+        item_id,
+        qty_str,
+        is_service,
+        track_stock,
+        purchase_price,
+        batch_no,
+        serial_no,
+        expiry_date,
+    ) in lines
+    {
         if is_service != 0 || track_stock == 0 {
             continue;
         }
@@ -1965,9 +2008,9 @@ pub fn apply_challan_stock_tx(conn: &Connection, challan_id: &str) -> Result<(),
                         outward_cost_mode:
                             crate::services::inventory::OutwardCostMode::IssueAtCurrentWac,
                         reason: None,
-                        batch_no: None,
-                        serial_no: None,
-                        expiry_date: None,
+                        batch_no: batch_no.as_deref(),
+                        serial_no: serial_no.as_deref(),
+                        expiry_date: expiry_date.as_deref(),
                         idempotency_key: None,
                         device_id: &dev,
                         now: &now,
@@ -1992,9 +2035,9 @@ pub fn apply_challan_stock_tx(conn: &Connection, challan_id: &str) -> Result<(),
                         outward_cost_mode:
                             crate::services::inventory::OutwardCostMode::IssueAtCurrentWac,
                         reason: Some("Returnable challan: at party"),
-                        batch_no: None,
-                        serial_no: None,
-                        expiry_date: None,
+                        batch_no: batch_no.as_deref(),
+                        serial_no: serial_no.as_deref(),
+                        expiry_date: expiry_date.as_deref(),
                         idempotency_key: None,
                         device_id: &dev,
                         now: &now,
@@ -2016,9 +2059,9 @@ pub fn apply_challan_stock_tx(conn: &Connection, challan_id: &str) -> Result<(),
                         outward_cost_mode:
                             crate::services::inventory::OutwardCostMode::IssueAtCurrentWac,
                         reason: Some("Received at party location"),
-                        batch_no: None,
-                        serial_no: None,
-                        expiry_date: None,
+                        batch_no: batch_no.as_deref(),
+                        serial_no: serial_no.as_deref(),
+                        expiry_date: expiry_date.as_deref(),
                         idempotency_key: Some(&format!("{challan_id}:{line_id}:transit-in")),
                         device_id: &dev,
                         now: &now,
@@ -2042,9 +2085,9 @@ pub fn apply_challan_stock_tx(conn: &Connection, challan_id: &str) -> Result<(),
                         outward_cost_mode:
                             crate::services::inventory::OutwardCostMode::IssueAtCurrentWac,
                         reason: Some("Job work return"),
-                        batch_no: None,
-                        serial_no: None,
-                        expiry_date: None,
+                        batch_no: batch_no.as_deref(),
+                        serial_no: serial_no.as_deref(),
+                        expiry_date: expiry_date.as_deref(),
                         idempotency_key: Some(&format!("{challan_id}:{line_id}:transit-out")),
                         device_id: &dev,
                         now: &now,
@@ -2065,9 +2108,9 @@ pub fn apply_challan_stock_tx(conn: &Connection, challan_id: &str) -> Result<(),
                         outward_cost_mode:
                             crate::services::inventory::OutwardCostMode::IssueAtCurrentWac,
                         reason: Some("Returned from job worker"),
-                        batch_no: None,
-                        serial_no: None,
-                        expiry_date: None,
+                        batch_no: batch_no.as_deref(),
+                        serial_no: serial_no.as_deref(),
+                        expiry_date: expiry_date.as_deref(),
                         idempotency_key: Some(&format!("{challan_id}:{line_id}:main-in")),
                         device_id: &dev,
                         now: &now,
@@ -2090,9 +2133,9 @@ pub fn apply_challan_stock_tx(conn: &Connection, challan_id: &str) -> Result<(),
                         outward_cost_mode:
                             crate::services::inventory::OutwardCostMode::IssueAtCurrentWac,
                         reason: Some("Sales return challan"),
-                        batch_no: None,
-                        serial_no: None,
-                        expiry_date: None,
+                        batch_no: batch_no.as_deref(),
+                        serial_no: serial_no.as_deref(),
+                        expiry_date: expiry_date.as_deref(),
                         idempotency_key: None,
                         device_id: &dev,
                         now: &now,
@@ -2139,20 +2182,32 @@ pub fn reverse_challan_stock_tx(
     let dev = device_id(conn)?;
     let mut stmt = conn
         .prepare(
-            "SELECT item_id, warehouse_id, direction, quantity_thousandths, movement_date
+            "SELECT item_id, warehouse_id, direction, quantity_thousandths, movement_date,
+                    batch_no, serial_no, expiry_date
              FROM stock_movements
              WHERE source_doc_type = 'delivery_challan' AND source_doc_id = ?1",
         )
         .map_err(|_| internal("reverse_challan_prepare"))?;
-    let rows: Vec<(String, String, String, i64, String)> = stmt
+    let rows: Vec<ChallanMove> = stmt
         .query_map([challan_id], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+            Ok((
+                r.get(0)?,
+                r.get(1)?,
+                r.get(2)?,
+                r.get(3)?,
+                r.get(4)?,
+                r.get(5)?,
+                r.get(6)?,
+                r.get(7)?,
+            ))
         })
         .map_err(|_| internal("reverse_challan_query"))?
         .collect::<Result<Vec<_>, _>>()
         .map_err(|_| internal("reverse_challan_collect"))?;
     drop(stmt);
-    for (item_id, warehouse_id, direction, qty, movement_date) in rows {
+    for (item_id, warehouse_id, direction, qty, movement_date, batch_no, serial_no, expiry_date) in
+        rows
+    {
         let (dir, _) = if direction == "in" {
             (billing_core::stock::StockDirection::Out, ())
         } else {
@@ -2173,9 +2228,9 @@ pub fn reverse_challan_stock_tx(
                 unit_cost_paise: wac,
                 outward_cost_mode: crate::services::inventory::OutwardCostMode::IssueAtCurrentWac,
                 reason: Some(reason),
-                batch_no: None,
-                serial_no: None,
-                expiry_date: None,
+                batch_no: batch_no.as_deref(),
+                serial_no: serial_no.as_deref(),
+                expiry_date: expiry_date.as_deref(),
                 idempotency_key: None,
                 device_id: &dev,
                 now: &now,

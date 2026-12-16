@@ -172,6 +172,9 @@ fn trade_reports_and_dashboard_reconcile_to_booked_activity() {
                 itc_eligibility: "eligible".into(),
                 itc_reason: None,
                 unit_code: None,
+                batch_no: None,
+                serial_no: None,
+                expiry_date: None,
             }],
         };
     let post = |input| {
@@ -236,6 +239,7 @@ fn trade_reports_and_dashboard_reconcile_to_booked_activity() {
             tax_inclusive: Some(false),
             treatment: Some("taxable".into()),
             unit_code: None,
+            scheme_discount_steps: None,
         }],
     };
     let issue = |input| {
@@ -568,6 +572,8 @@ fn stock_and_production_separate_ledger_value_estimates_and_rounding() {
                 overhead_cost: "0.00".into(),
                 notes: None,
                 idempotency_key: None,
+                finished_batch_no: None,
+                finished_expiry_date: None,
             },
         )
         .unwrap();
@@ -592,6 +598,9 @@ fn stock_and_production_separate_ledger_value_estimates_and_rounding() {
                 wastage_qty: wastage.map(str::to_owned),
                 wastage_notes: wastage.map(|_| "Edge trimmings".into()),
                 allow_negative_stock_warning: false,
+                component_batches: None,
+                finished_batch_no: None,
+                finished_expiry_date: None,
             },
         )
         .unwrap()
@@ -791,6 +800,7 @@ fn stock_and_production_separate_ledger_value_estimates_and_rounding() {
                 tax_inclusive: Some(false),
                 treatment: Some("taxable".into()),
                 unit_code: None,
+                scheme_discount_steps: None,
             }],
         },
     )
@@ -880,6 +890,7 @@ fn gstr1_b2cl_uses_strict_tax_inclusive_cutoff_and_interstate_supply() {
                     tax_inclusive: Some(true),
                     treatment: Some("taxable".into()),
                     unit_code: None,
+                    scheme_discount_steps: None,
                 }],
             },
         )

@@ -183,6 +183,11 @@ const sampleInvoice: SalesInvoiceDto = {
     
       unit_conversion_ratio_thousandths: 1000,
       base_quantity_thousandths: 0,
+      price_source: null,
+      price_list_id: null,
+      scheme_id: null,
+      scheme_label: null,
+      discount_detail: [],
       },
   ],
 };

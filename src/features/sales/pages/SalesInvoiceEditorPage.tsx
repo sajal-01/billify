@@ -32,6 +32,10 @@ import {
   type DocumentTemplateDraftState,
 } from "@/components";
 import { normalizeHexColor } from "@/components/common/ColorWheelPicker";
+import { BatchTrackingFields } from "@/components/common/BatchTrackingFields";
+import { VariantGridDialog } from "@/components/common/VariantGridDialog";
+import { useItemsList } from "@/features/catalog/api/catalog-api";
+import { useStockOnHandMap } from "@/features/inventory/api/inventory-api";
 import { DynamicDocumentTemplateRenderer } from "@/features/sales/components/InvoicePreviewLayouts";
 import {
   emptyTemplateMeta,
@@ -42,9 +46,11 @@ import {
   resolveDefaultTitleForDoc,
   type PrintableDocumentModel,
 } from "@/features/sales/pdf/template-model";
-import { formatINR } from "@/lib/format";
+import { compareDecimalStrings, formatINR } from "@/lib/format";
 import { exportHints } from "@/features/sales/lib/export-hints";
-import { IpcError } from "@/lib/ipc";
+import { IpcError, unwrapCommand } from "@/lib/ipc";
+import { commands } from "@/types/generated/bindings";
+import { useQuery } from "@tanstack/react-query";
 import { useUIStore } from "@/stores/ui-store";
 import {
   resolveDocumentMedia,
@@ -97,6 +103,7 @@ import type {
   ConstructionInvoiceInput,
   PreviewBuyerType,
   PreviewDiscount,
+  PreviewDiscountStep,
   PreviewRegistrationType,
   PreviewTaxTreatment,
   SalesInvoiceInput,
@@ -325,6 +332,12 @@ function emptyLine(): SalesLineFormValues {
     unit_price: "",
     discount_kind: "none",
     discount_value: "",
+    scheme_discount_steps: [],
+    price_resolved: false,
+    price_source: "",
+    price_list_label: "",
+    scheme_label: "",
+    scheme_gst_unconfirmed: false,
     tax_inclusive: false,
     treatment: "taxable",
     is_service: false,
@@ -332,6 +345,7 @@ function emptyLine(): SalesLineFormValues {
     packages: "",
     gross_weight: "",
     net_weight: "",
+    variant_label: "",
     batch_no: "",
     serial_no: "",
     expiry_date: "",
@@ -340,17 +354,26 @@ function emptyLine(): SalesLineFormValues {
 }
 
 function toPreviewDiscount(line: SalesLineFormValues): PreviewDiscount {
+  // Scheme steps come first, then the typed discount, so the preview matches
+  // the order Rust applies and stores on the issued line.
+  const steps: PreviewDiscountStep[] = (line.scheme_discount_steps ?? []).map(
+    (step) =>
+      step.kind === "percent_bps"
+        ? { kind: "percent_bps", value: step.value }
+        : { kind: "amount", value: (step.value / 100).toFixed(2) },
+  );
   if (line.discount_kind === "percent") {
     const bps = percentStringToBps(line.discount_value);
-    return bps !== null && bps > 0
-      ? { kind: "percent_bps", value: bps }
-      : { kind: "none" };
-  }
-  if (line.discount_kind === "amount") {
+    if (bps !== null && bps > 0) {
+      steps.push({ kind: "percent_bps", value: bps });
+    }
+  } else if (line.discount_kind === "amount") {
     const amt = line.discount_value.trim();
-    return amt ? { kind: "amount", value: amt } : { kind: "none" };
+    if (amt) steps.push({ kind: "amount", value: amt });
   }
-  return { kind: "none" };
+  if (steps.length === 0) return { kind: "none" };
+  if (steps.length === 1) return steps[0];
+  return { kind: "compound", value: steps };
 }
 
 function toRegistrationType(raw?: string): PreviewRegistrationType {
@@ -445,6 +468,8 @@ export function SalesInvoiceEditorPage() {
   const [issueConfirmOpen, setIssueConfirmOpen] = useState(false);
   const [quickAddPartyOpen, setQuickAddPartyOpen] = useState(false);
   const [pickingLineIndex, setPickingLineIndex] = useState<number | null>(null);
+  // B06 grid entry: the parent whose variants are being filled in.
+  const [gridParent, setGridParent] = useState<ItemDto | null>(null);
   const [extraParties, setExtraParties] = useState<PartyDto[]>([]);
 
   const qtyRefs = useRef<(HTMLInputElement | null)[]>([]);
@@ -1025,6 +1050,57 @@ export function SalesInvoiceEditorPage() {
   }, [watched, supplierRegType, supplierStateCode]);
 
   const previewQuery = useInvoicePreview(debouncedPreviewInput);
+
+  // B07: credit and overdue evaluation runs on the latest authoritative total
+  // so the editor can warn before the user presses Issue.
+  const creditQuery = useQuery({
+    queryKey: [
+      "pricing",
+      "credit",
+      watched.party_id ?? "",
+      previewQuery.data?.grand_total ?? "0",
+    ],
+    queryFn: () =>
+      unwrapCommand(
+        commands.getCreditCheck({
+          party_id: watched.party_id ?? "",
+          document_total: previewQuery.data?.grand_total ?? "0",
+        }),
+      ),
+    enabled:
+      scope !== null &&
+      Boolean(watched.party_id) &&
+      watched.doc_type === "sales_invoice" &&
+      previewQuery.data?.grand_total !== undefined,
+  });
+  const credit = creditQuery.data;
+  const { map: stockOnHandByItem } = useStockOnHandMap(scope);
+
+  // B05: item tracking flags decide whether a line shows batch/serial fields.
+  const itemsQuery = useItemsList(scope, {
+    search: "",
+    itemType: "all",
+    activeFilter: "active",
+    lowStockOnly: false,
+    sortBy: "name",
+    sortDir: "asc",
+    limit: 500,
+    offset: 0,
+  });
+  const trackingByItem = useMemo(() => {
+    const out = new Map<
+      string,
+      { track_batch: boolean; track_serial: boolean; has_expiry: boolean }
+    >();
+    for (const item of itemsQuery.data?.items ?? []) {
+      out.set(item.id, {
+        track_batch: item.track_batch,
+        track_serial: item.track_serial,
+        has_expiry: item.has_expiry,
+      });
+    }
+    return out;
+  }, [itemsQuery.data?.items]);
   const lastRatesQuery = useLastSaleRates(
     scope,
     watched.party_id,
@@ -1099,10 +1175,22 @@ export function SalesInvoiceEditorPage() {
         item_id: l.item_id,
         quantity: l.quantity.trim(),
         unit_code: l.unit_code.trim() || null,
-        unit_price: l.unit_price.trim(),
+        // A resolved line sends no price, so Rust applies the list/party price.
+        // The form keeps its own copy purely to render.
+        unit_price: l.price_resolved ? null : l.unit_price.trim(),
         discount: toPreviewDiscount(l),
         tax_inclusive: l.tax_inclusive,
         treatment: l.treatment,
+        // B05: the batch/serial snapshot must reach Rust so stock moves from
+        // the batch the user picked, not just a printed note.
+        batch_no: l.batch_no?.trim() || null,
+        serial_no: l.serial_no?.trim() || null,
+        expiry_date: l.expiry_date?.trim() || null,
+        condition_note: l.condition_note?.trim() || null,
+        scheme_discount_steps:
+          (l.scheme_discount_steps ?? []).length > 0
+            ? l.scheme_discount_steps
+            : null,
       })),
     };
   }
@@ -1223,6 +1311,68 @@ export function SalesInvoiceEditorPage() {
     }
   }
 
+  /**
+   * B07: asks Rust for the price this party should pay, honouring price lists,
+   * quantity slabs and party-item prices. Only runs when a party is chosen; the
+   * user can still type over the result, which marks the line manual.
+   */
+  async function refreshResolvedPrice(idx: number, itemId: string) {
+    const partyId = getValues("party_id");
+    if (!partyId || !itemId) return;
+    const quantity = getValues(`lines.${idx}.quantity`)?.trim() || "1";
+    try {
+      const result = await unwrapCommand(
+        commands.resolvePrices({
+          party_id: partyId,
+          doc_date: getValues("doc_date"),
+          lines: [
+            {
+              item_id: itemId,
+              quantity,
+              unit_code: getValues(`lines.${idx}.unit_code`)?.trim() || null,
+            },
+          ],
+        }),
+      );
+      const resolved = result.lines[0];
+      if (!resolved) return;
+      // Do not clobber a price the user has since typed on this line.
+      if (getValues(`lines.${idx}.item_id`) !== itemId) return;
+      setValue(`lines.${idx}.unit_price`, resolved.unit_price, {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
+      setValue(`lines.${idx}.price_resolved`, true, { shouldDirty: true });
+      setValue(`lines.${idx}.price_source`, resolved.price_source, {
+        shouldDirty: true,
+      });
+      setValue(
+        `lines.${idx}.price_list_label`,
+        resolved.price_list_name ?? "",
+        { shouldDirty: true },
+      );
+      setValue(`lines.${idx}.scheme_label`, resolved.scheme_label ?? "", {
+        shouldDirty: true,
+      });
+      setValue(
+        `lines.${idx}.scheme_discount_steps`,
+        resolved.discount_steps.map((step) => ({
+          kind: step.kind === "amount_paise" ? "amount_paise" : "percent_bps",
+          value: step.value,
+        })) as SalesLineFormValues["scheme_discount_steps"],
+        { shouldDirty: true },
+      );
+      setValue(
+        `lines.${idx}.scheme_gst_unconfirmed`,
+        resolved.scheme_gst_unconfirmed,
+        { shouldDirty: true },
+      );
+    } catch {
+      // A failed lookup leaves the catalogue price in place; the user can retry
+      // or type a price. It must never block billing.
+    }
+  }
+
   function handleItemSelected(idx: number, item: ItemDto) {
     setValue(`lines.${idx}.item_id`, item.id, {
       shouldDirty: true,
@@ -1261,16 +1411,48 @@ export function SalesInvoiceEditorPage() {
       shouldDirty: true,
       shouldValidate: true,
     });
+    setValue(`lines.${idx}.price_resolved`, false, { shouldDirty: true });
     setValue(`lines.${idx}.tax_inclusive`, item.tax_inclusive, {
       shouldDirty: true,
     });
     setValue(`lines.${idx}.is_service`, item.is_service, {
       shouldDirty: true,
     });
+    void refreshResolvedPrice(idx, item.id);
     setPickingLineIndex(null);
     setTimeout(() => {
       qtyRefs.current[idx]?.focus();
     }, 0);
+  }
+
+  function appendVariantLines(lines: { item: ItemDto; quantity: string }[]) {
+    for (const { item, quantity } of lines) {
+      const line = emptyLine();
+      append({
+        ...line,
+        item_id: item.id,
+        item_name: item.name,
+        hsn_sac: item.hsn_sac_code ?? "",
+        unit_code: item.unit_code,
+        unit_options: [
+          { unit_code: item.unit_code, conversion_ratio_thousandths: 1000 },
+          ...item.alternate_units.map((alt) => ({
+            unit_code: alt.unit_code,
+            unit_description: alt.unit_description,
+            conversion_ratio_thousandths: alt.conversion_ratio_thousandths,
+          })),
+        ],
+        gst_rate_bps: item.tax_rate_bps ?? 0,
+        cess_bps: item.cess_bps ?? 0,
+        quantity,
+        unit_price: item.sale_price,
+        tax_inclusive: item.tax_inclusive,
+        is_service: item.is_service,
+        variant_label: item.variant_attributes
+          .map((a) => a.attribute_value)
+          .join(" / "),
+      });
+    }
   }
 
   function applyInvoiceDiscountToLines() {
@@ -1606,6 +1788,37 @@ export function SalesInvoiceEditorPage() {
                 <li key={msg}>{msg}</li>
               ))}
             </ul>
+          )}
+        </div>
+      )}
+
+      {(credit?.exceeded || (credit?.overdue_invoices ?? 0) > 0) && (
+        <div
+          role="status"
+          className="space-y-1 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
+        >
+          {credit?.exceeded && (
+            <p className="m-0">
+              <strong>
+                {credit.credit_action === "block"
+                  ? "Credit limit blocks this bill."
+                  : "Credit limit warning."}
+              </strong>{" "}
+              Outstanding {formatINR(credit.outstanding)} plus this bill is{" "}
+              {formatINR(credit.projected)}, against a limit of{" "}
+              {formatINR(credit.credit_limit)}.
+            </p>
+          )}
+          {(credit?.overdue_invoices ?? 0) > 0 && (
+            <p className="m-0">
+              <strong>
+                {credit?.overdue_action === "block"
+                  ? "Overdue invoices block this bill."
+                  : "Overdue invoices."}
+              </strong>{" "}
+              {credit?.overdue_invoices} invoice(s),{" "}
+              {formatINR(credit?.overdue_amount ?? "0.00")} past due.
+            </p>
           )}
         </div>
       )}
@@ -2116,6 +2329,36 @@ export function SalesInvoiceEditorPage() {
           </div>
         )}
 
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            variant="secondary"
+            className="min-h-11"
+            disabled={
+              !watched.lines?.some((line) => {
+                const item = itemsQuery.data?.items.find(
+                  (candidate) => candidate.id === line.item_id,
+                );
+                return item?.is_variant_parent ?? false;
+              })
+            }
+            onClick={() => {
+              const parentLine = (watched.lines ?? []).find((line) => {
+                const item = itemsQuery.data?.items.find(
+                  (candidate) => candidate.id === line.item_id,
+                );
+                return item?.is_variant_parent ?? false;
+              });
+              const parentItem = itemsQuery.data?.items.find(
+                (candidate) => candidate.id === parentLine?.item_id,
+              );
+              if (parentItem) setGridParent(parentItem);
+            }}
+          >
+            {t("inventory.gridEntry")}
+          </Button>
+        </div>
+
         <DocumentLineItemsSection
           fields={fields}
           lines={(watched.lines ?? []) as SalesLineFormValues[]}
@@ -2150,19 +2393,94 @@ export function SalesInvoiceEditorPage() {
             ].join("|");
           })}
           renderLineExtra={(idx) => {
+            const itemMeta = itemsQuery.data?.items.find(
+              (candidate) => candidate.id === watched.lines?.[idx]?.item_id,
+            );
+            const linePrice = watched.lines?.[idx]?.unit_price ?? "";
+            const belowCost =
+              itemMeta !== undefined &&
+              linePrice.trim() !== "" &&
+              compareDecimalStrings(linePrice.trim(), itemMeta.purchase_price) <
+                0;
+            const stock = stockOnHandByItem.get(
+              watched.lines?.[idx]?.item_id ?? "",
+            );
+            const outOfStock =
+              itemMeta !== undefined &&
+              itemMeta.track_stock &&
+              stock !== undefined &&
+              compareDecimalStrings(stock.current_stock, "0") === 0;
             const rate = lastRatesByItem.get(
               watched.lines?.[idx]?.item_id ?? "",
             );
+            const line = watched.lines?.[idx];
+            const schemeLabel = line?.scheme_label?.trim() ?? "";
+            const schemeGstUnconfirmed = line?.scheme_gst_unconfirmed === true;
+            const priceSource = line?.price_source ?? "";
+            const priceListLabel = line?.price_list_label?.trim() ?? "";
+            const priceSourceText =
+              priceSource === "party_price_list" ||
+              priceSource === "default_price_list"
+                ? priceListLabel === ""
+                  ? t("sales.priceFromItem")
+                  : t("sales.priceFromList", { name: priceListLabel })
+                : priceSource === "party_item_price"
+                  ? t("sales.priceFromPartyItem")
+                  : priceSource === "item_price"
+                    ? t("sales.priceFromItem")
+                    : "";
             return (
               <div className="space-y-1">
-                {rate && (
-                  <p className="m-0 text-xs text-muted-foreground">
-                    Last rate for this party: {formatINR(rate.unit_price)} on{" "}
-                    {rate.doc_date} ({rate.doc_number})
+                {belowCost && (
+                  <p role="status" className="m-0 text-xs text-amber-700">
+                    {t("sales.belowCost", {
+                      price: formatINR(itemMeta?.purchase_price ?? "0.00"),
+                    })}
                   </p>
                 )}
+                {outOfStock && (
+                  <p role="status" className="m-0 text-xs text-amber-700">
+                    {t("sales.outOfStock")}
+                  </p>
+                )}
+                {watched.lines?.[idx]?.variant_label && (
+                  <p className="m-0 text-xs text-muted-foreground">
+                    Variant: {watched.lines[idx]?.variant_label}
+                  </p>
+                )}
+                {rate && (
+                  <p className="m-0 text-xs text-muted-foreground">
+                    {t("sales.lastRate", {
+                      price: formatINR(rate.unit_price),
+                      date: rate.doc_date,
+                      number: rate.doc_number,
+                    })}
+                  </p>
+                )}
+                {schemeLabel !== "" && (
+                  <p className="m-0 text-xs text-muted-foreground">
+                    {t("sales.schemeApplied", { name: schemeLabel })}
+                  </p>
+                )}
+                {schemeGstUnconfirmed && (
+                  <p role="status" className="m-0 text-xs text-amber-700">
+                    {t("sales.schemeGstUnconfirmed")}
+                  </p>
+                )}
+                {priceSourceText !== "" && !schemeGstUnconfirmed && (
+                  <p className="m-0 text-xs text-muted-foreground">
+                    {priceSourceText}
+                  </p>
+                )}
+                <BatchTrackingFields
+                  index={idx}
+                  line={watched.lines?.[idx]}
+                  flags={trackingByItem.get(watched.lines?.[idx]?.item_id ?? "")}
+                  disabled={existingDraftQuery.data?.has_successor ?? false}
+                  register={register}
+                  setValue={setValue}
+                />
                 <SalesLineExtras
-                  control={control}
                   register={register}
                   index={idx}
                   docType={watched.doc_type ?? initialDocType}
@@ -2384,7 +2702,14 @@ export function SalesInvoiceEditorPage() {
               Search by item name, SKU, or HSN/SAC code.
             </DialogDescription>
           </DialogHeader>
-          {pickingLineIndex !== null && (
+          <VariantGridDialog
+        open={gridParent !== null}
+        parent={gridParent}
+        onClose={() => setGridParent(null)}
+        onConfirm={appendVariantLines}
+      />
+
+      {pickingLineIndex !== null && (
             <ItemPicker
               selectedItemId={watched.lines?.[pickingLineIndex]?.item_id}
               onSelect={(item) => handleItemSelected(pickingLineIndex, item)}

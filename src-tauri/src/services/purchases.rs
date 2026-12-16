@@ -50,6 +50,13 @@ pub struct PurchaseBillLineInput {
     pub vendor_part_code: Option<String>,
     #[serde(default)]
     pub required_by_date: Option<String>,
+    /// Batch / expiry received on this line; used when the item tracks them.
+    #[serde(default)]
+    pub batch_no: Option<String>,
+    #[serde(default)]
+    pub serial_no: Option<String>,
+    #[serde(default)]
+    pub expiry_date: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Type)]
@@ -116,6 +123,9 @@ pub struct PurchaseBillLineDto {
     pub itc_reason: Option<String>,
     pub vendor_part_code: Option<String>,
     pub required_by_date: Option<String>,
+    pub batch_no: Option<String>,
+    pub serial_no: Option<String>,
+    pub expiry_date: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Type)]
@@ -576,6 +586,9 @@ struct PreparedPurchaseLine {
     itc_reason: Option<String>,
     vendor_part_code: Option<String>,
     required_by_date: Option<String>,
+    batch_no: Option<String>,
+    serial_no: Option<String>,
+    expiry_date: Option<String>,
 }
 
 struct ComputedPurchaseBill {
@@ -819,6 +832,42 @@ fn compute_authoritative_purchase(
                 }
                 (Discount::AmountPaise(p), "amount_paise".into(), p)
             }
+            // Compound discounts are an issued-sales feature; a purchase line
+            // keeps the single-discount rule set it has always had.
+            PreviewDiscount::Compound(compound) => {
+                let steps: Vec<billing_core::tax::DiscountStep> = compound
+                    .iter()
+                    .map(|step| match step {
+                        crate::services::gst_preview::PreviewDiscountStep::PercentBps(bps) => {
+                            Ok(billing_core::tax::DiscountStep::PercentBps(i64::from(*bps)))
+                        }
+                        crate::services::gst_preview::PreviewDiscountStep::Amount(amt) => {
+                            parse_money(amt.trim())
+                                .map(billing_core::tax::DiscountStep::AmountPaise)
+                                .map_err(|_| {
+                                    field_err(
+                                        &format!("lines.{idx}.discount"),
+                                        "Invalid discount amount.",
+                                    )
+                                })
+                        }
+                    })
+                    .collect::<Result<_, _>>()?;
+                let discount = billing_core::tax::CompoundDiscount::new(&steps)
+                    .map(Discount::Compound)
+                    .ok_or_else(|| {
+                        field_err(
+                            &format!("lines.{idx}.discount"),
+                            "A compound discount takes between one and four steps.",
+                        )
+                    })?;
+                let first = steps[0];
+                let (kind, value) = match first {
+                    billing_core::tax::DiscountStep::PercentBps(bps) => ("percent_bps", bps),
+                    billing_core::tax::DiscountStep::AmountPaise(paise) => ("amount_paise", paise),
+                };
+                (discount, kind.into(), value)
+            }
         };
 
         let treatment_str = line_in
@@ -858,6 +907,17 @@ fn compute_authoritative_purchase(
             ));
         }
         let vendor_part_code = opt_trimmed(line_in.vendor_part_code.clone());
+        let batch_no = opt_trimmed(line_in.batch_no.clone());
+        let serial_no = opt_trimmed(line_in.serial_no.clone());
+        let expiry_date = opt_trimmed(line_in.expiry_date.clone());
+        if let Some(ref date) = expiry_date
+            && validate_iso_date(date).is_err()
+        {
+            return Err(field_err(
+                &format!("lines.{idx}.expiry_date"),
+                "Use YYYY-MM-DD format for the expiry date.",
+            ));
+        }
 
         // If vendor is composition or unregistered and forward-charge (not RCM), ITC cannot be claimed
         if !input.is_reverse_charge
@@ -897,6 +957,9 @@ fn compute_authoritative_purchase(
             itc_reason,
             vendor_part_code,
             required_by_date,
+            batch_no,
+            serial_no,
+            expiry_date,
         });
     }
 
@@ -1013,6 +1076,7 @@ fn insert_purchase_lines_tx(
                 cgst_paise, sgst_paise, igst_paise, cess_paise, total_tax_paise, line_total_paise,
                 itc_eligibility, itc_reason, vendor_part_code, required_by_date,
                 unit_conversion_ratio_thousandths, base_quantity_thousandths,
+                batch_no, serial_no, expiry_date,
                 device_id, created_at, updated_at
              ) VALUES (
                 ?1, ?2, ?3, ?4,
@@ -1021,7 +1085,8 @@ fn insert_purchase_lines_tx(
                 ?15, ?16, ?17, ?18, ?19, ?20,
                 ?21, ?22, ?23, ?24, ?25, ?26,
                 ?27, ?28, ?29, ?30, ?31, ?32,
-                ?33, ?34, ?35
+                ?33, ?34, ?35,
+                ?36, ?37, ?37
              )",
             params![
                 uuid::Uuid::now_v7().to_string(),
@@ -1056,9 +1121,11 @@ fn insert_purchase_lines_tx(
                 prep.required_by_date,
                 prep.unit_ratio_thousandths,
                 prep.base_quantity_thousandths,
+                prep.batch_no,
+                prep.serial_no,
+                prep.expiry_date,
                 dev_id,
                 now,
-                now
             ],
         )
         .map_err(|_| AppError::internal("insert_purchase_line"))?;
@@ -1167,7 +1234,8 @@ pub(super) fn query_purchase_bill_by_id(
                     gross_paise, taxable_value_paise, gst_rate_bps, cess_bps, tax_inclusive, treatment,
                     cgst_paise, sgst_paise, igst_paise, cess_paise, total_tax_paise, line_total_paise,
                     itc_eligibility, itc_reason, vendor_part_code, required_by_date,
-                    unit_conversion_ratio_thousandths, base_quantity_thousandths
+                    unit_conversion_ratio_thousandths, base_quantity_thousandths,
+                    batch_no, serial_no, expiry_date
              FROM purchase_bill_lines WHERE bill_id = ?1 ORDER BY line_no ASC",
         )
         .map_err(|_| AppError::internal("get_purchase_lines"))?;
@@ -1206,6 +1274,9 @@ pub(super) fn query_purchase_bill_by_id(
                 itc_reason: r.get(26)?,
                 vendor_part_code: r.get(27)?,
                 required_by_date: r.get(28)?,
+                batch_no: r.get(31)?,
+                serial_no: r.get(32)?,
+                expiry_date: r.get(33)?,
             };
             let core_row = LineResult {
                 hsn_sac: dto.hsn_sac_snapshot.clone(),
@@ -1808,6 +1879,9 @@ pub fn duplicate_purchase_as_doc_type(
                     itc_reason: l.itc_reason,
                     vendor_part_code: l.vendor_part_code,
                     required_by_date: l.required_by_date,
+                    batch_no: l.batch_no,
+                    serial_no: l.serial_no,
+                    expiry_date: l.expiry_date,
                 })
                 .collect(),
         },

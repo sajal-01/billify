@@ -7,8 +7,9 @@ use crate::services::AppError;
 use billing_core::{
     Decimal, amount_in_words_inr, money_string, parse_money,
     tax::{
-        BuyerType, Discount, DocumentKind, HsnSummaryRow, InvoiceInput, LineInput,
-        RegistrationType, StateTaxKind, TaxRegime, TaxTreatment, calculate_invoice,
+        BuyerType, CompoundDiscount, Discount, DiscountStep, DocumentKind, HsnSummaryRow,
+        InvoiceInput, LineInput, RegistrationType, StateTaxKind, TaxRegime, TaxTreatment,
+        calculate_invoice,
     },
 };
 use serde::{Deserialize, Serialize};
@@ -86,6 +87,16 @@ pub enum PreviewDiscount {
     /// Percentage in basis points (`0..=10000`).
     PercentBps(u32),
     /// Fixed discount amount as decimal rupee string.
+    Amount(String),
+    /// Ordered steps, each applied to what is left after the previous one.
+    Compound(Vec<PreviewDiscountStep>),
+}
+
+/// One step of a compound preview discount.
+#[derive(Debug, Clone, Deserialize, Type)]
+#[serde(tag = "kind", content = "value", rename_all = "snake_case")]
+pub enum PreviewDiscountStep {
+    PercentBps(u32),
     Amount(String),
 }
 
@@ -221,6 +232,32 @@ pub fn calc_invoice_preview(input: InvoicePreviewInput) -> Result<InvoicePreview
                     validation_error(&format!("lines.{idx}.discount"), "Invalid discount amount")
                 })?;
                 Discount::AmountPaise(paise)
+            }
+            PreviewDiscount::Compound(steps) => {
+                let mut parsed = Vec::with_capacity(steps.len());
+                for step in steps {
+                    parsed.push(match step {
+                        PreviewDiscountStep::PercentBps(bps) => {
+                            DiscountStep::PercentBps(i64::from(bps))
+                        }
+                        PreviewDiscountStep::Amount(amt) => {
+                            let paise = parse_money(&amt).map_err(|_| {
+                                validation_error(
+                                    &format!("lines.{idx}.discount"),
+                                    "Invalid discount amount",
+                                )
+                            })?;
+                            DiscountStep::AmountPaise(paise)
+                        }
+                    });
+                }
+                let compound = CompoundDiscount::new(&parsed).ok_or_else(|| {
+                    validation_error(
+                        &format!("lines.{idx}.discount"),
+                        "A compound discount takes between one and four steps.",
+                    )
+                })?;
+                Discount::Compound(compound)
             }
         };
         parsed_lines.push(LineInput {

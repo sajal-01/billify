@@ -449,6 +449,8 @@ export interface PrintableLineItem {
   serial_no?: string | null;
   expiry_date?: string | null;
   condition_note?: string | null;
+  /** Scheme that produced this line, shown for a zero-priced free line. */
+  scheme_label?: string | null;
 }
 
 /** One line of purchase-order received / pending tracking (read-only). */
@@ -740,6 +742,8 @@ export function mapSalesDtoToPrintable(
       serial_no: l.serial_no ?? null,
       expiry_date: l.expiry_date ?? null,
       condition_note: l.condition_note ?? null,
+      // A free scheme line prints its reason; the price itself is 0.00.
+      scheme_label: l.scheme_label ?? null,
     })),
     notes: invoice.notes ?? null,
   };

@@ -87,6 +87,21 @@ const StockTransferPage = lazy(() =>
     default: m.StockTransferPage,
   })),
 );
+const BatchExpiryPage = lazy(() =>
+  import("@/features/inventory/pages/BatchExpiryPage").then((m) => ({
+    default: m.BatchExpiryPage,
+  })),
+);
+const PriceListsPage = lazy(() =>
+  import("@/features/pricing/pages/PriceListsPage").then((m) => ({
+    default: m.PriceListsPage,
+  })),
+);
+const StockAnalyticsPage = lazy(() =>
+  import("@/features/inventory/pages/StockAnalyticsPage").then((m) => ({
+    default: m.StockAnalyticsPage,
+  })),
+);
 const BomEditorPage = lazy(() =>
   import("@/features/production/pages/BomEditorPage").then((m) => ({
     default: m.BomEditorPage,
@@ -226,6 +241,18 @@ export const routes: RouteObject[] = [
           {
             path: "inventory/transfers",
             element: lazyElement(StockTransferPage),
+          },
+          {
+            path: "inventory/batches",
+            element: lazyElement(BatchExpiryPage),
+          },
+          {
+            path: "inventory/analytics",
+            element: lazyElement(StockAnalyticsPage),
+          },
+          {
+            path: "pricing",
+            element: lazyElement(PriceListsPage),
           },
           {
             path: "inventory/:itemId",

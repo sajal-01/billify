@@ -4,6 +4,7 @@
 import { formatDate, formatINR, formatQuantity } from "@/lib/format";
 import { formatBpsRate } from "@/features/sales/pdf/indic-text";
 import { formatStateWithCode } from "@/features/sales/pdf/invoice-doc-def";
+import { formatPrintDateTime } from "@/features/sales/pdf/template-model";
 import {
   EditableText,
   LogoSlot,
@@ -312,6 +313,24 @@ export default function TaxGstBillTemplate({
                   <div className="font-semibold text-slate-900">
                     {line.name}
                   </div>
+                  {line.scheme_label && (
+                    <div className="mt-0.5 text-[11px] text-slate-600">
+                      Scheme: {line.scheme_label}
+                    </div>
+                  )}
+                  {(line.batch_no || line.serial_no || line.expiry_date) && (
+                    <div className="mt-0.5 text-[11px] text-slate-600">
+                      {[
+                        line.batch_no ? `Batch: ${line.batch_no}` : null,
+                        line.serial_no ? `Serial: ${line.serial_no}` : null,
+                        line.expiry_date
+                          ? `Expiry: ${formatPrintDateTime(line.expiry_date)}`
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </div>
+                  )}
                   {(line.description_note || editMode) && (
                     <div className="mt-0.5 text-[11px] text-slate-600">
                       <EditableText

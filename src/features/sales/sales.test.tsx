@@ -91,6 +91,13 @@ const sampleItem: ItemDto = {
   mrp_inclusive: false,
   alternate_units: [],
   barcodes: [],
+  track_batch: false,
+  track_serial: false,
+  has_expiry: false,
+  parent_item_id: null,
+  variant_attributes: [],
+  is_variant_parent: false,
+  variant_count: 0,
   };
 
 const sampleSummary: SalesInvoiceSummaryDto = {
@@ -224,6 +231,11 @@ const sampleDetail: SalesInvoiceDto = {
     
       unit_conversion_ratio_thousandths: 1000,
       base_quantity_thousandths: 0,
+      price_source: null,
+      price_list_id: null,
+      scheme_id: null,
+      scheme_label: null,
+      discount_detail: [],
       },
   ],
 };
@@ -1665,8 +1677,48 @@ describe("SalesPage, SalesInvoiceEditorPage, and SalesInvoiceDetailPage", () => 
     ).toBeInTheDocument();
   });
 
+  it("shows the applied scheme and its unconfirmed GST flag on the line", async () => {
+    const user = userEvent.setup();
+    mockSalesCommands((cmd) => {
+      if (cmd === "resolve_prices") {
+        return {
+          lines: [
+            {
+              item_id: "item-1",
+              unit_price: "100.00",
+              price_source: "default_price_list",
+              price_list_id: "pl-1",
+              price_list_name: "Festive",
+              discount_steps: [],
+              free_quantity: "1.000",
+              scheme_id: "scheme-1",
+              scheme_label: "Diwali buy 10 get 1",
+              scheme_gst_unconfirmed: true,
+            },
+          ],
+        };
+      }
+      return undefined;
+    });
+    mount("/sales/new");
+
+    await screen.findByRole("option", { name: /Acme Traders/ });
+    await user.selectOptions(
+      await screen.findByLabelText("Party (Customer) *"),
+      "party-1",
+    );
+    await user.click(screen.getByRole("button", { name: "Select item…" }));
+    await user.click(await screen.findByText("Router X (RTR-1)"));
+
+    expect(await screen.findByText("Scheme: Diwali buy 10 get 1")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "The GST treatment of this scheme's free goods is not confirmed. Check it with your CA.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it.each([
-    { status: "draft" },
     { status: "cancelled" },
     { doc_type: "credit_note" },
     { document_kind: "bill_of_supply" },

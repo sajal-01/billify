@@ -15,6 +15,9 @@ import {
   useUnitsList,
   useUpdateItem,
 } from "@/features/catalog/api/catalog-api";
+import { useUpdateItemTrackingFlags } from "@/features/inventory/api/inventory-api";
+import { useItemsList } from "@/features/catalog/api/catalog-api";
+import { useTranslation } from "react-i18next";
 import { HsnPicker } from "@/features/catalog/components/HsnPicker";
 import { UnitManagerDialog } from "@/features/catalog/components/UnitManagerDialog";
 import {
@@ -60,10 +63,18 @@ function toItemInput(data: ItemFormValues): ItemInput {
         conversion_ratio_thousandths: alt.conversion_ratio_thousandths,
       })),
     barcodes: toItemInputBarcodes(data),
+    parent_item_id: data.parent_item_id?.trim() || null,
+    variant_attributes: (data.variant_attributes ?? [])
+      .filter((a) => a.attribute_name.trim() && a.attribute_value.trim())
+      .map((a) => ({
+        attribute_name: a.attribute_name.trim(),
+        attribute_value: a.attribute_value.trim(),
+      })),
   };
 }
 
 export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
+  const { t } = useTranslation();
   const businessId = useUIStore((s) => s.activeBusinessId);
   const financialYearId = useUIStore((s) => s.activeFinancialYearId);
   const scope =
@@ -71,8 +82,19 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
 
   const unitsQuery = useUnitsList(true);
   const taxRatesQuery = useTaxRatesList();
+  const parentQuery = useItemsList(scope, {
+    search: "",
+    itemType: "goods",
+    activeFilter: "active",
+    lowStockOnly: false,
+    sortBy: "name",
+    sortDir: "asc",
+    limit: 500,
+    offset: 0,
+  });
   const createItem = useCreateItem(scope);
   const updateItem = useUpdateItem(scope);
+  const updateTracking = useUpdateItemTrackingFlags(scope);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [unitManagerOpen, setUnitManagerOpen] = useState(false);
 
@@ -103,6 +125,14 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
           brand: initialItem.brand ?? "",
           mrp: initialItem.mrp,
           mrp_inclusive: initialItem.mrp_inclusive,
+          track_batch: initialItem.track_batch,
+          track_serial: initialItem.track_serial,
+          has_expiry: initialItem.has_expiry,
+          parent_item_id: initialItem.parent_item_id ?? "",
+          variant_attributes: initialItem.variant_attributes.map((a) => ({
+            attribute_name: a.attribute_name,
+            attribute_value: a.attribute_value,
+          })),
           alternate_units: initialItem.alternate_units.map((alt) => ({
             unit_code: alt.unit_code,
             conversion_ratio_thousandths: alt.conversion_ratio_thousandths,
@@ -127,6 +157,11 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
           brand: "",
           mrp: "0.00",
           mrp_inclusive: false,
+          track_batch: false,
+          track_serial: false,
+          has_expiry: false,
+          parent_item_id: "",
+          variant_attributes: [],
           alternate_units: [],
           barcodes: [],
         },
@@ -142,6 +177,11 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
     append: appendBarcode,
     remove: removeBarcode,
   } = useFieldArray({ control, name: "barcodes" });
+  const {
+    fields: variantAttributeFields,
+    append: appendVariantAttribute,
+    remove: removeVariantAttribute,
+  } = useFieldArray({ control, name: "variant_attributes" });
 
   const isService = useWatch({ control, name: "is_service" }) ?? false;
   const trackStock = useWatch({ control, name: "track_stock" }) ?? true;
@@ -167,7 +207,27 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
       const saved = initialItem
         ? await updateItem.mutateAsync({ id: initialItem.id, input })
         : await createItem.mutateAsync(input);
-      onSuccess(saved);
+
+      // Tracking flags live outside the item master payload. Saving an item
+      // never turns them off; it only turns on what the user ticked, so the
+      // Rust "assign existing stock first" guard runs before any change.
+      const anyTracking = data.track_batch || data.track_serial || data.has_expiry;
+      if (anyTracking) {
+        const saved_flags = await updateTracking.mutateAsync({
+          item_id: saved.id,
+          track_batch: data.track_batch ?? false,
+          track_serial: data.track_serial ?? false,
+          has_expiry: data.has_expiry ?? false,
+        });
+        onSuccess({
+          ...saved,
+          track_batch: saved_flags.track_batch,
+          track_serial: saved_flags.track_serial,
+          has_expiry: saved_flags.has_expiry,
+        });
+      } else {
+        onSuccess(saved);
+      }
     } catch (err: unknown) {
       if (err instanceof IpcError) {
         setSubmitError(err.message);
@@ -267,6 +327,38 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
           Tax inclusive pricing
         </label>
       </div>
+
+      <fieldset className="grid gap-3 rounded-md border border-border p-3 sm:grid-cols-3">
+        <legend className="px-1 text-sm font-medium">Batch &amp; serial tracking</legend>
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            disabled={isService || !trackStock}
+            {...register("track_batch")}
+          />
+          Track batches
+        </label>
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            disabled={isService || !trackStock}
+            {...register("track_serial")}
+          />
+          Track serial numbers
+        </label>
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            disabled={isService || !trackStock}
+            {...register("has_expiry")}
+          />
+          Track expiry dates
+        </label>
+        <p className="text-xs text-muted-foreground sm:col-span-3">
+          Turning a flag on for an item that already holds stock requires
+          assigning that stock to a batch or serial first.
+        </p>
+      </fieldset>
       {errors.track_stock && (
         <p role="alert" className="text-sm text-destructive">
           {errors.track_stock.message}
@@ -493,6 +585,131 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
           Bill at MRP inclusive of GST
         </label>
       </div>
+
+      <fieldset className="space-y-2 rounded-md border border-border p-3">
+        <legend className="px-1 text-sm font-semibold">
+          {t("catalog.variantsTitle")}
+        </legend>
+        <p className="m-0 text-xs text-muted-foreground">
+          {t("catalog.variantsHint")}
+        </p>
+        {initialItem?.is_variant_parent ? (
+          <p className="m-0 text-xs text-muted-foreground">
+            This item is a variant parent. Edit its children from the catalog.
+          </p>
+        ) : null}
+        <div>
+          <label
+            htmlFor="item_parent"
+            className="block text-xs font-medium"
+          >
+            {t("catalog.parentItem")}
+          </label>
+          <select
+            id="item_parent"
+            className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+            disabled={Boolean(initialItem?.parent_item_id) || isService}
+            {...register("parent_item_id")}
+          >
+            <option value="">{t("catalog.parentNone")}</option>
+            {(parentQuery.data?.items ?? [])
+              .filter(
+                (candidate) =>
+                  !candidate.is_variant_parent && candidate.id !== initialItem?.id,
+              )
+              .map((candidate) => (
+                <option key={candidate.id} value={candidate.id}>
+                  {candidate.name}
+                  {candidate.sku ? ` (${candidate.sku})` : ""}
+                </option>
+              ))}
+          </select>
+          {initialItem?.parent_item_id && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              A variant&apos;s parent is fixed once saved.
+            </p>
+          )}
+        </div>
+        {variantAttributeFields.map((field, index) => (
+          <div key={field.id} className="grid gap-2 sm:grid-cols-12">
+            <div className="sm:col-span-5">
+              <label
+                htmlFor={`variant_attr_name_${index}`}
+                className="block text-xs font-medium"
+              >
+                {t("catalog.attributeName")}
+              </label>
+              <input
+                id={`variant_attr_name_${index}`}
+                type="text"
+                placeholder="Size"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                {...register(`variant_attributes.${index}.attribute_name`)}
+              />
+              {errors.variant_attributes?.[index]?.attribute_name && (
+                <p role="alert" className="mt-1 text-xs text-destructive">
+                  {errors.variant_attributes[index]?.attribute_name?.message}
+                </p>
+              )}
+            </div>
+            <div className="sm:col-span-5">
+              <label
+                htmlFor={`variant_attr_value_${index}`}
+                className="block text-xs font-medium"
+              >
+                {t("catalog.attributeValue")}
+              </label>
+              <input
+                id={`variant_attr_value_${index}`}
+                type="text"
+                placeholder="M"
+                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                {...register(`variant_attributes.${index}.attribute_value`)}
+              />
+              {errors.variant_attributes?.[index]?.attribute_value && (
+                <p role="alert" className="mt-1 text-xs text-destructive">
+                  {errors.variant_attributes[index]?.attribute_value?.message}
+                </p>
+              )}
+            </div>
+            <div className="flex items-end sm:col-span-2">
+              <Button
+                type="button"
+                variant="ghost"
+                className="min-h-11"
+                onClick={() => removeVariantAttribute(index)}
+              >
+                <Trash2 aria-hidden="true" className="size-4" />
+                Remove
+              </Button>
+            </div>
+          </div>
+        ))}
+        {errors.variant_attributes?.message && (
+          <p role="alert" className="text-xs text-destructive">
+            {errors.variant_attributes.message}
+          </p>
+        )}
+        {errors.parent_item_id && (
+          <p role="alert" className="text-xs text-destructive">
+            {errors.parent_item_id.message}
+          </p>
+        )}
+        <Button
+          type="button"
+          variant="secondary"
+          className="min-h-11"
+          disabled={isService}
+          onClick={() =>
+            appendVariantAttribute({
+              attribute_name: "",
+              attribute_value: "",
+            })
+          }
+        >
+          {t("catalog.addAttribute")}
+        </Button>
+      </fieldset>
 
       <fieldset className="space-y-2 rounded-md border border-border p-3">
         <legend className="px-1 text-sm font-semibold">

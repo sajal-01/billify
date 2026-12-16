@@ -90,6 +90,13 @@ const sampleItem: ItemDto = {
   mrp_inclusive: false,
   alternate_units: [],
   barcodes: [],
+  track_batch: false,
+  track_serial: false,
+  has_expiry: false,
+  parent_item_id: null,
+  variant_attributes: [],
+  is_variant_parent: false,
+  variant_count: 0,
   };
 
 const sampleSummary: PurchaseBillSummaryDto = {
@@ -213,6 +220,9 @@ const sampleDetail: PurchaseBillDto = {
     
       unit_conversion_ratio_thousandths: 1000,
       base_quantity_thousandths: 0,
+      batch_no: null,
+      serial_no: null,
+      expiry_date: null,
       },
   ],
 };

@@ -114,7 +114,20 @@ pub enum TaxRegime {
     NoTax,
 }
 
+/// One step of a discount. A compound discount is applied step by step.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DiscountStep {
+    /// Percentage in basis points (`0..=10_000`, where `1000` = `10.00%`).
+    PercentBps(i64),
+    /// Fixed discount amount in paise (`>= 0`).
+    AmountPaise(i64),
+}
+
 /// Line-level discount specification.
+///
+/// `PercentBps` and `AmountPaise` are single-step discounts and calculate
+/// exactly as they always have. `Compound` applies each step in order to the
+/// running net, so "10% then 5%" is 10% of gross and 5% of what is left.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Discount {
     None,
@@ -122,6 +135,50 @@ pub enum Discount {
     PercentBps(i64),
     /// Fixed discount amount in paise (`>= 0`, `<= gross_paise`).
     AmountPaise(i64),
+    /// Two or more steps applied sequentially to the remaining amount.
+    Compound(CompoundDiscount),
+}
+
+/// Up to four sequential discount steps. Stored inline so `Discount` stays `Copy`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CompoundDiscount {
+    steps: [Option<DiscountStep>; 4],
+    len: u8,
+}
+
+/// At most four discount steps can be chained on one line.
+pub const MAX_COMPOUND_STEPS: usize = 4;
+
+impl CompoundDiscount {
+    /// Builds a compound discount. Returns `None` for zero steps or too many.
+    pub fn new(steps: &[DiscountStep]) -> Option<Self> {
+        if steps.is_empty() || steps.len() > MAX_COMPOUND_STEPS {
+            return None;
+        }
+        let mut slots = [None; MAX_COMPOUND_STEPS];
+        for (slot, step) in slots.iter_mut().zip(steps.iter()) {
+            *slot = Some(*step);
+        }
+        Some(Self {
+            steps: slots,
+            len: u8::try_from(steps.len()).ok()?,
+        })
+    }
+
+    pub fn steps(&self) -> impl Iterator<Item = DiscountStep> + '_ {
+        self.steps
+            .iter()
+            .take(usize::from(self.len))
+            .filter_map(|step| *step)
+    }
+
+    pub fn len(&self) -> usize {
+        usize::from(self.len)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len == 0
+    }
 }
 
 /// Input parameters for a single invoice line.
@@ -335,6 +392,15 @@ pub fn resolve_tax_regime(
     }
 }
 
+/// One percentage step, rounded half-up. Shared by single and compound paths
+/// so a lone `PercentBps` step is bit-identical either way.
+fn percent_of(base_paise: i64, bps: i64) -> Result<i64, GstError> {
+    if !(0..=10_000).contains(&bps) {
+        return Err(GstError::InvalidRate);
+    }
+    round_half_up_div(i128::from(base_paise) * i128::from(bps), 10_000)
+}
+
 /// Calculates a single line item under the resolved `TaxRegime`.
 pub fn calculate_line(input: &LineInput, regime: TaxRegime) -> Result<LineResult, GstError> {
     if input.quantity.is_sign_negative() || input.quantity.scale() > 3 {
@@ -365,12 +431,7 @@ pub fn calculate_line(input: &LineInput, regime: TaxRegime) -> Result<LineResult
 
     let discount_paise = match input.discount {
         Discount::None => 0,
-        Discount::PercentBps(bps) => {
-            if !(0..=10_000).contains(&bps) {
-                return Err(GstError::InvalidRate);
-            }
-            round_half_up_div(i128::from(gross_paise) * i128::from(bps), 10_000)?
-        }
+        Discount::PercentBps(bps) => percent_of(gross_paise, bps)?,
         Discount::AmountPaise(amt) => {
             if amt < 0 {
                 return Err(GstError::NegativeAmount);
@@ -379,6 +440,31 @@ pub fn calculate_line(input: &LineInput, regime: TaxRegime) -> Result<LineResult
                 return Err(GstError::DiscountExceedsGross);
             }
             amt
+        }
+        // Compound: each step applies to what is left after the previous one.
+        // A fixed amount may not exceed the remaining amount.
+        Discount::Compound(compound) => {
+            let mut remaining = gross_paise;
+            let mut total = 0i64;
+            for step in compound.steps() {
+                let step_amount = match step {
+                    DiscountStep::PercentBps(bps) => percent_of(remaining, bps)?,
+                    DiscountStep::AmountPaise(amt) => {
+                        if amt < 0 {
+                            return Err(GstError::NegativeAmount);
+                        }
+                        if amt > remaining {
+                            return Err(GstError::DiscountExceedsGross);
+                        }
+                        amt
+                    }
+                };
+                total = total.checked_add(step_amount).ok_or(GstError::Overflow)?;
+                remaining = remaining
+                    .checked_sub(step_amount)
+                    .ok_or(GstError::Overflow)?;
+            }
+            total
         }
     };
 
@@ -1023,5 +1109,111 @@ mod tests {
             prop_assert_eq!(hsn_taxable, res.total_taxable_paise);
             prop_assert_eq!(hsn_tax, res.total_tax_paise);
         }
+    }
+}
+
+#[cfg(test)]
+mod compound_discount_tests {
+    use super::*;
+    use rust_decimal::Decimal;
+    use std::str::FromStr;
+
+    fn line(discount: Discount) -> LineInput {
+        LineInput {
+            hsn_sac: "8471".into(),
+            quantity: Decimal::from_str("1").unwrap(),
+            unit_price_paise: 10_000,
+            discount,
+            gst_rate_bps: 1800,
+            cess_bps: 0,
+            tax_inclusive: false,
+            treatment: TaxTreatment::Taxable,
+            is_optional: false,
+        }
+    }
+
+    #[test]
+    fn compound_applies_each_step_to_the_remaining_amount() {
+        // 10% of 10,000 = 1,000; then 5% of the remaining 9,000 = 450.
+        let compound = CompoundDiscount::new(&[
+            DiscountStep::PercentBps(1000),
+            DiscountStep::PercentBps(500),
+        ])
+        .unwrap();
+        let result = calculate_line(
+            &line(Discount::Compound(compound)),
+            TaxRegime::IntraStateSgst,
+        )
+        .unwrap();
+        assert_eq!(result.gross_paise, 10_000);
+        assert_eq!(result.discount_paise, 1_450);
+        assert_eq!(result.taxable_value_paise, 8_550);
+    }
+
+    #[test]
+    fn a_single_step_compound_matches_the_plain_percentage() {
+        let plain =
+            calculate_line(&line(Discount::PercentBps(1000)), TaxRegime::IntraStateSgst).unwrap();
+        let compound = calculate_line(
+            &line(Discount::Compound(
+                CompoundDiscount::new(&[DiscountStep::PercentBps(1000)]).unwrap(),
+            )),
+            TaxRegime::IntraStateSgst,
+        )
+        .unwrap();
+        assert_eq!(plain.discount_paise, compound.discount_paise);
+        assert_eq!(plain.taxable_value_paise, compound.taxable_value_paise);
+        assert_eq!(plain.line_total_paise, compound.line_total_paise);
+    }
+
+    #[test]
+    fn an_amount_step_cannot_exceed_what_is_left() {
+        let compound = CompoundDiscount::new(&[
+            DiscountStep::PercentBps(5000),
+            DiscountStep::AmountPaise(5_001),
+        ])
+        .unwrap();
+        let err = calculate_line(
+            &line(Discount::Compound(compound)),
+            TaxRegime::IntraStateSgst,
+        )
+        .unwrap_err();
+        assert_eq!(err, GstError::DiscountExceedsGross);
+    }
+
+    #[test]
+    fn compound_rejects_an_out_of_range_percentage() {
+        let compound = CompoundDiscount::new(&[DiscountStep::PercentBps(10_001)]).unwrap();
+        let err = calculate_line(
+            &line(Discount::Compound(compound)),
+            TaxRegime::IntraStateSgst,
+        )
+        .unwrap_err();
+        assert_eq!(err, GstError::InvalidRate);
+    }
+
+    #[test]
+    fn compound_is_limited_to_four_steps() {
+        assert!(CompoundDiscount::new(&[]).is_none());
+        assert!(CompoundDiscount::new(&[DiscountStep::PercentBps(100)]).is_some());
+        assert!(
+            CompoundDiscount::new(&[
+                DiscountStep::PercentBps(100),
+                DiscountStep::PercentBps(200),
+                DiscountStep::PercentBps(300),
+                DiscountStep::PercentBps(400),
+            ])
+            .is_some()
+        );
+        assert!(
+            CompoundDiscount::new(&[
+                DiscountStep::PercentBps(100),
+                DiscountStep::PercentBps(200),
+                DiscountStep::PercentBps(300),
+                DiscountStep::PercentBps(400),
+                DiscountStep::PercentBps(500),
+            ])
+            .is_none()
+        );
     }
 }

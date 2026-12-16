@@ -133,6 +133,11 @@ const sampleInvoice: SalesInvoiceDto = {
       expiry_date: null,
       condition_note: null,
       ...sampleTax,
+      price_source: null,
+      price_list_id: null,
+      scheme_id: null,
+      scheme_label: null,
+      discount_detail: [],
     },
   ],
 };

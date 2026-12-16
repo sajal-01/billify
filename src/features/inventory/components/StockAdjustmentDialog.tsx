@@ -16,6 +16,7 @@ import { IpcError } from "@/lib/ipc";
 import { useUIStore } from "@/stores/ui-store";
 import {
   useCreateStockAdjustment,
+  useItemBatches,
   useSetOpeningStock,
 } from "@/features/inventory/api/inventory-api";
 import {
@@ -206,6 +207,21 @@ export function StockAdjustmentDialog({
   const showSerial = item?.track_serial ?? false;
   const showExpiry = item?.has_expiry ?? false;
 
+  // Known batches for this item, so an adjustment can reuse one instead of
+  // retyping its number.
+  const batchesQuery = useItemBatches(
+    scope,
+    {
+      item_id: item?.item_id ?? null,
+      warehouse_id: item?.warehouse_id ?? null,
+      search: null,
+      include_empty: true,
+      limit: 100,
+      offset: 0,
+    },
+  );
+  const knownBatches = showBatch ? (batchesQuery.data?.batches ?? []) : [];
+
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-w-lg">
@@ -363,9 +379,20 @@ export function StockAdjustmentDialog({
                     <input
                       id="adj_batch"
                       type="text"
+                      list="adj_batch_options"
                       className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
                       {...adjustForm.register("batch_no")}
                     />
+                    <datalist id="adj_batch_options">
+                      {knownBatches.map((batch) => (
+                        <option key={batch.id} value={batch.batch_no}>
+                          {batch.quantity} in stock
+                          {batch.expiry_date
+                            ? ` · expires ${batch.expiry_date}`
+                            : ""}
+                        </option>
+                      ))}
+                    </datalist>
                   </div>
                 )}
                 {showSerial && (

@@ -23,6 +23,8 @@ import { IpcError } from "@/lib/ipc";
 import { useUIStore } from "@/stores/ui-store";
 import {
   useItemStockLedger,
+  useAssignStockToBatch,
+  useAssignStockToSerials,
   useUpdateItemTrackingFlags,
   useWarehouses,
 } from "@/features/inventory/api/inventory-api";
@@ -96,6 +98,12 @@ export function ItemStockLedgerPage() {
       : null,
   );
   const updateFlags = useUpdateItemTrackingFlags(scope);
+  const assignBatch = useAssignStockToBatch(scope);
+  const assignSerials = useAssignStockToSerials(scope);
+  const [rescueVisible, setRescueVisible] = useState(false);
+  const [rescueBatchNo, setRescueBatchNo] = useState("");
+  const [rescueBatchExpiry, setRescueBatchExpiry] = useState("");
+  const [rescueSerials, setRescueSerials] = useState("");
 
   const item = ledgerQuery.data?.item;
   const movements = ledgerQuery.data?.movements ?? [];
@@ -128,6 +136,63 @@ export function ItemStockLedgerPage() {
         err instanceof IpcError
           ? err.message
           : "Unable to update tracking flags.",
+      );
+      if (
+        err instanceof IpcError &&
+        (err.code === "TRACKING_REQUIRES_BATCH_ASSIGNMENT" ||
+          err.code === "TRACKING_REQUIRES_SERIAL_ASSIGNMENT")
+      ) {
+        setRescueVisible(true);
+      }
+    }
+  }
+
+  async function submitBatchRescue() {
+    if (!item) return;
+    setErrorBanner(null);
+    setBanner(null);
+    try {
+      const result = await assignBatch.mutateAsync({
+        item_id: item.item_id,
+        warehouse_id: null,
+        batch_no: rescueBatchNo.trim(),
+        expiry_date: rescueBatchExpiry.trim() || null,
+        quantity: null,
+      });
+      setBanner(`Assigned ${result.quantity} to batch ${result.batch_no}.`);
+      setRescueBatchNo("");
+      setRescueBatchExpiry("");
+      setRescueVisible(false);
+    } catch (err: unknown) {
+      setErrorBanner(
+        err instanceof IpcError
+          ? err.message
+          : "Unable to assign stock to a batch.",
+      );
+    }
+  }
+
+  async function submitSerialRescue() {
+    if (!item) return;
+    setErrorBanner(null);
+    setBanner(null);
+    try {
+      const result = await assignSerials.mutateAsync({
+        item_id: item.item_id,
+        warehouse_id: null,
+        serials: rescueSerials
+          .split(/[,\n]/)
+          .map((s) => s.trim())
+          .filter(Boolean),
+      });
+      setBanner(`${result.total} serial(s) now hold the existing stock.`);
+      setRescueSerials("");
+      setRescueVisible(false);
+    } catch (err: unknown) {
+      setErrorBanner(
+        err instanceof IpcError
+          ? err.message
+          : "Unable to register those serial numbers.",
       );
     }
   }
@@ -302,6 +367,84 @@ export function ItemStockLedgerPage() {
                 Track expiry dates
               </label>
             </div>
+
+            {rescueVisible && (
+              <div className="mt-2 grid gap-3 rounded-md border border-border p-3 sm:grid-cols-2">
+                <div>
+                  <h3 className="m-0 text-sm font-medium">
+                    Assign existing stock to a batch
+                  </h3>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Batch or expiry tracking can only start once every on-hand
+                    unit belongs to a batch.
+                  </p>
+                  <label
+                    htmlFor="rescue_batch_no"
+                    className="mt-2 block text-xs font-medium"
+                  >
+                    Batch no.
+                  </label>
+                  <input
+                    id="rescue_batch_no"
+                    type="text"
+                    value={rescueBatchNo}
+                    onChange={(e) => setRescueBatchNo(e.target.value)}
+                    className="mt-1 min-h-11 w-full rounded border border-input bg-background px-2 text-sm"
+                  />
+                  <label
+                    htmlFor="rescue_batch_expiry"
+                    className="mt-2 block text-xs font-medium"
+                  >
+                    Expiry date
+                  </label>
+                  <input
+                    id="rescue_batch_expiry"
+                    type="date"
+                    value={rescueBatchExpiry}
+                    onChange={(e) => setRescueBatchExpiry(e.target.value)}
+                    className="mt-1 min-h-11 w-full rounded border border-input bg-background px-2 text-sm"
+                  />
+                  <button
+                    type="button"
+                    className="mt-2 min-h-11 text-sm"
+                    disabled={!rescueBatchNo.trim() || assignBatch.isPending}
+                    onClick={() => void submitBatchRescue()}
+                  >
+                    Assign to batch
+                  </button>
+                </div>
+                <div>
+                  <h3 className="m-0 text-sm font-medium">
+                    Register existing serials
+                  </h3>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    One serial per on-hand unit, separated by commas or new
+                    lines.
+                  </p>
+                  <label
+                    htmlFor="rescue_serials"
+                    className="mt-2 block text-xs font-medium"
+                  >
+                    Serial numbers
+                  </label>
+                  <textarea
+                    id="rescue_serials"
+                    rows={4}
+                    value={rescueSerials}
+                    onChange={(e) => setRescueSerials(e.target.value)}
+                    className="mt-1 w-full rounded border border-input bg-background px-2 text-sm"
+                  />
+                  <button
+                    type="button"
+                    className="mt-2 min-h-11 text-sm"
+                    disabled={!rescueSerials.trim() || assignSerials.isPending}
+                    onClick={() => void submitSerialRescue()}
+                  >
+                    Register serials
+                  </button>
+                </div>
+              </div>
+            )}
 
             <DateRangePicker
               label="Movement date range"
