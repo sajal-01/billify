@@ -74,6 +74,7 @@ import {
 } from "@/features/wally/api/wally-api";
 import { WallyLauncher } from "@/features/wally/WallyLauncher";
 import { NotificationButton } from "@/features/notifications/NotificationButton";
+import { useDueBillNotificationsOnOpen } from "@/features/notifications/useDueBillNotificationsOnOpen";
 import { Button } from "@/components/ui/button";
 import { hint } from "@/lib/common/hint";
 import { formatDate } from "@/lib/format";
@@ -104,6 +105,7 @@ const sectionDestinations: Record<AppSection, SectionDestination[]> = {
   dashboard: [{ label: "Overview", to: "/" }],
   sales: [
     { label: "Sales invoices", to: "/sales" },
+    { label: "POS counter", to: "/pos" },
     { label: "IRN pending", to: "/sales/irn-pending" },
     { label: "New invoice", to: "/sales/new" },
     { label: "Proforma invoice", to: "/sales/new?docType=proforma_invoice" },
@@ -133,7 +135,10 @@ const sectionDestinations: Record<AppSection, SectionDestination[]> = {
     { label: "Production orders", to: "/production" },
     { label: "New production order", to: "/production/orders/new" },
   ],
-  payments: [{ label: "Payments", to: "/payments" }],
+  payments: [
+    { label: "Payments", to: "/payments" },
+    { label: "Payment reminders", to: "/reminders" },
+  ],
   reports: [{ label: "Reports", to: "/reports" }],
   settings: [
     { label: "Settings", to: "/settings" },
@@ -887,6 +892,7 @@ export function AppShell() {
     activeBusinessId && activeFinancialYearId
       ? { businessId: activeBusinessId, financialYearId: activeFinancialYearId }
       : null;
+  useDueBillNotificationsOnOpen();
   const closePalette = useCallback(
     (restoreFocus = false) => {
       if (restoreFocus) searchRef.current?.focus();

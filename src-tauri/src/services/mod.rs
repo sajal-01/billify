@@ -29,15 +29,18 @@ pub mod manufacturing;
 pub mod parties;
 pub mod payments;
 pub mod pdf_export;
+pub mod pos;
 pub mod pricing;
 pub mod purchases;
 pub mod rcm_self_invoice;
+pub mod reminders;
 pub mod reports;
 mod reports_ageing;
 mod reports_inventory;
 mod reports_trade;
 pub mod sales;
 pub mod setup;
+pub mod sharing;
 pub mod system_stats;
 pub mod variants;
 
@@ -160,7 +163,7 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let db = crate::db::open(&temp.path().join("billing.sqlite")).unwrap();
         let info = app_info(&db).unwrap();
-        assert_eq!(info.schema_version, 31);
+        assert_eq!(info.schema_version, 33);
         assert_eq!(info.platform, std::env::consts::OS);
         assert_eq!(info.architecture, std::env::consts::ARCH);
         assert!(!info.sqlite_version.is_empty());

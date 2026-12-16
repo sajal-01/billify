@@ -2436,12 +2436,28 @@ pub fn issue_sales_invoice(db: &Database, id: String) -> Result<SalesInvoiceDto,
     let mut conn =
         db.0.lock()
             .map_err(|_| AppError::internal("database_lock"))?;
-    let dev_id = device_id(&conn)?;
     let tx = conn
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(|_| AppError::internal("issue_invoice_tx"))?;
+    let dto = issue_sales_invoice_tx(&tx, &id)?;
+    tx.commit()
+        .map_err(|_| AppError::internal("issue_invoice_commit"))?;
+    Ok(dto)
+}
 
-    let existing = query_invoice_by_id(&tx, &id)?;
+/// Issues a draft inside a caller-owned transaction.
+///
+/// B08: the POS checkout needs the issue and every tender to commit or roll
+/// back together, so the body is split out of the lock. The public
+/// [`issue_sales_invoice`] keeps the previous behaviour exactly (lock, begin,
+/// commit) and is what every existing caller uses.
+pub(crate) fn issue_sales_invoice_tx(
+    tx: &rusqlite::Transaction<'_>,
+    id: &str,
+) -> Result<SalesInvoiceDto, AppError> {
+    let dev_id = device_id(tx)?;
+
+    let existing = query_invoice_by_id(tx, id)?;
     if existing.status != "draft" {
         return Err(AppError {
             code: "INVALID_STATE".into(),
@@ -2523,14 +2539,14 @@ pub fn issue_sales_invoice(db: &Database, id: String) -> Result<SalesInvoiceDto,
             })
             .collect(),
     };
-    let computed = compute_authoritative_invoice(&tx, &recompute_input, true)?;
+    let computed = compute_authoritative_invoice(tx, &recompute_input, true)?;
 
     // B07: credit limit and overdue checks run on the authoritative total,
     // before any number is allocated or stock moves. `warn` surfaces a code the
     // caller confirms; `block` is final.
     if computed.doc_type == "sales_invoice" && !computed.calc.grand_total_paise.eq(&0) {
         let check = crate::services::pricing::credit_check_tx(
-            &tx,
+            tx,
             &computed.party.id,
             computed.calc.grand_total_paise,
         )?;
@@ -2589,7 +2605,7 @@ pub fn issue_sales_invoice(db: &Database, id: String) -> Result<SalesInvoiceDto,
     let (revision, existing_number): (i64, Option<String>) = tx
         .query_row(
             "SELECT revision, doc_number FROM sales_invoices WHERE id = ?1",
-            [&id],
+            [id],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )
         .map_err(|_| AppError::internal("allocate_revision_read"))?;
@@ -2623,7 +2639,7 @@ pub fn issue_sales_invoice(db: &Database, id: String) -> Result<SalesInvoiceDto,
             .prepare("SELECT id FROM sales_invoice_lines WHERE invoice_id = ?1 ORDER BY line_no")
             .map_err(|_| AppError::internal("issue_line_ids_prepare"))?;
         let rows = stmt
-            .query_map([&id], |r| r.get::<_, String>(0))
+            .query_map([id], |r| r.get::<_, String>(0))
             .map_err(|_| AppError::internal("issue_line_ids_query"))?;
         rows.collect::<Result<Vec<_>, _>>()
             .map_err(|_| AppError::internal("issue_line_ids_collect"))?
@@ -2631,15 +2647,15 @@ pub fn issue_sales_invoice(db: &Database, id: String) -> Result<SalesInvoiceDto,
     if existing_line_ids.len() != computed.prepared_lines.len() {
         return Err(AppError::internal("issue_line_count_mismatch"));
     }
-    insert_lines_tx(&tx, &id, &computed, &dev_id, &now, Some(&existing_line_ids))?;
+    insert_lines_tx(tx, id, &computed, &dev_id, &now, Some(&existing_line_ids))?;
 
     // Construction running bills are validated and numbered before the status
     // flips: previous quantity is derived from already-issued bills.
-    let is_construction = crate::services::construction::prepare_issue_tx(&tx, &id)?;
+    let is_construction = crate::services::construction::prepare_issue_tx(tx, id)?;
 
     // Delivery challans move stock by purpose but never post a journal.
     if computed.doc_type == "delivery_challan" {
-        crate::services::documents::apply_challan_stock_tx(&tx, &id)?;
+        crate::services::documents::apply_challan_stock_tx(tx, id)?;
     }
 
     let posting = is_posting_sales_doc_type(&computed.doc_type);
@@ -2647,11 +2663,11 @@ pub fn issue_sales_invoice(db: &Database, id: String) -> Result<SalesInvoiceDto,
     // lines never move stock.
     // A challan → invoice chain already moved stock at dispatch; the link's
     // `moved_stock` flag stops the converted invoice moving it a second time.
-    if posting && !is_construction && !converted_stock_already_moved(&tx, &id)? {
+    if posting && !is_construction && !converted_stock_already_moved(tx, id)? {
         apply_sales_stock_hook(
-            &tx,
+            tx,
             &SalesStockEvent::Issued {
-                invoice_id: id.clone(),
+                invoice_id: id.to_owned(),
                 doc_type: computed.doc_type.clone(),
                 doc_date: recompute_input.doc_date.clone(),
                 device_id: dev_id.clone(),
@@ -2668,7 +2684,7 @@ pub fn issue_sales_invoice(db: &Database, id: String) -> Result<SalesInvoiceDto,
         && computed.buyer_type_str == "registered"
         && computed.document_kind_str == "tax_invoice"
     {
-        einvoice_snapshot::capture(&tx, &id, &computed.business.id, &dev_id, &now)?;
+        einvoice_snapshot::capture(tx, id, &computed.business.id, &dev_id, &now)?;
     }
 
     tx.execute(
@@ -2738,9 +2754,9 @@ pub fn issue_sales_invoice(db: &Database, id: String) -> Result<SalesInvoiceDto,
     }
 
     record_audit(
-        &tx,
+        tx,
         "sales_invoices",
-        &id,
+        id,
         "update",
         Some(&dev_id),
         Some(&serde_json::json!({ "status": "draft" }).to_string()),
@@ -2757,7 +2773,7 @@ pub fn issue_sales_invoice(db: &Database, id: String) -> Result<SalesInvoiceDto,
     .map_err(|_| AppError::internal("audit_issue_invoice"))?;
 
     if posting {
-        crate::services::accounting::post_sales_journal_tx(&tx, &id, &dev_id, &now, false)?;
+        crate::services::accounting::post_sales_journal_tx(tx, id, &dev_id, &now, false)?;
     }
 
     if computed.received_now_paise > 0 {
@@ -2768,8 +2784,8 @@ pub fn issue_sales_invoice(db: &Database, id: String) -> Result<SalesInvoiceDto,
             )
         })?;
         crate::services::payments::record_receipt_for_invoice_tx(
-            &tx,
-            &id,
+            tx,
+            id,
             &doc_number,
             &computed.party.id,
             &existing.financial_year_id,
@@ -2786,8 +2802,8 @@ pub fn issue_sales_invoice(db: &Database, id: String) -> Result<SalesInvoiceDto,
     // flips to issued, which allocation validation requires.
     if computed.doc_type == "sales_invoice" {
         crate::services::documents::transfer_proforma_advance_tx(
-            &tx,
-            &id,
+            tx,
+            id,
             &computed.party.id,
             &existing.financial_year_id,
             &dev_id,
@@ -2801,9 +2817,7 @@ pub fn issue_sales_invoice(db: &Database, id: String) -> Result<SalesInvoiceDto,
         .map_err(|_| AppError::internal("clear_party_prospect"))?;
     }
 
-    tx.commit()
-        .map_err(|_| AppError::internal("issue_invoice_commit"))?;
-    query_invoice_by_id(&conn, &id)
+    query_invoice_by_id(tx, id)
 }
 
 pub fn cancel_sales_invoice(

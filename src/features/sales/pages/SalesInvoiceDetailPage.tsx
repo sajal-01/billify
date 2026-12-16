@@ -76,6 +76,14 @@ import {
 import { GstPortalExport } from "@/features/sales/components/GstPortalExport";
 import { EinvoiceRegistrationPanel } from "@/features/sales/components/EinvoiceRegistrationPanel";
 import { InvoicePrintPreviewDialog } from "@/features/sales/components/InvoicePrintPreviewDialog";
+import { Share2 } from "lucide-react";
+import { ShareDocumentDialog } from "@/features/sharing/components/ShareDocumentDialog";
+import { usePartyDetail } from "@/features/parties/api/parties-api";
+import { useBusinessSettings } from "@/features/setup/api/setup-api";
+import {
+  documentShareMessage,
+  type ReminderLanguage,
+} from "@/features/reminders/reminder-templates";
 import { RecordReceiptDialog } from "@/features/payments/components/RecordReceiptDialog";
 
 function todayISO(): string {
@@ -189,6 +197,9 @@ export function SalesInvoiceDetailPage() {
 
   const [cancelOpen, setCancelOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const partyQuery = usePartyDetail(scope, detailQuery.data?.party_id);
+  const businessQuery = useBusinessSettings(scope);
   const [issueConfirmManual, setIssueConfirmManual] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const [previewSidebarOpen, setPreviewSidebarOpen] = useState(false);
@@ -731,6 +742,14 @@ export function SalesInvoiceDetailPage() {
           )}
           <Button
             type="button"
+            onClick={() => setShareOpen(true)}
+            variant="outline"
+          >
+            <Share2 size={16} aria-hidden="true" />
+            {t("sharing.share")}
+          </Button>
+          <Button
+            type="button"
             onClick={() => setPreviewOpen(true)}
             variant="outline"
           >
@@ -1134,6 +1153,27 @@ export function SalesInvoiceDetailPage() {
         onOpenChange={setPreviewOpen}
         invoice={doc}
         scope={scope}
+      />
+      <ShareDocumentDialog
+        open={shareOpen}
+        onOpenChange={setShareOpen}
+        scope={scope}
+        document={{ kind: "sales_invoice", invoice: doc }}
+        partyName={doc.party_name_snapshot}
+        partyPhone={partyQuery.data?.phone ?? null}
+        partyEmail={partyQuery.data?.email ?? null}
+        initialMessage={documentShareMessage({
+          documentLabel: t("documentTypes.SALES_TAX_INVOICE"),
+          documentNumber: doc.doc_number,
+          partyName: doc.party_name_snapshot,
+          amount: formatINR(doc.grand_total),
+          businessName:
+            businessQuery.data?.profile.trade_name?.trim() ||
+            businessQuery.data?.profile.legal_name ||
+            "Business",
+          language: "en" as ReminderLanguage,
+        })}
+        subject={`Invoice ${doc.doc_number ?? ""}`.trim()}
       />
       <InvoicePrintPreviewDialog
         open={previewSidebarOpen}

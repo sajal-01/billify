@@ -10,8 +10,8 @@ import { NotificationFeed } from "./NotificationFeed";
 import { countUnread, useNotificationState } from "./notification-state";
 
 export function NotificationButton() {
-  const unread = useNotificationState(({ readIds, sentDemos }) =>
-    countUnread(readIds, sentDemos),
+  const unread = useNotificationState(({ readIds, sentDemos, dueNotifications }) =>
+    countUnread(readIds, sentDemos, dueNotifications),
   );
   const [open, setOpen] = useState(false);
 

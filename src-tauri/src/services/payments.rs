@@ -377,7 +377,7 @@ fn allocate_payment_number_tx(
 
 /// Computes exact invoice settlement & outstanding as of `as_of_date` (or current when None).
 /// An allocation settled `<= as_of_date` counts unless its payment was reversed with reversal `payment_date <= as_of_date`.
-fn compute_invoice_due_paise(
+pub(crate) fn compute_invoice_due_paise(
     conn: &Connection,
     invoice_id: &str,
     as_of_date: Option<&str>,
@@ -1522,7 +1522,7 @@ struct OpenInvoiceRow {
     party_name: String,
 }
 
-fn load_open_invoices_internal(
+pub(crate) fn load_open_invoices_internal(
     conn: &Connection,
     as_of_date: &str,
     party_id: Option<&str>,
@@ -1762,6 +1762,9 @@ pub fn get_outstanding_ageing(
         .prepare(
             "SELECT id, name, party_type FROM parties
              WHERE is_active = 1
+               -- B08: the shared walk-in party is not a real customer account,
+               -- so it never appears in ageing or payment reminders.
+               AND is_walkin = 0
                AND (
                  is_prospect = 0
                  OR EXISTS (

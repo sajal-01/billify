@@ -1319,11 +1319,11 @@ fn party_outstanding_paise(conn: &Connection, party_id: &str) -> Result<i64, App
     let received: i64 = conn
         .query_row(
             "SELECT COALESCE(SUM(amount_paise), 0) FROM payments
-             WHERE party_id = ?1 AND direction = 'receipt' AND status != 'cancelled'",
+             WHERE party_id = ?1 AND payment_type = 'receipt' AND status = 'posted'",
             [party_id],
             |r| r.get(0),
         )
-        .unwrap_or(0);
+        .map_err(|_| AppError::internal("outstanding_received"))?;
     Ok(invoiced.saturating_sub(credited).saturating_sub(received))
 }
 
@@ -1356,6 +1356,31 @@ pub(crate) fn credit_check_tx(
     // Credit days only shapes `due_date`; the overdue query reads `due_date`
     // directly, so the value itself is not needed here.
     let (limit, _credit_days) = party.ok_or_else(|| field_err("party_id", "Party not found."))?;
+
+    // B08: the shared walk-in party is a counter-only identity, never a credit
+    // account. A counter sale must never be blocked by a limit that cannot
+    // meaningfully apply to anonymous buyers.
+    let is_walkin: bool = conn
+        .query_row(
+            "SELECT is_walkin FROM parties WHERE id = ?1",
+            [party_id],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(|_| AppError::internal("credit_walkin_lookup"))?
+        .unwrap_or(false);
+    if is_walkin {
+        return Ok(CreditCheckDto {
+            credit_limit: money_string(0),
+            outstanding: money_string(0),
+            projected: money_string(document_total_paise),
+            exceeded: false,
+            overdue_invoices: 0,
+            overdue_amount: money_string(0),
+            credit_action: "warn".into(),
+            overdue_action: "warn".into(),
+        });
+    }
 
     let outstanding = party_outstanding_paise(conn, party_id)?;
     let projected = outstanding.saturating_add(document_total_paise);

@@ -97,6 +97,16 @@ const PriceListsPage = lazy(() =>
     default: m.PriceListsPage,
   })),
 );
+const RemindersPage = lazy(() =>
+  import("@/features/reminders/pages/RemindersPage").then((m) => ({
+    default: m.RemindersPage,
+  })),
+);
+const PosPage = lazy(() =>
+  import("@/features/pos/pages/PosPage").then((m) => ({
+    default: m.PosPage,
+  })),
+);
 const StockAnalyticsPage = lazy(() =>
   import("@/features/inventory/pages/StockAnalyticsPage").then((m) => ({
     default: m.StockAnalyticsPage,
@@ -208,6 +218,7 @@ export const routes: RouteObject[] = [
           { index: true, element: lazyElement(DashboardPage) },
           { path: "system-health", element: <SystemHealthPage /> },
           { path: "sales", element: <SalesPage /> },
+          { path: "pos", element: lazyElement(PosPage) },
           { path: "sales/new", element: lazyElement(SalesInvoiceEditorPage) },
           {
             path: "sales/irn-pending",
@@ -277,6 +288,7 @@ export const routes: RouteObject[] = [
             element: lazyElement(ProductionOrderEditorPage),
           },
           { path: "payments", element: <PaymentsPage /> },
+          { path: "reminders", element: lazyElement(RemindersPage) },
           { path: "reports", element: <ReportsPage /> },
           { path: "settings", element: <SettingsPage /> },
           {

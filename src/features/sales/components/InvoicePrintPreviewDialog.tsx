@@ -28,6 +28,9 @@ import {
   useStates,
   useValidateAndEncodeImage,
 } from "@/features/setup/api/setup-api";
+import { ShareDocumentDialog } from "@/features/sharing/components/ShareDocumentDialog";
+import { usePartyDetail } from "@/features/parties/api/parties-api";
+import { documentShareMessage } from "@/features/reminders/reminder-templates";
 import { useExportSalesInvoicePdf } from "@/features/sales/api/sales-api";
 import { useExportPurchasePdf } from "@/features/purchases/api/purchases-api";
 import {
@@ -87,6 +90,8 @@ interface InvoicePrintPreviewDialogProps {
   purchaseBill?: PurchaseBillDto;
   scope: QueryScope | null;
   sidebarMode?: boolean;
+  /** B08: POS opens straight on the 80 mm thermal receipt. */
+  initialPaper?: PdfTemplateKind;
 }
 
 export function InvoicePrintPreviewDialog({
@@ -96,13 +101,14 @@ export function InvoicePrintPreviewDialog({
   purchaseBill,
   scope,
   sidebarMode = false,
+  initialPaper,
 }: InvoicePrintPreviewDialogProps) {
   const docScope: "sales" | "purchase" = invoice ? "sales" : "purchase";
   const docId = invoice?.id ?? purchaseBill?.id;
   const rawDocType =
     invoice?.doc_type ?? purchaseBill?.doc_type ?? "sales_invoice";
 
-  const [paper, setPaper] = useState<PdfTemplateKind>("a4");
+  const [paper, setPaper] = useState<PdfTemplateKind>(initialPaper ?? "a4");
   const [copySelection, setCopySelection] = useState<{
     sessionKey: string;
     labels: PdfCopyLabel[];
@@ -111,6 +117,7 @@ export function InvoicePrintPreviewDialog({
     null,
   );
   const [savedInfo, setSavedInfo] = useState<string | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [editMode, setEditMode] = useState(false);
   const [previewZoom, setPreviewZoom] = useState(1);
@@ -145,6 +152,7 @@ export function InvoicePrintPreviewDialog({
   const einvoiceRegistration = invoice ? (einvoiceQuery.data ?? null) : null;
 
   const business = settingsQuery.data?.profile;
+  const partyQuery = usePartyDetail(scope, invoice?.party_id ?? purchaseBill?.vendor_id);
   const tplDesignData = templateDesignQuery.data;
   const docConfig = docConfigQuery.data;
   const defaultBranding = useInvoiceBranding(
@@ -630,28 +638,11 @@ export function InvoicePrintPreviewDialog({
     if (nextZoom <= 1) setPreviewPan({ x: 0, y: 0 });
   }
 
-  async function handleShare() {
+  function handleShare() {
     if (!printableDoc) return;
     setSavedInfo(null);
     setExportError(null);
-    const url = window.location.href;
-    try {
-      if (navigator.share) {
-        await navigator.share({
-          title: invoice?.doc_number ?? purchaseBill?.doc_number ?? "Invoice",
-          text: `Invoice ${invoice?.doc_number ?? purchaseBill?.doc_number ?? ""}`.trim(),
-          url,
-        });
-      } else if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(url);
-        setSavedInfo("Invoice link copied to clipboard.");
-      } else {
-        setExportError("Sharing is not available in this environment.");
-      }
-    } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") return;
-      setExportError("Unable to share this invoice.");
-    }
+    setShareOpen(true);
   }
 
   function renderPreviewSheet() {
@@ -1107,6 +1098,50 @@ export function InvoicePrintPreviewDialog({
           {renderPreviewSheet()}
         </DialogContent>
       )}
+      <ShareDocumentDialog
+        open={shareOpen}
+        onOpenChange={setShareOpen}
+        scope={scope}
+        document={
+          invoice
+            ? { kind: "sales_invoice", invoice }
+            : purchaseBill
+              ? { kind: "purchase_bill", bill: purchaseBill }
+              : null
+        }
+        partyName={
+          invoice?.party_name_snapshot ??
+          purchaseBill?.vendor_name_snapshot ??
+          ""
+        }
+        partyPhone={partyQuery.data?.phone ?? null}
+        partyEmail={partyQuery.data?.email ?? null}
+        initialMessage={documentShareMessage({
+          documentLabel:
+            invoice?.doc_type === "proforma_invoice"
+              ? "Proforma Invoice"
+              : purchaseBill?.doc_type === "purchase_order"
+                ? "Purchase Order"
+                : invoice?.doc_type === "quotation"
+                  ? "Quotation"
+                  : invoice?.doc_type === "delivery_challan"
+                    ? "Delivery Challan"
+                    : "Invoice",
+          documentNumber:
+            invoice?.doc_number ?? purchaseBill?.doc_number ?? null,
+          partyName:
+            invoice?.party_name_snapshot ??
+            purchaseBill?.vendor_name_snapshot ??
+            "",
+          amount: invoice?.grand_total ?? purchaseBill?.grand_total ?? "0.00",
+          businessName:
+            business?.trade_name?.trim() ||
+            business?.legal_name ||
+            "Business",
+          language: "en",
+        })}
+        subject={`Invoice ${invoice?.doc_number ?? purchaseBill?.doc_number ?? ""}`.trim()}
+      />
     </Dialog>
   );
 }

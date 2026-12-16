@@ -161,6 +161,29 @@ export const commands = {
 	getPartyItemHistory: (input: PartyItemHistoryInput_Deserialize, options?: InvokeOptions) => typedError<PartyItemHistoryDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("get_party_item_history", { input }, options)),
 	getCreditCheck: (input: CreditCheckInput, options?: InvokeOptions) => typedError<CreditCheckDto, AppError_Serialize>(__TAURI_INVOKE("get_credit_check", { input }, options)),
 	updateCreditActions: (input: UpdateCreditActionsInput, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("update_credit_actions", { input }, options)),
+	posCheckout: (input: PosCheckoutInput_Deserialize, caller: string | null, options?: InvokeOptions) => typedError<PosCheckoutResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("pos_checkout", { input, caller }, options)),
+	posHoldCart: (input: HoldCartInput_Deserialize, caller: string | null, options?: InvokeOptions) => typedError<PosHeldCartDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("pos_hold_cart", { input, caller }, options)),
+	posListHeldCarts: (options?: InvokeOptions) => typedError<PosHeldCartDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("pos_list_held_carts", undefined, options)),
+	posDeleteHeldCart: (id: string, caller: string | null, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("pos_delete_held_cart", { id, caller }, options)),
+	posUpiQr: (invoiceId: string, options?: InvokeOptions) => typedError<PosUpiQrResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("pos_upi_qr", { invoiceId }, options)),
+	/**
+	 *  Opens a WhatsApp or email link in the user's own client. The URL is built
+	 *  here from a validated phone/email and a capped, encoded message; the final
+	 *  allowlist accepts only `https://wa.me/<digits>` and `mailto:`.
+	 */
+	openShareUrl: (kind: string, phone: string | null, email: string | null, subject: string | null, message: string, caller: string | null, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("open_share_url", { kind, phone, email, subject, message, caller }, options)),
+	/**
+	 *  Reveals a saved PDF in the OS file manager. Validates that the path is an
+	 *  absolute, existing `.pdf` file before calling the file manager.
+	 */
+	revealExportedFile: (path: string, caller: string | null, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("reveal_exported_file", { path, caller }, options)),
+	listPaymentReminders: (input: PaymentRemindersInput_Deserialize, options?: InvokeOptions) => typedError<PaymentReminderDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_payment_reminders", { input }, options)),
+	setPartyReminderOptOut: (input: SetReminderOptOutInput, caller: string | null, options?: InvokeOptions) => typedError<PartyReminderSettingsDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("set_party_reminder_opt_out", { input, caller }, options)),
+	markPartyReminded: (input: MarkRemindedInput, caller: string | null, options?: InvokeOptions) => typedError<PartyReminderSettingsDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("mark_party_reminded", { input, caller }, options)),
+	getPartyReminderSettings: (partyId: string, options?: InvokeOptions) => typedError<PartyReminderSettingsDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_party_reminder_settings", { partyId }, options)),
+	getDueBillNotifications: (input: DueBillNotificationsInput_Deserialize, options?: InvokeOptions) => typedError<DueBillNotificationDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("get_due_bill_notifications", { input }, options)),
+	getDueSoonSetting: (options?: InvokeOptions) => typedError<DueSoonSettingDto, AppError_Serialize>(__TAURI_INVOKE("get_due_soon_setting", undefined, options)),
+	setDueSoonSetting: (input: SetDueSoonSettingInput, caller: string | null, options?: InvokeOptions) => typedError<DueSoonSettingDto, AppError_Serialize>(__TAURI_INVOKE("set_due_soon_setting", { input, caller }, options)),
 	createVariantMatrix: (input: CreateVariantMatrixInput_Deserialize, options?: InvokeOptions) => typedError<VariantGridDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_variant_matrix", { input }, options)),
 	listItemVariants: (input: ListItemVariantsInput_Deserialize, options?: InvokeOptions) => typedError<VariantGridDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("list_item_variants", { input }, options)),
 	setItemVariantParent: (input: SetItemVariantParentInput_Deserialize, options?: InvokeOptions) => typedError<ItemDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("set_item_variant_parent", { input }, options)),
@@ -1894,6 +1917,50 @@ export type DownloadProgress = {
 	speed_bps: string,
 };
 
+export type DueBillNotificationDto = DueBillNotificationDto_Serialize | DueBillNotificationDto_Deserialize;
+
+export type DueBillNotificationDto_Deserialize = {
+	invoice_id: string,
+	doc_number?: string | null,
+	party_id: string,
+	party_name: string,
+	due_date: string,
+	/**  0 means due today; negative means overdue. */
+	days_until_due: number,
+	outstanding_amount: string,
+	overdue: boolean,
+};
+
+export type DueBillNotificationDto_Serialize = {
+	invoice_id: string,
+	doc_number: string | null,
+	party_id: string,
+	party_name: string,
+	due_date: string,
+	/**  0 means due today; negative means overdue. */
+	days_until_due: number,
+	outstanding_amount: string,
+	overdue: boolean,
+};
+
+export type DueBillNotificationsInput = DueBillNotificationsInput_Serialize | DueBillNotificationsInput_Deserialize;
+
+export type DueBillNotificationsInput_Deserialize = {
+	as_of_date: string,
+	/**  Override the business's due-soon window; otherwise `business_profile`. */
+	within_days?: number | null,
+};
+
+export type DueBillNotificationsInput_Serialize = {
+	as_of_date: string,
+	/**  Override the business's due-soon window; otherwise `business_profile`. */
+	within_days: number | null,
+};
+
+export type DueSoonSettingDto = {
+	due_soon_days: number,
+};
+
 export type EinvoiceRegistrationDto = EinvoiceRegistrationDto_Serialize | EinvoiceRegistrationDto_Deserialize;
 
 export type EinvoiceRegistrationDto_Deserialize = {
@@ -2150,6 +2217,24 @@ export type GstReconciliationDto = {
 	summary_eligible_input_cess: string,
 	input_difference: string,
 	matched: boolean,
+};
+
+export type HoldCartInput = HoldCartInput_Serialize | HoldCartInput_Deserialize;
+
+export type HoldCartInput_Deserialize = {
+	label: string,
+	party_id?: string | null,
+	item_count: number,
+	running_total: string,
+	cart_json: string,
+};
+
+export type HoldCartInput_Serialize = {
+	label: string,
+	party_id: string | null,
+	item_count: number,
+	running_total: string,
+	cart_json: string,
 };
 
 export type HsnRateHistoryDto = {
@@ -3141,6 +3226,12 @@ export type ListWorkOrdersInput_Serialize = {
 	project_id: string | null,
 };
 
+export type MarkRemindedInput = {
+	party_id: string,
+	/**  The day the user shared the reminder (YYYY-MM-DD). */
+	reminded_on: string,
+};
+
 export type Message = {
 	id: string,
 	role: Role,
@@ -3686,6 +3777,20 @@ export type PartyMutationResult_Serialize = {
 	warnings: string[],
 };
 
+export type PartyReminderSettingsDto = PartyReminderSettingsDto_Serialize | PartyReminderSettingsDto_Deserialize;
+
+export type PartyReminderSettingsDto_Deserialize = {
+	party_id: string,
+	opt_out: boolean,
+	last_reminded_on?: string | null,
+};
+
+export type PartyReminderSettingsDto_Serialize = {
+	party_id: string,
+	opt_out: boolean,
+	last_reminded_on: string | null,
+};
+
 export type PaymentAllocationDto = PaymentAllocationDto_Serialize | PaymentAllocationDto_Deserialize;
 
 export type PaymentAllocationDto_Deserialize = {
@@ -3794,6 +3899,68 @@ export type PaymentDto_Serialize = {
 	created_at: string,
 	updated_at: string,
 	allocations: PaymentAllocationDto_Serialize[],
+};
+
+export type PaymentReminderDto = PaymentReminderDto_Serialize | PaymentReminderDto_Deserialize;
+
+export type PaymentReminderDto_Deserialize = {
+	invoice_id: string,
+	doc_number?: string | null,
+	doc_date: string,
+	due_date?: string | null,
+	effective_due_date: string,
+	party_id: string,
+	party_name: string,
+	party_phone?: string | null,
+	party_email?: string | null,
+	/**  Outstanding as a decimal rupee string. */
+	outstanding_amount: string,
+	days_past_due: number,
+	/**  `0_30` | `31_60` | `61_90` | `90_plus` */
+	ageing_bucket: string,
+	opt_out: boolean,
+	last_reminded_on?: string | null,
+};
+
+export type PaymentReminderDto_Serialize = {
+	invoice_id: string,
+	doc_number: string | null,
+	doc_date: string,
+	due_date: string | null,
+	effective_due_date: string,
+	party_id: string,
+	party_name: string,
+	party_phone: string | null,
+	party_email: string | null,
+	/**  Outstanding as a decimal rupee string. */
+	outstanding_amount: string,
+	days_past_due: number,
+	/**  `0_30` | `31_60` | `61_90` | `90_plus` */
+	ageing_bucket: string,
+	opt_out: boolean,
+	last_reminded_on: string | null,
+};
+
+export type PaymentRemindersInput = PaymentRemindersInput_Serialize | PaymentRemindersInput_Deserialize;
+
+export type PaymentRemindersInput_Deserialize = {
+	/**  The date overdue days are measured from (usually today). */
+	as_of_date: string,
+	/**
+	 *  Include parties that have opted out (the reminders page shows them
+	 *  greyed so the user can opt them back in). Defaults to false.
+	 */
+	include_opted_out?: boolean | null,
+};
+
+export type PaymentRemindersInput_Serialize = {
+	/**  The date overdue days are measured from (usually today). */
+	as_of_date: string,
+	/**
+	 *  Include parties that have opted out (the reminders page shows them
+	 *  greyed so the user can opt them back in). Defaults to false.
+	 */
+	include_opted_out: boolean | null,
 };
 
 export type PaymentSummaryDto = PaymentSummaryDto_Serialize | PaymentSummaryDto_Deserialize;
@@ -3940,6 +4107,144 @@ export type PortalCancellationDto_Serialize = {
 	remarks: string | null,
 	reference: string | null,
 	created_at: string,
+};
+
+export type PosCheckoutInput = PosCheckoutInput_Serialize | PosCheckoutInput_Deserialize;
+
+export type PosCheckoutInput_Deserialize = {
+	/**  Stops a double submit billing twice: a repeat returns the first bill. */
+	idempotency_key: string,
+	doc_date: string,
+	financial_year_id: string,
+	/**
+	 *  Defaults to the shared walk-in party. A named customer may be chosen
+	 *  before issue, which is the normal case for a known buyer.
+	 */
+	party_id?: string | null,
+	warehouse_id?: string | null,
+	series_id?: string | null,
+	lines: SalesInvoiceLineInput_Deserialize[],
+	tenders: PosTenderInput_Deserialize[],
+	notes?: string | null,
+};
+
+export type PosCheckoutInput_Serialize = {
+	/**  Stops a double submit billing twice: a repeat returns the first bill. */
+	idempotency_key: string,
+	doc_date: string,
+	financial_year_id: string,
+	/**
+	 *  Defaults to the shared walk-in party. A named customer may be chosen
+	 *  before issue, which is the normal case for a known buyer.
+	 */
+	party_id: string | null,
+	warehouse_id: string | null,
+	series_id: string | null,
+	lines: SalesInvoiceLineInput_Serialize[],
+	tenders: PosTenderInput_Serialize[],
+	notes: string | null,
+};
+
+export type PosCheckoutResult = PosCheckoutResult_Serialize | PosCheckoutResult_Deserialize;
+
+export type PosCheckoutResult_Deserialize = {
+	invoice: SalesInvoiceDto_Deserialize,
+	tenders: PosTenderDto_Deserialize[],
+	grand_total: string,
+	tendered: string,
+	change_due: string,
+	credit_due: string,
+	is_walkin: boolean,
+};
+
+export type PosCheckoutResult_Serialize = {
+	invoice: SalesInvoiceDto_Serialize,
+	tenders: PosTenderDto_Serialize[],
+	grand_total: string,
+	tendered: string,
+	change_due: string,
+	credit_due: string,
+	is_walkin: boolean,
+};
+
+export type PosHeldCartDto = PosHeldCartDto_Serialize | PosHeldCartDto_Deserialize;
+
+export type PosHeldCartDto_Deserialize = {
+	id: string,
+	label: string,
+	party_id?: string | null,
+	party_name?: string | null,
+	item_count: number,
+	running_total: string,
+	created_at: string,
+	cart_json: string,
+};
+
+export type PosHeldCartDto_Serialize = {
+	id: string,
+	label: string,
+	party_id: string | null,
+	party_name: string | null,
+	item_count: number,
+	running_total: string,
+	created_at: string,
+	cart_json: string,
+};
+
+export type PosTenderDto = PosTenderDto_Serialize | PosTenderDto_Deserialize;
+
+export type PosTenderDto_Deserialize = {
+	payment_id: string,
+	mode: string,
+	amount: string,
+	reference?: string | null,
+	doc_number: string,
+};
+
+export type PosTenderDto_Serialize = {
+	payment_id: string,
+	mode: string,
+	amount: string,
+	reference: string | null,
+	doc_number: string,
+};
+
+export type PosTenderInput = PosTenderInput_Serialize | PosTenderInput_Deserialize;
+
+export type PosTenderInput_Deserialize = {
+	/**
+	 *  `"cash"` | `"card"` | `"upi"` | `"bank"`. Credit is not a tender: an
+	 *  unpaid balance is simply the invoice's balance due.
+	 */
+	mode: string,
+	/**  Decimal rupee string. */
+	amount: string,
+	reference?: string | null,
+};
+
+export type PosTenderInput_Serialize = {
+	/**
+	 *  `"cash"` | `"card"` | `"upi"` | `"bank"`. Credit is not a tender: an
+	 *  unpaid balance is simply the invoice's balance due.
+	 */
+	mode: string,
+	/**  Decimal rupee string. */
+	amount: string,
+	reference: string | null,
+};
+
+export type PosUpiQrResult = PosUpiQrResult_Serialize | PosUpiQrResult_Deserialize;
+
+export type PosUpiQrResult_Deserialize = {
+	upi_id: string,
+	amount: string,
+	doc_number?: string | null,
+};
+
+export type PosUpiQrResult_Serialize = {
+	upi_id: string,
+	amount: string,
+	doc_number: string | null,
 };
 
 export type PreviewBuyerType = "registered" | "unregistered" | "export_with_payment" | "export_without_payment" | "sez_with_payment" | "sez_without_payment";
@@ -5848,6 +6153,10 @@ export type SchemeInput_Serialize = {
 	gst_confirmed: boolean | null,
 };
 
+export type SetDueSoonSettingInput = {
+	due_soon_days: number,
+};
+
 export type SetHsnRateInput = {
 	hsn_sac_id: string,
 	tax_rate_id: string,
@@ -5888,6 +6197,11 @@ export type SetPartyItemPriceInput_Serialize = {
 export type SetPriceListSlabsInput = {
 	price_list_id: string,
 	slabs: PriceListSlabInput[],
+};
+
+export type SetReminderOptOutInput = {
+	party_id: string,
+	opt_out: boolean,
 };
 
 export type SetSerialWarrantyInput = SetSerialWarrantyInput_Serialize | SetSerialWarrantyInput_Deserialize;
