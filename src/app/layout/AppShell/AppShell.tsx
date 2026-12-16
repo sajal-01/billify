@@ -138,6 +138,7 @@ const sectionDestinations: Record<AppSection, SectionDestination[]> = {
   payments: [
     { label: "Payments", to: "/payments" },
     { label: "Payment reminders", to: "/reminders" },
+    { label: "Bank & reconciliation", to: "/banking" },
   ],
   reports: [{ label: "Reports", to: "/reports" }],
   settings: [

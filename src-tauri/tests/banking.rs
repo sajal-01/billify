@@ -1,0 +1,481 @@
+// Copyright (c) 2026-27 tectune.in. All rights reserved.
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
+
+//! B10: bank reconciliation and post-dated cheques.
+
+use billify_lib::{
+    db::{self, Database},
+    services::{
+        accounting::{CreateAccountInput, create_account},
+        banking::{
+            CreateBankAccountInput, SetBankChargeAccountInput, create_bank_account,
+            get_bank_charge_account_setting, list_bank_accounts, set_bank_account_active,
+            set_bank_charge_account_setting,
+        },
+        catalog::{ItemInput, create_item, search_hsn_sac},
+        gst_preview::PreviewDiscount,
+        parties::{PartyInput, create_party},
+        payments::{RecordPaymentInput, record_payment},
+        sales::{
+            SalesInvoiceInput, SalesInvoiceLineInput, create_sales_draft, issue_sales_invoice,
+        },
+        setup::{CompleteSetupInput, complete_setup},
+    },
+};
+use billing_core::gstin::compute_gstin_checksum;
+
+fn valid_gstin(state: &str, pan: &str) -> String {
+    let prefix = format!("{state}{pan}1Z");
+    let cs = compute_gstin_checksum(&prefix).unwrap();
+    format!("{prefix}{cs}")
+}
+
+struct Seed {
+    db: Database,
+    _dir: tempfile::TempDir,
+    fy_id: String,
+    party_id: String,
+    item_id: String,
+}
+
+fn seed() -> Seed {
+    let dir = tempfile::tempdir().unwrap();
+    let db = db::open(&dir.path().join("billing.sqlite")).unwrap();
+    let pan = "AAPFU0939F";
+    let setup = complete_setup(
+        &db,
+        CompleteSetupInput {
+            legal_name: "Tectune Enterprises".into(),
+            trade_name: None,
+            registration_type: "regular".into(),
+            gstin: Some(valid_gstin("27", pan)),
+            pan: Some(pan.into()),
+            address_line1: Some("MIDC".into()),
+            address_line2: None,
+            city: Some("Pune".into()),
+            state_code: "27".into(),
+            pincode: Some("411001".into()),
+            phone: None,
+            email: None,
+            bank_name: None,
+            bank_account_no: None,
+            bank_ifsc: None,
+            bank_branch: None,
+            bank_upi_id: None,
+            invoice_terms: None,
+            invoice_footer: None,
+            fy_label: "2026-27".into(),
+            fy_start_date: "2026-04-01".into(),
+            fy_end_date: "2027-03-31".into(),
+            sales_invoice_prefix: "INV".into(),
+            credit_note_prefix: "CN".into(),
+            debit_note_prefix: "DN".into(),
+            quotation_prefix: "QT".into(),
+            purchase_invoice_prefix: "PINV".into(),
+            receipt_prefix: "RCPT".into(),
+            payment_prefix: "PAY".into(),
+        },
+    )
+    .unwrap();
+    let fy_id = setup.financial_year_id.unwrap();
+
+    let party_id = create_party(
+        &db,
+        PartyInput {
+            is_prospect: None,
+            name: "Alpha Traders".into(),
+            party_type: "customer".into(),
+            gstin: None,
+            pan: None,
+            billing_address_line1: None,
+            billing_address_line2: None,
+            billing_city: None,
+            billing_state_code: Some("27".into()),
+            billing_pincode: None,
+            shipping_address_line1: None,
+            shipping_address_line2: None,
+            shipping_city: None,
+            shipping_state_code: None,
+            shipping_pincode: None,
+            phone: None,
+            email: None,
+            credit_days: 0,
+            credit_limit: "0.00".into(),
+            price_list_id: None,
+            opening_balance: "0.00".into(),
+            opening_balance_type: "dr".into(),
+        },
+    )
+    .unwrap()
+    .party
+    .id;
+
+    let hsn = search_hsn_sac(&db, Some("8471".into()), Some("goods".into())).unwrap()[0]
+        .id
+        .clone();
+    let item_id = create_item(
+        &db,
+        ItemInput {
+            name: "Widget".into(),
+            sku: Some("WDG-1".into()),
+            hsn_sac_id: Some(hsn),
+            unit_code: "NOS".into(),
+            tax_rate_id: Some("tr-18".into()),
+            sale_price: "100.00".into(),
+            purchase_price: "60.00".into(),
+            is_service: false,
+            track_stock: false,
+            reorder_level: 0,
+            tax_inclusive: false,
+            category: None,
+            brand: None,
+            mrp: None,
+            mrp_inclusive: None,
+            alternate_units: None,
+            barcodes: None,
+            parent_item_id: None,
+            variant_attributes: None,
+        },
+    )
+    .unwrap()
+    .id;
+
+    Seed {
+        db,
+        _dir: dir,
+        fy_id,
+        party_id,
+        item_id,
+    }
+}
+
+fn ledger_balance(conn: &rusqlite::Connection, account_id: &str) -> i64 {
+    conn.query_row(
+        "SELECT COALESCE(SUM(jl.debit_paise - jl.credit_paise), 0)
+         FROM journal_lines jl WHERE jl.account_id = ?1",
+        [account_id],
+        |r| r.get(0),
+    )
+    .unwrap()
+}
+
+#[test]
+fn bank_accounts_map_to_ledger_accounts_and_receipts_post_to_them() {
+    let s = seed();
+    // Default seed account exists and maps acct-1010.
+    let seeded = list_bank_accounts(&s.db, true).unwrap();
+    assert_eq!(seeded.len(), 1);
+    assert_eq!(seeded[0].id, "bank-default");
+    assert_eq!(seeded[0].ledger_account_id, "acct-1010");
+
+    // Create two custom asset ledger accounts and map bank accounts to them.
+    let hdfc = create_account(
+        &s.db,
+        CreateAccountInput {
+            code: "1020".into(),
+            name: "HDFC Current A/c".into(),
+            account_type: "asset".into(),
+            parent_id: None,
+        },
+    )
+    .unwrap();
+    let sbi = create_account(
+        &s.db,
+        CreateAccountInput {
+            code: "1021".into(),
+            name: "SBI CC A/c".into(),
+            account_type: "asset".into(),
+            parent_id: None,
+        },
+    )
+    .unwrap();
+    let hdfc_bank = create_bank_account(
+        &s.db,
+        CreateBankAccountInput {
+            name: "HDFC Main".into(),
+            bank_name: Some("HDFC Bank".into()),
+            account_number: Some("50100200".into()),
+            ledger_account_id: hdfc.id.clone(),
+            opening_balance: Some("1000.00".into()),
+            is_default: Some(true),
+        },
+    )
+    .unwrap();
+    assert_eq!(hdfc_bank.ledger_account_id, hdfc.id);
+    assert_eq!(hdfc_bank.ledger_account_name, "HDFC Current A/c");
+    assert_eq!(hdfc_bank.opening_balance, "1000.00");
+    assert!(hdfc_bank.is_default);
+    create_bank_account(
+        &s.db,
+        CreateBankAccountInput {
+            name: "SBI CC".into(),
+            bank_name: Some("SBI".into()),
+            account_number: None,
+            ledger_account_id: sbi.id.clone(),
+            opening_balance: None,
+            is_default: Some(false),
+        },
+    )
+    .unwrap();
+
+    // Only one active default.
+    let active = list_bank_accounts(&s.db, true).unwrap();
+    assert_eq!(active.iter().filter(|a| a.is_default).count(), 1);
+
+    // A bank-account name that is not a mapped bank account is refused as a
+    // ledger target (must be an active asset account).
+    let bad = create_bank_account(
+        &s.db,
+        CreateBankAccountInput {
+            name: "Bad Target".into(),
+            bank_name: None,
+            account_number: None,
+            ledger_account_id: "acct-4000".into(), // income, not asset
+            opening_balance: None,
+            is_default: Some(false),
+        },
+    );
+    assert!(bad.is_err(), "ledger target must be an asset account");
+
+    // Duplicate name refused.
+    let dup = create_bank_account(
+        &s.db,
+        CreateBankAccountInput {
+            name: "hdfc main".into(),
+            bank_name: None,
+            account_number: None,
+            ledger_account_id: hdfc.id.clone(),
+            opening_balance: None,
+            is_default: Some(false),
+        },
+    );
+    assert!(dup.is_err());
+
+    // A receipt naming "HDFC Main" posts to the HDFC ledger account.
+    record_payment(
+        &s.db,
+        RecordPaymentInput {
+            payment_type: "receipt".into(),
+            party_id: s.party_id.clone(),
+            financial_year_id: s.fy_id.clone(),
+            series_id: None,
+            payment_date: "2026-05-20".into(),
+            mode: "bank".into(),
+            reference: Some("NEFT-1".into()),
+            bank_account: Some("HDFC Main".into()),
+            cheque_number: None,
+            cheque_date: None,
+            amount: "500.00".into(),
+            notes: None,
+            idempotency_key: None,
+            allocations: vec![],
+        },
+    )
+    .unwrap();
+
+    // A receipt with an unmapped (or absent) bank name keeps the default acct-1010.
+    record_payment(
+        &s.db,
+        RecordPaymentInput {
+            payment_type: "receipt".into(),
+            party_id: s.party_id.clone(),
+            financial_year_id: s.fy_id.clone(),
+            series_id: None,
+            payment_date: "2026-05-21".into(),
+            mode: "bank".into(),
+            reference: Some("NEFT-2".into()),
+            bank_account: Some("Some Other Bank".into()),
+            cheque_number: None,
+            cheque_date: None,
+            amount: "200.00".into(),
+            notes: None,
+            idempotency_key: None,
+            allocations: vec![],
+        },
+    )
+    .unwrap();
+
+    // Cash stays on acct-1000.
+    record_payment(
+        &s.db,
+        RecordPaymentInput {
+            payment_type: "receipt".into(),
+            party_id: s.party_id.clone(),
+            financial_year_id: s.fy_id.clone(),
+            series_id: None,
+            payment_date: "2026-05-22".into(),
+            mode: "cash".into(),
+            reference: None,
+            bank_account: Some("HDFC Main".into()),
+            cheque_number: None,
+            cheque_date: None,
+            amount: "50.00".into(),
+            notes: None,
+            idempotency_key: None,
+            allocations: vec![],
+        },
+    )
+    .unwrap();
+
+    {
+        let conn = s.db.0.lock().unwrap();
+        assert_eq!(ledger_balance(&conn, &hdfc.id), 50_000);
+        assert_eq!(ledger_balance(&conn, "acct-1010"), 20_000);
+        assert_eq!(ledger_balance(&conn, "acct-1000"), 5_000);
+    }
+
+    // Deactivating the default account is refused until another is default.
+    let deactivate_default = set_bank_account_active(&s.db, hdfc_bank.id.clone(), false);
+    assert!(deactivate_default.is_err());
+}
+
+#[test]
+fn bank_charge_account_setting_prefers_configured_named_and_operating_expense() {
+    let s = seed();
+    // No setting and no "Bank Charges" account: falls back to Operating Expenses.
+    let dto = get_bank_charge_account_setting(&s.db).unwrap();
+    assert_eq!(dto.account_id, "acct-5200");
+    assert!(dto.configured_account_id.is_none());
+
+    // A "Bank Charges" account is preferred over the fallback.
+    let charges = create_account(
+        &s.db,
+        CreateAccountInput {
+            code: "5210".into(),
+            name: "Bank Charges".into(),
+            account_type: "expense".into(),
+            parent_id: None,
+        },
+    )
+    .unwrap();
+    let with_named = get_bank_charge_account_setting(&s.db).unwrap();
+    assert_eq!(with_named.account_id, charges.id);
+
+    // An explicit setting wins over the named account.
+    let other = create_account(
+        &s.db,
+        CreateAccountInput {
+            code: "5220".into(),
+            name: "Finance Costs".into(),
+            account_type: "expense".into(),
+            parent_id: None,
+        },
+    )
+    .unwrap();
+    let configured = set_bank_charge_account_setting(
+        &s.db,
+        SetBankChargeAccountInput {
+            account_id: Some(other.id.clone()),
+        },
+    )
+    .unwrap();
+    assert_eq!(configured.account_id, other.id);
+    assert_eq!(
+        configured.configured_account_id.as_deref(),
+        Some(other.id.as_str())
+    );
+
+    // A non-existent account is rejected.
+    assert!(
+        set_bank_charge_account_setting(
+            &s.db,
+            SetBankChargeAccountInput {
+                account_id: Some("acct-missing".into()),
+            },
+        )
+        .is_err()
+    );
+
+    // Clearing the setting falls back to the named Bank Charges account.
+    let cleared =
+        set_bank_charge_account_setting(&s.db, SetBankChargeAccountInput { account_id: None })
+            .unwrap();
+    assert_eq!(cleared.account_id, charges.id);
+    assert!(cleared.configured_account_id.is_none());
+}
+
+#[test]
+fn a_bank_account_name_resolves_for_receipts_on_hand_drafted_invoices() {
+    // A receipt recorded at invoice issue (received_now) also resolves the bank
+    // ledger account by name through the ordinary payment journal path.
+    let s = seed();
+    let hdfc = create_account(
+        &s.db,
+        CreateAccountInput {
+            code: "1022".into(),
+            name: "ICICI Current Account".into(),
+            account_type: "asset".into(),
+            parent_id: None,
+        },
+    )
+    .unwrap();
+    create_bank_account(
+        &s.db,
+        CreateBankAccountInput {
+            name: "ICICI Main".into(),
+            bank_name: None,
+            account_number: None,
+            ledger_account_id: hdfc.id.clone(),
+            opening_balance: None,
+            is_default: Some(false),
+        },
+    )
+    .unwrap();
+
+    let draft = create_sales_draft(
+        &s.db,
+        SalesInvoiceInput {
+            doc_type: "sales_invoice".into(),
+            linked_invoice_id: None,
+            note_reason: None,
+            series_id: None,
+            doc_date: "2026-05-20".into(),
+            due_date: Some("2026-05-20".into()),
+            financial_year_id: s.fy_id.clone(),
+            warehouse_id: None,
+            party_id: s.party_id.clone(),
+            buyer_type: Some("unregistered".into()),
+            supply_type: Some("b2c".into()),
+            place_of_supply_state_code: None,
+            place_of_supply_reason: None,
+            customer_po_no: None,
+            customer_po_date: None,
+            challan_ref: None,
+            payment_mode: Some("neft_rtgs".into()),
+            declaration_text: None,
+            jurisdiction_text: None,
+            cheque_note: None,
+            received_now: Some("118.00".into()),
+            transport: None,
+            is_reverse_charge: false,
+            round_off_enabled: true,
+            notes: None,
+            idempotency_key: None,
+            client_expected_grand_total: None,
+            lines: vec![SalesInvoiceLineInput {
+                item_id: s.item_id.clone(),
+                quantity: "1".into(),
+                unit_code: None,
+                unit_price: None,
+                discount: PreviewDiscount::None,
+                tax_inclusive: Some(false),
+                treatment: Some("taxable".into()),
+                is_optional: None,
+                packages: None,
+                gross_weight: None,
+                net_weight: None,
+                batch_no: None,
+                serial_no: None,
+                expiry_date: None,
+                condition_note: None,
+                scheme_discount_steps: None,
+            }],
+        },
+    )
+    .unwrap();
+    issue_sales_invoice(&s.db, draft.id).unwrap();
+    // The issue-time receipt has no bank_account text, so it stays on acct-1010.
+    let conn = s.db.0.lock().unwrap();
+    assert_eq!(ledger_balance(&conn, "acct-1010"), 11_800);
+    assert_eq!(ledger_balance(&conn, &hdfc.id), 0);
+}

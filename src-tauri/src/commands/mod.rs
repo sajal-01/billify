@@ -15,6 +15,10 @@ use crate::{
             AccountingReconciliationDto, BalanceSheetDto, BalanceSheetInput, DayBookDto,
             DayBookInput, ProfitAndLossDto, TrialBalanceDto,
         },
+        banking::{
+            BankAccountDto, BankChargeAccountSettingDto, CreateBankAccountInput,
+            SetBankChargeAccountInput,
+        },
         batches::{
             AssignItemStockToBatchInput, AssignItemStockToSerialsInput, BatchPickSuggestionsResult,
             CreateItemBatchInput, ExpiringBatchesResult, GetBatchPickSuggestionsInput,
@@ -3398,6 +3402,84 @@ pub async fn set_due_soon_setting(
     let db = Arc::clone(&db);
     tauri::async_runtime::spawn_blocking(move || {
         services::reminders::set_due_soon_setting(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+// ---------------------------------------------------------------------------
+// Bank reconciliation (B10). Bank accounts mapped to ledger accounts.
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_bank_accounts(
+    db: tauri::State<'_, Arc<Database>>,
+    active_only: bool,
+) -> Result<Vec<BankAccountDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::banking::list_bank_accounts(&db, active_only)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_bank_account(
+    db: tauri::State<'_, Arc<Database>>,
+    input: CreateBankAccountInput,
+    caller: Option<String>,
+) -> Result<BankAccountDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::banking::create_bank_account(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_bank_account_active(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+    is_active: bool,
+    caller: Option<String>,
+) -> Result<BankAccountDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::banking::set_bank_account_active(&db, id, is_active)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_bank_charge_account_setting(
+    db: tauri::State<'_, Arc<Database>>,
+) -> Result<BankChargeAccountSettingDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::banking::get_bank_charge_account_setting(&db)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_bank_charge_account_setting(
+    db: tauri::State<'_, Arc<Database>>,
+    input: SetBankChargeAccountInput,
+    caller: Option<String>,
+) -> Result<BankChargeAccountSettingDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::banking::set_bank_charge_account_setting(&db, input)
     })
     .await
     .map_err(|_| AppError::internal("database_worker"))?

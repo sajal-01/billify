@@ -184,6 +184,11 @@ export const commands = {
 	getDueBillNotifications: (input: DueBillNotificationsInput_Deserialize, options?: InvokeOptions) => typedError<DueBillNotificationDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("get_due_bill_notifications", { input }, options)),
 	getDueSoonSetting: (options?: InvokeOptions) => typedError<DueSoonSettingDto, AppError_Serialize>(__TAURI_INVOKE("get_due_soon_setting", undefined, options)),
 	setDueSoonSetting: (input: SetDueSoonSettingInput, caller: string | null, options?: InvokeOptions) => typedError<DueSoonSettingDto, AppError_Serialize>(__TAURI_INVOKE("set_due_soon_setting", { input, caller }, options)),
+	listBankAccounts: (activeOnly: boolean, options?: InvokeOptions) => typedError<BankAccountDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_bank_accounts", { activeOnly }, options)),
+	createBankAccount: (input: CreateBankAccountInput_Deserialize, caller: string | null, options?: InvokeOptions) => typedError<BankAccountDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_bank_account", { input, caller }, options)),
+	setBankAccountActive: (id: string, isActive: boolean, caller: string | null, options?: InvokeOptions) => typedError<BankAccountDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("set_bank_account_active", { id, isActive, caller }, options)),
+	getBankChargeAccountSetting: (options?: InvokeOptions) => typedError<BankChargeAccountSettingDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_bank_charge_account_setting", undefined, options)),
+	setBankChargeAccountSetting: (input: SetBankChargeAccountInput_Deserialize, caller: string | null, options?: InvokeOptions) => typedError<BankChargeAccountSettingDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("set_bank_charge_account_setting", { input, caller }, options)),
 	createVariantMatrix: (input: CreateVariantMatrixInput_Deserialize, options?: InvokeOptions) => typedError<VariantGridDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_variant_matrix", { input }, options)),
 	listItemVariants: (input: ListItemVariantsInput_Deserialize, options?: InvokeOptions) => typedError<VariantGridDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("list_item_variants", { input }, options)),
 	setItemVariantParent: (input: SetItemVariantParentInput_Deserialize, options?: InvokeOptions) => typedError<ItemDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("set_item_variant_parent", { input }, options)),
@@ -682,6 +687,56 @@ export type BalanceSheetInput_Deserialize = {
 export type BalanceSheetInput_Serialize = {
 	financial_year_id: string | null,
 	as_of_date: string | null,
+};
+
+export type BankAccountDto = BankAccountDto_Serialize | BankAccountDto_Deserialize;
+
+export type BankAccountDto_Deserialize = {
+	id: string,
+	name: string,
+	bank_name?: string | null,
+	account_number?: string | null,
+	ledger_account_id: string,
+	ledger_account_name: string,
+	ledger_account_code: string,
+	opening_balance: string,
+	is_default: boolean,
+	is_active: boolean,
+	created_at: string,
+	updated_at: string,
+};
+
+export type BankAccountDto_Serialize = {
+	id: string,
+	name: string,
+	bank_name: string | null,
+	account_number: string | null,
+	ledger_account_id: string,
+	ledger_account_name: string,
+	ledger_account_code: string,
+	opening_balance: string,
+	is_default: boolean,
+	is_active: boolean,
+	created_at: string,
+	updated_at: string,
+};
+
+export type BankChargeAccountSettingDto = BankChargeAccountSettingDto_Serialize | BankChargeAccountSettingDto_Deserialize;
+
+export type BankChargeAccountSettingDto_Deserialize = {
+	/**  The effective account used for bank-charge drafts. */
+	account_id: string,
+	account_name: string,
+	/**  The explicitly configured account, or `None` when using the default. */
+	configured_account_id?: string | null,
+};
+
+export type BankChargeAccountSettingDto_Serialize = {
+	/**  The effective account used for bank-charge drafts. */
+	account_id: string,
+	account_name: string,
+	/**  The explicitly configured account, or `None` when using the default. */
+	configured_account_id: string | null,
 };
 
 export type BatchPickSuggestionDto = BatchPickSuggestionDto_Serialize | BatchPickSuggestionDto_Deserialize;
@@ -1566,6 +1621,26 @@ export type CreateAccountInput_Serialize = {
 	/**  `"asset"` | `"liability"` | `"equity"` | `"income"` | `"expense"` */
 	account_type: string,
 	parent_id: string | null,
+};
+
+export type CreateBankAccountInput = CreateBankAccountInput_Serialize | CreateBankAccountInput_Deserialize;
+
+export type CreateBankAccountInput_Deserialize = {
+	name: string,
+	bank_name?: string | null,
+	account_number?: string | null,
+	ledger_account_id: string,
+	opening_balance?: string | null,
+	is_default?: boolean | null,
+};
+
+export type CreateBankAccountInput_Serialize = {
+	name: string,
+	bank_name: string | null,
+	account_number: string | null,
+	ledger_account_id: string,
+	opening_balance: string | null,
+	is_default: boolean | null,
 };
 
 export type CreateHsnSacInput = CreateHsnSacInput_Serialize | CreateHsnSacInput_Deserialize;
@@ -6151,6 +6226,18 @@ export type SchemeInput_Serialize = {
 	effective_to: string | null,
 	free_line_gst_treatment: string,
 	gst_confirmed: boolean | null,
+};
+
+export type SetBankChargeAccountInput = SetBankChargeAccountInput_Serialize | SetBankChargeAccountInput_Deserialize;
+
+export type SetBankChargeAccountInput_Deserialize = {
+	/**  Ledger account id, or `null` to clear back to the default. */
+	account_id?: string | null,
+};
+
+export type SetBankChargeAccountInput_Serialize = {
+	/**  Ledger account id, or `null` to clear back to the default. */
+	account_id: string | null,
 };
 
 export type SetDueSoonSettingInput = {
