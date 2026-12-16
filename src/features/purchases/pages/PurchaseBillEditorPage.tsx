@@ -480,6 +480,16 @@ export function PurchaseBillEditorPage() {
   );
   const [selectedTemplate, setSelectedTemplate] =
     useState<DocumentTemplateDraftState["templateId"] | null>(null);
+
+  // The router reuses this editor when only `?docType=` changes (Record
+  // purchase ↔ Purchase orders). Keep the open form in step with the URL.
+  const lastQueryDocTypeRef = useRef(initialDocType);
+  useEffect(() => {
+    if (lastQueryDocTypeRef.current === initialDocType) return;
+    lastQueryDocTypeRef.current = initialDocType;
+    setSelectedTemplate(null);
+    setValue("doc_type", initialDocType, { shouldDirty: false });
+  }, [initialDocType, setValue]);
   const tplDesignData = templateDesignQuery.data;
   const defaultBranding = useInvoiceBranding(
     businessId,

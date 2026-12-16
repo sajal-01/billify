@@ -688,13 +688,12 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
       color 120ms ease;
   }
   /* Hover and selected share one surface: no second hover treatment. */
-  :is(.primary-rail-button, .rail-account-trigger, .sidebar-action-button, .secondary-sidebar-link, .activity-pin-button):hover {
+  :is(.primary-rail-button, .rail-account-trigger, .sidebar-action-button, .activity-pin-button):hover {
     background: var(--chrome-selected);
     color: var(--chrome-fg);
   }
   :is(.primary-rail-button, .sidebar-action-button, .activity-pin-button)[aria-pressed="true"],
-  .rail-account-trigger[aria-expanded="true"],
-  .secondary-sidebar-link.active {
+  .rail-account-trigger[aria-expanded="true"] {
     background: var(--chrome-selected);
     color: var(--chrome-fg);
   }
@@ -973,7 +972,10 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
     gap: 0.125rem;
   }
   /* Menu links read as content under the heading: smaller than it, regular
-     weight, muted until hovered, with the active row carrying the surface. */
+     weight, muted until hovered, with the active row carrying a primary-tinted
+     surface. The tint is mixed into --chrome-bg so --chrome-fg text keeps
+     WCAG AA contrast in every palette and theme (solid --primary with
+     --primary-foreground drops below 4.5:1 in dark rose and ember). */
   .secondary-sidebar-link {
     display: flex;
     min-height: 2.5rem;
@@ -984,11 +986,19 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
     font-size: 0.85rem;
     font-weight: 400;
     text-decoration: none;
+    transition: background-color 120ms ease, color 120ms ease;
   }
-  .secondary-sidebar-link:hover {
+  .secondary-sidebar-link:hover,
+  .secondary-sidebar-link:focus-visible {
+    background: color-mix(in srgb, var(--primary) 14%, var(--chrome-bg));
     color: var(--chrome-fg);
   }
+  .secondary-sidebar-link:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
+  }
   .secondary-sidebar-link.active {
+    background: color-mix(in srgb, var(--primary) 22%, var(--chrome-bg));
     color: var(--chrome-fg);
     font-weight: 600;
   }

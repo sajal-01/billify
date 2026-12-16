@@ -807,6 +807,19 @@ export function SalesInvoiceEditorPage() {
   );
   const [selectedTemplate, setSelectedTemplate] =
     useState<DocumentTemplateDraftState["templateId"] | null>(null);
+
+  // The router reuses this editor when only `?docType=` changes (for example
+  // between the sidebar's New invoice, Proforma, Quotations and Delivery
+  // challan links). Keep the open form in step with the URL so back-to-back
+  // sub-menu clicks switch the document type instead of silently keeping the
+  // first one.
+  const lastQueryDocTypeRef = useRef(initialDocType);
+  useEffect(() => {
+    if (lastQueryDocTypeRef.current === initialDocType) return;
+    lastQueryDocTypeRef.current = initialDocType;
+    setSelectedTemplate(null);
+    setValue("doc_type", initialDocType, { shouldDirty: false });
+  }, [initialDocType, setValue]);
   const tplDesignData = templateDesignQuery.data;
   const defaultsHydratedRef = useRef(false);
   useEffect(() => {
