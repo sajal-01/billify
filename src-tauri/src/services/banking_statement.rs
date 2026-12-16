@@ -521,12 +521,11 @@ pub fn parse_statement_date(raw: &str) -> Option<String> {
     let parts: Vec<&str> = lower.split_whitespace().collect();
     if parts.len() == 3 {
         // DD MMM YYYY or MMM DD YYYY
-        if let Some(month) = MONTHS.iter().position(|m| *m == parts[1]) {
-            if let (Ok(day), Ok(year)) = (parts[0].parse::<u32>(), parts[2].parse::<i32>()) {
-                if let Some(date) = chrono::NaiveDate::from_ymd_opt(year, month as u32 + 1, day) {
-                    return Some(date.format("%Y-%m-%d").to_string());
-                }
-            }
+        if let Some(month) = MONTHS.iter().position(|m| *m == parts[1])
+            && let (Ok(day), Ok(year)) = (parts[0].parse::<u32>(), parts[2].parse::<i32>())
+            && let Some(date) = chrono::NaiveDate::from_ymd_opt(year, month as u32 + 1, day)
+        {
+            return Some(date.format("%Y-%m-%d").to_string());
         }
     }
     // Excel serial number (e.g. 46161 or 46161.5). Only when it has no date
@@ -571,7 +570,7 @@ fn parse_statement_amount(raw: &str) -> Option<i64> {
         negative = true;
         s = s[1..].trim().to_owned();
     }
-    s = s.replace(',', "").replace(' ', "");
+    s = s.replace([',', ' '], "");
     if s.is_empty() || !s.chars().all(|c| c.is_ascii_digit() || c == '.') {
         return None;
     }
@@ -603,7 +602,7 @@ fn header_index(headers: &[String], needles: &[&str]) -> Option<u32> {
     for (idx, header) in headers.iter().enumerate() {
         let norm = normalize_header(header);
         if needles.iter().any(|needle| norm.contains(needle)) {
-            return Some(u32::try_from(idx).ok()?);
+            return u32::try_from(idx).ok();
         }
     }
     None

@@ -203,10 +203,11 @@ fn reference_matches(line: &StatementLineDto, candidate: &BookCandidateDto) -> b
         line.description.to_ascii_lowercase(),
         line.reference.as_deref().unwrap_or("").to_ascii_lowercase()
     );
-    if let Some(reference) = candidate.reference.as_deref().map(str::trim) {
-        if reference.len() >= 3 && hay.contains(&reference.to_ascii_lowercase()) {
-            return true;
-        }
+    if let Some(reference) = candidate.reference.as_deref().map(str::trim)
+        && reference.len() >= 3
+        && hay.contains(&reference.to_ascii_lowercase())
+    {
+        return true;
     }
     candidate.doc_number.len() >= 3 && hay.contains(&candidate.doc_number.to_ascii_lowercase())
 }
@@ -348,7 +349,7 @@ pub fn list_match_proposals(
                 }
             }
         }
-        proposals.sort_by(|a, b| b.score.cmp(&a.score));
+        proposals.sort_by_key(|p| std::cmp::Reverse(p.score));
         proposals.truncate(5);
         out.push(LineProposalsDto { line, proposals });
     }
@@ -1041,7 +1042,7 @@ pub fn post_bank_draft(db: &Database, draft_id: String) -> Result<BankDraftDto, 
                                 bank_ledger,
                                 amount_paise,
                                 None,
-                                &format!("Bank charge ({})", draft.txn_date),
+                                format!("Bank charge ({})", draft.txn_date),
                             ),
                         ],
                         device_id: &dev_id,
