@@ -5,7 +5,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { unwrapCommand } from "@/lib/ipc";
 import {
   commands,
+  type CommitStatementInput,
   type CreateBankAccountInput,
+  type ListStatementLinesInput,
+  type PreviewStatementInput,
+  type SaveStatementMappingInput,
   type SetBankChargeAccountInput,
 } from "@/types/generated/bindings";
 
@@ -60,5 +64,43 @@ export function useSetBankChargeAccountSetting() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: bankingKeys.all });
     },
+  });
+}
+
+
+export function usePreviewBankStatementImport() {
+  return useMutation({
+    mutationFn: (input: PreviewStatementInput) =>
+      unwrapCommand(commands.previewBankStatementImport(input)),
+  });
+}
+
+export function useSaveBankStatementMapping() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: SaveStatementMappingInput) =>
+      unwrapCommand(commands.saveBankStatementMapping(input, "user")),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: bankingKeys.all });
+    },
+  });
+}
+
+export function useCommitBankStatementImport() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CommitStatementInput) =>
+      unwrapCommand(commands.commitBankStatementImport(input, "user")),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: bankingKeys.all });
+    },
+  });
+}
+
+export function useBankStatementLines(input: ListStatementLinesInput, enabled = true) {
+  return useQuery({
+    queryKey: [...bankingKeys.all, "lines", input] as const,
+    queryFn: () => unwrapCommand(commands.listBankStatementLines(input)),
+    enabled,
   });
 }

@@ -189,6 +189,10 @@ export const commands = {
 	setBankAccountActive: (id: string, isActive: boolean, caller: string | null, options?: InvokeOptions) => typedError<BankAccountDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("set_bank_account_active", { id, isActive, caller }, options)),
 	getBankChargeAccountSetting: (options?: InvokeOptions) => typedError<BankChargeAccountSettingDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_bank_charge_account_setting", undefined, options)),
 	setBankChargeAccountSetting: (input: SetBankChargeAccountInput_Deserialize, caller: string | null, options?: InvokeOptions) => typedError<BankChargeAccountSettingDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("set_bank_charge_account_setting", { input, caller }, options)),
+	previewBankStatementImport: (input: PreviewStatementInput_Deserialize, options?: InvokeOptions) => typedError<StatementPreviewResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("preview_bank_statement_import", { input }, options)),
+	saveBankStatementMapping: (input: SaveStatementMappingInput_Deserialize, caller: string | null, options?: InvokeOptions) => typedError<SavedStatementMappingDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("save_bank_statement_mapping", { input, caller }, options)),
+	commitBankStatementImport: (input: CommitStatementInput_Deserialize, caller: string | null, options?: InvokeOptions) => typedError<CommitStatementResult, AppError_Serialize>(__TAURI_INVOKE("commit_bank_statement_import", { input, caller }, options)),
+	listBankStatementLines: (input: ListStatementLinesInput_Deserialize, options?: InvokeOptions) => typedError<BankStatementLineDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_bank_statement_lines", { input }, options)),
 	createVariantMatrix: (input: CreateVariantMatrixInput_Deserialize, options?: InvokeOptions) => typedError<VariantGridDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_variant_matrix", { input }, options)),
 	listItemVariants: (input: ListItemVariantsInput_Deserialize, options?: InvokeOptions) => typedError<VariantGridDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("list_item_variants", { input }, options)),
 	setItemVariantParent: (input: SetItemVariantParentInput_Deserialize, options?: InvokeOptions) => typedError<ItemDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("set_item_variant_parent", { input }, options)),
@@ -739,6 +743,36 @@ export type BankChargeAccountSettingDto_Serialize = {
 	configured_account_id: string | null,
 };
 
+export type BankStatementLineDto = BankStatementLineDto_Serialize | BankStatementLineDto_Deserialize;
+
+export type BankStatementLineDto_Deserialize = {
+	id: string,
+	import_id: string,
+	bank_account_id: string,
+	txn_date: string,
+	description: string,
+	reference?: string | null,
+	debit: string,
+	credit: string,
+	balance?: string | null,
+	status: string,
+	created_at: string,
+};
+
+export type BankStatementLineDto_Serialize = {
+	id: string,
+	import_id: string,
+	bank_account_id: string,
+	txn_date: string,
+	description: string,
+	reference: string | null,
+	debit: string,
+	credit: string,
+	balance: string | null,
+	status: string,
+	created_at: string,
+};
+
 export type BatchPickSuggestionDto = BatchPickSuggestionDto_Serialize | BatchPickSuggestionDto_Deserialize;
 
 export type BatchPickSuggestionDto_Deserialize = {
@@ -1152,6 +1186,29 @@ export type CommercialDetailsDto_Serialize = {
 	approved_on: string | null,
 	/**  Derived: ordered / received / pending per line (purchase order only). */
 	po_lines: PoLineTrackingDto_Serialize[],
+};
+
+export type CommitStatementInput = CommitStatementInput_Serialize | CommitStatementInput_Deserialize;
+
+export type CommitStatementInput_Deserialize = {
+	bytes: number[],
+	file_name?: string | null,
+	bank_account_id: string,
+	mapping: StatementColumnMapping_Deserialize,
+};
+
+export type CommitStatementInput_Serialize = {
+	bytes: number[],
+	file_name: string | null,
+	bank_account_id: string,
+	mapping: StatementColumnMapping_Serialize,
+};
+
+export type CommitStatementResult = {
+	import_id: string,
+	row_count: number,
+	imported_count: number,
+	duplicate_count: number,
 };
 
 export type CompleteProductionOrderInput = CompleteProductionOrderInput_Serialize | CompleteProductionOrderInput_Deserialize;
@@ -3228,6 +3285,22 @@ export type ListSalesInvoicesResult_Serialize = {
 	total: number,
 };
 
+export type ListStatementLinesInput = ListStatementLinesInput_Serialize | ListStatementLinesInput_Deserialize;
+
+export type ListStatementLinesInput_Deserialize = {
+	bank_account_id?: string | null,
+	status?: string | null,
+	limit?: number | null,
+	offset?: number | null,
+};
+
+export type ListStatementLinesInput_Serialize = {
+	bank_account_id: string | null,
+	status: string | null,
+	limit: number | null,
+	offset: number | null,
+};
+
 export type ListStockSummaryInput = ListStockSummaryInput_Serialize | ListStockSummaryInput_Deserialize;
 
 export type ListStockSummaryInput_Deserialize = {
@@ -4402,6 +4475,22 @@ export type PreviewLineResult = {
 };
 
 export type PreviewRegistrationType = "regular" | "composition" | "unregistered";
+
+export type PreviewStatementInput = PreviewStatementInput_Serialize | PreviewStatementInput_Deserialize;
+
+export type PreviewStatementInput_Deserialize = {
+	bytes: number[],
+	file_name?: string | null,
+	bank_account_id: string,
+	mapping?: StatementColumnMapping_Deserialize | null,
+};
+
+export type PreviewStatementInput_Serialize = {
+	bytes: number[],
+	file_name: string | null,
+	bank_account_id: string,
+	mapping: StatementColumnMapping_Serialize | null,
+};
 
 export type PreviewTaxTreatment = "taxable" | "exempt" | "nil_rated" | "zero_rated" | "non_gst";
 
@@ -6132,6 +6221,22 @@ export type SaveDocumentTemplateConfigInput_Serialize = {
 	signature_data_url: string | null,
 };
 
+export type SaveStatementMappingInput = SaveStatementMappingInput_Serialize | SaveStatementMappingInput_Deserialize;
+
+export type SaveStatementMappingInput_Deserialize = {
+	name: string,
+	header_signature: string,
+	bank_account_id?: string | null,
+	mapping: StatementColumnMapping_Deserialize,
+};
+
+export type SaveStatementMappingInput_Serialize = {
+	name: string,
+	header_signature: string,
+	bank_account_id: string | null,
+	mapping: StatementColumnMapping_Serialize,
+};
+
 export type SaveTemplateDesignSettingsInput = SaveTemplateDesignSettingsInput_Serialize | SaveTemplateDesignSettingsInput_Deserialize;
 
 export type SaveTemplateDesignSettingsInput_Deserialize = {
@@ -6158,6 +6263,24 @@ export type SaveTemplateDesignSettingsInput_Serialize = {
 	default_jurisdiction_text: string | null,
 	default_cheque_note: string | null,
 	saved_presets_json: string | null,
+};
+
+export type SavedStatementMappingDto = SavedStatementMappingDto_Serialize | SavedStatementMappingDto_Deserialize;
+
+export type SavedStatementMappingDto_Deserialize = {
+	id: string,
+	name: string,
+	header_signature: string,
+	bank_account_id?: string | null,
+	mapping: StatementColumnMapping_Deserialize,
+};
+
+export type SavedStatementMappingDto_Serialize = {
+	id: string,
+	name: string,
+	header_signature: string,
+	bank_account_id: string | null,
+	mapping: StatementColumnMapping_Serialize,
 };
 
 export type SchemeDto = SchemeDto_Serialize | SchemeDto_Deserialize;
@@ -6397,6 +6520,86 @@ export type StatementAccountRowDto = {
 	code: string,
 	name: string,
 	amount: string,
+};
+
+export type StatementColumnMapping = StatementColumnMapping_Serialize | StatementColumnMapping_Deserialize;
+
+export type StatementColumnMapping_Deserialize = {
+	date_col: number,
+	description_col: number,
+	reference_col?: number | null,
+	debit_col?: number | null,
+	credit_col?: number | null,
+	amount_col?: number | null,
+	type_col?: number | null,
+	balance_col?: number | null,
+};
+
+export type StatementColumnMapping_Serialize = {
+	date_col: number,
+	description_col: number,
+	reference_col: number | null,
+	debit_col: number | null,
+	credit_col: number | null,
+	amount_col: number | null,
+	type_col: number | null,
+	balance_col: number | null,
+};
+
+export type StatementPreviewResult = StatementPreviewResult_Serialize | StatementPreviewResult_Deserialize;
+
+export type StatementPreviewResult_Deserialize = {
+	file_kind: string,
+	headers: string[],
+	header_signature: string,
+	mapping?: StatementColumnMapping_Deserialize | null,
+	saved_mappings: SavedStatementMappingDto_Deserialize[],
+	total_rows: number,
+	valid_rows: number,
+	duplicate_rows: number,
+	error_rows: number,
+	rows: StatementPreviewRow_Deserialize[],
+};
+
+export type StatementPreviewResult_Serialize = {
+	file_kind: string,
+	headers: string[],
+	header_signature: string,
+	mapping: StatementColumnMapping_Serialize | null,
+	saved_mappings: SavedStatementMappingDto_Serialize[],
+	total_rows: number,
+	valid_rows: number,
+	duplicate_rows: number,
+	error_rows: number,
+	rows: StatementPreviewRow_Serialize[],
+};
+
+export type StatementPreviewRow = StatementPreviewRow_Serialize | StatementPreviewRow_Deserialize;
+
+export type StatementPreviewRow_Deserialize = {
+	row_number: number,
+	txn_date: string,
+	description: string,
+	reference?: string | null,
+	debit: string,
+	credit: string,
+	balance?: string | null,
+	valid: boolean,
+	duplicate: boolean,
+	errors: string[],
+};
+
+export type StatementPreviewRow_Serialize = {
+	row_number: number,
+	txn_date: string,
+	description: string,
+	reference: string | null,
+	debit: string,
+	credit: string,
+	balance: string | null,
+	valid: boolean,
+	duplicate: boolean,
+	errors: string[],
 };
 
 export type StockAdjustmentInput = StockAdjustmentInput_Serialize | StockAdjustmentInput_Deserialize;

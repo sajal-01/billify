@@ -479,3 +479,371 @@ fn a_bank_account_name_resolves_for_receipts_on_hand_drafted_invoices() {
     assert_eq!(ledger_balance(&conn, "acct-1010"), 11_800);
     assert_eq!(ledger_balance(&conn, &hdfc.id), 0);
 }
+
+// ---------------------------------------------------------------------------
+// Task 2: statement import (CSV/XLSX), saved mapping, duplicate detection
+// ---------------------------------------------------------------------------
+
+use billify_lib::services::banking_statement::{
+    CommitStatementInput, ListStatementLinesInput, PreviewStatementInput,
+    SaveStatementMappingInput, StatementColumnMapping, commit_statement_import,
+    list_statement_lines, parse_statement_date, preview_statement_import, save_statement_mapping,
+};
+
+fn mapping_two_columns() -> StatementColumnMapping {
+    StatementColumnMapping {
+        date_col: 0,
+        description_col: 1,
+        reference_col: Some(2),
+        debit_col: Some(3),
+        credit_col: Some(4),
+        amount_col: None,
+        type_col: None,
+        balance_col: Some(5),
+    }
+}
+
+fn build_minimal_xlsx(rows: &[&[&str]]) -> Vec<u8> {
+    use std::io::Write;
+    // sharedStrings + one worksheet, no styles.
+    let mut shared: Vec<String> = Vec::new();
+    let mut sheet_rows = String::new();
+    for (r, row) in rows.iter().enumerate() {
+        sheet_rows.push_str(&format!("<row r=\"{}\">", r + 1));
+        for (c, val) in row.iter().enumerate() {
+            let col = (b'A' + c as u8) as char;
+            let idx = shared.len();
+            shared.push((*val).to_owned());
+            sheet_rows.push_str(&format!("<c r=\"{col}{}\" t=\"s\"><v>{idx}</v></c>", r + 1));
+        }
+        sheet_rows.push_str("</row>");
+    }
+    let shared_xml = format!(
+        "<?xml version=\"1.0\"?><sst xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">{}</sst>",
+        shared
+            .iter()
+            .map(|s| format!("<si><t>{s}</t></si>"))
+            .collect::<String>()
+    );
+    let sheet_xml = format!(
+        "<?xml version=\"1.0\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>{sheet_rows}</sheetData></worksheet>"
+    );
+    let mut cursor = std::io::Cursor::new(Vec::new());
+    {
+        let mut zip = zip::ZipWriter::new(&mut cursor);
+        let opts = zip::write::SimpleFileOptions::default();
+        zip.start_file("xl/sharedStrings.xml", opts).unwrap();
+        zip.write_all(shared_xml.as_bytes()).unwrap();
+        zip.start_file("xl/worksheets/sheet1.xml", opts).unwrap();
+        zip.write_all(sheet_xml.as_bytes()).unwrap();
+        zip.finish().unwrap();
+    }
+    cursor.into_inner()
+}
+
+const SAMPLE_CSV: &str = "Date,Narration,Ref No,Withdrawal,Deposit,Balance\n\
+20/05/2026,NEFT received from Alpha,NEFT-1,,500.00,1500.00\n\
+21/05/2026,Bank charges,CHG-01,50.00,,1450.00\n\
+22/05/2026,UPI collection,UPI-9,,100.00,1550.00\n";
+
+#[test]
+fn statement_import_preview_commit_and_reimport_is_idempotent() {
+    let s = seed();
+    const ACCT: &str = "bank-default";
+
+    // Preview suggests a mapping from the header row.
+    let preview = preview_statement_import(
+        &s.db,
+        PreviewStatementInput {
+            bytes: SAMPLE_CSV.as_bytes().to_vec(),
+            file_name: Some("statement.csv".into()),
+            bank_account_id: ACCT.into(),
+            mapping: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(preview.file_kind, "csv");
+    assert_eq!(preview.headers.len(), 6);
+    assert_eq!(preview.total_rows, 3);
+    assert_eq!(preview.valid_rows, 3);
+    assert_eq!(preview.duplicate_rows, 0);
+    assert_eq!(preview.error_rows, 0);
+    let suggested = preview.mapping.expect("mapping suggested");
+    assert_eq!(suggested.date_col, 0);
+    assert_eq!(suggested.debit_col, Some(3));
+    assert_eq!(suggested.credit_col, Some(4));
+    assert_eq!(preview.rows[0].txn_date, "2026-05-20");
+    assert_eq!(preview.rows[0].credit, "500.00");
+    assert_eq!(preview.rows[1].debit, "50.00");
+
+    // Commit imports all three rows.
+    let mapping = mapping_two_columns();
+    let first = commit_statement_import(
+        &s.db,
+        CommitStatementInput {
+            bytes: SAMPLE_CSV.as_bytes().to_vec(),
+            file_name: Some("statement.csv".into()),
+            bank_account_id: ACCT.into(),
+            mapping: mapping.clone(),
+        },
+    )
+    .unwrap();
+    assert_eq!(first.row_count, 3);
+    assert_eq!(first.imported_count, 3);
+    assert_eq!(first.duplicate_count, 0);
+    let lines = list_statement_lines(
+        &s.db,
+        ListStatementLinesInput {
+            bank_account_id: Some(ACCT.into()),
+            status: None,
+            limit: None,
+            offset: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(lines.len(), 3);
+    assert_eq!(lines[0].status, "unmatched");
+
+    // Re-importing the exact same file adds nothing.
+    let second = commit_statement_import(
+        &s.db,
+        CommitStatementInput {
+            bytes: SAMPLE_CSV.as_bytes().to_vec(),
+            file_name: Some("statement.csv".into()),
+            bank_account_id: ACCT.into(),
+            mapping: mapping.clone(),
+        },
+    )
+    .unwrap();
+    assert_eq!(second.imported_count, 0);
+    assert_eq!(second.duplicate_count, 3);
+    let lines_after = list_statement_lines(
+        &s.db,
+        ListStatementLinesInput {
+            bank_account_id: Some(ACCT.into()),
+            status: None,
+            limit: None,
+            offset: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(lines_after.len(), 3, "re-import must not add rows");
+
+    // Previewing again flags every row as duplicate.
+    let preview_again = preview_statement_import(
+        &s.db,
+        PreviewStatementInput {
+            bytes: SAMPLE_CSV.as_bytes().to_vec(),
+            file_name: Some("statement.csv".into()),
+            bank_account_id: ACCT.into(),
+            mapping: Some(mapping),
+        },
+    )
+    .unwrap();
+    assert_eq!(preview_again.duplicate_rows, 3);
+}
+
+#[test]
+fn saved_mapping_is_reused_by_header_signature() {
+    let s = seed();
+    let preview = preview_statement_import(
+        &s.db,
+        PreviewStatementInput {
+            bytes: SAMPLE_CSV.as_bytes().to_vec(),
+            file_name: Some("statement.csv".into()),
+            bank_account_id: "bank-default".into(),
+            mapping: None,
+        },
+    )
+    .unwrap();
+    // Save a mapping whose description column is 2 and debit/credit swapped
+    // from the suggestion, so we can tell it was reused rather than re-guessed.
+    let custom = StatementColumnMapping {
+        date_col: 0,
+        description_col: 2,
+        reference_col: Some(1),
+        debit_col: Some(4),
+        credit_col: Some(3),
+        amount_col: None,
+        type_col: None,
+        balance_col: Some(5),
+    };
+    let saved = save_statement_mapping(
+        &s.db,
+        SaveStatementMappingInput {
+            name: "HDFC statement layout".into(),
+            header_signature: preview.header_signature.clone(),
+            bank_account_id: Some("bank-default".into()),
+            mapping: custom.clone(),
+        },
+    )
+    .unwrap();
+    assert_eq!(saved.name, "HDFC statement layout");
+
+    // A fresh preview with no explicit mapping auto-applies the saved mapping.
+    let second = preview_statement_import(
+        &s.db,
+        PreviewStatementInput {
+            bytes: SAMPLE_CSV.as_bytes().to_vec(),
+            file_name: Some("another.csv".into()),
+            bank_account_id: "bank-default".into(),
+            mapping: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(second.mapping, Some(custom));
+}
+
+#[test]
+fn xlsx_statement_is_parsed_without_new_dependencies() {
+    let s = seed();
+    let bytes = build_minimal_xlsx(&[
+        &[
+            "Date",
+            "Narration",
+            "Ref No",
+            "Withdrawal",
+            "Deposit",
+            "Balance",
+        ],
+        &[
+            "20/05/2026",
+            "NEFT received",
+            "NEFT-1",
+            "",
+            "500.00",
+            "1500.00",
+        ],
+        &[
+            "21/05/2026",
+            "Bank charges",
+            "CHG-01",
+            "50.00",
+            "",
+            "1450.00",
+        ],
+    ]);
+    let preview = preview_statement_import(
+        &s.db,
+        PreviewStatementInput {
+            bytes: bytes.clone(),
+            file_name: Some("statement.xlsx".into()),
+            bank_account_id: "bank-default".into(),
+            mapping: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(preview.file_kind, "xlsx");
+    assert_eq!(preview.valid_rows, 2);
+    let committed = commit_statement_import(
+        &s.db,
+        CommitStatementInput {
+            bytes,
+            file_name: Some("statement.xlsx".into()),
+            bank_account_id: "bank-default".into(),
+            mapping: mapping_two_columns(),
+        },
+    )
+    .unwrap();
+    assert_eq!(committed.imported_count, 2);
+}
+
+#[test]
+fn statement_files_are_validated_as_untrusted_input() {
+    let s = seed();
+    // Empty file rejected.
+    assert!(
+        preview_statement_import(
+            &s.db,
+            PreviewStatementInput {
+                bytes: Vec::new(),
+                file_name: Some("empty.csv".into()),
+                bank_account_id: "bank-default".into(),
+                mapping: None,
+            },
+        )
+        .is_err()
+    );
+    // Oversize file rejected (size cap).
+    let big = vec![b'a'; 5 * 1024 * 1024 + 1];
+    assert!(
+        preview_statement_import(
+            &s.db,
+            PreviewStatementInput {
+                bytes: big,
+                file_name: Some("big.csv".into()),
+                bank_account_id: "bank-default".into(),
+                mapping: None,
+            },
+        )
+        .is_err()
+    );
+    // Malformed row rejected at commit, leaving nothing imported.
+    let bad =
+        "Date,Narration,Ref No,Withdrawal,Deposit,Balance\nnot-a-date,Bad row,X,10.00,,100.00\n";
+    assert!(
+        commit_statement_import(
+            &s.db,
+            CommitStatementInput {
+                bytes: bad.as_bytes().to_vec(),
+                file_name: Some("bad.csv".into()),
+                bank_account_id: "bank-default".into(),
+                mapping: mapping_two_columns(),
+            },
+        )
+        .is_err()
+    );
+    let lines = list_statement_lines(
+        &s.db,
+        ListStatementLinesInput {
+            bank_account_id: Some("bank-default".into()),
+            status: None,
+            limit: None,
+            offset: None,
+        },
+    )
+    .unwrap();
+    assert!(lines.is_empty(), "invalid rows must not be imported");
+    // Row cap enforced.
+    let mut huge = String::from("Date,Narration,Ref No,Withdrawal,Deposit,Balance\n");
+    for i in 0..5001 {
+        huge.push_str(&format!("01/05/2026,Row {i},R{i},1.00,,100.00\n"));
+    }
+    assert!(
+        preview_statement_import(
+            &s.db,
+            PreviewStatementInput {
+                bytes: huge.into_bytes(),
+                file_name: Some("huge.csv".into()),
+                bank_account_id: "bank-default".into(),
+                mapping: None,
+            },
+        )
+        .is_err()
+    );
+}
+
+#[test]
+fn statement_date_formats_parse_correctly() {
+    assert_eq!(
+        parse_statement_date("2026-05-20").as_deref(),
+        Some("2026-05-20")
+    );
+    assert_eq!(
+        parse_statement_date("20/05/2026").as_deref(),
+        Some("2026-05-20")
+    );
+    assert_eq!(
+        parse_statement_date("20-05-2026").as_deref(),
+        Some("2026-05-20")
+    );
+    assert_eq!(
+        parse_statement_date("20-May-2026").as_deref(),
+        Some("2026-05-20")
+    );
+    assert_eq!(
+        parse_statement_date("20 May 2026").as_deref(),
+        Some("2026-05-20")
+    );
+    assert_eq!(parse_statement_date("not a date"), None);
+}

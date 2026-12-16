@@ -19,6 +19,11 @@ use crate::{
             BankAccountDto, BankChargeAccountSettingDto, CreateBankAccountInput,
             SetBankChargeAccountInput,
         },
+        banking_statement::{
+            BankStatementLineDto, CommitStatementInput, CommitStatementResult,
+            ListStatementLinesInput, PreviewStatementInput, SaveStatementMappingInput,
+            SavedStatementMappingDto, StatementPreviewResult,
+        },
         batches::{
             AssignItemStockToBatchInput, AssignItemStockToSerialsInput, BatchPickSuggestionsResult,
             CreateItemBatchInput, ExpiringBatchesResult, GetBatchPickSuggestionsInput,
@@ -3480,6 +3485,70 @@ pub async fn set_bank_charge_account_setting(
     let db = Arc::clone(&db);
     tauri::async_runtime::spawn_blocking(move || {
         services::banking::set_bank_charge_account_setting(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+// ---------------------------------------------------------------------------
+// Bank reconciliation (B10 task 2): statement import with saved mappings.
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+#[specta::specta]
+pub async fn preview_bank_statement_import(
+    db: tauri::State<'_, Arc<Database>>,
+    input: PreviewStatementInput,
+) -> Result<StatementPreviewResult, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::banking_statement::preview_statement_import(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn save_bank_statement_mapping(
+    db: tauri::State<'_, Arc<Database>>,
+    input: SaveStatementMappingInput,
+    caller: Option<String>,
+) -> Result<SavedStatementMappingDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::banking_statement::save_statement_mapping(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn commit_bank_statement_import(
+    db: tauri::State<'_, Arc<Database>>,
+    input: CommitStatementInput,
+    caller: Option<String>,
+) -> Result<CommitStatementResult, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::banking_statement::commit_statement_import(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_bank_statement_lines(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ListStatementLinesInput,
+) -> Result<Vec<BankStatementLineDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::banking_statement::list_statement_lines(&db, input)
     })
     .await
     .map_err(|_| AppError::internal("database_worker"))?
