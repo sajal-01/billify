@@ -38,22 +38,33 @@ export function useDueBillNotificationsOnOpen() {
 
   const query = useQuery({
     queryKey: ["due-bill-notifications", scopeKey ?? "", todayISO()],
-    queryFn: () =>
-      unwrapCommand(
-        commands.getDueBillNotifications({
-          as_of_date: todayISO(),
-          within_days: null,
-        }),
-      ),
+    queryFn: async () => {
+      const [bills, cheques] = await Promise.all([
+        unwrapCommand(
+          commands.getDueBillNotifications({
+            as_of_date: todayISO(),
+            within_days: null,
+          }),
+        ).catch(() => []),
+        // B10: pending post-dated cheques nearing their cheque date.
+        unwrapCommand(
+          commands.getPdcReminders({
+            as_of_date: todayISO(),
+            within_days: 3,
+          }),
+        ).catch(() => []),
+      ]);
+      return { bills, cheques };
+    },
     enabled: scopeKey !== null,
     staleTime: Infinity,
   });
 
   useEffect(() => {
-    if (!scopeKey || !Array.isArray(query.data)) return;
+    if (!scopeKey || !query.data || !Array.isArray(query.data.bills)) return;
     if (lastScopeRef.current === scopeKey) return;
     lastScopeRef.current = scopeKey;
-    const items = query.data.map((row) =>
+    const billItems = query.data.bills.map((row) =>
       dueNotificationItem({
         invoiceId: row.invoice_id,
         partyName: row.party_name,
@@ -66,6 +77,27 @@ export function useDueBillNotificationsOnOpen() {
         language: language === "hi" ? "hi" : "en",
       }),
     );
-    setDueNotifications(items);
+    const chequeItems = (Array.isArray(query.data.cheques) ? query.data.cheques : []).map(
+      (row) => {
+        const isHi = language === "hi";
+        return {
+          id: `pdc:${row.payment_id}`,
+          category: "payments" as const,
+          day: row.days_until_due <= 0 ? "Today" : "Upcoming",
+          route: "/banking" as const,
+          title: isHi
+            ? "चेक देय है"
+            : row.days_until_due < 0
+              ? "Overdue cheque"
+              : "Cheque due soon",
+          description: isHi
+            ? `${row.party_name} · ${row.doc_number} · ${formatINR(row.amount)} · ${row.cheque_date ?? ""}`
+            : `${row.party_name} · ${row.doc_number} · ${formatINR(row.amount)} · cheque ${row.cheque_date ?? ""}`,
+          time: "00:00",
+          clock: row.days_until_due <= 0 ? "Due" : `${row.days_until_due}d`,
+        };
+      },
+    );
+    setDueNotifications([...billItems, ...chequeItems]);
   }, [scopeKey, query.data, language, setDueNotifications]);
 }

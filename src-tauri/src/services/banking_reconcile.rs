@@ -1329,3 +1329,153 @@ pub fn get_reconciliation_statement(
         difference_side: diff_side.to_owned(),
     })
 }
+
+// ---------------------------------------------------------------------------
+// Task 5: PDC (post-dated cheque) register and due reminders.
+// Uses existing payments.cheque_date / cheque_status. Bounce uses the existing
+// reverse_payment service; nothing edits a posted payment here.
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Deserialize, Type)]
+pub struct PdcRegisterInput {
+    pub as_of_date: String,
+    /// `all` | `pending` | `cleared` | `bounced`
+    pub status: Option<String>,
+    pub bank_account_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct PdcRowDto {
+    pub payment_id: String,
+    pub doc_number: String,
+    pub payment_type: String,
+    pub party_name: String,
+    pub cheque_number: Option<String>,
+    pub cheque_date: Option<String>,
+    pub bank_account: Option<String>,
+    pub reference: Option<String>,
+    pub amount: String,
+    pub cheque_status: Option<String>,
+    pub payment_status: String,
+    /// Days from as_of_date until the cheque date (negative = overdue).
+    pub days_until_due: i32,
+    pub due: bool,
+    pub overdue: bool,
+}
+
+fn pdc_rows(
+    conn: &Connection,
+    as_of_date: &str,
+    status: &str,
+    bank_account_id: Option<&str>,
+) -> Result<Vec<PdcRowDto>, AppError> {
+    let mut conds: Vec<String> = vec![
+        "p.mode = 'cheque'".into(),
+        "p.is_reversal = 0".into(),
+        "p.cheque_date IS NOT NULL".into(),
+    ];
+    let mut values: Vec<rusqlite::types::Value> = Vec::new();
+    match status {
+        "pending" | "cleared" | "bounced" => {
+            conds.push("p.cheque_status = ?".into());
+            values.push(rusqlite::types::Value::Text(status.to_owned()));
+        }
+        "all" | "" => {}
+        _ => return Err(field_err("status", "Invalid cheque status filter.")),
+    }
+    if let Some(bank) = bank_account_id.map(str::trim).filter(|s| !s.is_empty()) {
+        conds.push("lower(trim(COALESCE(p.bank_account, ''))) = lower(trim(?))".into());
+        values.push(rusqlite::types::Value::Text(bank.to_owned()));
+    }
+    let sql = format!(
+        "SELECT p.id, p.doc_number, p.payment_type, pt.name, p.cheque_number,
+                p.cheque_date, p.bank_account, p.reference, p.amount_paise,
+                p.cheque_status, p.status
+         FROM payments p JOIN parties pt ON pt.id = p.party_id
+         WHERE {} ORDER BY p.cheque_date ASC, p.doc_number ASC",
+        conds.join(" AND ")
+    );
+    let mut stmt = conn
+        .prepare(&sql)
+        .map_err(|_| AppError::internal("pdc_prepare"))?;
+    let rows = stmt
+        .query_map(rusqlite::params_from_iter(values.iter()), |r| {
+            let cheque_date: String = r.get(5)?;
+            Ok((
+                PdcRowDto {
+                    payment_id: r.get(0)?,
+                    doc_number: r.get(1)?,
+                    payment_type: r.get(2)?,
+                    party_name: r.get(3)?,
+                    cheque_number: r.get(4)?,
+                    cheque_date: Some(cheque_date.clone()),
+                    bank_account: r.get(6)?,
+                    reference: r.get(7)?,
+                    amount: money_string(r.get::<_, i64>(8)?),
+                    cheque_status: r.get(9)?,
+                    payment_status: r.get(10)?,
+                    days_until_due: 0,
+                    due: false,
+                    overdue: false,
+                },
+                cheque_date,
+            ))
+        })
+        .map_err(|_| AppError::internal("pdc_map"))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| AppError::internal("pdc_collect"))?;
+    let mut out = Vec::with_capacity(rows.len());
+    for (mut row, cheque_date) in rows {
+        // Days from as_of until the cheque date: negative = cheque date already
+        // passed. `days_between(a, b)` is a − b, so swap the arguments.
+        let diff = days_between(&cheque_date, as_of_date);
+        row.days_until_due = diff;
+        row.overdue = diff < 0 && row.cheque_status.as_deref() == Some("pending");
+        row.due = diff <= 0 && row.cheque_status.as_deref() == Some("pending");
+        out.push(row);
+    }
+    Ok(out)
+}
+
+pub fn list_pdc_register(
+    db: &Database,
+    input: PdcRegisterInput,
+) -> Result<Vec<PdcRowDto>, AppError> {
+    let as_of = input.as_of_date.trim().to_owned();
+    if chrono::NaiveDate::parse_from_str(&as_of, "%Y-%m-%d").is_err() {
+        return Err(field_err("as_of_date", "Enter date in YYYY-MM-DD format."));
+    }
+    let conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let status = input.status.as_deref().unwrap_or("all");
+    pdc_rows(&conn, &as_of, status, input.bank_account_id.as_deref())
+}
+
+#[derive(Debug, Clone, Deserialize, Type)]
+pub struct PdcRemindersInput {
+    pub as_of_date: String,
+    /// How many days ahead to remind; default 3.
+    pub within_days: Option<u32>,
+}
+
+/// Pending cheques whose cheque date is today or overdue (within the lookahead
+/// window), for the app-open notification. Read-only; nothing is sent.
+pub fn get_pdc_reminders(
+    db: &Database,
+    input: PdcRemindersInput,
+) -> Result<Vec<PdcRowDto>, AppError> {
+    let as_of = input.as_of_date.trim().to_owned();
+    if chrono::NaiveDate::parse_from_str(&as_of, "%Y-%m-%d").is_err() {
+        return Err(field_err("as_of_date", "Enter date in YYYY-MM-DD format."));
+    }
+    let window = i64::from(input.within_days.unwrap_or(3).clamp(0, 30));
+    let conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let rows = pdc_rows(&conn, &as_of, "pending", None)?;
+    Ok(rows
+        .into_iter()
+        .filter(|r| i64::from(r.days_until_due) <= window)
+        .collect())
+}

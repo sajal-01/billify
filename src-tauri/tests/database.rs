@@ -1133,7 +1133,14 @@ fn migration_0034_adds_bank_accounts_mapped_to_ledger_accounts() {
     let conn = database.0.lock().unwrap();
     assert_schema_version(&conn, 34);
 
-    for table in ["bank_accounts"] {
+    for table in [
+        "bank_accounts",
+        "bank_statement_mappings",
+        "bank_statement_imports",
+        "bank_statement_lines",
+        "bank_statement_matches",
+        "bank_reconciliation_drafts",
+    ] {
         let found: i64 = conn
             .query_row(
                 "SELECT COUNT(*) FROM sqlite_schema WHERE type='table' AND name=?1",

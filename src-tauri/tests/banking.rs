@@ -1333,3 +1333,155 @@ fn reconciliation_statement_explains_books_only_and_statement_only_items() {
     assert_eq!(statement.adjusted_statement_balance, "1450.00");
     assert_eq!(statement.difference, "950.00");
 }
+
+// ---------------------------------------------------------------------------
+// Task 5: PDC register, due reminders, bounce via existing reversal service
+// ---------------------------------------------------------------------------
+
+use billify_lib::services::{
+    banking_reconcile::{
+        PdcRegisterInput, PdcRemindersInput, get_pdc_reminders, list_pdc_register,
+    },
+    payments::{reverse_payment, update_cheque_status},
+};
+
+#[test]
+fn pdc_register_reminders_and_bounce_via_reverse_payment() {
+    let s = seed();
+    // Post-dated cheque dated 2026-06-25 (future relative to 2026-06-20).
+    let chq = record_payment(
+        &s.db,
+        RecordPaymentInput {
+            payment_type: "receipt".into(),
+            party_id: s.party_id.clone(),
+            financial_year_id: s.fy_id.clone(),
+            series_id: None,
+            payment_date: "2026-06-20".into(),
+            mode: "cheque".into(),
+            reference: Some("CHQ-1".into()),
+            bank_account: Some("Bank Account".into()),
+            cheque_number: Some("441122".into()),
+            cheque_date: Some("2026-06-25".into()),
+            amount: "500.00".into(),
+            notes: None,
+            idempotency_key: None,
+            allocations: vec![],
+        },
+    )
+    .unwrap();
+    let chq_id = chq.id.clone();
+    assert_eq!(chq.cheque_status.as_deref(), Some("pending"));
+
+    // Register lists it pending with days until due.
+    let register = list_pdc_register(
+        &s.db,
+        PdcRegisterInput {
+            as_of_date: "2026-06-20".into(),
+            status: Some("pending".into()),
+            bank_account_id: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(register.len(), 1);
+    assert_eq!(register[0].cheque_number.as_deref(), Some("441122"));
+    assert_eq!(register[0].days_until_due, 5);
+    assert!(!register[0].due);
+    assert!(!register[0].overdue);
+
+    // On 2026-06-22 the 3-day reminder window includes it (3 days away).
+    let reminders = get_pdc_reminders(
+        &s.db,
+        PdcRemindersInput {
+            as_of_date: "2026-06-22".into(),
+            within_days: Some(3),
+        },
+    )
+    .unwrap();
+    assert_eq!(reminders.len(), 1);
+    assert_eq!(reminders[0].days_until_due, 3);
+
+    // On 2026-06-26 it is overdue.
+    let overdue = list_pdc_register(
+        &s.db,
+        PdcRegisterInput {
+            as_of_date: "2026-06-26".into(),
+            status: Some("pending".into()),
+            bank_account_id: None,
+        },
+    )
+    .unwrap();
+    assert!(overdue[0].overdue);
+
+    // Clearing uses the existing update_cheque_status service.
+    let cleared = update_cheque_status(&s.db, chq_id.clone(), "cleared".into()).unwrap();
+    assert_eq!(cleared.cheque_status.as_deref(), Some("cleared"));
+    // Cleared cheque is no longer a reminder.
+    assert!(
+        get_pdc_reminders(
+            &s.db,
+            PdcRemindersInput {
+                as_of_date: "2026-06-22".into(),
+                within_days: Some(3),
+            },
+        )
+        .unwrap()
+        .iter()
+        .all(|r| r.payment_id != chq_id)
+    );
+
+    // A second pending cheque bounces through reverse_payment(mark_cheque_bounced=true).
+    let chq2 = record_payment(
+        &s.db,
+        RecordPaymentInput {
+            payment_type: "receipt".into(),
+            party_id: s.party_id.clone(),
+            financial_year_id: s.fy_id.clone(),
+            series_id: None,
+            payment_date: "2026-06-21".into(),
+            mode: "cheque".into(),
+            reference: Some("CHQ-2".into()),
+            bank_account: Some("Bank Account".into()),
+            cheque_number: Some("445566".into()),
+            cheque_date: Some("2026-06-25".into()),
+            amount: "300.00".into(),
+            notes: None,
+            idempotency_key: None,
+            allocations: vec![],
+        },
+    )
+    .unwrap();
+    let bounced = reverse_payment(
+        &s.db,
+        chq2.id.clone(),
+        "2026-06-26".into(),
+        "Cheque returned dishonoured".into(),
+        true,
+    )
+    .unwrap();
+    assert_eq!(bounced.status, "reversed");
+    assert_eq!(bounced.cheque_status.as_deref(), Some("bounced"));
+    // The original posted row is untouched except the governed fields
+    // (status/cheque_status/reversal_reason); the reversal row is separate.
+    let register_all = list_pdc_register(
+        &s.db,
+        PdcRegisterInput {
+            as_of_date: "2026-06-26".into(),
+            status: Some("all".into()),
+            bank_account_id: None,
+        },
+    )
+    .unwrap();
+    let bounced_row = register_all
+        .iter()
+        .find(|r| r.payment_id == chq2.id)
+        .unwrap();
+    assert_eq!(bounced_row.payment_status, "reversed");
+    assert_eq!(bounced_row.cheque_status.as_deref(), Some("bounced"));
+    assert_eq!(bounced_row.amount, "300.00");
+    // Reversal payments themselves are not listed as PDC rows.
+    assert!(
+        register_all
+            .iter()
+            .all(|r| r.doc_number != bounced.doc_number || r.payment_id == chq2.id)
+    );
+}

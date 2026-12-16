@@ -21,8 +21,8 @@ use crate::{
         },
         banking_reconcile::{
             BankDraftDto, ConfirmMatchInput, CreateBankDraftInput, LineProposalsDto,
-            ListBankDraftsInput, MatchProposalsInput, ReconciliationStatementDto,
-            ReconciliationStatementInput, StatementLineDto,
+            ListBankDraftsInput, MatchProposalsInput, PdcRegisterInput, PdcRemindersInput,
+            PdcRowDto, ReconciliationStatementDto, ReconciliationStatementInput, StatementLineDto,
         },
         banking_statement::{
             BankStatementLineDto, CommitStatementInput, CommitStatementResult,
@@ -3680,6 +3680,34 @@ pub async fn get_bank_reconciliation_statement(
     let db = Arc::clone(&db);
     tauri::async_runtime::spawn_blocking(move || {
         services::banking_reconcile::get_reconciliation_statement(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_pdc_register(
+    db: tauri::State<'_, Arc<Database>>,
+    input: PdcRegisterInput,
+) -> Result<Vec<PdcRowDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::banking_reconcile::list_pdc_register(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_pdc_reminders(
+    db: tauri::State<'_, Arc<Database>>,
+    input: PdcRemindersInput,
+) -> Result<Vec<PdcRowDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::banking_reconcile::get_pdc_reminders(&db, input)
     })
     .await
     .map_err(|_| AppError::internal("database_worker"))?

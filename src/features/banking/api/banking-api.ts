@@ -13,6 +13,8 @@ import {
   type ListStatementLinesInput,
   type MatchProposalsInput,
   type PreviewStatementInput,
+  type PdcRegisterInput,
+  type PdcRemindersInput,
   type ReconciliationStatementInput,
   type SaveStatementMappingInput,
   type SetBankChargeAccountInput,
@@ -190,6 +192,23 @@ export function useReconciliationStatement(
   return useQuery({
     queryKey: [...bankingKeys.all, "statement", input] as const,
     queryFn: () => unwrapCommand(commands.getBankReconciliationStatement(input)),
+    enabled,
+  });
+}
+
+
+export function usePdcRegister(input: PdcRegisterInput, enabled = true) {
+  return useQuery({
+    queryKey: [...bankingKeys.all, "pdc", input] as const,
+    queryFn: () => unwrapCommand(commands.listPdcRegister(input)),
+    enabled,
+  });
+}
+
+export function usePdcReminders(input: PdcRemindersInput, enabled = true) {
+  return useQuery({
+    queryKey: [...bankingKeys.all, "pdc-reminders", input] as const,
+    queryFn: () => unwrapCommand(commands.getPdcReminders(input)),
     enabled,
   });
 }

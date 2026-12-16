@@ -201,6 +201,8 @@ export const commands = {
 	postBankDraft: (draftId: string, caller: string | null, options?: InvokeOptions) => typedError<BankDraftDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("post_bank_draft", { draftId, caller }, options)),
 	discardBankDraft: (draftId: string, caller: string | null, options?: InvokeOptions) => typedError<BankDraftDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("discard_bank_draft", { draftId, caller }, options)),
 	getBankReconciliationStatement: (input: ReconciliationStatementInput, options?: InvokeOptions) => typedError<ReconciliationStatementDto, AppError_Serialize>(__TAURI_INVOKE("get_bank_reconciliation_statement", { input }, options)),
+	listPdcRegister: (input: PdcRegisterInput_Deserialize, options?: InvokeOptions) => typedError<PdcRowDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_pdc_register", { input }, options)),
+	getPdcReminders: (input: PdcRemindersInput_Deserialize, options?: InvokeOptions) => typedError<PdcRowDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("get_pdc_reminders", { input }, options)),
 	createVariantMatrix: (input: CreateVariantMatrixInput_Deserialize, options?: InvokeOptions) => typedError<VariantGridDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_variant_matrix", { input }, options)),
 	listItemVariants: (input: ListItemVariantsInput_Deserialize, options?: InvokeOptions) => typedError<VariantGridDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("list_item_variants", { input }, options)),
 	setItemVariantParent: (input: SetItemVariantParentInput_Deserialize, options?: InvokeOptions) => typedError<ItemDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("set_item_variant_parent", { input }, options)),
@@ -4264,6 +4266,74 @@ export type PaymentSummaryDto_Serialize = {
 	discount_allowed: string,
 	status: string,
 	is_reversal: boolean,
+};
+
+export type PdcRegisterInput = PdcRegisterInput_Serialize | PdcRegisterInput_Deserialize;
+
+export type PdcRegisterInput_Deserialize = {
+	as_of_date: string,
+	/**  `all` | `pending` | `cleared` | `bounced` */
+	status?: string | null,
+	bank_account_id?: string | null,
+};
+
+export type PdcRegisterInput_Serialize = {
+	as_of_date: string,
+	/**  `all` | `pending` | `cleared` | `bounced` */
+	status: string | null,
+	bank_account_id: string | null,
+};
+
+export type PdcRemindersInput = PdcRemindersInput_Serialize | PdcRemindersInput_Deserialize;
+
+export type PdcRemindersInput_Deserialize = {
+	as_of_date: string,
+	/**  How many days ahead to remind; default 3. */
+	within_days?: number | null,
+};
+
+export type PdcRemindersInput_Serialize = {
+	as_of_date: string,
+	/**  How many days ahead to remind; default 3. */
+	within_days: number | null,
+};
+
+export type PdcRowDto = PdcRowDto_Serialize | PdcRowDto_Deserialize;
+
+export type PdcRowDto_Deserialize = {
+	payment_id: string,
+	doc_number: string,
+	payment_type: string,
+	party_name: string,
+	cheque_number?: string | null,
+	cheque_date?: string | null,
+	bank_account?: string | null,
+	reference?: string | null,
+	amount: string,
+	cheque_status?: string | null,
+	payment_status: string,
+	/**  Days from as_of_date until the cheque date (negative = overdue). */
+	days_until_due: number,
+	due: boolean,
+	overdue: boolean,
+};
+
+export type PdcRowDto_Serialize = {
+	payment_id: string,
+	doc_number: string,
+	payment_type: string,
+	party_name: string,
+	cheque_number: string | null,
+	cheque_date: string | null,
+	bank_account: string | null,
+	reference: string | null,
+	amount: string,
+	cheque_status: string | null,
+	payment_status: string,
+	/**  Days from as_of_date until the cheque date (negative = overdue). */
+	days_until_due: number,
+	due: boolean,
+	overdue: boolean,
 };
 
 export type PendingIrnInvoiceDto = PendingIrnInvoiceDto_Serialize | PendingIrnInvoiceDto_Deserialize;

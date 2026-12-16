@@ -24,12 +24,14 @@ import {
   useDiscardBankDraft,
   useMatchProposals,
   usePostBankDraft,
+  usePdcRegister,
   usePreviewBankStatementImport,
   useReconciliationStatement,
   useSetBankChargeAccountSetting,
   useUnmatchBankLine,
 } from "@/features/banking/api/banking-api";
 import { usePartiesList } from "@/features/parties/api/parties-api";
+import { useReversePayment, useUpdateChequeStatus } from "@/features/payments/api/payments-api";
 import type {
   StatementColumnMapping,
   StatementPreviewResult,
@@ -661,6 +663,142 @@ export function BankReconciliationTab() {
   );
 }
 
+export function BankPdcTab() {
+  const { t } = useTranslation();
+  const businessId = useUIStore((s) => s.activeBusinessId);
+  const financialYearId = useUIStore((s) => s.activeFinancialYearId);
+  const scope =
+    businessId && financialYearId ? { businessId, financialYearId } : null;
+  const today = (() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  })();
+  const [status, setStatus] = useState("pending");
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const registerQuery = usePdcRegister({
+    as_of_date: today,
+    status,
+    bank_account_id: null,
+  });
+  const clearMutation = useUpdateChequeStatus(scope);
+  const reverseMutation = useReversePayment(scope);
+
+  async function handleClear(paymentId: string) {
+    setError(null);
+    setMessage(null);
+    try {
+      await clearMutation.mutateAsync({ paymentId, chequeStatus: "cleared" });
+      setMessage(t("banking.pdcCleared"));
+    } catch (err) {
+      setError(err instanceof IpcError ? err.message : t("banking.saveFailed"));
+    }
+  }
+
+  async function handleBounce(row: { payment_id: string; doc_number: string }) {
+    setError(null);
+    setMessage(null);
+    try {
+      await reverseMutation.mutateAsync({
+        paymentId: row.payment_id,
+        reversalDate: today,
+        reason: `Cheque ${row.doc_number} dishonoured`,
+        markChequeBounced: true,
+      });
+      setMessage(t("banking.pdcBounced"));
+    } catch (err) {
+      setError(err instanceof IpcError ? err.message : t("banking.saveFailed"));
+    }
+  }
+
+  return (
+    <div className="space-y-3">
+      {message && (
+        <p role="status" className="m-0 text-sm text-success">
+          {message}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="m-0 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      <div>
+        <label htmlFor="pdc_status" className="block text-xs font-medium">
+          {t("banking.status")}
+        </label>
+        <select
+          id="pdc_status"
+          className="mt-1 min-h-11 rounded-md border border-input bg-background px-2"
+          value={status}
+          onChange={(e) => setStatus(e.target.value)}
+        >
+          <option value="pending">{t("banking.pdcPending")}</option>
+          <option value="cleared">{t("banking.pdcClearedStatus")}</option>
+          <option value="bounced">{t("banking.pdcBouncedStatus")}</option>
+          <option value="all">{t("banking.pdcAll")}</option>
+        </select>
+      </div>
+      <div className="overflow-x-auto rounded-md border">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b text-left">
+              <th className="p-2">{t("banking.pdcDoc")}</th>
+              <th className="p-2">{t("banking.draftParty")}</th>
+              <th className="p-2">{t("banking.pdcCheque")}</th>
+              <th className="p-2">{t("banking.pdcDate")}</th>
+              <th className="p-2">{t("banking.pdcAmount")}</th>
+              <th className="p-2">{t("banking.status")}</th>
+              <th className="p-2">{t("banking.actions")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(registerQuery.data ?? []).map((row) => (
+              <tr key={row.payment_id} className="border-b">
+                <td className="p-2">{row.doc_number}</td>
+                <td className="p-2">{row.party_name}</td>
+                <td className="p-2">{row.cheque_number ?? "—"}</td>
+                <td className="p-2">
+                  {row.cheque_date ?? "—"}
+                  {row.overdue && (
+                    <span className="ms-1 text-xs text-destructive">
+                      ({Math.abs(row.days_until_due)}d)
+                    </span>
+                  )}
+                </td>
+                <td className="p-2">{formatINR(row.amount)}</td>
+                <td className="p-2">{row.cheque_status}</td>
+                <td className="p-2">
+                  {row.cheque_status === "pending" && row.payment_status === "posted" && (
+                    <span className="flex gap-1">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => void handleClear(row.payment_id)}
+                      >
+                        {t("banking.pdcClear")}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => void handleBounce(row)}
+                      >
+                        {t("banking.pdcBounce")}
+                      </Button>
+                    </span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 export function BankingPage() {
   const { t } = useTranslation();
   return (
@@ -672,6 +810,7 @@ export function BankingPage() {
           <TabsTrigger value="import">{t("banking.importTab")}</TabsTrigger>
           <TabsTrigger value="matches">{t("banking.matchesTab")}</TabsTrigger>
           <TabsTrigger value="statement">{t("banking.statementTab")}</TabsTrigger>
+          <TabsTrigger value="pdc">{t("banking.pdcTab")}</TabsTrigger>
         </TabsList>
         <TabsContent value="accounts" className="mt-3">
           <BankAccountsTab />
@@ -684,6 +823,9 @@ export function BankingPage() {
         </TabsContent>
         <TabsContent value="statement" className="mt-3">
           <BankReconciliationTab />
+        </TabsContent>
+        <TabsContent value="pdc" className="mt-3">
+          <BankPdcTab />
         </TabsContent>
       </Tabs>
     </section>

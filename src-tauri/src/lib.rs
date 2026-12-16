@@ -200,6 +200,8 @@ fn bindings() -> tauri_specta::Builder<tauri::Wry> {
             commands::post_bank_draft,
             commands::discard_bank_draft,
             commands::get_bank_reconciliation_statement,
+            commands::list_pdc_register,
+            commands::get_pdc_reminders,
             commands::create_variant_matrix,
             commands::list_item_variants,
             commands::set_item_variant_parent,
