@@ -164,10 +164,25 @@ pub fn set_layout_default(
     layout_id: Option<LayoutId>,
 ) -> Result<(), AppError> {
     let (table, id) = owner.target();
-    let conn =
+    let mut conn =
         db.0.lock()
             .map_err(|_| AppError::internal("database_lock"))?;
-    let count = conn
+    let dev_id = device_id(&conn)?;
+    let tx = conn
+        .transaction()
+        .map_err(|_| AppError::internal("layout_default_tx"))?;
+    let previous: Option<Option<String>> = tx
+        .query_row(
+            &format!("SELECT default_layout_id FROM {table} WHERE id=?1"),
+            [id],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(|_| AppError::internal("layout_default_read"))?;
+    let Some(previous) = previous else {
+        return Err(owner_not_found());
+    };
+    let count = tx
         .execute(
             &format!("UPDATE {table} SET default_layout_id=?1 WHERE id=?2"),
             params![layout_id.map(LayoutId::as_str), id],
@@ -176,6 +191,22 @@ pub fn set_layout_default(
     if count == 0 {
         return Err(owner_not_found());
     }
+    let before_json = serde_json::json!({ "default_layout_id": previous }).to_string();
+    let after_json =
+        serde_json::json!({ "default_layout_id": layout_id.map(LayoutId::as_str) }).to_string();
+    record_audit(
+        &tx,
+        table,
+        id,
+        "update",
+        Some(&dev_id),
+        Some(&before_json),
+        Some(&after_json),
+        &dev_id,
+    )
+    .map_err(|_| AppError::internal("layout_default_audit"))?;
+    tx.commit()
+        .map_err(|_| AppError::internal("layout_default_commit"))?;
     Ok(())
 }
 
@@ -808,5 +839,116 @@ mod tests {
             [],
         );
         assert!(del.is_err());
+    }
+
+    #[test]
+    fn set_layout_default_records_audit_for_business_and_party() {
+        let (_dir, db) = test_db();
+        let conn = db.0.lock().unwrap();
+        let dev_id: String = conn
+            .query_row(
+                "SELECT device_id FROM device_info WHERE singleton=1",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        conn.execute(
+            "INSERT INTO business_profile (id, legal_name, registration_type, state_code, is_active, device_id, created_at, updated_at)
+             VALUES ('b1', 'Test Co', 'regular', '27', 1, ?1, '2026-04-01T00:00:00Z', '2026-04-01T00:00:00Z')",
+            [&dev_id],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO parties (id, name, party_type, device_id, created_at, updated_at)
+             VALUES ('p1', 'Buyer', 'customer', ?1, '2026-04-01T00:00:00Z', '2026-04-01T00:00:00Z')",
+            [&dev_id],
+        )
+        .unwrap();
+        drop(conn);
+
+        set_layout_default(
+            &db,
+            LayoutDefaultOwner::Business("b1".into()),
+            Some(LayoutId::ModernBlue),
+        )
+        .unwrap();
+        set_layout_default(
+            &db,
+            LayoutDefaultOwner::Party("p1".into()),
+            Some(LayoutId::Quotation),
+        )
+        .unwrap();
+
+        let conn = db.0.lock().unwrap();
+        let (entity, entity_id, action, before, after): (
+            String,
+            String,
+            String,
+            Option<String>,
+            Option<String>,
+        ) = conn
+            .query_row(
+                "SELECT entity, entity_id, action, before_json, after_json FROM audit_log
+                 WHERE entity = 'business_profile' AND entity_id = 'b1' ORDER BY at DESC, id DESC LIMIT 1",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+            )
+            .unwrap();
+        assert_eq!(entity, "business_profile");
+        assert_eq!(entity_id, "b1");
+        assert_eq!(action, "update");
+        let before: serde_json::Value = serde_json::from_str(&before.unwrap()).unwrap();
+        let after: serde_json::Value = serde_json::from_str(&after.unwrap()).unwrap();
+        assert!(before["default_layout_id"].is_null());
+        assert_eq!(after["default_layout_id"], "LAY-MBL");
+
+        let (entity, entity_id, action): (String, String, String) = conn
+            .query_row(
+                "SELECT entity, entity_id, action FROM audit_log
+                 WHERE entity = 'parties' AND entity_id = 'p1' ORDER BY at DESC, id DESC LIMIT 1",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!(entity, "parties");
+        assert_eq!(entity_id, "p1");
+        assert_eq!(action, "update");
+
+        // Clearing a default is also audited with the prior value as before.
+        drop(conn);
+        set_layout_default(&db, LayoutDefaultOwner::Business("b1".into()), None).unwrap();
+        let conn = db.0.lock().unwrap();
+        let (before, after): (Option<String>, Option<String>) = conn
+            .query_row(
+                "SELECT before_json, after_json FROM audit_log
+                 WHERE entity = 'business_profile' AND entity_id = 'b1' ORDER BY at DESC, id DESC LIMIT 1",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        let before: serde_json::Value = serde_json::from_str(&before.unwrap()).unwrap();
+        let after: serde_json::Value = serde_json::from_str(&after.unwrap()).unwrap();
+        assert_eq!(before["default_layout_id"], "LAY-MBL");
+        assert!(after["default_layout_id"].is_null());
+        drop(conn);
+
+        // Unknown owner is rejected and writes no extra audit row.
+        assert!(
+            set_layout_default(
+                &db,
+                LayoutDefaultOwner::Business("missing".into()),
+                Some(LayoutId::Classic),
+            )
+            .is_err()
+        );
+        let conn = db.0.lock().unwrap();
+        let count: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM audit_log WHERE entity_id = 'missing'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(count, 0);
     }
 }

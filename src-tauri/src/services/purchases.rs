@@ -1719,6 +1719,14 @@ pub fn cancel_purchase_bill(
     if clean_reason.is_empty() {
         return Err(field_err("reason", "Cancellation reason is required."));
     }
+    crate::services::approvals::require_approval_or_trigger(
+        db,
+        "cancel_purchase_bill",
+        &id,
+        &crate::services::approvals::payload_hash(&["cancel_purchase_bill", &id, &clean_reason]),
+        &format!("Cancel purchase bill {id}: {clean_reason}"),
+        None,
+    )?;
     let mut conn =
         db.0.lock()
             .map_err(|_| AppError::internal("database_lock"))?;

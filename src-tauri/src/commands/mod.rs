@@ -15,6 +15,8 @@ use crate::{
             AccountingReconciliationDto, BalanceSheetDto, BalanceSheetInput, DayBookDto,
             DayBookInput, ProfitAndLossDto, TrialBalanceDto,
         },
+        approvals::{ApprovalRequestDto, ApprovalRuleDto},
+        audit::{AuditLogPageDto, ListAuditLogInput},
         banking::{
             BankAccountDto, BankChargeAccountSettingDto, CreateBankAccountInput,
             SetBankChargeAccountInput,
@@ -3711,4 +3713,97 @@ pub async fn get_pdc_reminders(
     })
     .await
     .map_err(|_| AppError::internal("database_worker"))?
+}
+
+// ---------------------------------------------------------------------------
+// B11: approvals and audit viewer
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_approval_rules(
+    db: tauri::State<'_, Arc<Database>>,
+) -> Result<Vec<ApprovalRuleDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::approvals::get_rules(&db))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_approval_rule(
+    db: tauri::State<'_, Arc<Database>>,
+    action: String,
+    enabled: bool,
+    threshold: Option<String>,
+) -> Result<ApprovalRuleDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::approvals::set_rule(&db, &action, enabled, threshold)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_approval_requests(
+    db: tauri::State<'_, Arc<Database>>,
+    status: Option<String>,
+) -> Result<Vec<ApprovalRequestDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::approvals::list_requests(&db, status.as_deref())
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn approve_approval_request(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+) -> Result<ApprovalRequestDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::approvals::approve(&db, &id))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn reject_approval_request(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+) -> Result<ApprovalRequestDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::approvals::reject(&db, &id))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_audit_log(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ListAuditLogInput,
+) -> Result<AuditLogPageDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::audit::list_audit_log(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn export_audit_log(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ListAuditLogInput,
+) -> Result<String, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::audit::export_audit_log(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
 }

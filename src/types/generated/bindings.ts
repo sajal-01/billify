@@ -9,6 +9,11 @@ export const commands = {
 	authLogin: (input: AuthCredentials, rememberMe: boolean | null, options?: InvokeOptions) => typedError<AuthSession_Serialize, AppError_Serialize>(__TAURI_INVOKE("auth_login", { input, rememberMe }, options)),
 	authSignup: (input: AuthCredentials, options?: InvokeOptions) => typedError<AuthSession_Serialize, AppError_Serialize>(__TAURI_INVOKE("auth_signup", { input }, options)),
 	authLogout: (options?: InvokeOptions) => typedError<AuthSession_Serialize, AppError_Serialize>(__TAURI_INVOKE("auth_logout", undefined, options)),
+	listUsers: (options?: InvokeOptions) => typedError<UserDto[], AppError_Serialize>(__TAURI_INVOKE("list_users", undefined, options)),
+	createUser: (input: CreateUserInput, options?: InvokeOptions) => typedError<UserDto, AppError_Serialize>(__TAURI_INVOKE("create_user", { input }, options)),
+	updateUserRole: (id: string, role: string, options?: InvokeOptions) => typedError<UserDto, AppError_Serialize>(__TAURI_INVOKE("update_user_role", { id, role }, options)),
+	setUserActive: (id: string, active: boolean, options?: InvokeOptions) => typedError<UserDto, AppError_Serialize>(__TAURI_INVOKE("set_user_active", { id, active }, options)),
+	resetUserPassword: (id: string, newPassword: string, options?: InvokeOptions) => typedError<UserDto, AppError_Serialize>(__TAURI_INVOKE("reset_user_password", { id, newPassword }, options)),
 	appInfo: (options?: InvokeOptions) => typedError<AppInfo_Serialize, AppError_Serialize>(__TAURI_INVOKE("app_info", undefined, options)),
 	dbHealth: (options?: InvokeOptions) => typedError<DbHealth, AppError_Serialize>(__TAURI_INVOKE("db_health", undefined, options)),
 	/**  Whole-machine CPU and memory sample for the AI health card. */
@@ -246,6 +251,13 @@ export const commands = {
 	createManualBackup: (password: string | null, caller: string | null, options?: InvokeOptions) => typedError<BackupAction | null, AppError_Serialize>(__TAURI_INVOKE("create_manual_backup", { password, caller }, options)),
 	restoreBackup: (password: string | null, caller: string | null, options?: InvokeOptions) => typedError<BackupAction | null, AppError_Serialize>(__TAURI_INVOKE("restore_backup", { password, caller }, options)),
 	exportAllData: (options?: InvokeOptions) => typedError<BackupAction | null, AppError_Serialize>(__TAURI_INVOKE("export_all_data", undefined, options)),
+	getApprovalRules: (options?: InvokeOptions) => typedError<ApprovalRuleDto[], AppError_Serialize>(__TAURI_INVOKE("get_approval_rules", undefined, options)),
+	setApprovalRule: (action: string, enabled: boolean, threshold: string | null, options?: InvokeOptions) => typedError<ApprovalRuleDto, AppError_Serialize>(__TAURI_INVOKE("set_approval_rule", { action, enabled, threshold }, options)),
+	listApprovalRequests: (status: string | null, options?: InvokeOptions) => typedError<ApprovalRequestDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_approval_requests", { status }, options)),
+	approveApprovalRequest: (id: string, options?: InvokeOptions) => typedError<ApprovalRequestDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("approve_approval_request", { id }, options)),
+	rejectApprovalRequest: (id: string, options?: InvokeOptions) => typedError<ApprovalRequestDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("reject_approval_request", { id }, options)),
+	listAuditLog: (input: ListAuditLogInput_Deserialize, options?: InvokeOptions) => typedError<AuditLogPageDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("list_audit_log", { input }, options)),
+	exportAuditLog: (input: ListAuditLogInput_Deserialize, options?: InvokeOptions) => typedError<string, AppError_Serialize>(__TAURI_INVOKE("export_audit_log", { input }, options)),
 	wallyStatus: (options?: InvokeOptions) => typedError<WallyStatus_Serialize, AppError_Serialize>(__TAURI_INVOKE("wally_status", undefined, options)),
 	wallySettingsGet: (options?: InvokeOptions) => typedError<WallySettings, AppError_Serialize>(__TAURI_INVOKE("wally_settings_get", undefined, options)),
 	wallySettingsSet: (input: WallySettingsInput, options?: InvokeOptions) => typedError<WallySettings, AppError_Serialize>(__TAURI_INVOKE("wally_settings_set", { input }, options)),
@@ -542,6 +554,47 @@ export type AppInfo_Serialize = {
 	app_binary_size_bytes: string | null,
 };
 
+export type ApprovalRequestDto = ApprovalRequestDto_Serialize | ApprovalRequestDto_Deserialize;
+
+export type ApprovalRequestDto_Deserialize = {
+	id: string,
+	action: string,
+	entity_id: string,
+	summary: string,
+	status: string,
+	requested_by: string,
+	requested_at: string,
+	decided_by?: string | null,
+	decided_at?: string | null,
+	consumed_at?: string | null,
+};
+
+export type ApprovalRequestDto_Serialize = {
+	id: string,
+	action: string,
+	entity_id: string,
+	summary: string,
+	status: string,
+	requested_by: string,
+	requested_at: string,
+	decided_by: string | null,
+	decided_at: string | null,
+	consumed_at: string | null,
+};
+
+/**
+ *  True while an owner-approved request is being consumed by the retried
+ *  action, so the gate lets that one call through.
+ */
+export type ApprovalRuleDto = {
+	action: string,
+	enabled: boolean,
+	/**  Maximum allowed invoice discount in rupee string for discount_above_limit. */
+	threshold: string,
+	updated_by: string,
+	updated_at: string,
+};
+
 export type AssignItemStockToBatchInput = AssignItemStockToBatchInput_Serialize | AssignItemStockToBatchInput_Deserialize;
 
 export type AssignItemStockToBatchInput_Deserialize = {
@@ -590,6 +643,44 @@ export type AssignPartyPriceListInput_Serialize = {
 	price_list_id: string | null,
 };
 
+export type AuditLogEntryDto = AuditLogEntryDto_Serialize | AuditLogEntryDto_Deserialize;
+
+export type AuditLogEntryDto_Deserialize = {
+	id: string,
+	entity: string,
+	entity_id: string,
+	action: string,
+	actor?: string | null,
+	before_json?: string | null,
+	after_json?: string | null,
+	device_id: string,
+	at: string,
+};
+
+export type AuditLogEntryDto_Serialize = {
+	id: string,
+	entity: string,
+	entity_id: string,
+	action: string,
+	actor: string | null,
+	before_json: string | null,
+	after_json: string | null,
+	device_id: string,
+	at: string,
+};
+
+export type AuditLogPageDto = AuditLogPageDto_Serialize | AuditLogPageDto_Deserialize;
+
+export type AuditLogPageDto_Deserialize = {
+	items: AuditLogEntryDto_Deserialize[],
+	total: number,
+};
+
+export type AuditLogPageDto_Serialize = {
+	items: AuditLogEntryDto_Serialize[],
+	total: number,
+};
+
 export type AuthCredentials = {
 	username: string,
 	password: string,
@@ -610,6 +701,8 @@ export type AuthSession_Serialize = {
 export type AuthUser = {
 	id: string,
 	username: string,
+	/**  One of `owner`, `accountant`, `cashier`, `stock_keeper`. */
+	role: string,
 };
 
 export type BackfillJournalsResult = {
@@ -1812,6 +1905,12 @@ export type CreateUnitInput = {
 	description: string,
 };
 
+export type CreateUserInput = {
+	username: string,
+	password: string,
+	role: string,
+};
+
 export type CreateVariantMatrixInput = CreateVariantMatrixInput_Serialize | CreateVariantMatrixInput_Deserialize;
 
 export type CreateVariantMatrixInput_Deserialize = {
@@ -2956,6 +3055,33 @@ export type LineQuantity = {
 	line_no: number,
 	/**  Decimal quantity string, `0 < quantity <= remaining`. */
 	quantity: string,
+};
+
+/**  Filters for the audit viewer (AUD-01). All fields optional. */
+export type ListAuditLogInput = ListAuditLogInput_Serialize | ListAuditLogInput_Deserialize;
+
+/**  Filters for the audit viewer (AUD-01). All fields optional. */
+export type ListAuditLogInput_Deserialize = {
+	entity?: string | null,
+	action?: string | null,
+	actor?: string | null,
+	date_from?: string | null,
+	date_to?: string | null,
+	search?: string | null,
+	limit?: number | null,
+	offset?: number | null,
+};
+
+/**  Filters for the audit viewer (AUD-01). All fields optional. */
+export type ListAuditLogInput_Serialize = {
+	entity: string | null,
+	action: string | null,
+	actor: string | null,
+	date_from: string | null,
+	date_to: string | null,
+	search: string | null,
+	limit: number | null,
+	offset: number | null,
 };
 
 export type ListBankDraftsInput = ListBankDraftsInput_Serialize | ListBankDraftsInput_Deserialize;
@@ -7345,6 +7471,15 @@ export type UpdateItemTrackingFlagsInput = {
 export type UpdateSeriesPrefixInput = {
 	id: string,
 	prefix: string,
+};
+
+/**  One account in the local user list (owner-only management view). */
+export type UserDto = {
+	id: string,
+	username: string,
+	role: string,
+	is_active: boolean,
+	created_at: string,
 };
 
 export type VariantAxisInput = {

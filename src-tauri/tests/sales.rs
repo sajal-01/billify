@@ -382,7 +382,7 @@ fn upgrade_from_v9_preserves_issued_sales_and_freezes_new_addresses() {
 
     {
         let conn = upgraded.0.lock().unwrap();
-        assert_eq!(schema(&conn), 34);
+        assert_eq!(schema(&conn), 35);
         assert_eq!(legacy_state(&conn), legacy_state(&backup));
         assert_eq!(
             conn.query_row("SELECT count(*) FROM einvoice_address_snapshots", [], |r| r
@@ -839,7 +839,7 @@ fn upgrade_from_schema_v3_with_data_preserves_master_data_and_takes_backup() {
         let ver: u32 = conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(ver, 34);
+        assert_eq!(ver, 35);
         let dev: String = conn
             .query_row(
                 "SELECT device_id FROM device_info WHERE singleton=1",

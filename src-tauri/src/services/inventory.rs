@@ -2001,6 +2001,33 @@ pub fn create_stock_adjustment(
     if qty_thou <= 0 {
         return Err(field_err("quantity", "Quantity must be greater than zero."));
     }
+    let gate_parts = [
+        "stock_adjustment",
+        input.item_id.trim(),
+        input.warehouse_id.as_deref().unwrap_or(""),
+        input.movement_date.trim(),
+        input.direction.trim(),
+        input.quantity.trim(),
+        input.unit_cost.as_deref().unwrap_or(""),
+        input.reason.trim(),
+        input.batch_no.as_deref().unwrap_or(""),
+        input.serial_no.as_deref().unwrap_or(""),
+        input.expiry_date.as_deref().unwrap_or(""),
+    ];
+    crate::services::approvals::require_approval_or_trigger(
+        db,
+        "stock_adjustment",
+        input.item_id.trim(),
+        &crate::services::approvals::payload_hash(&gate_parts),
+        &format!(
+            "Stock {} {} {} ({})",
+            input.direction.trim(),
+            input.quantity.trim(),
+            input.item_id.trim(),
+            reason
+        ),
+        None,
+    )?;
 
     let mut conn =
         db.0.lock()

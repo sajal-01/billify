@@ -1435,6 +1435,18 @@ mod tests {
         );
         let committed = commit_parties_csv_import(&db, good_csv.as_bytes().to_vec()).unwrap();
         assert_eq!(committed.imported_count, 2);
+        {
+            let conn = db.0.lock().unwrap();
+            // insert_party_tx records one audit entry per imported party inside the import transaction.
+            let row_audit: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM audit_log WHERE entity = 'parties' AND action = 'create'",
+                    [],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            assert_eq!(row_audit, 2);
+        }
 
         let exported = export_parties_csv(
             &db,
@@ -1451,5 +1463,26 @@ mod tests {
         .unwrap();
         assert!(exported.contains("\"Sharma, Sons\""));
         assert!(exported.contains(&gstin));
+    }
+
+    #[test]
+    fn create_prospect_records_party_create_audit_entry() {
+        let (_dir, db) = test_db();
+        let prospect =
+            create_prospect(&db, "Prospect Co".into(), Some("9876500000".into())).unwrap();
+        assert!(prospect.party.is_prospect);
+        let conn = db.0.lock().unwrap();
+        let (action, after_json): (String, String) = conn
+            .query_row(
+                "SELECT action, after_json FROM audit_log
+                 WHERE entity = 'parties' AND entity_id = ?1",
+                [&prospect.party.id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(action, "create");
+        let after: serde_json::Value = serde_json::from_str(&after_json).unwrap();
+        assert_eq!(after["name"], "Prospect Co");
+        assert_eq!(after["party_type"], "customer");
     }
 }

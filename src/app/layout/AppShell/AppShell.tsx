@@ -145,6 +145,9 @@ const sectionDestinations: Record<AppSection, SectionDestination[]> = {
     { label: "Settings", to: "/settings" },
     { label: "Business profile", to: "/settings?section=business-profile" },
     { label: "Data backup", to: "/settings?section=data-backup" },
+    { label: "Users & roles", to: "/settings?section=users" },
+    { label: "Approvals", to: "/settings?section=approvals" },
+    { label: "Audit log", to: "/settings?section=audit-log" },
   ],
 };
 
@@ -312,6 +315,19 @@ function HeaderActions() {
   );
 }
 
+function roleLabel(role: string | undefined): string {
+  switch (role) {
+    case "accountant":
+      return "Accountant";
+    case "cashier":
+      return "Cashier";
+    case "stock_keeper":
+      return "Stock keeper";
+    default:
+      return "Shop owner";
+  }
+}
+
 function RailAccountMenu() {
   const { data: session } = useAuthSession();
   const logout = useLogout();
@@ -337,6 +353,9 @@ function RailAccountMenu() {
           <DropdownMenuGroup>
             <DropdownMenuLabel className="truncate">
               {username}
+              <span className="block text-xs font-normal text-muted-foreground">
+                {roleLabel(session?.user?.role)}
+              </span>
             </DropdownMenuLabel>
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
