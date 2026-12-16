@@ -497,7 +497,10 @@ export function RecordReceiptDialog({
                 className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
               >
                 <option value="">Default bank account</option>
-                {(bankAccountsQuery.data ?? []).map((account) => (
+                {(Array.isArray(bankAccountsQuery.data)
+                  ? bankAccountsQuery.data
+                  : []
+                ).map((account) => (
                   <option key={account.id} value={account.name}>
                     {account.name}
                     {account.bank_name ? ` (${account.bank_name})` : ""}
