@@ -847,3 +847,402 @@ fn statement_date_formats_parse_correctly() {
     );
     assert_eq!(parse_statement_date("not a date"), None);
 }
+
+// ---------------------------------------------------------------------------
+// Task 3: matching (incl. one-to-many), unmatch, drafts
+// ---------------------------------------------------------------------------
+
+use billify_lib::services::banking_reconcile::{
+    ConfirmMatchInput, CreateBankDraftInput, ListBankDraftsInput, MatchProposalsInput,
+    confirm_match, create_bank_draft, discard_bank_draft, list_bank_drafts, list_match_proposals,
+    post_bank_draft, unmatch_line,
+};
+
+fn bank_receipt(s: &Seed, date: &str, amount: &str, reference: &str) -> String {
+    record_payment(
+        &s.db,
+        RecordPaymentInput {
+            payment_type: "receipt".into(),
+            party_id: s.party_id.clone(),
+            financial_year_id: s.fy_id.clone(),
+            series_id: None,
+            payment_date: date.into(),
+            mode: "bank".into(),
+            reference: Some(reference.into()),
+            bank_account: Some("Bank Account".into()),
+            cheque_number: None,
+            cheque_date: None,
+            amount: amount.into(),
+            notes: None,
+            idempotency_key: None,
+            allocations: vec![],
+        },
+    )
+    .unwrap()
+    .id
+}
+
+fn import_lines(s: &Seed, csv: &str) {
+    commit_statement_import(
+        &s.db,
+        CommitStatementInput {
+            bytes: csv.as_bytes().to_vec(),
+            file_name: Some("stmt.csv".into()),
+            bank_account_id: "bank-default".into(),
+            mapping: mapping_two_columns(),
+        },
+    )
+    .unwrap();
+}
+
+#[test]
+fn match_proposals_confirm_and_unmatch_restore_state() {
+    let s = seed();
+    let receipt_id = bank_receipt(&s, "2026-05-20", "500.00", "NEFT-1");
+    import_lines(
+        &s,
+        "Date,Narration,Ref No,Withdrawal,Deposit,Balance\n\
+         21/05/2026,NEFT received from Alpha,NEFT-1,,500.00,1500.00\n",
+    );
+    let proposals = list_match_proposals(
+        &s.db,
+        MatchProposalsInput {
+            bank_account_id: "bank-default".into(),
+            date_window_days: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(proposals.len(), 1);
+    assert_eq!(proposals[0].proposals.len(), 1);
+    assert_eq!(
+        proposals[0].proposals[0].payment_ids,
+        vec![receipt_id.clone()]
+    );
+    assert!(proposals[0].proposals[0].reference_match);
+    let line_id = proposals[0].line.id.clone();
+
+    // Confirm the match.
+    let line = confirm_match(
+        &s.db,
+        ConfirmMatchInput {
+            line_id: line_id.clone(),
+            payment_ids: vec![receipt_id.clone()],
+        },
+    )
+    .unwrap();
+    assert_eq!(line.status, "matched");
+    // Once matched, no proposals remain for that line.
+    let after = list_match_proposals(
+        &s.db,
+        MatchProposalsInput {
+            bank_account_id: "bank-default".into(),
+            date_window_days: None,
+        },
+    )
+    .unwrap();
+    assert!(after.is_empty());
+
+    // Confirming the same payment again is refused (already matched).
+    let second = confirm_match(
+        &s.db,
+        ConfirmMatchInput {
+            line_id: line_id.clone(),
+            payment_ids: vec![receipt_id.clone()],
+        },
+    );
+    assert!(second.is_err());
+
+    // Unmatching restores the line and the book state is unchanged.
+    let balance_before = {
+        let conn = s.db.0.lock().unwrap();
+        ledger_balance(&conn, "acct-1010")
+    };
+    let unmatched = unmatch_line(&s.db, line_id.clone()).unwrap();
+    assert_eq!(unmatched.status, "unmatched");
+    let balance_after = {
+        let conn = s.db.0.lock().unwrap();
+        ledger_balance(&conn, "acct-1010")
+    };
+    assert_eq!(balance_before, balance_after);
+    // Proposals come back.
+    let proposed_again = list_match_proposals(
+        &s.db,
+        MatchProposalsInput {
+            bank_account_id: "bank-default".into(),
+            date_window_days: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(proposed_again.len(), 1);
+}
+
+#[test]
+fn one_to_many_proposal_links_two_receipts_to_one_line() {
+    let s = seed();
+    let r1 = bank_receipt(&s, "2026-05-20", "300.00", "NEFT-A");
+    let r2 = bank_receipt(&s, "2026-05-21", "200.00", "NEFT-B");
+    import_lines(
+        &s,
+        "Date,Narration,Ref No,Withdrawal,Deposit,Balance\n\
+         21/05/2026,Consolidated deposit,,,500.00,1500.00\n",
+    );
+    let proposals = list_match_proposals(
+        &s.db,
+        MatchProposalsInput {
+            bank_account_id: "bank-default".into(),
+            date_window_days: Some(7),
+        },
+    )
+    .unwrap();
+    assert_eq!(proposals.len(), 1);
+    let pair = proposals[0]
+        .proposals
+        .iter()
+        .find(|p| p.payment_ids.len() == 2)
+        .expect("expected a 2-payment proposal");
+    assert!(pair.payment_ids.contains(&r1));
+    assert!(pair.payment_ids.contains(&r2));
+
+    // Wrong total is refused.
+    let bad = confirm_match(
+        &s.db,
+        ConfirmMatchInput {
+            line_id: proposals[0].line.id.clone(),
+            payment_ids: vec![r1.clone()],
+        },
+    );
+    assert!(bad.is_err());
+
+    let line = confirm_match(
+        &s.db,
+        ConfirmMatchInput {
+            line_id: proposals[0].line.id.clone(),
+            payment_ids: vec![r1, r2],
+        },
+    )
+    .unwrap();
+    assert_eq!(line.status, "matched");
+}
+
+#[test]
+fn a_draft_has_no_ledger_effect_until_posted_and_charge_posts_balanced_journal() {
+    let s = seed();
+    let receipt_id = bank_receipt(&s, "2026-05-20", "500.00", "NEFT-1");
+    import_lines(
+        &s,
+        "Date,Narration,Ref No,Withdrawal,Deposit,Balance\n\
+         21/05/2026,Bank charges,CHG-01,50.00,,1450.00\n\
+         22/05/2026,Unknown credit,,,75.00,1525.00\n",
+    );
+    let lines = list_statement_lines(
+        &s.db,
+        ListStatementLinesInput {
+            bank_account_id: Some("bank-default".into()),
+            status: None,
+            limit: None,
+            offset: None,
+        },
+    )
+    .unwrap();
+    let charge_line = lines.iter().find(|l| l.debit == "50.00").unwrap().clone();
+    let credit_line = lines.iter().find(|l| l.credit == "75.00").unwrap().clone();
+
+    let before: (i64, i64, i64) = {
+        let conn = s.db.0.lock().unwrap();
+        let bank = ledger_balance(&conn, "acct-1010");
+        let entries: i64 = conn
+            .query_row("SELECT COUNT(*) FROM journal_entries", [], |r| r.get(0))
+            .unwrap();
+        let payments: i64 = conn
+            .query_row("SELECT COUNT(*) FROM payments", [], |r| r.get(0))
+            .unwrap();
+        (bank, entries, payments)
+    };
+
+    // Create a charge draft and a receipt draft: neither touches the books.
+    let charge_draft = create_bank_draft(
+        &s.db,
+        CreateBankDraftInput {
+            line_id: charge_line.id.clone(),
+            kind: "charge".into(),
+            party_id: None,
+            expense_account_id: None,
+            description: Some("Bank charges".into()),
+        },
+    )
+    .unwrap();
+    assert_eq!(charge_draft.status, "draft");
+    let receipt_draft = create_bank_draft(
+        &s.db,
+        CreateBankDraftInput {
+            line_id: credit_line.id.clone(),
+            kind: "receipt".into(),
+            party_id: Some(s.party_id.clone()),
+            expense_account_id: None,
+            description: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(receipt_draft.status, "draft");
+
+    let mid: (i64, i64, i64) = {
+        let conn = s.db.0.lock().unwrap();
+        let bank = ledger_balance(&conn, "acct-1010");
+        let entries: i64 = conn
+            .query_row("SELECT COUNT(*) FROM journal_entries", [], |r| r.get(0))
+            .unwrap();
+        let payments: i64 = conn
+            .query_row("SELECT COUNT(*) FROM payments", [], |r| r.get(0))
+            .unwrap();
+        (bank, entries, payments)
+    };
+    assert_eq!(before, mid, "drafts must have no ledger effect");
+
+    // Posting the charge draft posts debit expense / credit bank.
+    let posted_charge = post_bank_draft(&s.db, charge_draft.id.clone()).unwrap();
+    assert_eq!(posted_charge.status, "posted");
+    assert!(posted_charge.journal_entry_id.is_some());
+    let after_charge: (i64, i64) = {
+        let conn = s.db.0.lock().unwrap();
+        let bank = ledger_balance(&conn, "acct-1010");
+        let expense = ledger_balance(&conn, "acct-5200");
+        (bank, expense)
+    };
+    assert_eq!(after_charge.0, before.0 - 5_000);
+    assert_eq!(after_charge.1, 5_000);
+    // The charge line is now matched; the unknown credit is still unmatched.
+    let lines_now = list_statement_lines(
+        &s.db,
+        ListStatementLinesInput {
+            bank_account_id: Some("bank-default".into()),
+            status: None,
+            limit: None,
+            offset: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        lines_now
+            .iter()
+            .find(|l| l.id == charge_line.id)
+            .unwrap()
+            .status,
+        "matched"
+    );
+    // Posting the same draft twice is refused.
+    assert!(post_bank_draft(&s.db, charge_draft.id.clone()).is_err());
+
+    // Posting the receipt draft creates a posted unallocated receipt matched to the line.
+    let posted_receipt = post_bank_draft(&s.db, receipt_draft.id.clone()).unwrap();
+    assert_eq!(posted_receipt.status, "posted");
+    assert!(posted_receipt.payment_id.is_some());
+    let lines_final = list_statement_lines(
+        &s.db,
+        ListStatementLinesInput {
+            bank_account_id: Some("bank-default".into()),
+            status: None,
+            limit: None,
+            offset: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        lines_final
+            .iter()
+            .find(|l| l.id == credit_line.id)
+            .unwrap()
+            .status,
+        "matched"
+    );
+    // The posted receipt increases the bank ledger.
+    {
+        let conn = s.db.0.lock().unwrap();
+        assert_eq!(ledger_balance(&conn, "acct-1010"), before.0 - 5_000 + 7_500);
+    }
+    let _ = receipt_id;
+}
+
+#[test]
+fn draft_discard_leaves_no_ledger_effect_and_wrong_direction_is_refused() {
+    let s = seed();
+    import_lines(
+        &s,
+        "Date,Narration,Ref No,Withdrawal,Deposit,Balance\n\
+         21/01/2026,Outgoing transfer,TRF-1,25.00,,975.00\n\
+         22/01/2026,Unknown credit,,,40.00,1015.00\n",
+    );
+    let lines = list_statement_lines(
+        &s.db,
+        ListStatementLinesInput {
+            bank_account_id: Some("bank-default".into()),
+            status: None,
+            limit: None,
+            offset: None,
+        },
+    )
+    .unwrap();
+    let debit_line = lines.iter().find(|l| l.debit == "25.00").unwrap().clone();
+    let credit_line = lines.iter().find(|l| l.credit == "40.00").unwrap().clone();
+    // Wrong direction: a receipt draft on a money-out line is refused.
+    assert!(
+        create_bank_draft(
+            &s.db,
+            CreateBankDraftInput {
+                line_id: debit_line.id.clone(),
+                kind: "receipt".into(),
+                party_id: Some(s.party_id.clone()),
+                expense_account_id: None,
+                description: None,
+            },
+        )
+        .is_err()
+    );
+    // A charge on a money-in line is refused.
+    assert!(
+        create_bank_draft(
+            &s.db,
+            CreateBankDraftInput {
+                line_id: credit_line.id.clone(),
+                kind: "charge".into(),
+                party_id: None,
+                expense_account_id: None,
+                description: None,
+            },
+        )
+        .is_err()
+    );
+    // Create a payment draft and discard it: nothing posted.
+    let draft = create_bank_draft(
+        &s.db,
+        CreateBankDraftInput {
+            line_id: debit_line.id.clone(),
+            kind: "payment".into(),
+            party_id: Some(s.party_id.clone()),
+            expense_account_id: None,
+            description: None,
+        },
+    )
+    .unwrap();
+    let discarded = discard_bank_draft(&s.db, draft.id.clone()).unwrap();
+    assert_eq!(discarded.status, "discarded");
+    let entries: i64 = {
+        let conn = s.db.0.lock().unwrap();
+        conn.query_row(
+            "SELECT COUNT(*) FROM journal_entries WHERE source_doc_id = ?1",
+            [&draft.id],
+            |r| r.get(0),
+        )
+        .unwrap()
+    };
+    let drafts = list_bank_drafts(
+        &s.db,
+        ListBankDraftsInput {
+            line_id: Some(debit_line.id.clone()),
+            bank_account_id: None,
+        },
+    )
+    .unwrap()
+    .len() as i64;
+    assert_eq!(entries, 0, "discarded draft posts nothing");
+    assert_eq!(drafts, 1);
+}

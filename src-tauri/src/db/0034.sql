@@ -116,4 +116,42 @@ BEGIN
     SELECT RAISE(ABORT, 'bank statement lines cannot be hard-deleted');
 END;
 
+--------------------------------------------------------------------------------
+-- Task 3: match proposals, user-confirmed matches, and drafts from unmatched
+-- statement lines. A draft has no ledger effect until it is posted.
+--------------------------------------------------------------------------------
+CREATE TABLE bank_statement_matches (
+    id               TEXT PRIMARY KEY NOT NULL,
+    line_id          TEXT NOT NULL REFERENCES bank_statement_lines(id),
+    matched_kind     TEXT NOT NULL CHECK (matched_kind IN ('payment', 'journal')),
+    matched_id       TEXT NOT NULL,
+    amount_paise     INTEGER NOT NULL CHECK (amount_paise > 0),
+    created_at       TEXT NOT NULL,
+    UNIQUE (line_id, matched_kind, matched_id)
+) STRICT;
+
+CREATE INDEX idx_bank_matches_line ON bank_statement_matches(line_id);
+CREATE INDEX idx_bank_matches_entry ON bank_statement_matches(matched_kind, matched_id);
+
+CREATE TABLE bank_reconciliation_drafts (
+    id                  TEXT PRIMARY KEY NOT NULL,
+    line_id             TEXT NOT NULL REFERENCES bank_statement_lines(id),
+    kind                TEXT NOT NULL CHECK (kind IN ('receipt', 'payment', 'charge')),
+    party_id            TEXT REFERENCES parties(id),
+    expense_account_id  TEXT REFERENCES accounts(id),
+    amount_paise        INTEGER NOT NULL CHECK (amount_paise > 0),
+    txn_date            TEXT NOT NULL CHECK (length(txn_date) = 10),
+    description         TEXT NOT NULL DEFAULT '',
+    reference           TEXT,
+    status              TEXT NOT NULL DEFAULT 'draft'
+                        CHECK (status IN ('draft', 'posted', 'discarded')),
+    payment_id          TEXT REFERENCES payments(id),
+    journal_entry_id    TEXT REFERENCES journal_entries(id),
+    device_id           TEXT NOT NULL,
+    created_at          TEXT NOT NULL,
+    updated_at          TEXT NOT NULL
+) STRICT;
+
+CREATE INDEX idx_bank_drafts_line ON bank_reconciliation_drafts(line_id);
+
 UPDATE app_meta SET value = '34' WHERE key = 'schema_version';

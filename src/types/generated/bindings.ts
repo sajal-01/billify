@@ -193,6 +193,13 @@ export const commands = {
 	saveBankStatementMapping: (input: SaveStatementMappingInput_Deserialize, caller: string | null, options?: InvokeOptions) => typedError<SavedStatementMappingDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("save_bank_statement_mapping", { input, caller }, options)),
 	commitBankStatementImport: (input: CommitStatementInput_Deserialize, caller: string | null, options?: InvokeOptions) => typedError<CommitStatementResult, AppError_Serialize>(__TAURI_INVOKE("commit_bank_statement_import", { input, caller }, options)),
 	listBankStatementLines: (input: ListStatementLinesInput_Deserialize, options?: InvokeOptions) => typedError<BankStatementLineDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_bank_statement_lines", { input }, options)),
+	listBankMatchProposals: (input: MatchProposalsInput_Deserialize, options?: InvokeOptions) => typedError<LineProposalsDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_bank_match_proposals", { input }, options)),
+	confirmBankMatch: (input: ConfirmMatchInput, caller: string | null, options?: InvokeOptions) => typedError<StatementLineDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("confirm_bank_match", { input, caller }, options)),
+	unmatchBankLine: (lineId: string, caller: string | null, options?: InvokeOptions) => typedError<StatementLineDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("unmatch_bank_line", { lineId, caller }, options)),
+	createBankDraft: (input: CreateBankDraftInput_Deserialize, caller: string | null, options?: InvokeOptions) => typedError<BankDraftDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_bank_draft", { input, caller }, options)),
+	listBankDrafts: (input: ListBankDraftsInput_Deserialize, options?: InvokeOptions) => typedError<BankDraftDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_bank_drafts", { input }, options)),
+	postBankDraft: (draftId: string, caller: string | null, options?: InvokeOptions) => typedError<BankDraftDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("post_bank_draft", { draftId, caller }, options)),
+	discardBankDraft: (draftId: string, caller: string | null, options?: InvokeOptions) => typedError<BankDraftDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("discard_bank_draft", { draftId, caller }, options)),
 	createVariantMatrix: (input: CreateVariantMatrixInput_Deserialize, options?: InvokeOptions) => typedError<VariantGridDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_variant_matrix", { input }, options)),
 	listItemVariants: (input: ListItemVariantsInput_Deserialize, options?: InvokeOptions) => typedError<VariantGridDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("list_item_variants", { input }, options)),
 	setItemVariantParent: (input: SetItemVariantParentInput_Deserialize, options?: InvokeOptions) => typedError<ItemDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("set_item_variant_parent", { input }, options)),
@@ -741,6 +748,42 @@ export type BankChargeAccountSettingDto_Serialize = {
 	account_name: string,
 	/**  The explicitly configured account, or `None` when using the default. */
 	configured_account_id: string | null,
+};
+
+export type BankDraftDto = BankDraftDto_Serialize | BankDraftDto_Deserialize;
+
+export type BankDraftDto_Deserialize = {
+	id: string,
+	line_id: string,
+	kind: string,
+	party_id?: string | null,
+	party_name?: string | null,
+	expense_account_id?: string | null,
+	amount: string,
+	txn_date: string,
+	description: string,
+	reference?: string | null,
+	status: string,
+	payment_id?: string | null,
+	journal_entry_id?: string | null,
+	created_at: string,
+};
+
+export type BankDraftDto_Serialize = {
+	id: string,
+	line_id: string,
+	kind: string,
+	party_id: string | null,
+	party_name: string | null,
+	expense_account_id: string | null,
+	amount: string,
+	txn_date: string,
+	description: string,
+	reference: string | null,
+	status: string,
+	payment_id: string | null,
+	journal_entry_id: string | null,
+	created_at: string,
 };
 
 export type BankStatementLineDto = BankStatementLineDto_Serialize | BankStatementLineDto_Deserialize;
@@ -1311,6 +1354,11 @@ export type CompleteSetupInput_Serialize = {
 	payment_prefix: string,
 };
 
+export type ConfirmMatchInput = {
+	line_id: string,
+	payment_ids: string[],
+};
+
 export type ConstructionContextDto = ConstructionContextDto_Serialize | ConstructionContextDto_Deserialize;
 
 export type ConstructionContextDto_Deserialize = {
@@ -1698,6 +1746,26 @@ export type CreateBankAccountInput_Serialize = {
 	ledger_account_id: string,
 	opening_balance: string | null,
 	is_default: boolean | null,
+};
+
+export type CreateBankDraftInput = CreateBankDraftInput_Serialize | CreateBankDraftInput_Deserialize;
+
+export type CreateBankDraftInput_Deserialize = {
+	line_id: string,
+	/**  `receipt` | `payment` | `charge` */
+	kind: string,
+	party_id?: string | null,
+	expense_account_id?: string | null,
+	description?: string | null,
+};
+
+export type CreateBankDraftInput_Serialize = {
+	line_id: string,
+	/**  `receipt` | `payment` | `charge` */
+	kind: string,
+	party_id: string | null,
+	expense_account_id: string | null,
+	description: string | null,
 };
 
 export type CreateHsnSacInput = CreateHsnSacInput_Serialize | CreateHsnSacInput_Deserialize;
@@ -2868,11 +2936,35 @@ export type LayoutDocument = ({ sales: string }) & { purchase?: never } | ({ pur
 
 export type LayoutId = "LAY-TGB" | "LAY-TIF" | "LAY-CLS" | "LAY-MBL" | "LAY-CWI" | "LAY-PRF" | "LAY-QTN" | "LAY-DLC" | "LAY-PUR";
 
+export type LineProposalsDto = LineProposalsDto_Serialize | LineProposalsDto_Deserialize;
+
+export type LineProposalsDto_Deserialize = {
+	line: StatementLineDto_Deserialize,
+	proposals: MatchProposalDto[],
+};
+
+export type LineProposalsDto_Serialize = {
+	line: StatementLineDto_Serialize,
+	proposals: MatchProposalDto[],
+};
+
 /**  A requested partial quantity for one source line. */
 export type LineQuantity = {
 	line_no: number,
 	/**  Decimal quantity string, `0 < quantity <= remaining`. */
 	quantity: string,
+};
+
+export type ListBankDraftsInput = ListBankDraftsInput_Serialize | ListBankDraftsInput_Deserialize;
+
+export type ListBankDraftsInput_Deserialize = {
+	line_id?: string | null,
+	bank_account_id?: string | null,
+};
+
+export type ListBankDraftsInput_Serialize = {
+	line_id: string | null,
+	bank_account_id: string | null,
 };
 
 export type ListBomsInput = ListBomsInput_Serialize | ListBomsInput_Deserialize;
@@ -3378,6 +3470,28 @@ export type MarkRemindedInput = {
 	party_id: string,
 	/**  The day the user shared the reminder (YYYY-MM-DD). */
 	reminded_on: string,
+};
+
+export type MatchProposalDto = {
+	payment_ids: string[],
+	doc_numbers: string[],
+	total: string,
+	date_diff_days: number,
+	reference_match: boolean,
+	score: number,
+	reason: string,
+};
+
+export type MatchProposalsInput = MatchProposalsInput_Serialize | MatchProposalsInput_Deserialize;
+
+export type MatchProposalsInput_Deserialize = {
+	bank_account_id: string,
+	date_window_days?: number | null,
+};
+
+export type MatchProposalsInput_Serialize = {
+	bank_account_id: string,
+	date_window_days: number | null,
 };
 
 export type Message = {
@@ -6544,6 +6658,34 @@ export type StatementColumnMapping_Serialize = {
 	amount_col: number | null,
 	type_col: number | null,
 	balance_col: number | null,
+};
+
+export type StatementLineDto = StatementLineDto_Serialize | StatementLineDto_Deserialize;
+
+export type StatementLineDto_Deserialize = {
+	id: string,
+	import_id: string,
+	bank_account_id: string,
+	txn_date: string,
+	description: string,
+	reference?: string | null,
+	debit: string,
+	credit: string,
+	balance?: string | null,
+	status: string,
+};
+
+export type StatementLineDto_Serialize = {
+	id: string,
+	import_id: string,
+	bank_account_id: string,
+	txn_date: string,
+	description: string,
+	reference: string | null,
+	debit: string,
+	credit: string,
+	balance: string | null,
+	status: string,
 };
 
 export type StatementPreviewResult = StatementPreviewResult_Serialize | StatementPreviewResult_Deserialize;

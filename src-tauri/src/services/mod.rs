@@ -13,6 +13,7 @@ pub mod audit;
 pub(crate) mod auth;
 mod backup_bundle;
 pub mod banking;
+pub mod banking_reconcile;
 pub mod banking_statement;
 pub mod batches;
 pub mod catalog;

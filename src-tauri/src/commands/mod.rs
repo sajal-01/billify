@@ -19,6 +19,10 @@ use crate::{
             BankAccountDto, BankChargeAccountSettingDto, CreateBankAccountInput,
             SetBankChargeAccountInput,
         },
+        banking_reconcile::{
+            BankDraftDto, ConfirmMatchInput, CreateBankDraftInput, LineProposalsDto,
+            ListBankDraftsInput, MatchProposalsInput, StatementLineDto,
+        },
         banking_statement::{
             BankStatementLineDto, CommitStatementInput, CommitStatementResult,
             ListStatementLinesInput, PreviewStatementInput, SaveStatementMappingInput,
@@ -3549,6 +3553,118 @@ pub async fn list_bank_statement_lines(
     let db = Arc::clone(&db);
     tauri::async_runtime::spawn_blocking(move || {
         services::banking_statement::list_statement_lines(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+// ---------------------------------------------------------------------------
+// Bank reconciliation (B10 task 3): match proposals, confirm/unmatch, drafts.
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_bank_match_proposals(
+    db: tauri::State<'_, Arc<Database>>,
+    input: MatchProposalsInput,
+) -> Result<Vec<LineProposalsDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::banking_reconcile::list_match_proposals(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn confirm_bank_match(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ConfirmMatchInput,
+    caller: Option<String>,
+) -> Result<StatementLineDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::banking_reconcile::confirm_match(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn unmatch_bank_line(
+    db: tauri::State<'_, Arc<Database>>,
+    line_id: String,
+    caller: Option<String>,
+) -> Result<StatementLineDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::banking_reconcile::unmatch_line(&db, line_id)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_bank_draft(
+    db: tauri::State<'_, Arc<Database>>,
+    input: CreateBankDraftInput,
+    caller: Option<String>,
+) -> Result<BankDraftDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::banking_reconcile::create_bank_draft(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_bank_drafts(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ListBankDraftsInput,
+) -> Result<Vec<BankDraftDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::banking_reconcile::list_bank_drafts(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn post_bank_draft(
+    db: tauri::State<'_, Arc<Database>>,
+    draft_id: String,
+    caller: Option<String>,
+) -> Result<BankDraftDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::banking_reconcile::post_bank_draft(&db, draft_id)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn discard_bank_draft(
+    db: tauri::State<'_, Arc<Database>>,
+    draft_id: String,
+    caller: Option<String>,
+) -> Result<BankDraftDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::banking_reconcile::discard_bank_draft(&db, draft_id)
     })
     .await
     .map_err(|_| AppError::internal("database_worker"))?

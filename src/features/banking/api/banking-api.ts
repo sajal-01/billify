@@ -6,8 +6,12 @@ import { unwrapCommand } from "@/lib/ipc";
 import {
   commands,
   type CommitStatementInput,
+  type ConfirmMatchInput,
   type CreateBankAccountInput,
+  type CreateBankDraftInput,
+  type ListBankDraftsInput,
   type ListStatementLinesInput,
+  type MatchProposalsInput,
   type PreviewStatementInput,
   type SaveStatementMappingInput,
   type SetBankChargeAccountInput,
@@ -102,5 +106,77 @@ export function useBankStatementLines(input: ListStatementLinesInput, enabled = 
     queryKey: [...bankingKeys.all, "lines", input] as const,
     queryFn: () => unwrapCommand(commands.listBankStatementLines(input)),
     enabled,
+  });
+}
+
+
+export function useMatchProposals(input: MatchProposalsInput, enabled = true) {
+  return useQuery({
+    queryKey: [...bankingKeys.all, "proposals", input] as const,
+    queryFn: () => unwrapCommand(commands.listBankMatchProposals(input)),
+    enabled,
+  });
+}
+
+export function useConfirmBankMatch() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ConfirmMatchInput) =>
+      unwrapCommand(commands.confirmBankMatch(input, "user")),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: bankingKeys.all });
+    },
+  });
+}
+
+export function useUnmatchBankLine() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (lineId: string) =>
+      unwrapCommand(commands.unmatchBankLine(lineId, "user")),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: bankingKeys.all });
+    },
+  });
+}
+
+export function useCreateBankDraft() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateBankDraftInput) =>
+      unwrapCommand(commands.createBankDraft(input, "user")),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: bankingKeys.all });
+    },
+  });
+}
+
+export function useBankDrafts(input: ListBankDraftsInput, enabled = true) {
+  return useQuery({
+    queryKey: [...bankingKeys.all, "drafts", input] as const,
+    queryFn: () => unwrapCommand(commands.listBankDrafts(input)),
+    enabled,
+  });
+}
+
+export function usePostBankDraft() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (draftId: string) =>
+      unwrapCommand(commands.postBankDraft(draftId, "user")),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: bankingKeys.all });
+    },
+  });
+}
+
+export function useDiscardBankDraft() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (draftId: string) =>
+      unwrapCommand(commands.discardBankDraft(draftId, "user")),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: bankingKeys.all });
+    },
   });
 }

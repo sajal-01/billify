@@ -15,12 +15,20 @@ import { useAccountsList } from "@/features/reports/api/reports-api";
 import {
   useBankAccounts,
   useBankChargeAccountSetting,
+  useBankDrafts,
   useBankStatementLines,
   useCommitBankStatementImport,
+  useConfirmBankMatch,
   useCreateBankAccount,
+  useCreateBankDraft,
+  useDiscardBankDraft,
+  useMatchProposals,
+  usePostBankDraft,
   usePreviewBankStatementImport,
   useSetBankChargeAccountSetting,
+  useUnmatchBankLine,
 } from "@/features/banking/api/banking-api";
+import { usePartiesList } from "@/features/parties/api/parties-api";
 import type {
   StatementColumnMapping,
   StatementPreviewResult,
@@ -268,6 +276,300 @@ export function BankAccountsTab() {
   );
 }
 
+export function BankMatchesTab() {
+  const { t } = useTranslation();
+  const businessId = useUIStore((s) => s.activeBusinessId);
+  const financialYearId = useUIStore((s) => s.activeFinancialYearId);
+  const scope =
+    businessId && financialYearId ? { businessId, financialYearId } : null;
+  const accountsQuery = useBankAccounts(true);
+  const accounts = accountsQuery.data ?? [];
+  const [bankAccountId, setBankAccountId] = useState("");
+  const effectiveAccountId = accounts.some((a) => a.id === bankAccountId)
+    ? bankAccountId
+    : accounts[0]?.id ?? "";
+  const proposalsQuery = useMatchProposals(
+    { bank_account_id: effectiveAccountId, date_window_days: null },
+    effectiveAccountId !== "",
+  );
+  const linesQuery = useBankStatementLines({
+    bank_account_id: effectiveAccountId || null,
+    status: null,
+    limit: 200,
+    offset: 0,
+  });
+  const draftsQuery = useBankDrafts({
+    line_id: null,
+    bank_account_id: effectiveAccountId || null,
+  });
+  const partiesQuery = usePartiesList(scope, {
+    search: "",
+    partyType: "all",
+    activeFilter: "active",
+    sortBy: "name",
+    sortDir: "asc",
+    limit: 200,
+    offset: 0,
+  });
+  const confirmMutation = useConfirmBankMatch();
+  const unmatchMutation = useUnmatchBankLine();
+  const createDraftMutation = useCreateBankDraft();
+  const postDraftMutation = usePostBankDraft();
+  const discardDraftMutation = useDiscardBankDraft();
+  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+  const [draftChoice, setDraftChoice] = useState<Record<string, { kind: string; partyId: string }>>({});
+
+  const matchedLines = (linesQuery.data ?? []).filter((l) => l.status === "matched");
+
+  async function handleConfirm(lineId: string, paymentIds: string[]) {
+    setError(null);
+    setStatus(null);
+    try {
+      await confirmMutation.mutateAsync({ line_id: lineId, payment_ids: paymentIds });
+      setStatus(t("banking.confirmMatchDone"));
+    } catch (err) {
+      setError(err instanceof IpcError ? err.message : t("banking.saveFailed"));
+    }
+  }
+
+  async function handleUnmatch(lineId: string) {
+    setError(null);
+    setStatus(null);
+    try {
+      await unmatchMutation.mutateAsync(lineId);
+      setStatus(t("banking.unmatchDone"));
+    } catch (err) {
+      setError(err instanceof IpcError ? err.message : t("banking.saveFailed"));
+    }
+  }
+
+  async function handleCreateDraft(lineId: string) {
+    const choice = draftChoice[lineId] ?? { kind: "charge", partyId: "" };
+    setError(null);
+    setStatus(null);
+    try {
+      await createDraftMutation.mutateAsync({
+        line_id: lineId,
+        kind: choice.kind,
+        party_id: choice.partyId || null,
+        expense_account_id: null,
+        description: null,
+      });
+      setStatus(t("banking.draftCreated"));
+    } catch (err) {
+      setError(err instanceof IpcError ? err.message : t("banking.saveFailed"));
+    }
+  }
+
+  async function handlePostDraft(draftId: string) {
+    setError(null);
+    setStatus(null);
+    try {
+      await postDraftMutation.mutateAsync(draftId);
+      setStatus(t("banking.draftPosted"));
+    } catch (err) {
+      setError(err instanceof IpcError ? err.message : t("banking.saveFailed"));
+    }
+  }
+
+  async function handleDiscardDraft(draftId: string) {
+    setError(null);
+    setStatus(null);
+    try {
+      await discardDraftMutation.mutateAsync(draftId);
+      setStatus(t("banking.draftDiscarded"));
+    } catch (err) {
+      setError(err instanceof IpcError ? err.message : t("banking.saveFailed"));
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      {status && (
+        <p role="status" className="m-0 text-sm text-success">
+          {status}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="m-0 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      <div>
+        <label htmlFor="match_bank" className="block text-xs font-medium">
+          {t("banking.bankAccount")}
+        </label>
+        <select
+          id="match_bank"
+          className="mt-1 min-h-11 rounded-md border border-input bg-background px-2"
+          value={effectiveAccountId}
+          onChange={(e) => setBankAccountId(e.target.value)}
+        >
+          {accounts.map((account) => (
+            <option key={account.id} value={account.id}>
+              {account.name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="space-y-2">
+        <h2 className="m-0 text-base font-semibold">{t("banking.proposals")}</h2>
+        {(proposalsQuery.data ?? []).length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t("banking.noProposals")}</p>
+        ) : (
+          <ul className="m-0 list-none space-y-2 p-0">
+            {(proposalsQuery.data ?? []).map((entry) => (
+              <li key={entry.line.id} className="rounded-md border p-3">
+                <p className="m-0 text-sm font-medium">
+                  {entry.line.txn_date} · {entry.line.description} ·{" "}
+                  {formatINR(entry.line.credit !== "0.00" ? entry.line.credit : entry.line.debit)}
+                </p>
+                {entry.proposals.length === 0 ? (
+                  <div className="mt-2 flex flex-wrap items-end gap-2">
+                    <select
+                      aria-label={`${t("banking.draftKind")} ${entry.line.id}`}
+                      className="min-h-8 rounded-md border border-input bg-background px-2"
+                      value={draftChoice[entry.line.id]?.kind ?? "charge"}
+                      onChange={(e) =>
+                        setDraftChoice((prev) => ({
+                          ...prev,
+                          [entry.line.id]: {
+                            kind: e.target.value,
+                            partyId: prev[entry.line.id]?.partyId ?? "",
+                          },
+                        }))
+                      }
+                    >
+                      <option value="charge">{t("banking.draftCharge")}</option>
+                      <option value="receipt">{t("banking.draftReceipt")}</option>
+                      <option value="payment">{t("banking.draftPayment")}</option>
+                    </select>
+                    {(draftChoice[entry.line.id]?.kind ?? "charge") !== "charge" && (
+                      <select
+                        aria-label={`${t("banking.draftParty")} ${entry.line.id}`}
+                        className="min-h-8 rounded-md border border-input bg-background px-2"
+                        value={draftChoice[entry.line.id]?.partyId ?? ""}
+                        onChange={(e) =>
+                          setDraftChoice((prev) => ({
+                            ...prev,
+                            [entry.line.id]: {
+                              kind: prev[entry.line.id]?.kind ?? "charge",
+                              partyId: e.target.value,
+                            },
+                          }))
+                        }
+                      >
+                        <option value="">{t("banking.draftParty")}</option>
+                        {(partiesQuery.data?.items ?? []).map((party) => (
+                          <option key={party.id} value={party.id}>
+                            {party.name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void handleCreateDraft(entry.line.id)}
+                    >
+                      {t("banking.createDraft")}
+                    </Button>
+                  </div>
+                ) : (
+                  <ul className="mt-2 space-y-1">
+                    {entry.proposals.map((proposal) => (
+                      <li key={proposal.payment_ids.join(",")} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                        <span>
+                          {proposal.reason}: {proposal.doc_numbers.join(" + ")} ({formatINR(proposal.total)})
+                        </span>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() =>
+                            void handleConfirm(entry.line.id, proposal.payment_ids)
+                          }
+                        >
+                          {t("banking.confirm")}
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="space-y-2">
+        <h2 className="m-0 text-base font-semibold">{t("banking.matched")}</h2>
+        {matchedLines.length === 0 ? (
+          <p className="text-sm text-muted-foreground">—</p>
+        ) : (
+          <ul className="m-0 list-none space-y-1 p-0">
+            {matchedLines.map((line) => (
+              <li key={line.id} className="flex items-center justify-between gap-2 rounded border p-2 text-sm">
+                <span>
+                  {line.txn_date} · {line.description} ·{" "}
+                  {formatINR(line.credit !== "0.00" ? line.credit : line.debit)}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void handleUnmatch(line.id)}
+                >
+                  {t("banking.unmatch")}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="space-y-2">
+        <h2 className="m-0 text-base font-semibold">{t("banking.drafts")}</h2>
+        {(draftsQuery.data ?? []).length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t("banking.noDrafts")}</p>
+        ) : (
+          <ul className="m-0 list-none space-y-2 p-0">
+            {(draftsQuery.data ?? []).map((draft) => (
+              <li key={draft.id} className="flex flex-wrap items-center justify-between gap-2 rounded border p-2 text-sm">
+                <span>
+                  {draft.txn_date} · {draft.kind} · {formatINR(draft.amount)} · {draft.status}
+                  {draft.party_name ? ` · ${draft.party_name}` : ""}
+                </span>
+                {draft.status === "draft" && (
+                  <span className="flex gap-1">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => void handlePostDraft(draft.id)}
+                    >
+                      {t("banking.postDraft")}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void handleDiscardDraft(draft.id)}
+                    >
+                      {t("banking.discardDraft")}
+                    </Button>
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function BankingPage() {
   const { t } = useTranslation();
   return (
@@ -277,12 +579,16 @@ export function BankingPage() {
         <TabsList>
           <TabsTrigger value="accounts">{t("banking.accountsTab")}</TabsTrigger>
           <TabsTrigger value="import">{t("banking.importTab")}</TabsTrigger>
+          <TabsTrigger value="matches">{t("banking.matchesTab")}</TabsTrigger>
         </TabsList>
         <TabsContent value="accounts" className="mt-3">
           <BankAccountsTab />
         </TabsContent>
         <TabsContent value="import" className="mt-3">
           <BankStatementImportTab />
+        </TabsContent>
+        <TabsContent value="matches" className="mt-3">
+          <BankMatchesTab />
         </TabsContent>
       </Tabs>
     </section>
