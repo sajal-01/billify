@@ -21,7 +21,8 @@ use crate::{
         },
         banking_reconcile::{
             BankDraftDto, ConfirmMatchInput, CreateBankDraftInput, LineProposalsDto,
-            ListBankDraftsInput, MatchProposalsInput, StatementLineDto,
+            ListBankDraftsInput, MatchProposalsInput, ReconciliationStatementDto,
+            ReconciliationStatementInput, StatementLineDto,
         },
         banking_statement::{
             BankStatementLineDto, CommitStatementInput, CommitStatementResult,
@@ -3665,6 +3666,20 @@ pub async fn discard_bank_draft(
     let db = Arc::clone(&db);
     tauri::async_runtime::spawn_blocking(move || {
         services::banking_reconcile::discard_bank_draft(&db, draft_id)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_bank_reconciliation_statement(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ReconciliationStatementInput,
+) -> Result<ReconciliationStatementDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::banking_reconcile::get_reconciliation_statement(&db, input)
     })
     .await
     .map_err(|_| AppError::internal("database_worker"))?

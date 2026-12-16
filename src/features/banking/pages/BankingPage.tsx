@@ -25,6 +25,7 @@ import {
   useMatchProposals,
   usePostBankDraft,
   usePreviewBankStatementImport,
+  useReconciliationStatement,
   useSetBankChargeAccountSetting,
   useUnmatchBankLine,
 } from "@/features/banking/api/banking-api";
@@ -570,6 +571,96 @@ export function BankMatchesTab() {
   );
 }
 
+export function BankReconciliationTab() {
+  const { t } = useTranslation();
+  const [bankAccountId, setBankAccountId] = useState("");
+  const [asOf, setAsOf] = useState(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  });
+  const accountsQuery = useBankAccounts(true);
+  const accounts = accountsQuery.data ?? [];
+  const effectiveAccountId = accounts.some((a) => a.id === bankAccountId)
+    ? bankAccountId
+    : accounts[0]?.id ?? "";
+  const statementQuery = useReconciliationStatement(
+    { bank_account_id: effectiveAccountId, as_of_date: asOf },
+    effectiveAccountId !== "" && /^\d{4}-\d{2}-\d{2}$/.test(asOf),
+  );
+  const data = statementQuery.data;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end gap-3">
+        <div>
+          <label htmlFor="recon_bank" className="block text-xs font-medium">
+            {t("banking.bankAccount")}
+          </label>
+          <select
+            id="recon_bank"
+            className="mt-1 min-h-11 rounded-md border border-input bg-background px-2"
+            value={effectiveAccountId}
+            onChange={(e) => setBankAccountId(e.target.value)}
+          >
+            {accounts.map((account) => (
+              <option key={account.id} value={account.id}>
+                {account.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="recon_asof" className="block text-xs font-medium">
+            {t("banking.asOfDate")}
+          </label>
+          <Input
+            id="recon_asof"
+            type="date"
+            value={asOf}
+            onChange={(e) => setAsOf(e.target.value)}
+          />
+        </div>
+      </div>
+      {data && (
+        <table className="w-full max-w-xl text-sm">
+          <tbody>
+            <tr className="border-b">
+              <td className="p-2">{t("banking.bookBalance")}</td>
+              <td className="p-2 text-right">
+                {formatINR(data.book_balance)} {data.book_side}
+              </td>
+            </tr>
+            <tr className="border-b">
+              <td className="p-2">{t("banking.statementBalance")}</td>
+              <td className="p-2 text-right">{formatINR(data.statement_balance)}</td>
+            </tr>
+            <tr className="border-b">
+              <td className="p-2">{t("banking.addBookOnlyDebits")}</td>
+              <td className="p-2 text-right">{formatINR(data.book_only_debits)}</td>
+            </tr>
+            <tr className="border-b">
+              <td className="p-2">{t("banking.lessBookOnlyCredits")}</td>
+              <td className="p-2 text-right">{formatINR(data.book_only_credits)}</td>
+            </tr>
+            <tr className="border-b">
+              <td className="p-2">{t("banking.adjustedStatementBalance")}</td>
+              <td className="p-2 text-right font-medium">
+                {formatINR(data.adjusted_statement_balance)}
+              </td>
+            </tr>
+            <tr>
+              <td className="p-2 font-semibold">{t("banking.difference")}</td>
+              <td className="p-2 text-right font-semibold">
+                {formatINR(data.difference)} {data.difference_side}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
 export function BankingPage() {
   const { t } = useTranslation();
   return (
@@ -580,6 +671,7 @@ export function BankingPage() {
           <TabsTrigger value="accounts">{t("banking.accountsTab")}</TabsTrigger>
           <TabsTrigger value="import">{t("banking.importTab")}</TabsTrigger>
           <TabsTrigger value="matches">{t("banking.matchesTab")}</TabsTrigger>
+          <TabsTrigger value="statement">{t("banking.statementTab")}</TabsTrigger>
         </TabsList>
         <TabsContent value="accounts" className="mt-3">
           <BankAccountsTab />
@@ -589,6 +681,9 @@ export function BankingPage() {
         </TabsContent>
         <TabsContent value="matches" className="mt-3">
           <BankMatchesTab />
+        </TabsContent>
+        <TabsContent value="statement" className="mt-3">
+          <BankReconciliationTab />
         </TabsContent>
       </Tabs>
     </section>

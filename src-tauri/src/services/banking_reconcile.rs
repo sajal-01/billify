@@ -1159,3 +1159,173 @@ pub fn discard_bank_draft(db: &Database, draft_id: String) -> Result<BankDraftDt
         .map_err(|_| AppError::internal("discard_commit"))?;
     query_draft(&conn, &draft.id)
 }
+
+// ---------------------------------------------------------------------------
+// Task 4: reconciliation statement (book balance to bank balance as of a date)
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Deserialize, Type)]
+pub struct ReconciliationStatementInput {
+    pub bank_account_id: String,
+    pub as_of_date: String,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct ReconciliationStatementDto {
+    pub bank_account_id: String,
+    pub bank_account_name: String,
+    pub ledger_account_id: String,
+    pub as_of_date: String,
+    /// Ledger balance of the bank account as of the date (debit side = money in).
+    pub book_balance: String,
+    pub book_side: String,
+    /// Closing balance from imported statement lines, from the last running
+    /// balance if the bank provides one, else computed.
+    pub statement_balance: String,
+    pub statement_balance_source: String,
+    /// Book entries touching the bank ledger not yet matched to a statement line.
+    pub book_only_debits: String,
+    pub book_only_credits: String,
+    /// Statement lines not yet matched to the books.
+    pub unmatched_statement_credits: String,
+    pub unmatched_statement_debits: String,
+    /// statement_balance + book_only_debits - book_only_credits
+    pub adjusted_statement_balance: String,
+    /// adjusted_statement_balance - book_balance. Zero when fully reconciled.
+    pub difference: String,
+    pub difference_side: String,
+}
+
+fn signed_side(value: i64) -> (String, &'static str) {
+    if value >= 0 {
+        (money_string(value), "Dr")
+    } else {
+        (money_string(-value), "Cr")
+    }
+}
+
+pub fn get_reconciliation_statement(
+    db: &Database,
+    input: ReconciliationStatementInput,
+) -> Result<ReconciliationStatementDto, AppError> {
+    let as_of = input.as_of_date.trim().to_owned();
+    if chrono::NaiveDate::parse_from_str(&as_of, "%Y-%m-%d").is_err() {
+        return Err(field_err("as_of_date", "Enter date in YYYY-MM-DD format."));
+    }
+    let bank_account_id = input.bank_account_id.trim().to_owned();
+    let conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let (bank_name, ledger_id, opening_balance): (String, String, i64) = conn
+        .query_row(
+            "SELECT name, ledger_account_id, opening_balance_paise
+             FROM bank_accounts WHERE id = ?1",
+            [&bank_account_id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .optional()
+        .map_err(|_| AppError::internal("recon_bank_lookup"))?
+        .ok_or_else(|| field_err("bank_account_id", "Bank account not found."))?;
+
+    // Book balance: posted journal activity up to the date.
+    let book_balance: i64 = conn
+        .query_row(
+            "SELECT COALESCE(SUM(jl.debit_paise - jl.credit_paise), 0)
+             FROM journal_lines jl
+             JOIN journal_entries je ON je.id = jl.journal_entry_id
+             WHERE jl.account_id = ?1 AND je.status = 'posted' AND je.entry_date <= ?2",
+            params![ledger_id, as_of],
+            |r| r.get(0),
+        )
+        .map_err(|_| AppError::internal("recon_book_balance"))?;
+
+    // Statement balance: last running balance up to the date when present.
+    let last_balance: Option<(String, i64)> = conn
+        .query_row(
+            "SELECT txn_date, balance_paise FROM bank_statement_lines
+             WHERE bank_account_id = ?1 AND txn_date <= ?2 AND balance_paise IS NOT NULL
+             ORDER BY txn_date DESC, created_at DESC, id DESC LIMIT 1",
+            params![bank_account_id, as_of],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .map_err(|_| AppError::internal("recon_last_balance"))?;
+
+    let (statement_balance, statement_source): (i64, &'static str) = match last_balance {
+        Some((_, balance)) => (balance, "running_balance"),
+        None => {
+            let (credits, debits): (i64, i64) = conn
+                .query_row(
+                    "SELECT COALESCE(SUM(credit_paise), 0), COALESCE(SUM(debit_paise), 0)
+                     FROM bank_statement_lines
+                     WHERE bank_account_id = ?1 AND txn_date <= ?2",
+                    params![bank_account_id, as_of],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .map_err(|_| AppError::internal("recon_stmt_sum"))?;
+            (opening_balance + credits - debits, "computed")
+        }
+    };
+
+    // Statement-only (unmatched) lines up to the date.
+    let (unmatched_credits, unmatched_debits): (i64, i64) = conn
+        .query_row(
+            "SELECT COALESCE(SUM(credit_paise), 0), COALESCE(SUM(debit_paise), 0)
+             FROM bank_statement_lines
+             WHERE bank_account_id = ?1 AND txn_date <= ?2 AND status = 'unmatched'",
+            params![bank_account_id, as_of],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .map_err(|_| AppError::internal("recon_unmatched_sum"))?;
+
+    // Book-only lines: journal lines to the bank ledger up to the date whose
+    // source payment/entry is not matched to any statement line.
+    let (book_only_debits, book_only_credits): (i64, i64) = conn
+        .query_row(
+            "SELECT
+               COALESCE(SUM(CASE WHEN NOT (
+                 (je.source_doc_type IN ('receipt','payment') AND EXISTS(
+                    SELECT 1 FROM bank_statement_matches m
+                    WHERE m.matched_kind = 'payment' AND m.matched_id = je.source_doc_id))
+                 OR EXISTS(
+                    SELECT 1 FROM bank_statement_matches m
+                    WHERE m.matched_kind = 'journal' AND m.matched_id = je.id)
+               ) THEN jl.debit_paise ELSE 0 END), 0),
+               COALESCE(SUM(CASE WHEN NOT (
+                 (je.source_doc_type IN ('receipt','payment') AND EXISTS(
+                    SELECT 1 FROM bank_statement_matches m
+                    WHERE m.matched_kind = 'payment' AND m.matched_id = je.source_doc_id))
+                 OR EXISTS(
+                    SELECT 1 FROM bank_statement_matches m
+                    WHERE m.matched_kind = 'journal' AND m.matched_id = je.id)
+               ) THEN jl.credit_paise ELSE 0 END), 0)
+             FROM journal_lines jl
+             JOIN journal_entries je ON je.id = jl.journal_entry_id
+             WHERE jl.account_id = ?1 AND je.status = 'posted' AND je.entry_date <= ?2",
+            params![ledger_id, as_of],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .map_err(|_| AppError::internal("recon_book_only"))?;
+
+    let adjusted_statement = statement_balance + book_only_debits - book_only_credits;
+    let difference = adjusted_statement - book_balance;
+    let (book_bal, book_side) = signed_side(book_balance);
+    let (diff_bal, diff_side) = signed_side(difference);
+    Ok(ReconciliationStatementDto {
+        bank_account_id,
+        bank_account_name: bank_name,
+        ledger_account_id: ledger_id,
+        as_of_date: as_of,
+        book_balance: book_bal,
+        book_side: book_side.to_owned(),
+        statement_balance: money_string(statement_balance),
+        statement_balance_source: statement_source.to_owned(),
+        book_only_debits: money_string(book_only_debits),
+        book_only_credits: money_string(book_only_credits),
+        unmatched_statement_credits: money_string(unmatched_credits),
+        unmatched_statement_debits: money_string(unmatched_debits),
+        adjusted_statement_balance: money_string(adjusted_statement),
+        difference: diff_bal,
+        difference_side: diff_side.to_owned(),
+    })
+}

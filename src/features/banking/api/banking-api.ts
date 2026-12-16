@@ -13,6 +13,7 @@ import {
   type ListStatementLinesInput,
   type MatchProposalsInput,
   type PreviewStatementInput,
+  type ReconciliationStatementInput,
   type SaveStatementMappingInput,
   type SetBankChargeAccountInput,
 } from "@/types/generated/bindings";
@@ -178,5 +179,17 @@ export function useDiscardBankDraft() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: bankingKeys.all });
     },
+  });
+}
+
+
+export function useReconciliationStatement(
+  input: ReconciliationStatementInput,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: [...bankingKeys.all, "statement", input] as const,
+    queryFn: () => unwrapCommand(commands.getBankReconciliationStatement(input)),
+    enabled,
   });
 }

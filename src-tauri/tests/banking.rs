@@ -1246,3 +1246,90 @@ fn draft_discard_leaves_no_ledger_effect_and_wrong_direction_is_refused() {
     assert_eq!(entries, 0, "discarded draft posts nothing");
     assert_eq!(drafts, 1);
 }
+
+// ---------------------------------------------------------------------------
+// Task 4: reconciliation statement (book balance to bank balance)
+// ---------------------------------------------------------------------------
+
+use billify_lib::services::banking_reconcile::{
+    ReconciliationStatementInput, get_reconciliation_statement,
+};
+
+#[test]
+fn reconciliation_statement_balances_on_a_matched_fixture() {
+    let s = seed();
+    // One receipt of 500.00 posted to bank (book balance 500.00).
+    let receipt_id = bank_receipt(&s, "2026-05-20", "500.00", "NEFT-1");
+    // Matching statement line: 500.00 credit (balance column blank).
+    import_lines(
+        &s,
+        "Date,Narration,Ref No,Withdrawal,Deposit,Balance\n\
+         21/05/2026,NEFT received from Alpha,NEFT-1,,500.00,\n",
+    );
+    let proposals = list_match_proposals(
+        &s.db,
+        MatchProposalsInput {
+            bank_account_id: "bank-default".into(),
+            date_window_days: None,
+        },
+    )
+    .unwrap();
+    confirm_match(
+        &s.db,
+        ConfirmMatchInput {
+            line_id: proposals[0].line.id.clone(),
+            payment_ids: vec![receipt_id],
+        },
+    )
+    .unwrap();
+
+    let statement = get_reconciliation_statement(
+        &s.db,
+        ReconciliationStatementInput {
+            bank_account_id: "bank-default".into(),
+            as_of_date: "2026-05-31".into(),
+        },
+    )
+    .unwrap();
+    assert_eq!(statement.book_balance, "500.00");
+    assert_eq!(statement.statement_balance, "500.00");
+    assert_eq!(statement.statement_balance_source, "computed");
+    assert_eq!(statement.book_only_debits, "0.00");
+    assert_eq!(statement.book_only_credits, "0.00");
+    assert_eq!(statement.unmatched_statement_credits, "0.00");
+    assert_eq!(statement.unmatched_statement_debits, "0.00");
+    assert_eq!(statement.adjusted_statement_balance, "500.00");
+    assert_eq!(statement.difference, "0.00", "the statement must balance");
+}
+
+#[test]
+fn reconciliation_statement_explains_books_only_and_statement_only_items() {
+    let s = seed();
+    // Book receipt 500.00, not yet matched to a statement (in transit).
+    let _ = bank_receipt(&s, "2026-05-20", "500.00", "NEFT-1");
+    // Statement has only a 50.00 bank charge not yet in the books.
+    import_lines(
+        &s,
+        "Date,Narration,Ref No,Withdrawal,Deposit,Balance\n\
+         21/05/2026,Bank charges,CHG-01,50.00,,950.00\n",
+    );
+    let statement = get_reconciliation_statement(
+        &s.db,
+        ReconciliationStatementInput {
+            bank_account_id: "bank-default".into(),
+            as_of_date: "2026-05-31".into(),
+        },
+    )
+    .unwrap();
+    assert_eq!(statement.book_balance, "500.00");
+    // Running balance used from the statement.
+    assert_eq!(statement.statement_balance_source, "running_balance");
+    assert_eq!(statement.statement_balance, "950.00");
+    assert_eq!(statement.book_only_debits, "500.00");
+    assert_eq!(statement.book_only_credits, "0.00");
+    assert_eq!(statement.unmatched_statement_debits, "50.00");
+    // adjusted = 950 + 500 = 1450; difference = 1450 - 500 = 950 (charge +
+    // opening balance not yet explained), i.e. not zero until items are posted.
+    assert_eq!(statement.adjusted_statement_balance, "1450.00");
+    assert_eq!(statement.difference, "950.00");
+}

@@ -200,6 +200,7 @@ export const commands = {
 	listBankDrafts: (input: ListBankDraftsInput_Deserialize, options?: InvokeOptions) => typedError<BankDraftDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_bank_drafts", { input }, options)),
 	postBankDraft: (draftId: string, caller: string | null, options?: InvokeOptions) => typedError<BankDraftDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("post_bank_draft", { draftId, caller }, options)),
 	discardBankDraft: (draftId: string, caller: string | null, options?: InvokeOptions) => typedError<BankDraftDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("discard_bank_draft", { draftId, caller }, options)),
+	getBankReconciliationStatement: (input: ReconciliationStatementInput, options?: InvokeOptions) => typedError<ReconciliationStatementDto, AppError_Serialize>(__TAURI_INVOKE("get_bank_reconciliation_statement", { input }, options)),
 	createVariantMatrix: (input: CreateVariantMatrixInput_Deserialize, options?: InvokeOptions) => typedError<VariantGridDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_variant_matrix", { input }, options)),
 	listItemVariants: (input: ListItemVariantsInput_Deserialize, options?: InvokeOptions) => typedError<VariantGridDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("list_item_variants", { input }, options)),
 	setItemVariantParent: (input: SetItemVariantParentInput_Deserialize, options?: InvokeOptions) => typedError<ItemDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("set_item_variant_parent", { input }, options)),
@@ -5507,6 +5508,38 @@ export type RecentInvoice = {
 	date: string,
 	party: string,
 	total: string,
+};
+
+export type ReconciliationStatementDto = {
+	bank_account_id: string,
+	bank_account_name: string,
+	ledger_account_id: string,
+	as_of_date: string,
+	/**  Ledger balance of the bank account as of the date (debit side = money in). */
+	book_balance: string,
+	book_side: string,
+	/**
+	 *  Closing balance from imported statement lines, from the last running
+	 *  balance if the bank provides one, else computed.
+	 */
+	statement_balance: string,
+	statement_balance_source: string,
+	/**  Book entries touching the bank ledger not yet matched to a statement line. */
+	book_only_debits: string,
+	book_only_credits: string,
+	/**  Statement lines not yet matched to the books. */
+	unmatched_statement_credits: string,
+	unmatched_statement_debits: string,
+	/**  statement_balance + book_only_debits - book_only_credits */
+	adjusted_statement_balance: string,
+	/**  adjusted_statement_balance - book_balance. Zero when fully reconciled. */
+	difference: string,
+	difference_side: string,
+};
+
+export type ReconciliationStatementInput = {
+	bank_account_id: string,
+	as_of_date: string,
 };
 
 export type RecordPaymentInput = RecordPaymentInput_Serialize | RecordPaymentInput_Deserialize;
