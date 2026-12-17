@@ -454,6 +454,12 @@ pub const COMMAND_PERMISSIONS: &[(&str, Permission)] = &[
     ("list_supplier_followups", Permission::ReportsRead),
     ("build_supplier_followup_message", Permission::ReportsRead),
     ("get_ims_export_status", Permission::ReportsRead),
+    // B13: GSTR-1 pre-filing checks and GSTR-3B preparation.
+    ("get_gstr1_preflight", Permission::ReportsRead),
+    ("get_gstr1_export_status", Permission::ReportsRead),
+    ("request_gstr1_export", Permission::ReportsRead),
+    ("get_gstr1_prepared_sections", Permission::ReportsRead),
+    ("get_gstr3b_summary", Permission::ReportsRead),
 ];
 
 /// Required permission for an IPC command, or `None` if unregistered.

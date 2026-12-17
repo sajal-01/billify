@@ -27,6 +27,7 @@ pub(crate) mod einvoice_snapshot;
 pub(crate) mod gst_export;
 pub mod gst_preview;
 pub mod gstr2b_adapter;
+pub mod gstr_preparation;
 pub mod inventory;
 pub mod invoice_templates;
 pub(crate) mod item_rates;

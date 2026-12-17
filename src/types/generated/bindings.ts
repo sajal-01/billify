@@ -270,6 +270,11 @@ export const commands = {
 	listSupplierFollowups: (input: PeriodInput, options?: InvokeOptions) => typedError<SupplierFollowupDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_supplier_followups", { input }, options)),
 	buildSupplierFollowupMessage: (input: FollowupMessageInput_Deserialize, options?: InvokeOptions) => typedError<FollowupMessageDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("build_supplier_followup_message", { input }, options)),
 	getImsExportStatus: (options?: InvokeOptions) => __TAURI_INVOKE<ImsExportStatusDto>("get_ims_export_status", undefined, options),
+	getGstr1Preflight: (input: GstfilingInput, options?: InvokeOptions) => typedError<Gstr1PreflightDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_gstr1_preflight", { input }, options)),
+	getGstr1ExportStatus: (input: GstfilingInput, options?: InvokeOptions) => typedError<Gstr1ExportStatusDto, AppError_Serialize>(__TAURI_INVOKE("get_gstr1_export_status", { input }, options)),
+	requestGstr1Export: (input: GstfilingInput, caller: string | null, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("request_gstr1_export", { input, caller }, options)),
+	getGstr1PreparedSections: (input: GstfilingInput, options?: InvokeOptions) => typedError<Gstr1SectionDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("get_gstr1_prepared_sections", { input }, options)),
+	getGstr3bSummary: (input: GstfilingInput, options?: InvokeOptions) => typedError<Gstr3bSummaryDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_gstr3b_summary", { input }, options)),
 	wallyStatus: (options?: InvokeOptions) => typedError<WallyStatus_Serialize, AppError_Serialize>(__TAURI_INVOKE("wally_status", undefined, options)),
 	wallySettingsGet: (options?: InvokeOptions) => typedError<WallySettings, AppError_Serialize>(__TAURI_INVOKE("wally_settings_get", undefined, options)),
 	wallySettingsSet: (input: WallySettingsInput, options?: InvokeOptions) => typedError<WallySettings, AppError_Serialize>(__TAURI_INVOKE("wally_settings_set", { input }, options)),
@@ -1040,6 +1045,14 @@ export type BomInput_Serialize = {
 	finished_item_id: string,
 	notes: string | null,
 	components: BomComponentInput[],
+};
+
+export type BooksReturnDifferenceDto = {
+	line: string,
+	books: string,
+	prepared_return: string,
+	difference: string,
+	note: string,
 };
 
 export type BoqPreviousQtyDto = {
@@ -2162,6 +2175,40 @@ export type DocumentLinkDto_Serialize = {
 	lines: DocumentLineLinkDto[],
 };
 
+export type DocumentRefDto = DocumentRefDto_Serialize | DocumentRefDto_Deserialize;
+
+export type DocumentRefDto_Deserialize = {
+	document_id: string,
+	doc_type: string,
+	doc_number?: string | null,
+	doc_date: string,
+	party_name: string,
+	gstin: string,
+	taxable_value: string,
+	cgst: string,
+	sgst: string,
+	igst: string,
+	cess: string,
+	total: string,
+	detail: string,
+};
+
+export type DocumentRefDto_Serialize = {
+	document_id: string,
+	doc_type: string,
+	doc_number: string | null,
+	doc_date: string,
+	party_name: string,
+	gstin: string,
+	taxable_value: string,
+	cgst: string,
+	sgst: string,
+	igst: string,
+	cess: string,
+	total: string,
+	detail: string,
+};
+
 export type DocumentSeriesDto = {
 	id: string,
 	doc_type: string,
@@ -2596,11 +2643,127 @@ export type GstReconciliationDto = {
 	matched: boolean,
 };
 
+export type GstfilingInput = {
+	business_id: string,
+	financial_year_id: string,
+	/**  `YYYY-MM` */
+	period: string,
+};
+
+export type Gstr1ExportStatusDto = {
+	export_available: boolean,
+	official_format_status: string,
+	blocking_error_count: number,
+	message: string,
+};
+
+export type Gstr1PreflightDto = Gstr1PreflightDto_Serialize | Gstr1PreflightDto_Deserialize;
+
+export type Gstr1PreflightDto_Deserialize = {
+	period: string,
+	blocking_error_count: number,
+	warning_count: number,
+	checks: PreflightCheckDto_Deserialize[],
+};
+
+export type Gstr1PreflightDto_Serialize = {
+	period: string,
+	blocking_error_count: number,
+	warning_count: number,
+	checks: PreflightCheckDto_Serialize[],
+};
+
+export type Gstr1SectionDto = Gstr1SectionDto_Serialize | Gstr1SectionDto_Deserialize;
+
+export type Gstr1SectionDto_Deserialize = {
+	/**  `b2b`, `b2cl`, `b2cs`, `cdnr`, `cdnur`, `excluded` */
+	section: string,
+	label: string,
+	document_count: number,
+	taxable_value: string,
+	cgst: string,
+	sgst: string,
+	igst: string,
+	cess: string,
+	total: string,
+	documents: DocumentRefDto_Deserialize[],
+};
+
+export type Gstr1SectionDto_Serialize = {
+	/**  `b2b`, `b2cl`, `b2cs`, `cdnr`, `cdnur`, `excluded` */
+	section: string,
+	label: string,
+	document_count: number,
+	taxable_value: string,
+	cgst: string,
+	sgst: string,
+	igst: string,
+	cess: string,
+	total: string,
+	documents: DocumentRefDto_Serialize[],
+};
+
 export type Gstr2bToleranceDto = {
 	amount_tolerance_paise: number,
 	date_tolerance_days: number,
 	updated_by: string,
 	updated_at: string,
+};
+
+export type Gstr3bBucketDto = Gstr3bBucketDto_Serialize | Gstr3bBucketDto_Deserialize;
+
+export type Gstr3bBucketDto_Deserialize = {
+	/**  `3.1` | `3.2` | `4` | `5` */
+	section: string,
+	bucket: string,
+	taxable_value: string,
+	cgst: string,
+	sgst: string,
+	igst: string,
+	cess: string,
+	documents: DocumentRefDto_Deserialize[],
+};
+
+export type Gstr3bBucketDto_Serialize = {
+	/**  `3.1` | `3.2` | `4` | `5` */
+	section: string,
+	bucket: string,
+	taxable_value: string,
+	cgst: string,
+	sgst: string,
+	igst: string,
+	cess: string,
+	documents: DocumentRefDto_Serialize[],
+};
+
+export type Gstr3bSummaryDto = Gstr3bSummaryDto_Serialize | Gstr3bSummaryDto_Deserialize;
+
+export type Gstr3bSummaryDto_Deserialize = {
+	period: string,
+	gstin: string,
+	buckets: Gstr3bBucketDto_Deserialize[],
+	books_eligible_itc: string,
+	itc_2b_available: string,
+	itc_2b_ineligible: string,
+	itc_source: string,
+	ims_reject_count: number,
+	ims_pending_count: number,
+	ims_undecided_count: number,
+	differences: BooksReturnDifferenceDto[],
+};
+
+export type Gstr3bSummaryDto_Serialize = {
+	period: string,
+	gstin: string,
+	buckets: Gstr3bBucketDto_Serialize[],
+	books_eligible_itc: string,
+	itc_2b_available: string,
+	itc_2b_ineligible: string,
+	itc_source: string,
+	ims_reject_count: number,
+	ims_pending_count: number,
+	ims_undecided_count: number,
+	differences: BooksReturnDifferenceDto[],
 };
 
 export type HoldCartInput = HoldCartInput_Serialize | HoldCartInput_Deserialize;
@@ -4839,6 +5002,54 @@ export type PosUpiQrResult_Serialize = {
 	upi_id: string,
 	amount: string,
 	doc_number: string | null,
+};
+
+export type PreflightCheckDto = PreflightCheckDto_Serialize | PreflightCheckDto_Deserialize;
+
+export type PreflightCheckDto_Deserialize = {
+	/**
+	 *  `missing_or_invalid_gstin` | `missing_or_invalid_hsn` | `rate_mismatch` |
+	 *  `numbering_gap` | `cancelled_document` | `pending_irn`
+	 */
+	code: string,
+	/**  `error` blocks GSTR-1 export; `warning` is for review. */
+	severity: string,
+	message: string,
+	count: number,
+	documents: PreflightDocumentDto_Deserialize[],
+};
+
+export type PreflightCheckDto_Serialize = {
+	/**
+	 *  `missing_or_invalid_gstin` | `missing_or_invalid_hsn` | `rate_mismatch` |
+	 *  `numbering_gap` | `cancelled_document` | `pending_irn`
+	 */
+	code: string,
+	/**  `error` blocks GSTR-1 export; `warning` is for review. */
+	severity: string,
+	message: string,
+	count: number,
+	documents: PreflightDocumentDto_Serialize[],
+};
+
+export type PreflightDocumentDto = PreflightDocumentDto_Serialize | PreflightDocumentDto_Deserialize;
+
+export type PreflightDocumentDto_Deserialize = {
+	document_id: string,
+	doc_type: string,
+	doc_number?: string | null,
+	doc_date: string,
+	party_name: string,
+	detail: string,
+};
+
+export type PreflightDocumentDto_Serialize = {
+	document_id: string,
+	doc_type: string,
+	doc_number: string | null,
+	doc_date: string,
+	party_name: string,
+	detail: string,
 };
 
 export type PreviewBuyerType = "registered" | "unregistered" | "export_with_payment" | "export_without_payment" | "sez_with_payment" | "sez_without_payment";

@@ -16,6 +16,7 @@ import { ReconciliationTab } from "@/features/reports/components/ReconciliationT
 import { ChartOfAccountsTab } from "@/features/reports/components/ChartOfAccountsTab";
 import { OperationalReportsTab } from "@/features/reports/components/OperationalReportsTab";
 import { Gstr2bImsTab } from "@/features/reports/components/Gstr2bImsTab";
+import { Gstr1Gstr3bTab } from "@/features/reports/components/Gstr1Gstr3bTab";
 import { useBusinessSettings } from "@/features/setup/api/setup-api";
 
 type ReportsTabValue =
@@ -26,7 +27,8 @@ type ReportsTabValue =
   | "reconciliation"
   | "coa"
   | "operational"
-  | "gstr2b";
+  | "gstr2b"
+  | "gstr13b";
 
 export function ReportsPage() {
   const { t } = useTranslation();
@@ -107,6 +109,9 @@ export function ReportsPage() {
           <TabsTrigger value="gstr2b">
             {t("reports.gstr2b.tab")}
           </TabsTrigger>
+          <TabsTrigger value="gstr13b">
+            {t("reports.gstr13b.tab")}
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="trial-balance" className="mt-3">
@@ -132,6 +137,12 @@ export function ReportsPage() {
         </TabsContent>
         <TabsContent value="gstr2b" className="mt-3">
           <Gstr2bImsTab businessGstin={businessGstin} />
+        </TabsContent>
+        <TabsContent value="gstr13b" className="mt-3">
+          <Gstr1Gstr3bTab
+            businessId={businessId ?? null}
+            financialYearId={financialYearId ?? null}
+          />
         </TabsContent>
       </Tabs>
     </section>

@@ -59,6 +59,10 @@ use crate::{
             PendingIrnInvoiceDto, PortalCancellationDto, RecordPortalCancellationInput,
         },
         gst_preview::{InvoicePreviewInput, InvoicePreviewResult},
+        gstr_preparation::{
+            GstfilingInput, Gstr1ExportStatusDto, Gstr1PreflightDto, Gstr1SectionDto,
+            Gstr3bSummaryDto,
+        },
         inventory::{
             ItemStockLedgerInput, ItemStockLedgerResult, ListStockSummaryInput,
             ListStockSummaryResult, ListStockTransfersInput, ListStockTransfersResult,
@@ -3988,4 +3992,81 @@ pub async fn build_supplier_followup_message(
 #[specta::specta]
 pub fn get_ims_export_status() -> ImsExportStatusDto {
     services::received_invoices::get_ims_export_status()
+}
+
+// ---------------------------------------------------------------------------
+// B13: GSTR-1 pre-filing checks and GSTR-3B preparation (read-only).
+// The GSTR-1 export is refused: no official export format is verified.
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_gstr1_preflight(
+    db: tauri::State<'_, Arc<Database>>,
+    input: GstfilingInput,
+) -> Result<Gstr1PreflightDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::gstr_preparation::get_gstr1_preflight(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_gstr1_export_status(
+    db: tauri::State<'_, Arc<Database>>,
+    input: GstfilingInput,
+) -> Result<Gstr1ExportStatusDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::gstr_preparation::get_gstr1_export_status(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn request_gstr1_export(
+    db: tauri::State<'_, Arc<Database>>,
+    input: GstfilingInput,
+    caller: Option<String>,
+) -> Result<(), AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::gstr_preparation::request_gstr1_export(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_gstr1_prepared_sections(
+    db: tauri::State<'_, Arc<Database>>,
+    input: GstfilingInput,
+) -> Result<Vec<Gstr1SectionDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::gstr_preparation::get_gstr1_prepared_sections(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_gstr3b_summary(
+    db: tauri::State<'_, Arc<Database>>,
+    input: GstfilingInput,
+) -> Result<Gstr3bSummaryDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::gstr_preparation::get_gstr3b_summary(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
 }
