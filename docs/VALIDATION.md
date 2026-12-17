@@ -2,7 +2,7 @@
 
 ## Latest recorded checkout review
 
-On 2026-12-11, the offline desktop working tree was reviewed at version `0.1.0` on Windows. The following failures are tracked by the [desktop baseline milestone](../plan-docs/ROADMAP.md#m0--stabilize-the-desktop-baseline).
+On 2026-12-11, the offline desktop working tree was reviewed at version `0.1.0` on Windows. The results below describe that checkout.
 
 | Check               | Result                                                                                                                               |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
@@ -88,4 +88,4 @@ The Rust workspace includes tests for exact GST amounts, migration and recovery,
 2. Create a local owner and business. Exercise restart and login, buy → stock → sell → part pay → return, and compare stock, party balances, GST and journal totals.
 3. Verify permissions, failure messages and production CSP in the installed build. Test native pickers and Unicode and multi-page PDFs, a physical print and a UPI QR scan on supported devices.
 4. Restore an encrypted backup into a separate test profile. Reopen and compare business records, inventory, settlements and reports. Exercise a bad passphrase and an interrupted restore. [Data & Backup](DATA_SAFETY.md)
-5. Run launch hardware, mobile behavior, representative dataset performance, and the pilot acceptance scenarios when their milestones land. [Pilot and release](../plan-docs/ROADMAP.md#m8--pass-the-pilot-and-release)
+5. Verify printing and counter workflows on representative hardware, and exercise common tasks with representative business data.

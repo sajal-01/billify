@@ -32,6 +32,7 @@ export type SalesListFilters = {
     | "proforma_invoice"
     | "quotation"
     | "delivery_challan"
+    | "sales_order"
     | "credit_note"
     | "debit_note";
   status: "all" | "draft" | "issued" | "cancelled";

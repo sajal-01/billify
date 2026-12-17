@@ -210,6 +210,8 @@ fn sell(s: &Seed, item_id: &str, qty: &str, date: &str) -> String {
             notes: None,
             idempotency_key: None,
             client_expected_grand_total: None,
+            salesman_id: None,
+            cost_centre_id: None,
             lines: vec![SalesInvoiceLineInput {
                 item_id: item_id.into(),
                 quantity: qty.into(),

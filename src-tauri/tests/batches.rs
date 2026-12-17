@@ -335,6 +335,8 @@ fn bill_linked(
             notes: None,
             idempotency_key: None,
             client_expected_grand_total: None,
+            salesman_id: None,
+            cost_centre_id: None,
             lines: vec![SalesInvoiceLineInput {
                 item_id: item_id.into(),
                 quantity: qty.into(),
@@ -484,6 +486,8 @@ fn cannot_issue_beyond_batch_balance_under_block_policy() {
             notes: None,
             idempotency_key: None,
             client_expected_grand_total: None,
+            salesman_id: None,
+            cost_centre_id: None,
             lines: vec![SalesInvoiceLineInput {
                 item_id: s.batch_item_id.clone(),
                 quantity: "9".into(),
@@ -610,6 +614,8 @@ fn expired_batch_blocks_issue_under_expired_policy() {
             notes: None,
             idempotency_key: None,
             client_expected_grand_total: None,
+            salesman_id: None,
+            cost_centre_id: None,
             lines: vec![SalesInvoiceLineInput {
                 item_id: s.batch_item_id.clone(),
                 quantity: "1".into(),
@@ -753,6 +759,8 @@ fn serial_is_in_stock_once_and_history_survives_issue() {
             notes: None,
             idempotency_key: None,
             client_expected_grand_total: None,
+            salesman_id: None,
+            cost_centre_id: None,
             lines: vec![SalesInvoiceLineInput {
                 item_id: s.serial_item_id.clone(),
                 quantity: "1".into(),

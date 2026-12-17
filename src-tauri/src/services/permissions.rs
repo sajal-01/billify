@@ -460,6 +460,28 @@ pub const COMMAND_PERMISSIONS: &[(&str, Permission)] = &[
     ("request_gstr1_export", Permission::ReportsRead),
     ("get_gstr1_prepared_sections", Permission::ReportsRead),
     ("get_gstr3b_summary", Permission::ReportsRead),
+    // B14: orders, salesman, cost centres, expenses, recurring invoices.
+    ("list_pending_sales_orders", Permission::SalesRead),
+    ("list_salesmen", Permission::SalesRead),
+    ("create_salesman", Permission::SalesWrite),
+    ("update_salesman", Permission::SalesWrite),
+    ("set_salesman_active", Permission::SalesWrite),
+    ("get_salesman_commission_report", Permission::ReportsRead),
+    ("list_cost_centres", Permission::SalesRead),
+    ("create_cost_centre", Permission::SalesWrite),
+    ("set_cost_centre_active", Permission::SalesWrite),
+    ("get_cost_centre_summary", Permission::ReportsRead),
+    ("preview_expense_voucher", Permission::AccountingRead),
+    ("create_expense_voucher_draft", Permission::AccountingWrite),
+    ("update_expense_voucher_draft", Permission::AccountingWrite),
+    ("post_expense_voucher", Permission::AccountingWrite),
+    ("cancel_expense_voucher", Permission::AccountingWrite),
+    ("get_expense_voucher", Permission::AccountingRead),
+    ("list_expense_vouchers", Permission::AccountingRead),
+    ("list_recurring_invoices", Permission::SalesRead),
+    ("create_recurring_invoice", Permission::SalesWrite),
+    ("set_recurring_invoice_active", Permission::SalesWrite),
+    ("generate_due_recurring_invoices", Permission::SalesWrite),
 ];
 
 /// Required permission for an IPC command, or `None` if unregistered.

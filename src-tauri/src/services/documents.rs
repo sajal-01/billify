@@ -27,8 +27,14 @@ const SALES_DOC_TYPES: &[&str] = &[
     "proforma_invoice",
     "quotation",
     "delivery_challan",
+    "sales_order",
 ];
-const NON_ACCOUNTING_SALES: &[&str] = &["proforma_invoice", "quotation", "delivery_challan"];
+const NON_ACCOUNTING_SALES: &[&str] = &[
+    "proforma_invoice",
+    "quotation",
+    "delivery_challan",
+    "sales_order",
+];
 
 /// Supplier-facing editable document types that carry a reference snapshot.
 
@@ -95,11 +101,19 @@ fn statuses_for(doc_type: &str) -> Option<&'static [&'static str]> {
         "closed",
         "cancelled",
     ];
+    const SALES_ORDER: &[&str] = &[
+        "draft",
+        "issued",
+        "partially_fulfilled",
+        "fulfilled",
+        "cancelled",
+    ];
     match doc_type {
         "sales_invoice" | "credit_note" | "debit_note" => Some(INVOICE),
         "proforma_invoice" => Some(PROFORMA),
         "quotation" => Some(QUOTATION),
         "delivery_challan" => Some(CHALLAN),
+        "sales_order" => Some(SALES_ORDER),
         "purchase_order" => Some(PO),
         "purchase_bill" => Some(&["draft", "received", "cancelled"]),
         "purchase_return" => Some(&["draft", "received", "cancelled"]),
@@ -138,6 +152,14 @@ fn allowed_transition(doc_type: &str, from: &str, to: &str) -> bool {
                 | ("partially_billed", "billed")
                 | ("delivered", "partially_billed")
                 | ("delivered", "billed")
+        ),
+        "sales_order" => matches!(
+            (from, to),
+            ("draft", "issued")
+                | ("issued", "cancelled")
+                | ("issued", "partially_fulfilled")
+                | ("issued", "fulfilled")
+                | ("partially_fulfilled", "fulfilled")
         ),
         "purchase_order" => matches!(
             (from, to),
@@ -717,6 +739,8 @@ fn conversion_supported(source: &str, target: &str) -> bool {
             | ("quotation", "construction_invoice")
             | ("proforma_invoice", "sales_invoice")
             | ("delivery_challan", "sales_invoice")
+            | ("sales_order", "delivery_challan")
+            | ("sales_order", "sales_invoice")
             | ("purchase_order", "purchase_bill")
     )
 }
@@ -936,6 +960,8 @@ fn sales_input_from_source(
         notes: source.notes.clone(),
         idempotency_key: None,
         client_expected_grand_total: None,
+        salesman_id: source.salesman_id.clone(),
+        cost_centre_id: source.cost_centre_id.clone(),
         lines,
     })
 }
@@ -1158,12 +1184,20 @@ pub(crate) fn convert_document_as(
         | ("quotation", "sales_invoice")
         | ("quotation", "construction_invoice")
         | ("proforma_invoice", "sales_invoice")
-        | ("delivery_challan", "sales_invoice") => {
+        | ("delivery_challan", "sales_invoice")
+        | ("sales_order", "delivery_challan")
+        | ("sales_order", "sales_invoice") => {
             let source = crate::services::sales::query_invoice_by_id(&tx, &input.source_doc_id)?;
             if source.doc_type != source_type {
                 return Err(field_err(
                     "source_doc_type",
                     "The source document is not of the stated type.",
+                ));
+            }
+            if source_type == "sales_order" && source.status != "issued" {
+                return Err(field_err(
+                    "source_doc_id",
+                    "Issue the sales order before fulfilling it.",
                 ));
             }
             if source_type == "delivery_challan" {
@@ -1520,6 +1554,13 @@ pub(crate) fn convert_document_as(
                 "partially_converted"
             } else {
                 "converted"
+            }
+        }
+        ("sales_order", _) => {
+            if partial {
+                "partially_fulfilled"
+            } else {
+                "fulfilled"
             }
         }
         _ => "",

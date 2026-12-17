@@ -111,6 +111,7 @@ const sectionDestinations: Record<AppSection, SectionDestination[]> = {
     { label: "Proforma invoice", to: "/sales/new?docType=proforma_invoice" },
     { label: "Quotations", to: "/sales/new?docType=quotation" },
     { label: "Delivery challans", to: "/sales/new?docType=delivery_challan" },
+    { label: "Sales orders", to: "/sales/new?docType=sales_order" },
   ],
   purchases: [
     { label: "Purchase register", to: "/purchases" },
@@ -139,6 +140,7 @@ const sectionDestinations: Record<AppSection, SectionDestination[]> = {
     { label: "Payments", to: "/payments" },
     { label: "Payment reminders", to: "/reminders" },
     { label: "Bank & reconciliation", to: "/banking" },
+    { label: "Expenses", to: "/expenses" },
   ],
   reports: [{ label: "Reports", to: "/reports" }],
   settings: [
@@ -179,7 +181,7 @@ const sectionPathPrefixes: Record<AppSection, readonly string[]> = {
   items: ["/items", "/pricing"],
   inventory: ["/inventory"],
   production: ["/production"],
-  payments: ["/payments", "/reminders", "/banking"],
+  payments: ["/payments", "/reminders", "/banking", "/expenses"],
   reports: ["/reports"],
   settings: ["/settings"],
 };

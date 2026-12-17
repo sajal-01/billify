@@ -1,6 +1,6 @@
 # Wally — on-device assistant
 
-Wally is the in-app assistant. This guide covers what it does, what it will not do, where its model lives, and how to extend it. Build sequencing is in the [agentic AI roadmap](AGENT-ROADMAP.md); the running implementation log is [implementation.md](../implementation.md).
+Wally is the in-app assistant. This guide covers what it does, what it will not do, where its model lives, and how to extend it. For a shorter introduction, see the [Wally quick guide](../documentation/WALLY.md).
 
 ## What is shipped now
 

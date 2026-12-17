@@ -452,6 +452,8 @@ fn a_bank_account_name_resolves_for_receipts_on_hand_drafted_invoices() {
             notes: None,
             idempotency_key: None,
             client_expected_grand_total: None,
+            salesman_id: None,
+            cost_centre_id: None,
             lines: vec![SalesInvoiceLineInput {
                 item_id: s.item_id.clone(),
                 quantity: "1".into(),

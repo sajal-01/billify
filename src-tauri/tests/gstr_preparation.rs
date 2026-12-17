@@ -274,6 +274,8 @@ fn sales_input(
         notes: None,
         idempotency_key: None,
         client_expected_grand_total: None,
+        salesman_id: None,
+        cost_centre_id: None,
         lines: vec![SalesInvoiceLineInput {
             item_id: s.item_id.clone(),
             quantity: qty.into(),
@@ -485,7 +487,7 @@ fn totals_equal_sales_register_and_journals_and_non_posting_documents_are_exclud
         .iter()
         .map(|row| billing_core::parse_money(&row[taxable_col]).unwrap())
         .sum();
-    assert_eq!(register_total, 350_00);
+    assert_eq!(register_total, 35_000);
     assert_eq!(register.rows.len(), 2, "only the two issued invoices");
 
     // Pre-filing checks: no blocking errors on this clean fixture.

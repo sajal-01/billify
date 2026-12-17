@@ -43,7 +43,7 @@ Status: **Have** (reuse), **Partial**, **Missing**. Old IDs are from the old spe
 | Users, roles, approval, audit trail view | One owner; append-only `audit_log` | Partial | B11 |
 | GSTR-2A/2B reconciliation, IMS | B12a: normalised CSV/XLSX import, matching buckets, IMS decision worksheet, ITC summary, supplier follow-up. B12b (official portal parsers/upload) blocked on samples | Partial | B12 |
 | GSTR-1/3B filing files | B13: pre-filing checks, GSTR-3B summary with B12a ITC, books-versus-return differences, drill-down, working sections. GSTR-1 export blocked (official format unverified) | Partial | B13 |
-| Sales orders, salesman/broker, cost centre, expenses | Series type for sales order only | Missing | B14 |
+| Sales orders, salesman/broker, cost centre, expenses | B14: sales orders with partial fulfilment + pending report, salesman commission report (no posting), cost-centre tags, expense vouchers with explicit ITC and journal posting, recurring invoice drafts | Have | B14 |
 | Profitability, MSME report, ledgers, ageing | Core reports | Partial | B15 |
 | BOM and production | Single-level | Have | Multi-level: later |
 | Backup | Local verified backup | Have | None |

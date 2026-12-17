@@ -277,8 +277,8 @@ pub fn post_journal_tx(tx: &Connection, input: PostJournalInput<'_>) -> Result<S
         tx.execute(
             "INSERT INTO journal_lines (
                 id, journal_entry_id, line_no, account_id, debit_paise, credit_paise,
-                party_id, description, device_id, created_at
-             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                party_id, description, device_id, created_at, cost_centre_id
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
             params![
                 line_id,
                 entry_id,
@@ -290,6 +290,7 @@ pub fn post_journal_tx(tx: &Connection, input: PostJournalInput<'_>) -> Result<S
                 line.description,
                 input.device_id,
                 input.now,
+                line.cost_centre_id,
             ],
         )
         .map_err(|_| AppError::internal("insert_journal_line"))?;
@@ -354,7 +355,7 @@ fn load_active_entry_and_lines(
 
     let mut stmt = tx
         .prepare(
-            "SELECT account_id, debit_paise, credit_paise, party_id, description
+            "SELECT account_id, debit_paise, credit_paise, party_id, description, cost_centre_id
              FROM journal_lines WHERE journal_entry_id = ?1 ORDER BY line_no ASC",
         )
         .map_err(|_| AppError::internal("load_journal_lines"))?;
@@ -366,6 +367,7 @@ fn load_active_entry_and_lines(
                 credit_paise: r.get(2)?,
                 party_id: r.get(3)?,
                 description: r.get(4)?,
+                cost_centre_id: r.get(5)?,
             })
         })
         .map_err(|_| AppError::internal("load_journal_lines_map"))?
@@ -1061,7 +1063,7 @@ pub fn post_sales_journal_tx(
         out_delta
     };
 
-    let lines = build_sales_journal_lines(&SalesJournalInput {
+    let mut lines = build_sales_journal_lines(&SalesJournalInput {
         doc_type: doc_type.clone(),
         party_id,
         doc_label: doc_number.clone(),
@@ -1076,6 +1078,21 @@ pub fn post_sales_journal_tx(
     });
     if lines.is_empty() {
         return Ok(false);
+    }
+    // B14: carry the cost centre tag from the sales document onto its journal lines.
+    if let Some(cc) = tx
+        .query_row(
+            "SELECT cost_centre_id FROM sales_invoices WHERE id = ?1",
+            [invoice_id],
+            |r| r.get::<_, Option<String>>(0),
+        )
+        .optional()
+        .map_err(|_| AppError::internal("sales_journal_cost_centre"))?
+        .flatten()
+    {
+        for line in &mut lines {
+            line.cost_centre_id = Some(cc.clone());
+        }
     }
 
     let idem = format!("je:{doc_type}:{invoice_id}");
@@ -1266,7 +1283,7 @@ pub fn post_purchase_journal_tx(
         in_delta
     };
 
-    let lines = build_purchase_journal_lines(&PurchaseJournalInput {
+    let mut lines = build_purchase_journal_lines(&PurchaseJournalInput {
         doc_type: doc_type.clone(),
         vendor_id,
         doc_label: doc_label.clone(),
@@ -1282,6 +1299,24 @@ pub fn post_purchase_journal_tx(
         round_off_paise,
         vendor_payable_paise,
     });
+    // B14: a purchase bill's free-text cost centre maps to a cost centre master row by name or code.
+    let cc: Option<String> = tx
+        .query_row(
+            "SELECT cc.id FROM purchase_bills pb JOIN cost_centres cc
+               ON lower(trim(cc.name)) = lower(trim(COALESCE(pb.cost_centre, '')))
+               OR lower(trim(COALESCE(cc.code, ''))) = lower(trim(COALESCE(pb.cost_centre, '')))
+             WHERE pb.id = ?1 AND length(trim(COALESCE(pb.cost_centre, ''))) > 0
+             LIMIT 1",
+            [bill_id],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(|_| AppError::internal("purchase_journal_cost_centre"))?;
+    if let Some(cc) = cc {
+        for line in &mut lines {
+            line.cost_centre_id = Some(cc.clone());
+        }
+    }
     if lines.is_empty() {
         return Ok(false);
     }

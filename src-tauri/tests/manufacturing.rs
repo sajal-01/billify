@@ -936,6 +936,8 @@ fn negative_stock_policy_start_complete_cancel_and_fy_lock() {
             notes: None,
             idempotency_key: None,
             client_expected_grand_total: None,
+            salesman_id: None,
+            cost_centre_id: None,
             lines: vec![SalesInvoiceLineInput {
                 is_optional: None,
                 packages: None,
@@ -1252,6 +1254,8 @@ proptest! {
                             notes: None,
                             idempotency_key: None,
                             client_expected_grand_total: None,
+                            salesman_id: None,
+                            cost_centre_id: None,
                             lines: vec![SalesInvoiceLineInput {
                                 is_optional: None,
                                 packages: None,

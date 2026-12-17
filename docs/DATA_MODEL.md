@@ -1,6 +1,6 @@
 # Local SQLite data model
 
-The current application uses the schema in [src-tauri/src/db](../src-tauri/src/db). SQLite `PRAGMA user_version` controls migration order. This guide describes business record relationships and posting behavior. The [v1 specification](../plan-docs/Billify-v1-Product-and-Database-Spec.md) defines the planned shared MongoDB model.
+The desktop app uses the schema in [src-tauri/src/db](../src-tauri/src/db). SQLite `PRAGMA user_version` controls migration order. This guide describes local business record relationships and posting behavior.
 
 ## Schema map
 
@@ -57,7 +57,7 @@ The diagram shows principal links. Allocation constraints require exactly one sa
 
 - Document identity is separate from the number. Number allocation and the financial-year lock check run inside the write transaction. Cancelled numbers remain allocated.
 - Issuing or posting freezes the supplier, customer, item and tax data used for financial history. Governed cancellation preserves the record and adds compensating entries where the source posted to stock or accounts. Credit/debit notes and purchase returns reference their original document.
-- Quotations, pro formas, delivery challans and purchase orders can be issued without stock or GL postings. Copy-to-draft actions carry fields into the next document. Linked fulfilment and receipt matching are in the [roadmap](../plan-docs/ROADMAP.md#m2--complete-manual-business-workflows).
+- Quotations, pro formas and purchase orders do not post to stock or the general ledger. A delivery challan can move stock depending on its purpose. See [commercial documents](DOCUMENTS.md) for supported conversions and their effects.
 - Payments have one recorded mode and can allocate partial or advance payments across multiple open items. Balances derive from source records and allocations. Reversals retain the original and create a compensating payment entry. Allocation edits deactivate earlier rows and insert new rows.
 - `einvoice_address_snapshots` captures structured seller and buyer addresses at issuance for eligible invoices. Migration `0010` leaves older issued records intact. `einvoice_registrations` is reserved for live provider results. `document_template_configs` stores per-document layout and presentation overrides separately from posted financial data.
 

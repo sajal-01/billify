@@ -1996,6 +1996,8 @@ mod tests {
             notes: None,
             idempotency_key: None,
             client_expected_grand_total: None,
+            salesman_id: None,
+            cost_centre_id: None,
             lines: vec![SalesInvoiceLineInput {
                 item_id: item_id.into(),
                 quantity: "1".into(),

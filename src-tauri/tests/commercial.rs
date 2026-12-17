@@ -226,6 +226,8 @@ fn sales_input(fx: &Fixture, doc_type: &str) -> SalesInvoiceInput {
         notes: None,
         idempotency_key: None,
         client_expected_grand_total: None,
+        salesman_id: None,
+        cost_centre_id: None,
         lines: vec![line(&fx.item_id, false)],
     }
 }

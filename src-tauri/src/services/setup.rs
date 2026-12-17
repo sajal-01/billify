@@ -656,11 +656,15 @@ pub fn complete_setup(db: &Database, input: CompleteSetupInput) -> Result<SetupS
         ("journal", "JV"),
         ("production", "PROD"),
         ("rcm_self_invoice", "RCM"),
+        ("expense_voucher", "EXP"),
     ] {
         if doc_type == "proforma_invoice" && user_version < 11 {
             continue;
         }
         if doc_type == "rcm_self_invoice" && user_version < 25 {
+            continue;
+        }
+        if doc_type == "expense_voucher" && user_version < 37 {
             continue;
         }
         tx.execute(

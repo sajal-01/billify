@@ -1,6 +1,6 @@
 # Current application architecture
 
-Billify runs one active business on a local Tauri installation. The React and TypeScript interface reads and writes through typed IPC. Rust owns database access, document validation, financial calculations, audit and posting. [Launch architecture and migration](../plan-docs/ROADMAP.md#m1--build-the-shared-platform-and-migration)
+Billify runs one active business on a local Tauri installation. The React and TypeScript interface reads and writes through typed IPC. Rust owns database access, document validation, financial calculations, audit and posting.
 
 ```text
 React screens and forms
@@ -39,5 +39,5 @@ Local account data lives in the separate `auth.sqlite` database. Sign-in permits
 - PDFs use local pdfmake and embedded fonts. Document totals and tax lines come from Rust. Invoice and purchase PDF saving uses a Rust-owned native picker on desktop, and the mobile command path uses app-controlled storage.
 - The command palette opens app pages, shortcuts and preferences. English and Hindi resources cover navigation and selected workflows. The launch roadmap covers scoped record search, mobile field work and agent languages.
 - The GST integration prepares offline portal JSON from issued invoice snapshots. The live provider adapter is reserved for future work. [GST portal JSON](EINVOICE.md)
-- Active work on the desktop shell includes a business-profile menu and example notifications. The roadmap calls for live business switching and notification events before release. [Desktop baseline milestone](../plan-docs/ROADMAP.md#m0--stabilize-the-desktop-baseline)
+- The desktop shell shows the active business profile and in-app notifications. See [Release status](../documentation/RELEASE_STATUS.md) for workspace limits.
 - Wally, the in-app assistant, runs behind the same sign-in guard as business IPC. Its engine is selected lazily from a `ModelEngine` trait (`agent-core` and `ai-runtime` crates); inference runs on a worker thread and never while the database lock is held. Only the `stub` engine ships today. [Wally](WALLY.md)

@@ -38,9 +38,9 @@ Verified **2026-12-14** from [GST advisory 678](https://www.gst.gov.in/newsandup
 
 In Billify, a posted reverse-charge vendor bill from an unregistered supplier can issue one immutable RCM self-invoice with its own `RCM` series. It does not post to the ledger, stock or ITC again. IRP export is offered only when **Settings → Business profile → e-invoicing applicable** is enabled; Billify never decides applicability. The file is named `nic-einvoice-rcm.json`.
 
-## Live integration planning
+## Direct submission
 
-The desktop code has an inert IRP interface and reserved registration storage. The v1 backend will use authorized provider adapters and outbox workers for authentication, registration, status lookup and cancellation. Keep provider credentials in server-side secret storage. Store opaque references and non-secret metadata with the connection and use redacted operational logs. [Finance and GST milestone](../plan-docs/ROADMAP.md#m4--complete-finance-payments-and-gst)
+Billify does not register, look up or cancel e-invoices directly through the IRP. Use the portal for those actions and record the outcome in Billify where supported.
 
 Keep registration metadata scoped to the business, GST registration and source invoice. Verify the signature and match the response before storing the IRN, acknowledgement and signed QR. Persist the operation reference before submitting and query status after an uncertain result. Audit local cancellation and verified provider cancellation as separate transitions.
 

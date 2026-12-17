@@ -1,6 +1,6 @@
 # Reports and dashboard
 
-GST Portal sources below were checked on **2026-12-01**. The [finance and GST milestone](../plan-docs/ROADMAP.md#m4--complete-finance-payments-and-gst) covers filing exports and electronic submission.
+GST Portal sources below were checked on **2026-12-01**. The reports are working views; they do not submit returns.
 
 These are source-document worksheets for reconciliation, not filed returns or upload templates. The SQL definitions are in [`reports_trade.rs`](../src-tauri/src/services/reports_trade.rs). Each report accepts an optional financial year and an inclusive date range. Sales use the invoice or note date; purchases use the posting date, not the vendor invoice date. A note or return is included by its own date and financial year even when the original document is outside the report window.
 

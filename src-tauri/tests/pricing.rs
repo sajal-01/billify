@@ -205,6 +205,8 @@ fn draft(
             notes: None,
             idempotency_key: None,
             client_expected_grand_total: None,
+            salesman_id: None,
+            cost_centre_id: None,
             lines: vec![SalesInvoiceLineInput {
                 item_id: s.item_id.clone(),
                 quantity: "1".into(),
@@ -622,6 +624,8 @@ fn free_goods_print_as_their_own_zero_priced_line() {
             notes: None,
             idempotency_key: None,
             client_expected_grand_total: None,
+            salesman_id: None,
+            cost_centre_id: None,
             lines: vec![SalesInvoiceLineInput {
                 item_id: s.item_id.clone(),
                 quantity: "25".into(),

@@ -275,6 +275,27 @@ export const commands = {
 	requestGstr1Export: (input: GstfilingInput, caller: string | null, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("request_gstr1_export", { input, caller }, options)),
 	getGstr1PreparedSections: (input: GstfilingInput, options?: InvokeOptions) => typedError<Gstr1SectionDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("get_gstr1_prepared_sections", { input }, options)),
 	getGstr3bSummary: (input: GstfilingInput, options?: InvokeOptions) => typedError<Gstr3bSummaryDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_gstr3b_summary", { input }, options)),
+	listPendingSalesOrders: (input: PendingOrdersInput_Deserialize, options?: InvokeOptions) => typedError<PendingOrderDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_pending_sales_orders", { input }, options)),
+	listSalesmen: (activeOnly: boolean | null, options?: InvokeOptions) => typedError<SalesmanDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_salesmen", { activeOnly }, options)),
+	createSalesman: (input: SalesmanInput_Deserialize, caller: string | null, options?: InvokeOptions) => typedError<SalesmanDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_salesman", { input, caller }, options)),
+	updateSalesman: (id: string, input: SalesmanInput_Deserialize, caller: string | null, options?: InvokeOptions) => typedError<SalesmanDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_salesman", { id, input, caller }, options)),
+	setSalesmanActive: (id: string, isActive: boolean, caller: string | null, options?: InvokeOptions) => typedError<SalesmanDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("set_salesman_active", { id, isActive, caller }, options)),
+	getSalesmanCommissionReport: (input: CommissionReportInput_Deserialize, options?: InvokeOptions) => typedError<SalesmanCommissionReportDto, AppError_Serialize>(__TAURI_INVOKE("get_salesman_commission_report", { input }, options)),
+	listCostCentres: (activeOnly: boolean | null, options?: InvokeOptions) => typedError<CostCentreDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_cost_centres", { activeOnly }, options)),
+	createCostCentre: (input: CostCentreInput_Deserialize, caller: string | null, options?: InvokeOptions) => typedError<CostCentreDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_cost_centre", { input, caller }, options)),
+	setCostCentreActive: (id: string, isActive: boolean, caller: string | null, options?: InvokeOptions) => typedError<CostCentreDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("set_cost_centre_active", { id, isActive, caller }, options)),
+	getCostCentreSummary: (input: CostCentreSummaryInput_Deserialize, options?: InvokeOptions) => typedError<CostCentreSummaryRowDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("get_cost_centre_summary", { input }, options)),
+	previewExpenseVoucher: (input: ExpenseVoucherInput_Deserialize, options?: InvokeOptions) => typedError<ExpensePreviewDto, AppError_Serialize>(__TAURI_INVOKE("preview_expense_voucher", { input }, options)),
+	createExpenseVoucherDraft: (input: ExpenseVoucherInput_Deserialize, caller: string | null, options?: InvokeOptions) => typedError<ExpenseVoucherDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_expense_voucher_draft", { input, caller }, options)),
+	updateExpenseVoucherDraft: (id: string, input: ExpenseVoucherInput_Deserialize, caller: string | null, options?: InvokeOptions) => typedError<ExpenseVoucherDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_expense_voucher_draft", { id, input, caller }, options)),
+	postExpenseVoucher: (id: string, caller: string | null, options?: InvokeOptions) => typedError<ExpenseVoucherDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("post_expense_voucher", { id, caller }, options)),
+	cancelExpenseVoucher: (id: string, reason: string, caller: string | null, options?: InvokeOptions) => typedError<ExpenseVoucherDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("cancel_expense_voucher", { id, reason, caller }, options)),
+	getExpenseVoucher: (id: string, options?: InvokeOptions) => typedError<ExpenseVoucherDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_expense_voucher", { id }, options)),
+	listExpenseVouchers: (input: ListExpenseVouchersInput_Deserialize, options?: InvokeOptions) => typedError<ExpenseVoucherDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_expense_vouchers", { input }, options)),
+	listRecurringInvoices: (options?: InvokeOptions) => typedError<RecurringInvoiceDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_recurring_invoices", undefined, options)),
+	createRecurringInvoice: (input: CreateRecurringInvoiceInput_Deserialize, caller: string | null, options?: InvokeOptions) => typedError<RecurringInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_recurring_invoice", { input, caller }, options)),
+	setRecurringInvoiceActive: (id: string, isActive: boolean, caller: string | null, options?: InvokeOptions) => typedError<RecurringInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("set_recurring_invoice_active", { id, isActive, caller }, options)),
+	generateDueRecurringInvoices: (today: string, caller: string | null, options?: InvokeOptions) => typedError<RecurringRunResultDto, AppError_Serialize>(__TAURI_INVOKE("generate_due_recurring_invoices", { today, caller }, options)),
 	wallyStatus: (options?: InvokeOptions) => typedError<WallyStatus_Serialize, AppError_Serialize>(__TAURI_INVOKE("wally_status", undefined, options)),
 	wallySettingsGet: (options?: InvokeOptions) => typedError<WallySettings, AppError_Serialize>(__TAURI_INVOKE("wally_settings_get", undefined, options)),
 	wallySettingsSet: (input: WallySettingsInput, options?: InvokeOptions) => typedError<WallySettings, AppError_Serialize>(__TAURI_INVOKE("wally_settings_set", { input }, options)),
@@ -1352,6 +1373,22 @@ export type CommercialDetailsDto_Serialize = {
 	po_lines: PoLineTrackingDto_Serialize[],
 };
 
+export type CommissionReportInput = CommissionReportInput_Serialize | CommissionReportInput_Deserialize;
+
+export type CommissionReportInput_Deserialize = {
+	financial_year_id?: string | null,
+	date_from: string,
+	date_to: string,
+	salesman_id?: string | null,
+};
+
+export type CommissionReportInput_Serialize = {
+	financial_year_id: string | null,
+	date_from: string,
+	date_to: string,
+	salesman_id: string | null,
+};
+
 export type CommitReceivedInvoiceInput = CommitReceivedInvoiceInput_Serialize | CommitReceivedInvoiceInput_Deserialize;
 
 export type CommitReceivedInvoiceInput_Deserialize = {
@@ -1857,6 +1894,78 @@ export type ConvertDocumentInput_Serialize = {
 	construction: ConstructionConversionInput_Serialize | null,
 };
 
+export type CostCentreDto = CostCentreDto_Serialize | CostCentreDto_Deserialize;
+
+export type CostCentreDto_Deserialize = {
+	id: string,
+	name: string,
+	code?: string | null,
+	project_id?: string | null,
+	project_name?: string | null,
+	is_active: boolean,
+	created_at: string,
+	updated_at: string,
+};
+
+export type CostCentreDto_Serialize = {
+	id: string,
+	name: string,
+	code: string | null,
+	project_id: string | null,
+	project_name: string | null,
+	is_active: boolean,
+	created_at: string,
+	updated_at: string,
+};
+
+export type CostCentreInput = CostCentreInput_Serialize | CostCentreInput_Deserialize;
+
+export type CostCentreInput_Deserialize = {
+	name: string,
+	code?: string | null,
+	/**  Optional link to an existing construction project (P06). */
+	project_id?: string | null,
+};
+
+export type CostCentreInput_Serialize = {
+	name: string,
+	code: string | null,
+	/**  Optional link to an existing construction project (P06). */
+	project_id: string | null,
+};
+
+export type CostCentreSummaryInput = CostCentreSummaryInput_Serialize | CostCentreSummaryInput_Deserialize;
+
+export type CostCentreSummaryInput_Deserialize = {
+	financial_year_id?: string | null,
+	date_from: string,
+	date_to: string,
+};
+
+export type CostCentreSummaryInput_Serialize = {
+	financial_year_id: string | null,
+	date_from: string,
+	date_to: string,
+};
+
+export type CostCentreSummaryRowDto = CostCentreSummaryRowDto_Serialize | CostCentreSummaryRowDto_Deserialize;
+
+export type CostCentreSummaryRowDto_Deserialize = {
+	cost_centre_id?: string | null,
+	cost_centre_name: string,
+	sales_taxable: string,
+	purchases_taxable: string,
+	expenses: string,
+};
+
+export type CostCentreSummaryRowDto_Serialize = {
+	cost_centre_id: string | null,
+	cost_centre_name: string,
+	sales_taxable: string,
+	purchases_taxable: string,
+	expenses: string,
+};
+
 export type CreateAccountInput = CreateAccountInput_Serialize | CreateAccountInput_Deserialize;
 
 export type CreateAccountInput_Deserialize = {
@@ -1949,6 +2058,32 @@ export type CreateItemBatchInput_Serialize = {
 	mfg_date: string | null,
 	expiry_date: string | null,
 	mrp: string | null,
+};
+
+export type CreateRecurringInvoiceInput = CreateRecurringInvoiceInput_Serialize | CreateRecurringInvoiceInput_Deserialize;
+
+export type CreateRecurringInvoiceInput_Deserialize = {
+	name: string,
+	/**  Source invoice to copy the party, lines and terms from. */
+	source_invoice_id: string,
+	/**  `daily` | `weekly` | `monthly` | `quarterly` | `yearly` */
+	frequency: string,
+	interval_count?: number | null,
+	/**  First run date (YYYY-MM-DD). */
+	next_run_date: string,
+	end_date?: string | null,
+};
+
+export type CreateRecurringInvoiceInput_Serialize = {
+	name: string,
+	/**  Source invoice to copy the party, lines and terms from. */
+	source_invoice_id: string,
+	/**  `daily` | `weekly` | `monthly` | `quarterly` | `yearly` */
+	frequency: string,
+	interval_count: number | null,
+	/**  First run date (YYYY-MM-DD). */
+	next_run_date: string,
+	end_date: string | null,
 };
 
 export type CreateUnitInput = {
@@ -2455,6 +2590,143 @@ export type EngineProbe =
 { kind: "needs_model" } | 
 /**  Not usable here, with a safe reason that the UI maps to guidance. */
 { kind: "unavailable"; reason: string };
+
+export type ExpensePreviewDto = {
+	taxable_value: string,
+	cgst: string,
+	sgst: string,
+	igst: string,
+	cess: string,
+	total: string,
+	itc_eligible_tax: string,
+	expense_charge: string,
+};
+
+export type ExpenseVoucherDto = ExpenseVoucherDto_Serialize | ExpenseVoucherDto_Deserialize;
+
+export type ExpenseVoucherDto_Deserialize = {
+	id: string,
+	doc_number?: string | null,
+	voucher_date: string,
+	financial_year_id: string,
+	category: string,
+	cost_centre_id?: string | null,
+	cost_centre_name?: string | null,
+	payment_account_id: string,
+	payment_account_name: string,
+	expense_account_id: string,
+	expense_account_name: string,
+	vendor_name?: string | null,
+	vendor_gstin?: string | null,
+	taxable_value: string,
+	tax_rate_id?: string | null,
+	gst_rate_bps: number,
+	cgst: string,
+	sgst: string,
+	igst: string,
+	cess: string,
+	itc_eligibility: string,
+	itc_reason?: string | null,
+	total: string,
+	notes?: string | null,
+	attachment_name?: string | null,
+	has_attachment: boolean,
+	status: string,
+	posted_at?: string | null,
+	cancelled_at?: string | null,
+	cancel_reason?: string | null,
+	journal_entry_id?: string | null,
+	created_at: string,
+	updated_at: string,
+};
+
+export type ExpenseVoucherDto_Serialize = {
+	id: string,
+	doc_number: string | null,
+	voucher_date: string,
+	financial_year_id: string,
+	category: string,
+	cost_centre_id: string | null,
+	cost_centre_name: string | null,
+	payment_account_id: string,
+	payment_account_name: string,
+	expense_account_id: string,
+	expense_account_name: string,
+	vendor_name: string | null,
+	vendor_gstin: string | null,
+	taxable_value: string,
+	tax_rate_id: string | null,
+	gst_rate_bps: number,
+	cgst: string,
+	sgst: string,
+	igst: string,
+	cess: string,
+	itc_eligibility: string,
+	itc_reason: string | null,
+	total: string,
+	notes: string | null,
+	attachment_name: string | null,
+	has_attachment: boolean,
+	status: string,
+	posted_at: string | null,
+	cancelled_at: string | null,
+	cancel_reason: string | null,
+	journal_entry_id: string | null,
+	created_at: string,
+	updated_at: string,
+};
+
+export type ExpenseVoucherInput = ExpenseVoucherInput_Serialize | ExpenseVoucherInput_Deserialize;
+
+export type ExpenseVoucherInput_Deserialize = {
+	voucher_date: string,
+	financial_year_id: string,
+	category: string,
+	cost_centre_id?: string | null,
+	/**  Asset account paid from (cash / bank). */
+	payment_account_id: string,
+	/**  Expense account debited. */
+	expense_account_id: string,
+	vendor_name?: string | null,
+	vendor_gstin?: string | null,
+	/**  Taxable value as a decimal rupee string. */
+	taxable_value: string,
+	tax_rate_id?: string | null,
+	/**  `eligible` | `ineligible` | `blocked_17_5` */
+	itc_eligibility: string,
+	itc_reason?: string | null,
+	/**  Optional GST regime override: `intra_state_sgst` | `inter_state_igst`. Defaults to intra when empty. */
+	tax_regime?: string | null,
+	notes?: string | null,
+	attachment_name?: string | null,
+	/**  Data URL (`data:image/...` or `data:application/pdf`) capped at 1,000,000 chars. */
+	attachment_data_url?: string | null,
+};
+
+export type ExpenseVoucherInput_Serialize = {
+	voucher_date: string,
+	financial_year_id: string,
+	category: string,
+	cost_centre_id: string | null,
+	/**  Asset account paid from (cash / bank). */
+	payment_account_id: string,
+	/**  Expense account debited. */
+	expense_account_id: string,
+	vendor_name: string | null,
+	vendor_gstin: string | null,
+	/**  Taxable value as a decimal rupee string. */
+	taxable_value: string,
+	tax_rate_id: string | null,
+	/**  `eligible` | `ineligible` | `blocked_17_5` */
+	itc_eligibility: string,
+	itc_reason: string | null,
+	/**  Optional GST regime override: `intra_state_sgst` | `inter_state_igst`. Defaults to intra when empty. */
+	tax_regime: string | null,
+	notes: string | null,
+	attachment_name: string | null,
+	/**  Data URL (`data:image/...` or `data:application/pdf`) capped at 1,000,000 chars. */
+	attachment_data_url: string | null,
+};
 
 export type ExpiringBatchDto = {
 	item_id: string,
@@ -3403,6 +3675,26 @@ export type ListBomsResult_Deserialize = {
 export type ListBomsResult_Serialize = {
 	items: BomDto_Serialize[],
 	total: number,
+};
+
+export type ListExpenseVouchersInput = ListExpenseVouchersInput_Serialize | ListExpenseVouchersInput_Deserialize;
+
+export type ListExpenseVouchersInput_Deserialize = {
+	financial_year_id?: string | null,
+	status?: string | null,
+	category?: string | null,
+	cost_centre_id?: string | null,
+	date_from?: string | null,
+	date_to?: string | null,
+};
+
+export type ListExpenseVouchersInput_Serialize = {
+	financial_year_id: string | null,
+	status: string | null,
+	category: string | null,
+	cost_centre_id: string | null,
+	date_from: string | null,
+	date_to: string | null,
 };
 
 export type ListItemBatchesInput = ListItemBatchesInput_Serialize | ListItemBatchesInput_Deserialize;
@@ -4779,6 +5071,56 @@ export type PendingIrnInvoiceDto_Serialize = {
 	reportable_until: string | null,
 	/**  30 minus days since the document date. Negative means the limit passed. */
 	days_left: number | null,
+};
+
+export type PendingOrderDto = PendingOrderDto_Serialize | PendingOrderDto_Deserialize;
+
+export type PendingOrderDto_Deserialize = {
+	id: string,
+	doc_number?: string | null,
+	doc_date: string,
+	party_id: string,
+	party_name: string,
+	status: string,
+	workflow_status: string,
+	grand_total: string,
+	lines: PendingOrderLineDto[],
+	has_pending: boolean,
+};
+
+export type PendingOrderDto_Serialize = {
+	id: string,
+	doc_number: string | null,
+	doc_date: string,
+	party_id: string,
+	party_name: string,
+	status: string,
+	workflow_status: string,
+	grand_total: string,
+	lines: PendingOrderLineDto[],
+	has_pending: boolean,
+};
+
+export type PendingOrderLineDto = {
+	line_no: number,
+	item_id: string,
+	item_name: string,
+	unit_code: string,
+	ordered_qty: string,
+	fulfilled_qty: string,
+	pending_qty: string,
+};
+
+export type PendingOrdersInput = PendingOrdersInput_Serialize | PendingOrdersInput_Deserialize;
+
+export type PendingOrdersInput_Deserialize = {
+	financial_year_id?: string | null,
+	party_id?: string | null,
+};
+
+export type PendingOrdersInput_Serialize = {
+	financial_year_id: string | null,
+	party_id: string | null,
 };
 
 export type PendingReturnDto = PendingReturnDto_Serialize | PendingReturnDto_Deserialize;
@@ -6400,6 +6742,42 @@ export type RecordPortalCancellationInput_Serialize = {
 	reference: string | null,
 };
 
+export type RecurringInvoiceDto = RecurringInvoiceDto_Serialize | RecurringInvoiceDto_Deserialize;
+
+export type RecurringInvoiceDto_Deserialize = {
+	id: string,
+	name: string,
+	frequency: string,
+	interval_count: number,
+	next_run_date: string,
+	end_date?: string | null,
+	last_generated_date?: string | null,
+	is_active: boolean,
+	last_error?: string | null,
+	created_at: string,
+	updated_at: string,
+};
+
+export type RecurringInvoiceDto_Serialize = {
+	id: string,
+	name: string,
+	frequency: string,
+	interval_count: number,
+	next_run_date: string,
+	end_date: string | null,
+	last_generated_date: string | null,
+	is_active: boolean,
+	last_error: string | null,
+	created_at: string,
+	updated_at: string,
+};
+
+export type RecurringRunResultDto = {
+	generated_count: number,
+	invoice_ids: string[],
+	errors: string[],
+};
+
 export type ReorderReportInput = ReorderReportInput_Serialize | ReorderReportInput_Deserialize;
 
 export type ReorderReportInput_Deserialize = {
@@ -6734,6 +7112,10 @@ export type SalesInvoiceDto_Deserialize = {
 	 *  the user. Drives the "Created by assistant" badge.
 	 */
 	created_by_agent: boolean,
+	salesman_id?: string | null,
+	salesman_name?: string | null,
+	cost_centre_id?: string | null,
+	cost_centre_name?: string | null,
 };
 
 export type SalesInvoiceDto_Serialize = {
@@ -6824,6 +7206,10 @@ export type SalesInvoiceDto_Serialize = {
 	 *  the user. Drives the "Created by assistant" badge.
 	 */
 	created_by_agent: boolean,
+	salesman_id: string | null,
+	salesman_name: string | null,
+	cost_centre_id: string | null,
+	cost_centre_name: string | null,
 };
 
 export type SalesInvoiceInput = SalesInvoiceInput_Serialize | SalesInvoiceInput_Deserialize;
@@ -6864,6 +7250,10 @@ export type SalesInvoiceInput_Deserialize = {
 	idempotency_key?: string | null,
 	/**  Optional client preview grand total; ignored for calculation, triggers safe warn log on drift. */
 	client_expected_grand_total?: string | null,
+	/**  Optional salesman/broker (B14 ORD-02). Stored on the document; commission is report-only. */
+	salesman_id?: string | null,
+	/**  Optional cost centre / project tag (B14 ORD-03). Reporting only. */
+	cost_centre_id?: string | null,
 	lines: SalesInvoiceLineInput_Deserialize[],
 };
 
@@ -6903,6 +7293,10 @@ export type SalesInvoiceInput_Serialize = {
 	idempotency_key: string | null,
 	/**  Optional client preview grand total; ignored for calculation, triggers safe warn log on drift. */
 	client_expected_grand_total: string | null,
+	/**  Optional salesman/broker (B14 ORD-02). Stored on the document; commission is report-only. */
+	salesman_id: string | null,
+	/**  Optional cost centre / project tag (B14 ORD-03). Reporting only. */
+	cost_centre_id: string | null,
 	lines: SalesInvoiceLineInput_Serialize[],
 };
 
@@ -7114,6 +7508,66 @@ export type SalesInvoiceSummaryDto_Serialize = {
 	expired: boolean,
 	project_id: string | null,
 	project_name: string | null,
+};
+
+export type SalesmanCommissionReportDto = {
+	from: string,
+	to: string,
+	rows: SalesmanCommissionRowDto[],
+	total_taxable: string,
+	total_commission: string,
+	note: string,
+};
+
+export type SalesmanCommissionRowDto = {
+	salesman_id: string,
+	salesman_name: string,
+	commission_rate_bps: number,
+	document_count: number,
+	taxable_value: string,
+	commission: string,
+};
+
+export type SalesmanDto = SalesmanDto_Serialize | SalesmanDto_Deserialize;
+
+export type SalesmanDto_Deserialize = {
+	id: string,
+	name: string,
+	phone?: string | null,
+	email?: string | null,
+	commission_rate_bps: number,
+	is_active: boolean,
+	created_at: string,
+	updated_at: string,
+};
+
+export type SalesmanDto_Serialize = {
+	id: string,
+	name: string,
+	phone: string | null,
+	email: string | null,
+	commission_rate_bps: number,
+	is_active: boolean,
+	created_at: string,
+	updated_at: string,
+};
+
+export type SalesmanInput = SalesmanInput_Serialize | SalesmanInput_Deserialize;
+
+export type SalesmanInput_Deserialize = {
+	name: string,
+	phone?: string | null,
+	email?: string | null,
+	/**  Commission rate in basis points (e.g. 500 = 5%). */
+	commission_rate_bps: number,
+};
+
+export type SalesmanInput_Serialize = {
+	name: string,
+	phone: string | null,
+	email: string | null,
+	/**  Commission rate in basis points (e.g. 500 = 5%). */
+	commission_rate_bps: number,
 };
 
 export type SaveCommercialDetailsInput = SaveCommercialDetailsInput_Serialize | SaveCommercialDetailsInput_Deserialize;

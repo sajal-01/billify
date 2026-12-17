@@ -37,6 +37,7 @@ import { NotificationsPage } from "@/features/notifications/NotificationsPage";
 // and assert synchronously after the location change, and a lazy transition
 // keeps the previous page mounted until the chunk resolves.
 import { ReportsPage } from "@/features/reports/pages/ReportsPage";
+import { ExpensesPage } from "@/features/operations/pages/ExpensesPage";
 import { SettingsPage } from "@/features/settings/pages/SettingsPage";
 import { SystemHealthPage } from "@/features/system-health/SystemHealthPage";
 
@@ -296,6 +297,7 @@ export const routes: RouteObject[] = [
           { path: "reminders", element: lazyElement(RemindersPage) },
           { path: "banking", element: lazyElement(BankingPage) },
           { path: "reports", element: <ReportsPage /> },
+          { path: "expenses", element: <ExpensesPage /> },
           { path: "settings", element: <SettingsPage /> },
           {
             path: "settings/data-backup",

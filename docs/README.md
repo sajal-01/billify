@@ -1,6 +1,6 @@
 # Billify documentation
 
-Use these guides for the local desktop app. The [v1 product and database spec](../plan-docs/Billify-v1-Product-and-Database-Spec.md) defines the launch target, and the [implementation roadmap](../plan-docs/ROADMAP.md) gives the build order and exit criteria.
+Start with the [public documentation index](../documentation/README.md) for the product overview and release status. This page links to the more detailed technical guides.
 
 | Guide                                 | What it covers                                                                   |
 | ------------------------------------- | -------------------------------------------------------------------------------- |
@@ -15,6 +15,6 @@ Use these guides for the local desktop app. The [v1 product and database spec](.
 | [Engineering decisions](DECISIONS.md) | Current design choices and their rationale                                       |
 | [Wally](WALLY.md)                     | On-device assistant: scope, engines, models, data and error codes                |
 
-The planned AI agent — its typed action API, correctness pipeline, local and cloud model integration, and quality evaluation — has its own [agentic AI roadmap](../plan-docs/AGENT-ROADMAP.md) under the master-agent milestone. Phase 2, which builds the versioned write path and correctness pipeline, is scoped in the [phase-2 implementation plan](../plan-docs/AGENT-IMPLEMENTATION-PLAN-PHASE-2.md); phase 1 is the [original plan](../plan-docs/AGENT-IMPLEMENTATION-PLAN.md).
+For what the assistant can do in the desktop app, see the [Wally quick guide](../documentation/WALLY.md).
 
 [sample-tax-invoice-a4.pdf](samples/sample-tax-invoice-a4.pdf) is an example of the local A4 tax-invoice output. The SQL migrations and Rust services define the current schema and behavior. Start with the [project README](../README.md) for setup and development.
