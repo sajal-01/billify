@@ -441,6 +441,19 @@ pub const COMMAND_PERMISSIONS: &[(&str, Permission)] = &[
     ("reject_approval_request", Permission::ApprovalDecide),
     ("list_audit_log", Permission::AuditRead),
     ("export_audit_log", Permission::AuditExport),
+    // B12a: GSTR-2B reconciliation and offline IMS.
+    ("preview_received_invoice_import", Permission::ImportsData),
+    ("save_received_invoice_mapping", Permission::ImportsData),
+    ("commit_received_invoice_import", Permission::ImportsData),
+    ("list_received_invoices", Permission::ReportsRead),
+    ("get_gstr2b_reconciliation", Permission::ReportsRead),
+    ("get_gstr2b_tolerance_settings", Permission::ReportsRead),
+    ("set_gstr2b_tolerance_settings", Permission::ImportsData),
+    ("set_ims_decision", Permission::ImportsData),
+    ("get_itc_summary", Permission::ReportsRead),
+    ("list_supplier_followups", Permission::ReportsRead),
+    ("build_supplier_followup_message", Permission::ReportsRead),
+    ("get_ims_export_status", Permission::ReportsRead),
 ];
 
 /// Required permission for an IPC command, or `None` if unregistered.

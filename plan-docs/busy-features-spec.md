@@ -41,7 +41,7 @@ Status: **Have** (reuse), **Partial**, **Missing**. Old IDs are from the old spe
 | WhatsApp/email share, payment reminders | Planned | Missing | B09 |
 | Bank reconciliation, statement import, PDC | Cheque status only | Partial | B10 |
 | Users, roles, approval, audit trail view | One owner; append-only `audit_log` | Partial | B11 |
-| GSTR-2A/2B reconciliation, IMS | None | Missing | B12 |
+| GSTR-2A/2B reconciliation, IMS | B12a: normalised CSV/XLSX import, matching buckets, IMS decision worksheet, ITC summary, supplier follow-up. B12b (official portal parsers/upload) blocked on samples | Partial | B12 |
 | GSTR-1/3B filing files | Working views | Partial | B13 |
 | Sales orders, salesman/broker, cost centre, expenses | Series type for sales order only | Missing | B14 |
 | Profitability, MSME report, ledgers, ageing | Core reports | Partial | B15 |

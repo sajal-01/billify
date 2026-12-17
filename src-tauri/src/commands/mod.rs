@@ -105,6 +105,14 @@ use crate::{
         rcm_self_invoice::{
             GenerateRcmSelfInvoiceInput, RcmSelfInvoiceDto, RcmSelfInvoiceExportInput,
         },
+        received_invoices::{
+            CommitReceivedInvoiceInput, CommitReceivedInvoiceResult, FollowupMessageDto,
+            FollowupMessageInput, Gstr2bToleranceDto, ImsExportStatusDto, ItcSummaryDto,
+            ListReceivedInvoicesInput, PeriodInput, PreviewReceivedInvoiceInput,
+            ReceivedInvoiceDto, ReceivedInvoicePreviewResult, ReconciliationInput,
+            ReconciliationRowDto, SaveReceivedInvoiceMappingInput, SavedReceivedInvoiceMappingDto,
+            SetGstr2bToleranceInput, SetImsDecisionInput, SupplierFollowupDto,
+        },
         reminders::{
             DueBillNotificationDto, DueBillNotificationsInput, DueSoonSettingDto,
             MarkRemindedInput, PartyReminderSettingsDto, PaymentReminderDto, PaymentRemindersInput,
@@ -3806,4 +3814,178 @@ pub async fn export_audit_log(
     tauri::async_runtime::spawn_blocking(move || services::audit::export_audit_log(&db, input))
         .await
         .map_err(|_| AppError::internal("database_worker"))?
+}
+
+// ---------------------------------------------------------------------------
+// B12a: GSTR-2B reconciliation and offline IMS (normalised generic import).
+// Nothing here posts to journals, stock or purchase bills.
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+#[specta::specta]
+pub async fn preview_received_invoice_import(
+    db: tauri::State<'_, Arc<Database>>,
+    input: PreviewReceivedInvoiceInput,
+) -> Result<ReceivedInvoicePreviewResult, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::gstr2b_adapter::detect_source_format(input.file_name.as_deref(), &input.bytes)?;
+        services::received_invoices::preview_received_invoice_import(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn save_received_invoice_mapping(
+    db: tauri::State<'_, Arc<Database>>,
+    input: SaveReceivedInvoiceMappingInput,
+    caller: Option<String>,
+) -> Result<SavedReceivedInvoiceMappingDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::received_invoices::save_received_invoice_mapping(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn commit_received_invoice_import(
+    db: tauri::State<'_, Arc<Database>>,
+    input: CommitReceivedInvoiceInput,
+    caller: Option<String>,
+) -> Result<CommitReceivedInvoiceResult, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::gstr2b_adapter::detect_source_format(input.file_name.as_deref(), &input.bytes)?;
+        services::received_invoices::commit_received_invoice_import(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_received_invoices(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ListReceivedInvoicesInput,
+) -> Result<Vec<ReceivedInvoiceDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::received_invoices::list_received_invoices(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_gstr2b_reconciliation(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ReconciliationInput,
+) -> Result<Vec<ReconciliationRowDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::received_invoices::get_gstr2b_reconciliation(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_gstr2b_tolerance_settings(
+    db: tauri::State<'_, Arc<Database>>,
+) -> Result<Gstr2bToleranceDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::received_invoices::get_gstr2b_tolerance_settings(&db)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_gstr2b_tolerance_settings(
+    db: tauri::State<'_, Arc<Database>>,
+    input: SetGstr2bToleranceInput,
+    caller: Option<String>,
+) -> Result<Gstr2bToleranceDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::received_invoices::set_gstr2b_tolerance_settings(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_ims_decision(
+    db: tauri::State<'_, Arc<Database>>,
+    input: SetImsDecisionInput,
+    caller: Option<String>,
+) -> Result<ReceivedInvoiceDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::received_invoices::set_ims_decision(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_itc_summary(
+    db: tauri::State<'_, Arc<Database>>,
+    input: PeriodInput,
+) -> Result<ItcSummaryDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::received_invoices::get_itc_summary(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_supplier_followups(
+    db: tauri::State<'_, Arc<Database>>,
+    input: PeriodInput,
+) -> Result<Vec<SupplierFollowupDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::received_invoices::list_supplier_followups(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn build_supplier_followup_message(
+    db: tauri::State<'_, Arc<Database>>,
+    input: FollowupMessageInput,
+) -> Result<FollowupMessageDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::received_invoices::build_supplier_followup_message(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn get_ims_export_status() -> ImsExportStatusDto {
+    services::received_invoices::get_ims_export_status()
 }

@@ -258,6 +258,18 @@ export const commands = {
 	rejectApprovalRequest: (id: string, options?: InvokeOptions) => typedError<ApprovalRequestDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("reject_approval_request", { id }, options)),
 	listAuditLog: (input: ListAuditLogInput_Deserialize, options?: InvokeOptions) => typedError<AuditLogPageDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("list_audit_log", { input }, options)),
 	exportAuditLog: (input: ListAuditLogInput_Deserialize, options?: InvokeOptions) => typedError<string, AppError_Serialize>(__TAURI_INVOKE("export_audit_log", { input }, options)),
+	previewReceivedInvoiceImport: (input: PreviewReceivedInvoiceInput_Deserialize, options?: InvokeOptions) => typedError<ReceivedInvoicePreviewResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("preview_received_invoice_import", { input }, options)),
+	saveReceivedInvoiceMapping: (input: SaveReceivedInvoiceMappingInput_Deserialize, caller: string | null, options?: InvokeOptions) => typedError<SavedReceivedInvoiceMappingDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("save_received_invoice_mapping", { input, caller }, options)),
+	commitReceivedInvoiceImport: (input: CommitReceivedInvoiceInput_Deserialize, caller: string | null, options?: InvokeOptions) => typedError<CommitReceivedInvoiceResult, AppError_Serialize>(__TAURI_INVOKE("commit_received_invoice_import", { input, caller }, options)),
+	listReceivedInvoices: (input: ListReceivedInvoicesInput_Deserialize, options?: InvokeOptions) => typedError<ReceivedInvoiceDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_received_invoices", { input }, options)),
+	getGstr2bReconciliation: (input: ReconciliationInput_Deserialize, options?: InvokeOptions) => typedError<ReconciliationRowDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("get_gstr2b_reconciliation", { input }, options)),
+	getGstr2bToleranceSettings: (options?: InvokeOptions) => typedError<Gstr2bToleranceDto, AppError_Serialize>(__TAURI_INVOKE("get_gstr2b_tolerance_settings", undefined, options)),
+	setGstr2bToleranceSettings: (input: SetGstr2bToleranceInput, caller: string | null, options?: InvokeOptions) => typedError<Gstr2bToleranceDto, AppError_Serialize>(__TAURI_INVOKE("set_gstr2b_tolerance_settings", { input, caller }, options)),
+	setImsDecision: (input: SetImsDecisionInput_Deserialize, caller: string | null, options?: InvokeOptions) => typedError<ReceivedInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("set_ims_decision", { input, caller }, options)),
+	getItcSummary: (input: PeriodInput, options?: InvokeOptions) => typedError<ItcSummaryDto, AppError_Serialize>(__TAURI_INVOKE("get_itc_summary", { input }, options)),
+	listSupplierFollowups: (input: PeriodInput, options?: InvokeOptions) => typedError<SupplierFollowupDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_supplier_followups", { input }, options)),
+	buildSupplierFollowupMessage: (input: FollowupMessageInput_Deserialize, options?: InvokeOptions) => typedError<FollowupMessageDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("build_supplier_followup_message", { input }, options)),
+	getImsExportStatus: (options?: InvokeOptions) => __TAURI_INVOKE<ImsExportStatusDto>("get_ims_export_status", undefined, options),
 	wallyStatus: (options?: InvokeOptions) => typedError<WallyStatus_Serialize, AppError_Serialize>(__TAURI_INVOKE("wally_status", undefined, options)),
 	wallySettingsGet: (options?: InvokeOptions) => typedError<WallySettings, AppError_Serialize>(__TAURI_INVOKE("wally_settings_get", undefined, options)),
 	wallySettingsSet: (input: WallySettingsInput, options?: InvokeOptions) => typedError<WallySettings, AppError_Serialize>(__TAURI_INVOKE("wally_settings_set", { input }, options)),
@@ -1325,6 +1337,32 @@ export type CommercialDetailsDto_Serialize = {
 	approved_on: string | null,
 	/**  Derived: ordered / received / pending per line (purchase order only). */
 	po_lines: PoLineTrackingDto_Serialize[],
+};
+
+export type CommitReceivedInvoiceInput = CommitReceivedInvoiceInput_Serialize | CommitReceivedInvoiceInput_Deserialize;
+
+export type CommitReceivedInvoiceInput_Deserialize = {
+	bytes: number[],
+	file_name?: string | null,
+	gstin: string,
+	tax_period?: string | null,
+	mapping: ReceivedInvoiceColumnMapping_Deserialize,
+};
+
+export type CommitReceivedInvoiceInput_Serialize = {
+	bytes: number[],
+	file_name: string | null,
+	gstin: string,
+	tax_period: string | null,
+	mapping: ReceivedInvoiceColumnMapping_Serialize,
+};
+
+export type CommitReceivedInvoiceResult = {
+	import_id: string,
+	row_count: number,
+	imported_count: number,
+	duplicate_count: number,
+	updated_count: number,
 };
 
 export type CommitStatementInput = CommitStatementInput_Serialize | CommitStatementInput_Deserialize;
@@ -2423,6 +2461,13 @@ export type ExportedPdfResult = {
 	size_bytes: number,
 };
 
+export type FieldDifferenceDto = {
+	field: string,
+	in_2b: string,
+	in_books: string,
+	difference: string,
+};
+
 export type FinancialYearDto = {
 	id: string,
 	label: string,
@@ -2430,6 +2475,36 @@ export type FinancialYearDto = {
 	end_date: string,
 	is_active: boolean,
 	is_locked: boolean,
+};
+
+export type FollowupMessageDto = FollowupMessageDto_Serialize | FollowupMessageDto_Deserialize;
+
+export type FollowupMessageDto_Deserialize = {
+	message: string,
+	whatsapp_url?: string | null,
+	mailto_url?: string | null,
+};
+
+export type FollowupMessageDto_Serialize = {
+	message: string,
+	whatsapp_url: string | null,
+	mailto_url: string | null,
+};
+
+export type FollowupMessageInput = FollowupMessageInput_Serialize | FollowupMessageInput_Deserialize;
+
+export type FollowupMessageInput_Deserialize = {
+	gstin: string,
+	tax_period: string,
+	supplier_gstin: string,
+	language?: string | null,
+};
+
+export type FollowupMessageInput_Serialize = {
+	gstin: string,
+	tax_period: string,
+	supplier_gstin: string,
+	language: string | null,
 };
 
 export type GenerateRcmSelfInvoiceInput = GenerateRcmSelfInvoiceInput_Serialize | GenerateRcmSelfInvoiceInput_Deserialize;
@@ -2521,6 +2596,13 @@ export type GstReconciliationDto = {
 	matched: boolean,
 };
 
+export type Gstr2bToleranceDto = {
+	amount_tolerance_paise: number,
+	date_tolerance_days: number,
+	updated_by: string,
+	updated_at: string,
+};
+
 export type HoldCartInput = HoldCartInput_Serialize | HoldCartInput_Deserialize;
 
 export type HoldCartInput_Deserialize = {
@@ -2576,6 +2658,12 @@ export type ImportEinvoiceResponseInput = {
 	business_id: string,
 	financial_year_id: string,
 	response_json: string,
+};
+
+export type ImsExportStatusDto = {
+	upload_format_available: boolean,
+	official_format_status: string,
+	message: string,
 };
 
 export type InventoryReconciliationDto = {
@@ -2686,6 +2774,34 @@ export type InvoiceTransport_Serialize = {
 	supplier_ref: string | null,
 	other_ref: string | null,
 	distance_km: number | null,
+};
+
+export type ItcBucketDto = {
+	bucket: string,
+	row_count: number,
+	taxable_value: string,
+	cgst: string,
+	sgst: string,
+	igst: string,
+	cess: string,
+	total_tax: string,
+};
+
+export type ItcSummaryDto = {
+	gstin: string,
+	tax_period: string,
+	available_2b_itc: string,
+	ineligible_2b_itc: string,
+	book_eligible_itc: string,
+	book_ineligible_itc: string,
+	book_blocked_17_5_itc: string,
+	buckets: ItcBucketDto[],
+	ims_accept_count: number,
+	ims_reject_count: number,
+	ims_pending_count: number,
+	ims_undecided_count: number,
+	ims_rejected_itc: string,
+	ims_pending_itc: string,
 };
 
 export type ItemBarcodeDto = ItemBarcodeDto_Serialize | ItemBarcodeDto_Deserialize;
@@ -3438,6 +3554,20 @@ export type ListPurchaseBillsResult_Deserialize = {
 export type ListPurchaseBillsResult_Serialize = {
 	items: PurchaseBillSummaryDto_Serialize[],
 	total: number,
+};
+
+export type ListReceivedInvoicesInput = ListReceivedInvoicesInput_Serialize | ListReceivedInvoicesInput_Deserialize;
+
+export type ListReceivedInvoicesInput_Deserialize = {
+	gstin: string,
+	tax_period: string,
+	bucket?: string | null,
+};
+
+export type ListReceivedInvoicesInput_Serialize = {
+	gstin: string,
+	tax_period: string,
+	bucket: string | null,
 };
 
 export type ListSalesInvoicesInput = ListSalesInvoicesInput_Serialize | ListSalesInvoicesInput_Deserialize;
@@ -4508,6 +4638,11 @@ export type PendingReturnDto_Serialize = {
 	days_overdue: number,
 };
 
+export type PeriodInput = {
+	gstin: string,
+	tax_period: string,
+};
+
 export type PoLineTrackingDto = PoLineTrackingDto_Serialize | PoLineTrackingDto_Deserialize;
 
 export type PoLineTrackingDto_Deserialize = {
@@ -4783,6 +4918,24 @@ export type PreviewLineResult = {
 	cess: string,
 	total_tax: string,
 	line_total: string,
+};
+
+export type PreviewReceivedInvoiceInput = PreviewReceivedInvoiceInput_Serialize | PreviewReceivedInvoiceInput_Deserialize;
+
+export type PreviewReceivedInvoiceInput_Deserialize = {
+	bytes: number[],
+	file_name?: string | null,
+	gstin: string,
+	tax_period?: string | null,
+	mapping?: ReceivedInvoiceColumnMapping_Deserialize | null,
+};
+
+export type PreviewReceivedInvoiceInput_Serialize = {
+	bytes: number[],
+	file_name: string | null,
+	gstin: string,
+	tax_period: string | null,
+	mapping: ReceivedInvoiceColumnMapping_Serialize | null,
 };
 
 export type PreviewRegistrationType = "regular" | "composition" | "unregistered";
@@ -5698,12 +5851,248 @@ export type ReceivablesReconciliationDto = {
 	matched: boolean,
 };
 
+export type ReceivedInvoiceColumnMapping = ReceivedInvoiceColumnMapping_Serialize | ReceivedInvoiceColumnMapping_Deserialize;
+
+export type ReceivedInvoiceColumnMapping_Deserialize = {
+	gstin_col?: number | null,
+	tax_period_col?: number | null,
+	supplier_gstin_col: number,
+	supplier_name_col?: number | null,
+	invoice_number_col: number,
+	invoice_date_col: number,
+	document_type_col?: number | null,
+	taxable_col: number,
+	cgst_col?: number | null,
+	sgst_col?: number | null,
+	igst_col?: number | null,
+	cess_col?: number | null,
+	total_col?: number | null,
+	itc_eligible_col?: number | null,
+};
+
+export type ReceivedInvoiceColumnMapping_Serialize = {
+	gstin_col: number | null,
+	tax_period_col: number | null,
+	supplier_gstin_col: number,
+	supplier_name_col: number | null,
+	invoice_number_col: number,
+	invoice_date_col: number,
+	document_type_col: number | null,
+	taxable_col: number,
+	cgst_col: number | null,
+	sgst_col: number | null,
+	igst_col: number | null,
+	cess_col: number | null,
+	total_col: number | null,
+	itc_eligible_col: number | null,
+};
+
+export type ReceivedInvoiceDto = ReceivedInvoiceDto_Serialize | ReceivedInvoiceDto_Deserialize;
+
+export type ReceivedInvoiceDto_Deserialize = {
+	id: string,
+	import_id: string,
+	gstin: string,
+	tax_period: string,
+	document_type: string,
+	supplier_gstin: string,
+	supplier_name?: string | null,
+	invoice_number: string,
+	invoice_number_normalised: string,
+	invoice_date: string,
+	taxable_value: string,
+	cgst: string,
+	sgst: string,
+	igst: string,
+	cess: string,
+	total: string,
+	itc_eligible: boolean,
+	source_key: string,
+	ims_status?: string | null,
+	ims_reason?: string | null,
+	ims_decided_at?: string | null,
+};
+
+export type ReceivedInvoiceDto_Serialize = {
+	id: string,
+	import_id: string,
+	gstin: string,
+	tax_period: string,
+	document_type: string,
+	supplier_gstin: string,
+	supplier_name: string | null,
+	invoice_number: string,
+	invoice_number_normalised: string,
+	invoice_date: string,
+	taxable_value: string,
+	cgst: string,
+	sgst: string,
+	igst: string,
+	cess: string,
+	total: string,
+	itc_eligible: boolean,
+	source_key: string,
+	ims_status: string | null,
+	ims_reason: string | null,
+	ims_decided_at: string | null,
+};
+
+export type ReceivedInvoicePreviewResult = ReceivedInvoicePreviewResult_Serialize | ReceivedInvoicePreviewResult_Deserialize;
+
+export type ReceivedInvoicePreviewResult_Deserialize = {
+	file_kind: string,
+	headers: string[],
+	header_signature: string,
+	mapping?: ReceivedInvoiceColumnMapping_Deserialize | null,
+	saved_mappings: SavedReceivedInvoiceMappingDto_Deserialize[],
+	total_rows: number,
+	valid_rows: number,
+	duplicate_rows: number,
+	error_rows: number,
+	rows: ReceivedInvoicePreviewRow_Deserialize[],
+};
+
+export type ReceivedInvoicePreviewResult_Serialize = {
+	file_kind: string,
+	headers: string[],
+	header_signature: string,
+	mapping: ReceivedInvoiceColumnMapping_Serialize | null,
+	saved_mappings: SavedReceivedInvoiceMappingDto_Serialize[],
+	total_rows: number,
+	valid_rows: number,
+	duplicate_rows: number,
+	error_rows: number,
+	rows: ReceivedInvoicePreviewRow_Serialize[],
+};
+
+export type ReceivedInvoicePreviewRow = ReceivedInvoicePreviewRow_Serialize | ReceivedInvoicePreviewRow_Deserialize;
+
+export type ReceivedInvoicePreviewRow_Deserialize = {
+	row_number: number,
+	supplier_gstin: string,
+	supplier_name?: string | null,
+	invoice_number: string,
+	invoice_number_normalised: string,
+	invoice_date: string,
+	document_type: string,
+	taxable_value: string,
+	cgst: string,
+	sgst: string,
+	igst: string,
+	cess: string,
+	total: string,
+	itc_eligible: boolean,
+	valid: boolean,
+	duplicate: boolean,
+	errors: string[],
+};
+
+export type ReceivedInvoicePreviewRow_Serialize = {
+	row_number: number,
+	supplier_gstin: string,
+	supplier_name: string | null,
+	invoice_number: string,
+	invoice_number_normalised: string,
+	invoice_date: string,
+	document_type: string,
+	taxable_value: string,
+	cgst: string,
+	sgst: string,
+	igst: string,
+	cess: string,
+	total: string,
+	itc_eligible: boolean,
+	valid: boolean,
+	duplicate: boolean,
+	errors: string[],
+};
+
 export type RecentInvoice = {
 	id: string,
 	number: string,
 	date: string,
 	party: string,
 	total: string,
+};
+
+export type ReconciliationInput = ReconciliationInput_Serialize | ReconciliationInput_Deserialize;
+
+export type ReconciliationInput_Deserialize = {
+	gstin: string,
+	tax_period: string,
+	date_tolerance_days?: number | null,
+	amount_tolerance_paise?: number | null,
+};
+
+export type ReconciliationInput_Serialize = {
+	gstin: string,
+	tax_period: string,
+	date_tolerance_days: number | null,
+	amount_tolerance_paise: number | null,
+};
+
+export type ReconciliationRowDto = ReconciliationRowDto_Serialize | ReconciliationRowDto_Deserialize;
+
+export type ReconciliationRowDto_Deserialize = {
+	/**  `matched` | `mismatch` | `only_in_2b` | `only_in_books` */
+	bucket: string,
+	supplier_gstin: string,
+	supplier_name: string,
+	invoice_number_2b?: string | null,
+	invoice_number_books?: string | null,
+	invoice_number_normalised?: string | null,
+	invoice_date_2b?: string | null,
+	invoice_date_books?: string | null,
+	received_invoice_id?: string | null,
+	purchase_bill_id?: string | null,
+	purchase_bill_number?: string | null,
+	taxable_2b?: string | null,
+	taxable_books?: string | null,
+	cgst_2b?: string | null,
+	cgst_books?: string | null,
+	sgst_2b?: string | null,
+	sgst_books?: string | null,
+	igst_2b?: string | null,
+	igst_books?: string | null,
+	cess_2b?: string | null,
+	cess_books?: string | null,
+	total_2b?: string | null,
+	total_books?: string | null,
+	differences: FieldDifferenceDto[],
+	source_key?: string | null,
+	ims_status?: string | null,
+	ims_reason?: string | null,
+};
+
+export type ReconciliationRowDto_Serialize = {
+	/**  `matched` | `mismatch` | `only_in_2b` | `only_in_books` */
+	bucket: string,
+	supplier_gstin: string,
+	supplier_name: string,
+	invoice_number_2b: string | null,
+	invoice_number_books: string | null,
+	invoice_number_normalised: string | null,
+	invoice_date_2b: string | null,
+	invoice_date_books: string | null,
+	received_invoice_id: string | null,
+	purchase_bill_id: string | null,
+	purchase_bill_number: string | null,
+	taxable_2b: string | null,
+	taxable_books: string | null,
+	cgst_2b: string | null,
+	cgst_books: string | null,
+	sgst_2b: string | null,
+	sgst_books: string | null,
+	igst_2b: string | null,
+	igst_books: string | null,
+	cess_2b: string | null,
+	cess_books: string | null,
+	total_2b: string | null,
+	total_books: string | null,
+	differences: FieldDifferenceDto[],
+	source_key: string | null,
+	ims_status: string | null,
+	ims_reason: string | null,
 };
 
 export type ReconciliationStatementDto = {
@@ -6564,6 +6953,20 @@ export type SaveDocumentTemplateConfigInput_Serialize = {
 	signature_data_url: string | null,
 };
 
+export type SaveReceivedInvoiceMappingInput = SaveReceivedInvoiceMappingInput_Serialize | SaveReceivedInvoiceMappingInput_Deserialize;
+
+export type SaveReceivedInvoiceMappingInput_Deserialize = {
+	name: string,
+	header_signature: string,
+	mapping: ReceivedInvoiceColumnMapping_Deserialize,
+};
+
+export type SaveReceivedInvoiceMappingInput_Serialize = {
+	name: string,
+	header_signature: string,
+	mapping: ReceivedInvoiceColumnMapping_Serialize,
+};
+
 export type SaveStatementMappingInput = SaveStatementMappingInput_Serialize | SaveStatementMappingInput_Deserialize;
 
 export type SaveStatementMappingInput_Deserialize = {
@@ -6606,6 +7009,22 @@ export type SaveTemplateDesignSettingsInput_Serialize = {
 	default_jurisdiction_text: string | null,
 	default_cheque_note: string | null,
 	saved_presets_json: string | null,
+};
+
+export type SavedReceivedInvoiceMappingDto = SavedReceivedInvoiceMappingDto_Serialize | SavedReceivedInvoiceMappingDto_Deserialize;
+
+export type SavedReceivedInvoiceMappingDto_Deserialize = {
+	id: string,
+	name: string,
+	header_signature: string,
+	mapping: ReceivedInvoiceColumnMapping_Deserialize,
+};
+
+export type SavedReceivedInvoiceMappingDto_Serialize = {
+	id: string,
+	name: string,
+	header_signature: string,
+	mapping: ReceivedInvoiceColumnMapping_Serialize,
 };
 
 export type SavedStatementMappingDto = SavedStatementMappingDto_Serialize | SavedStatementMappingDto_Deserialize;
@@ -6710,11 +7129,36 @@ export type SetDueSoonSettingInput = {
 	due_soon_days: number,
 };
 
+export type SetGstr2bToleranceInput = {
+	amount_tolerance_paise: number,
+	date_tolerance_days: number,
+};
+
 export type SetHsnRateInput = {
 	hsn_sac_id: string,
 	tax_rate_id: string,
 	/**  `YYYY-MM-DD` date from which the rate applies. */
 	effective_from: string,
+};
+
+export type SetImsDecisionInput = SetImsDecisionInput_Serialize | SetImsDecisionInput_Deserialize;
+
+export type SetImsDecisionInput_Deserialize = {
+	gstin: string,
+	tax_period: string,
+	source_key: string,
+	/**  `accept` | `reject` | `pending` */
+	status: string,
+	reason?: string | null,
+};
+
+export type SetImsDecisionInput_Serialize = {
+	gstin: string,
+	tax_period: string,
+	source_key: string,
+	/**  `accept` | `reject` | `pending` */
+	status: string,
+	reason: string | null,
 };
 
 export type SetItemVariantParentInput = SetItemVariantParentInput_Serialize | SetItemVariantParentInput_Deserialize;
@@ -7270,6 +7714,34 @@ export type StockTransferSummaryDto = {
 	to_warehouse_name: string,
 	status: string,
 	line_count: number,
+};
+
+export type SupplierFollowupDto = SupplierFollowupDto_Serialize | SupplierFollowupDto_Deserialize;
+
+export type SupplierFollowupDto_Deserialize = {
+	supplier_gstin: string,
+	supplier_name: string,
+	phone?: string | null,
+	email?: string | null,
+	only_in_2b_count: number,
+	mismatch_count: number,
+	only_in_books_count: number,
+	itc_2b_total: string,
+	itc_book_total: string,
+	reasons: string[],
+};
+
+export type SupplierFollowupDto_Serialize = {
+	supplier_gstin: string,
+	supplier_name: string,
+	phone: string | null,
+	email: string | null,
+	only_in_2b_count: number,
+	mismatch_count: number,
+	only_in_books_count: number,
+	itc_2b_total: string,
+	itc_book_total: string,
+	reasons: string[],
 };
 
 export type SystemStats = {
