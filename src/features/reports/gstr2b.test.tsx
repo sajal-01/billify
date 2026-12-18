@@ -46,8 +46,64 @@ const reconciliationRows = [
     source_key: sourceKey,
     ims_status: null,
     ims_reason: null,
+    minor_difference: false,
+    minor_differences: [],
   },
 ];
+
+const possibleMatch = {
+  kind: "gstin_one_char_difference",
+  supplier_gstin_2b: "27VDPFU0939F1Z5",
+  supplier_gstin_books: "27VDPFU0939F1Z6",
+  supplier_name: "Synthetic Supplier A",
+  invoice_number_2b: "INV-3",
+  invoice_number_books: "INV-3",
+  invoice_date_2b: "2026-05-12",
+  invoice_date_books: "2026-05-12",
+  taxable_2b: "100.00",
+  taxable_books: "100.00",
+  total_2b: "118.00",
+  total_books: "118.00",
+  received_invoice_id: "ri-2",
+  purchase_bill_id: "pb-2",
+  purchase_bill_number: "PINV-0002",
+  differences: [
+    { field: "supplier_gstin", in_2b: "27VDPFU0939F1Z5", in_books: "27VDPFU0939F1Z6", difference: "1 character differs" },
+  ],
+  confirmed: false,
+  confirmed_at: null,
+};
+
+const report = {
+  gstin,
+  tax_period: "2026-05",
+  date_tolerance_days: 0,
+  amount_tolerance_paise: 0,
+  rows: reconciliationRows,
+  possible_matches: [possibleMatch],
+  duplicates: [
+    {
+      source: "portal",
+      reason: "same_gstin_and_invoice_number",
+      supplier_gstin: "27VDPFU0939F1Z5",
+      supplier_name: "Synthetic Supplier A",
+      invoice_number: "INV/002/26-27",
+      invoice_date: "2026-05-11",
+      taxable_value: "300.00",
+      total: "355.00",
+      received_invoice_ids: ["ri-1", "ri-3"],
+      purchase_bill_ids: [],
+      count: 2,
+    },
+  ],
+  matched_count: 0,
+  mismatch_count: 1,
+  only_in_2b_count: 0,
+  only_in_books_count: 0,
+  minor_difference_count: 0,
+  possible_match_count: 1,
+  duplicate_count: 1,
+};
 
 const itcSummary = {
   gstin,
@@ -64,6 +120,7 @@ const itcSummary = {
   ims_undecided_count: 1,
   ims_rejected_itc: "0.00",
   ims_pending_itc: "0.00",
+  at_risk_itc: "0.00",
 };
 
 const followups = [
@@ -83,6 +140,7 @@ const followups = [
 
 const previewResult = {
   file_kind: "csv",
+  preset: null,
   headers: ["Supplier GSTIN", "Invoice Number", "Invoice Date", "Taxable Value"],
   header_signature: "sig-1",
   mapping: {
@@ -165,13 +223,61 @@ beforeEach(() => {
         };
       case "get_ims_export_status":
         return {
-          upload_format_available: false,
-          official_format_status: "unverified",
+          upload_format_available: true,
+          official_format_status: "verified_from_utility_v2_0",
           message:
-            "No verified IMS upload format is available. Decisions are recorded locally and nothing is sent to the portal.",
+            "IMS decisions can be exported in the IMS Offline Utility V2.0 upload JSON format (verified from the utility). Official GSTR-2B portal JSON remains unverified.",
         };
+      case "get_gstr2b_report":
+        return report;
       case "get_gstr2b_reconciliation":
         return reconciliationRows;
+      case "confirm_gstr2b_possible_match":
+        return { ...report, possible_matches: [{ ...possibleMatch, confirmed: true, confirmed_at: "2026-12-18T00:00:00Z" }] };
+      case "export_gstr2b_report":
+        return "C:/exports/gstr2b-report.xlsx";
+      case "export_purchase_register_template":
+        return "C:/exports/purchase-register.xlsx";
+      case "export_ims_decisions":
+        return "C:/exports/ims-decisions.json";
+      case "preview_ims_json_import":
+        return {
+          gstin,
+          tax_period: "2026-05",
+          rtin: gstin,
+          ignored_sections: ["eco"],
+          total_rows: 1,
+          duplicate_rows: 0,
+          rows: [
+            {
+              row_number: 1,
+              section: "b2b",
+              document_type: "invoice",
+              supplier_gstin: "27VDPFU0939F1Z5",
+              supplier_name: "Synthetic Supplier A",
+              invoice_number: "INV-9",
+              invoice_number_normalised: "INV9",
+              invoice_date: "2026-05-10",
+              taxable_value: "100.00",
+              cgst: "9.00",
+              sgst: "9.00",
+              igst: "0.00",
+              cess: "0.00",
+              total: "118.00",
+              action: "accept",
+              remarks: null,
+              duplicate: false,
+            },
+          ],
+        };
+      case "commit_ims_json_import":
+        return {
+          import_id: "imp-2",
+          row_count: 1,
+          imported_count: 1,
+          duplicate_count: 0,
+          updated_count: 0,
+        };
       case "get_itc_summary":
         return itcSummary;
       case "list_supplier_followups":
@@ -250,10 +356,10 @@ it("shows the synthetic-record notice, no-upload-format status and ITC summary",
   await user.click(await screen.findByRole("tab", { name: "GSTR-2B & IMS" }));
 
   expect(
-    await screen.findByText(/No official GSTR-2B or IMS portal format is parsed yet/),
+    await screen.findByText(/No official GSTR-2B portal JSON format is verified/),
   ).toBeVisible();
   expect(
-    await screen.findByText(/No verified IMS upload format is available/),
+    await screen.findByText(/IMS decisions can be exported in the IMS Offline Utility V2.0/),
   ).toBeVisible();
   expect(await screen.findByText("₹109.00")).toBeVisible();
   expect(await screen.findByText("₹108.00")).toBeVisible();
@@ -356,4 +462,91 @@ it("previews, saves the mapping and commits a received-invoice file", async () =
   expect(
     await screen.findByText(/Imported 1 new rows, updated 0, skipped 0 duplicates/),
   ).toBeVisible();
+});
+
+it("confirms a possible match, shows duplicate watch and exports the three files", async () => {
+  const user = userEvent.setup();
+  await mount();
+  await user.click(await screen.findByRole("tab", { name: "GSTR-2B & IMS" }));
+
+  expect(await screen.findByText(/Same invoice, supplier GSTIN differs by one character/)).toBeVisible();
+  expect(await screen.findByText(/Duplicate watch/)).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Confirm match" }));
+  await waitFor(() => {
+    expect(invoke).toHaveBeenCalledWith(
+      "confirm_gstr2b_possible_match",
+      expect.objectContaining({
+        input: expect.objectContaining({
+          gstin,
+          received_invoice_id: "ri-2",
+          purchase_bill_id: "pb-2",
+          confirmed: true,
+        }),
+        caller: "user",
+      }),
+      undefined,
+    );
+  });
+
+  await user.click(screen.getByRole("button", { name: "Export reconciliation report (XLSX)" }));
+  await waitFor(() => {
+    expect(invoke).toHaveBeenCalledWith(
+      "export_gstr2b_report",
+      expect.objectContaining({ input: expect.objectContaining({ gstin }) }),
+      undefined,
+    );
+  });
+  expect(await screen.findByText(/C:\/exports\/gstr2b-report.xlsx/)).toBeVisible();
+
+  await user.click(screen.getByRole("button", { name: "Export Purchase Register v2.4 (XLSX)" }));
+  await waitFor(() => {
+    expect(invoke).toHaveBeenCalledWith(
+      "export_purchase_register_template",
+      expect.objectContaining({
+        input: expect.objectContaining({ gstin, financial_year_id: "fy-test" }),
+      }),
+      undefined,
+    );
+  });
+
+  await user.click(screen.getByRole("button", { name: "Export IMS decisions (JSON)" }));
+  await waitFor(() => {
+    expect(invoke).toHaveBeenCalledWith(
+      "export_ims_decisions",
+      expect.objectContaining({ input: expect.objectContaining({ gstin }) }),
+      undefined,
+    );
+  });
+});
+
+it("previews and imports an IMS utility download JSON", async () => {
+  const user = userEvent.setup();
+  await mount();
+  await user.click(await screen.findByRole("tab", { name: "GSTR-2B & IMS" }));
+
+  const fileInput = await screen.findByLabelText("IMS download JSON file");
+  const file = new File(
+    [JSON.stringify({ rtin: gstin, imsDetails: { b2b: [] } })],
+    "ims-download.json",
+    { type: "application/json" },
+  );
+  await user.upload(fileInput, file);
+  expect(
+    await screen.findByText(/1 IMS record\(s\) parsed, 0 already present/),
+  ).toBeVisible();
+  expect(await screen.findByText(/Ignored sections: eco/)).toBeVisible();
+  const panel = within(
+    screen.getByRole("region", { name: "Import IMS Offline Utility V2.0 download JSON" }),
+  );
+  await user.click(panel.getByRole("button", { name: "Import rows" }));
+  await waitFor(() => {
+    expect(invoke).toHaveBeenCalledWith(
+      "commit_ims_json_import",
+      expect.objectContaining({
+        input: expect.objectContaining({ gstin, file_name: "ims-download.json" }),
+        caller: "user",
+      }),
+      undefined,
+    );
+  });
 });

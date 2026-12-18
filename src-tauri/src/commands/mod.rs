@@ -118,12 +118,14 @@ use crate::{
             GenerateRcmSelfInvoiceInput, RcmSelfInvoiceDto, RcmSelfInvoiceExportInput,
         },
         received_invoices::{
-            CommitReceivedInvoiceInput, CommitReceivedInvoiceResult, FollowupMessageDto,
-            FollowupMessageInput, Gstr2bToleranceDto, ImsExportStatusDto, ItcSummaryDto,
-            ListReceivedInvoicesInput, PeriodInput, PreviewReceivedInvoiceInput,
-            ReceivedInvoiceDto, ReceivedInvoicePreviewResult, ReconciliationInput,
-            ReconciliationRowDto, SaveReceivedInvoiceMappingInput, SavedReceivedInvoiceMappingDto,
-            SetGstr2bToleranceInput, SetImsDecisionInput, SupplierFollowupDto,
+            CommitReceivedInvoiceInput, CommitReceivedInvoiceResult, ConfirmPossibleMatchInput,
+            ExportPurchaseRegisterInput, FollowupMessageDto, FollowupMessageInput, Gstr2bReportDto,
+            Gstr2bToleranceDto, ImsDecisionExportDto, ImsExportStatusDto, ImsPreviewDto,
+            ItcSummaryDto, ListReceivedInvoicesInput, PeriodInput, PreviewImsJsonInput,
+            PreviewReceivedInvoiceInput, ReceivedInvoiceDto, ReceivedInvoicePreviewResult,
+            ReconciliationInput, ReconciliationRowDto, SaveReceivedInvoiceMappingInput,
+            SavedReceivedInvoiceMappingDto, SetGstr2bToleranceInput, SetImsDecisionInput,
+            SupplierFollowupDto,
         },
         recurring::{CreateRecurringInvoiceInput, RecurringInvoiceDto, RecurringRunResultDto},
         reminders::{
@@ -4001,6 +4003,139 @@ pub async fn build_supplier_followup_message(
 #[specta::specta]
 pub fn get_ims_export_status() -> ImsExportStatusDto {
     services::received_invoices::get_ims_export_status()
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_gstr2b_report(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ReconciliationInput,
+) -> Result<Gstr2bReportDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::received_invoices::get_gstr2b_report(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn confirm_gstr2b_possible_match(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ConfirmPossibleMatchInput,
+    caller: Option<String>,
+) -> Result<Gstr2bReportDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::received_invoices::confirm_gstr2b_possible_match(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn preview_ims_json_import(
+    db: tauri::State<'_, Arc<Database>>,
+    input: PreviewImsJsonInput,
+) -> Result<ImsPreviewDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::received_invoices::preview_ims_json_import(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn commit_ims_json_import(
+    db: tauri::State<'_, Arc<Database>>,
+    input: PreviewImsJsonInput,
+    caller: Option<String>,
+) -> Result<CommitReceivedInvoiceResult, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::received_invoices::commit_ims_json_import(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn build_ims_decision_export(
+    db: tauri::State<'_, Arc<Database>>,
+    input: PeriodInput,
+) -> Result<ImsDecisionExportDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::received_invoices::build_ims_decision_export(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn export_ims_decisions(
+    app: tauri::AppHandle,
+    db: tauri::State<'_, Arc<Database>>,
+    input: PeriodInput,
+    caller: Option<String>,
+) -> Result<String, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    let data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|_| AppError::internal("app_data_dir"))?;
+    tauri::async_runtime::spawn_blocking(move || {
+        services::received_invoices::export_ims_decisions(&db, &data_dir, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn export_gstr2b_report(
+    app: tauri::AppHandle,
+    db: tauri::State<'_, Arc<Database>>,
+    input: ReconciliationInput,
+) -> Result<String, AppError> {
+    let db = Arc::clone(&db);
+    let data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|_| AppError::internal("app_data_dir"))?;
+    tauri::async_runtime::spawn_blocking(move || {
+        services::received_invoices::export_gstr2b_report(&db, &data_dir, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn export_purchase_register_template(
+    app: tauri::AppHandle,
+    db: tauri::State<'_, Arc<Database>>,
+    input: ExportPurchaseRegisterInput,
+) -> Result<String, AppError> {
+    let db = Arc::clone(&db);
+    let data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|_| AppError::internal("app_data_dir"))?;
+    tauri::async_runtime::spawn_blocking(move || {
+        services::received_invoices::export_purchase_register_template(&db, &data_dir, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
 }
 
 // ---------------------------------------------------------------------------

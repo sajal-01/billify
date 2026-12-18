@@ -55,6 +55,7 @@ pub mod sharing;
 pub mod system_stats;
 pub mod tabular_import;
 pub mod variants;
+pub mod xlsx_writer;
 
 use serde::Serialize;
 use specta::Type;
@@ -175,7 +176,7 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let db = crate::db::open(&temp.path().join("billing.sqlite")).unwrap();
         let info = app_info(&db).unwrap();
-        assert_eq!(info.schema_version, 37);
+        assert_eq!(info.schema_version, 38);
         assert_eq!(info.platform, std::env::consts::OS);
         assert_eq!(info.architecture, std::env::consts::ARCH);
         assert!(!info.sqlite_version.is_empty());

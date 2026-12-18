@@ -17,14 +17,17 @@ use billify_lib::{
             PurchaseBillInput, PurchaseBillLineInput, create_purchase_draft, post_purchase_bill,
         },
         received_invoices::{
-            CommitReceivedInvoiceInput, FollowupMessageInput, ListReceivedInvoicesInput,
-            PeriodInput, PreviewReceivedInvoiceInput, ReceivedInvoiceColumnMapping,
-            ReconciliationInput, SaveReceivedInvoiceMappingInput, SetGstr2bToleranceInput,
-            SetImsDecisionInput, build_supplier_followup_message, commit_received_invoice_import,
-            get_gstr2b_reconciliation, get_gstr2b_tolerance_settings, get_ims_export_status,
+            CommitReceivedInvoiceInput, ConfirmPossibleMatchInput, ExportPurchaseRegisterInput,
+            FollowupMessageInput, ListReceivedInvoicesInput, PeriodInput, PreviewImsJsonInput,
+            PreviewReceivedInvoiceInput, ReceivedInvoiceColumnMapping, ReconciliationInput,
+            SaveReceivedInvoiceMappingInput, SetGstr2bToleranceInput, SetImsDecisionInput,
+            build_ims_decision_export, build_supplier_followup_message, commit_ims_json_import,
+            commit_received_invoice_import, confirm_gstr2b_possible_match, export_gstr2b_report,
+            export_ims_decisions, export_purchase_register_template, get_gstr2b_reconciliation,
+            get_gstr2b_report, get_gstr2b_tolerance_settings, get_ims_export_status,
             get_itc_summary, list_received_invoices, list_supplier_followups,
-            preview_received_invoice_import, save_received_invoice_mapping,
-            set_gstr2b_tolerance_settings, set_ims_decision,
+            preview_ims_json_import, preview_received_invoice_import,
+            save_received_invoice_mapping, set_gstr2b_tolerance_settings, set_ims_decision,
         },
         setup::{CompleteSetupInput, complete_setup},
     },
@@ -775,11 +778,11 @@ fn itc_summary_followups_share_message_and_export_status() {
     assert!(hi.whatsapp_url.is_none(), "supplier B has no phone");
     assert!(hi.mailto_url.is_none(), "supplier B has no email");
 
-    // No verified upload format: the status says so and no export exists.
+    // IMS utility upload structure verified; GSTR-2B portal JSON still unverified.
     let status = get_ims_export_status();
-    assert!(!status.upload_format_available);
-    assert_eq!(status.official_format_status, "unverified");
-    assert!(status.message.contains("No verified IMS upload format"));
+    assert!(status.upload_format_available);
+    assert_eq!(status.official_format_status, "verified_from_utility_v2_0");
+    assert!(status.message.contains("IMS Offline Utility V2.0"));
 }
 
 #[test]
@@ -1001,4 +1004,676 @@ fn date_tolerance_and_book_date_scope_are_respected() {
     .unwrap();
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].bucket, "only_in_2b");
+}
+
+fn read_zip_entry(bytes: &[u8], name: &str) -> String {
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes.to_vec())).unwrap();
+    let mut out = String::new();
+    std::io::Read::read_to_string(&mut archive.by_name(name).unwrap(), &mut out).unwrap();
+    out
+}
+
+#[test]
+fn minor_differences_within_tolerance_are_flagged_separately() {
+    let s = seed();
+    let (bytes, _, _) = fixture(&s);
+    commit_received_invoice_import(
+        &s.db,
+        CommitReceivedInvoiceInput {
+            bytes,
+            file_name: Some("synthetic-2b.csv".into()),
+            gstin: s.biz_gstin.clone(),
+            tax_period: Some("2026-05".into()),
+            mapping: mapping(),
+        },
+    )
+    .unwrap();
+    let rows = get_gstr2b_reconciliation(
+        &s.db,
+        ReconciliationInput {
+            gstin: s.biz_gstin.clone(),
+            tax_period: "2026-05".into(),
+            date_tolerance_days: Some(0),
+            amount_tolerance_paise: Some(100),
+        },
+    )
+    .unwrap();
+    let matched = rows
+        .iter()
+        .find(|r| r.bucket == "matched" && r.minor_difference)
+        .expect("the 1.00 sgst difference within tolerance is flagged");
+    assert!(
+        matched
+            .minor_differences
+            .iter()
+            .any(|d| d.field == "sgst" && d.difference == "1.00"),
+        "{:?}",
+        matched.minor_differences
+    );
+    assert!(matched.differences.is_empty());
+    let report = get_gstr2b_report(
+        &s.db,
+        ReconciliationInput {
+            gstin: s.biz_gstin.clone(),
+            tax_period: "2026-05".into(),
+            date_tolerance_days: Some(0),
+            amount_tolerance_paise: Some(100),
+        },
+    )
+    .unwrap();
+    assert_eq!(report.minor_difference_count, 1);
+    assert_eq!(report.mismatch_count, 0);
+}
+
+#[test]
+fn matching_uses_the_vendor_bill_invoice_number_not_billify_doc_number() {
+    let s = seed();
+    // Billify internal doc_number is PINV-0001; supplier invoice number is SUP-77.
+    let bill_id = post_bill(&s, &s.vendor_a, "SUP-77", "2026-05-10", "1.000");
+    let va = valid_gstin("27", "VDPFU0939F");
+    let bytes = csv_for(
+        &s,
+        &[
+            format!(
+                "{va},Synthetic Supplier A,sup/77,10-05-2026,invoice,100.00,9.00,9.00,0,0,118.00,yes"
+            ),
+            format!(
+                "{va},Synthetic Supplier A,PINV-0001,10-05-2026,invoice,100.00,9.00,9.00,0,0,118.00,yes"
+            ),
+        ],
+    );
+    commit_received_invoice_import(
+        &s.db,
+        CommitReceivedInvoiceInput {
+            bytes,
+            file_name: Some("vendor-number.csv".into()),
+            gstin: s.biz_gstin.clone(),
+            tax_period: Some("2026-05".into()),
+            mapping: mapping(),
+        },
+    )
+    .unwrap();
+    let rows = get_gstr2b_reconciliation(
+        &s.db,
+        ReconciliationInput {
+            gstin: s.biz_gstin.clone(),
+            tax_period: "2026-05".into(),
+            date_tolerance_days: Some(0),
+            amount_tolerance_paise: Some(0),
+        },
+    )
+    .unwrap();
+    let matched = rows
+        .iter()
+        .find(|r| r.bucket == "matched")
+        .expect("vendor invoice number SUP-77 matches sup/77");
+    assert_eq!(matched.purchase_bill_id.as_deref(), Some(bill_id.as_str()));
+    assert_eq!(matched.purchase_bill_number.as_deref(), Some("PINV-0001"));
+    assert_eq!(matched.invoice_number_books.as_deref(), Some("SUP-77"));
+    // Billify's own internal number is NOT a match key.
+    let ninv = valid_gstin("27", "VDPFU0939F");
+    let rows_pinv = rows
+        .iter()
+        .find(|r| r.invoice_number_2b.as_deref() == Some("PINV-0001"))
+        .unwrap();
+    assert_ne!(rows_pinv.bucket, "matched");
+    assert_eq!(rows_pinv.bucket, "only_in_2b");
+    let _ = ninv;
+}
+
+#[test]
+fn possible_matches_are_suggestions_confirmed_by_the_user_and_never_automatic() {
+    let s = seed();
+    let va = valid_gstin("27", "VDPFU0939F");
+    // Books-only document; portal has the same amounts/GSTIN but a different number.
+    post_bill(&s, &s.vendor_a, "INV-500", "2026-05-20", "2.000");
+    // Books-only document whose supplier GSTIN differs by one character (last char 4 -> 5).
+    let vendor_b = valid_gstin("27", "VDEFU0939G");
+    post_bill(&s, &s.vendor_b, "INV-SAME", "2026-05-15", "1.000");
+    let typo_gstin = format!("{}5", &vendor_b[..14]);
+    assert_eq!(
+        typo_gstin
+            .bytes()
+            .zip(vendor_b.bytes())
+            .filter(|(a, b)| a != b)
+            .count(),
+        1
+    );
+    let bytes = csv_for(
+        &s,
+        &[
+            format!(
+                "{va},Synthetic Supplier A,INV-999,20-05-2026,invoice,200.00,18.00,18.00,0,0,236.00,yes"
+            ),
+            format!(
+                "{typo_gstin},Synthetic Supplier B,INV-SAME,15-05-2026,invoice,100.00,9.00,9.00,0,0,118.00,yes"
+            ),
+        ],
+    );
+    commit_received_invoice_import(
+        &s.db,
+        CommitReceivedInvoiceInput {
+            bytes,
+            file_name: Some("possible.csv".into()),
+            gstin: s.biz_gstin.clone(),
+            tax_period: Some("2026-05".into()),
+            mapping: mapping(),
+        },
+    )
+    .unwrap();
+    let report = get_gstr2b_report(
+        &s.db,
+        ReconciliationInput {
+            gstin: s.biz_gstin.clone(),
+            tax_period: "2026-05".into(),
+            date_tolerance_days: Some(0),
+            amount_tolerance_paise: Some(0),
+        },
+    )
+    .unwrap();
+    // Nothing is matched automatically: all four documents stay in their buckets.
+    assert_eq!(report.matched_count, 0);
+    assert_eq!(report.only_in_2b_count, 2);
+    assert_eq!(report.only_in_books_count, 2);
+    assert_eq!(report.possible_matches.len(), 2);
+    let by_kind = |kind: &str| {
+        report
+            .possible_matches
+            .iter()
+            .find(|m| m.kind == kind)
+            .unwrap_or_else(|| panic!("missing possible match kind {kind}"))
+    };
+    let one_char = by_kind("gstin_one_char_difference");
+    assert_eq!(one_char.supplier_gstin_books, vendor_b);
+    assert_eq!(one_char.supplier_gstin_2b, typo_gstin);
+    assert!(!one_char.confirmed);
+    let diff_num = by_kind("different_number_or_date");
+    assert_eq!(diff_num.invoice_number_books, "INV-500");
+    assert_eq!(diff_num.invoice_number_2b, "INV-999");
+    assert!(!diff_num.confirmed);
+
+    // Confirm one suggestion: stored for review; buckets and books unchanged.
+    let book_bills_before: i64 =
+        s.db.0
+            .lock()
+            .unwrap()
+            .query_row("SELECT COUNT(*) FROM purchase_bills", [], |r| r.get(0))
+            .unwrap();
+    let journal_before: i64 =
+        s.db.0
+            .lock()
+            .unwrap()
+            .query_row("SELECT COUNT(*) FROM journal_entries", [], |r| r.get(0))
+            .unwrap();
+    let updated = confirm_gstr2b_possible_match(
+        &s.db,
+        ConfirmPossibleMatchInput {
+            gstin: s.biz_gstin.clone(),
+            tax_period: "2026-05".into(),
+            received_invoice_id: one_char.received_invoice_id.clone(),
+            purchase_bill_id: one_char.purchase_bill_id.clone(),
+            confirmed: true,
+        },
+    )
+    .unwrap();
+    assert!(updated.possible_matches.iter().any(|m| m.confirmed));
+    assert_eq!(updated.matched_count, 0);
+    assert_eq!(
+        s.db.0
+            .lock()
+            .unwrap()
+            .query_row("SELECT COUNT(*) FROM purchase_bills", [], |r| r
+                .get::<_, i64>(0))
+            .unwrap(),
+        book_bills_before
+    );
+    assert_eq!(
+        s.db.0
+            .lock()
+            .unwrap()
+            .query_row("SELECT COUNT(*) FROM journal_entries", [], |r| r
+                .get::<_, i64>(0))
+            .unwrap(),
+        journal_before
+    );
+    // A second report still marks it confirmed; unconfirm removes the flag.
+    let again = get_gstr2b_report(
+        &s.db,
+        ReconciliationInput {
+            gstin: s.biz_gstin.clone(),
+            tax_period: "2026-05".into(),
+            date_tolerance_days: Some(0),
+            amount_tolerance_paise: Some(0),
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        again
+            .possible_matches
+            .iter()
+            .filter(|m| m.confirmed)
+            .count(),
+        1
+    );
+    let cleared = confirm_gstr2b_possible_match(
+        &s.db,
+        ConfirmPossibleMatchInput {
+            gstin: s.biz_gstin.clone(),
+            tax_period: "2026-05".into(),
+            received_invoice_id: one_char.received_invoice_id.clone(),
+            purchase_bill_id: one_char.purchase_bill_id.clone(),
+            confirmed: false,
+        },
+    )
+    .unwrap();
+    assert!(cleared.possible_matches.iter().all(|m| !m.confirmed));
+}
+
+#[test]
+fn duplicate_watch_flags_books_and_portal_duplicates_without_removing_rows() {
+    let s = seed();
+    let vb = valid_gstin("27", "VDEFU0939G");
+    // Two book bills with the same GSTIN, amounts and date (different numbers).
+    post_bill(&s, &s.vendor_b, "BK-1", "2026-05-16", "1.000");
+    post_bill(&s, &s.vendor_b, "BK-2", "2026-05-16", "1.000");
+    // Two identical portal rows in one file are kept and flagged.
+    let dup_row = format!(
+        "{vb},Synthetic Supplier B,DUP-1,14-05-2026,invoice,100.00,9.00,9.00,0,0,118.00,yes"
+    );
+    let bytes = csv_for(&s, &[dup_row.clone(), dup_row]);
+    commit_received_invoice_import(
+        &s.db,
+        CommitReceivedInvoiceInput {
+            bytes,
+            file_name: Some("duplicates.csv".into()),
+            gstin: s.biz_gstin.clone(),
+            tax_period: Some("2026-05".into()),
+            mapping: mapping(),
+        },
+    )
+    .unwrap();
+    let report = get_gstr2b_report(
+        &s.db,
+        ReconciliationInput {
+            gstin: s.biz_gstin.clone(),
+            tax_period: "2026-05".into(),
+            date_tolerance_days: Some(0),
+            amount_tolerance_paise: Some(0),
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        report
+            .rows
+            .iter()
+            .filter(|r| r.bucket == "only_in_2b")
+            .count(),
+        2
+    );
+    let portal_dup = report
+        .duplicates
+        .iter()
+        .find(|d| d.source == "portal" && d.invoice_number == "DUP-1")
+        .expect("portal duplicate flagged");
+    assert_eq!(portal_dup.count, 2);
+    assert_eq!(portal_dup.received_invoice_ids.len(), 2);
+    let book_dup = report
+        .duplicates
+        .iter()
+        .find(|d| d.source == "books" && d.count == 2)
+        .expect("books duplicate flagged");
+    assert_eq!(book_dup.reason, "same_gstin_amounts_and_date");
+    assert_eq!(book_dup.purchase_bill_ids.len(), 2);
+    // Nothing was removed automatically.
+    let bills: i64 =
+        s.db.0
+            .lock()
+            .unwrap()
+            .query_row("SELECT COUNT(*) FROM purchase_bills", [], |r| r.get(0))
+            .unwrap();
+    assert_eq!(bills, 2);
+    let received = list_received_invoices(
+        &s.db,
+        ListReceivedInvoicesInput {
+            gstin: s.biz_gstin.clone(),
+            tax_period: "2026-05".into(),
+            bucket: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(received.len(), 2);
+}
+
+#[test]
+fn reconciliation_xlsx_export_contains_the_seven_required_sheets() {
+    let s = seed();
+    let (bytes, _, _) = fixture(&s);
+    commit_received_invoice_import(
+        &s.db,
+        CommitReceivedInvoiceInput {
+            bytes,
+            file_name: Some("synthetic-2b.csv".into()),
+            gstin: s.biz_gstin.clone(),
+            tax_period: Some("2026-05".into()),
+            mapping: mapping(),
+        },
+    )
+    .unwrap();
+    let path = export_gstr2b_report(
+        &s.db,
+        s._dir.path(),
+        ReconciliationInput {
+            gstin: s.biz_gstin.clone(),
+            tax_period: "2026-05".into(),
+            date_tolerance_days: Some(0),
+            amount_tolerance_paise: Some(0),
+        },
+    )
+    .unwrap();
+    let bytes = std::fs::read(&path).unwrap();
+    let workbook = read_zip_entry(&bytes, "xl/workbook.xml");
+    for sheet in [
+        "Summary",
+        "Matched",
+        "Differences",
+        "Books only",
+        "Portal only",
+        "Possible matches",
+        "Duplicates",
+    ] {
+        assert!(
+            workbook.contains(&format!("name=\"{sheet}\"")),
+            "missing sheet {sheet}: {workbook}"
+        );
+    }
+    let summary = read_zip_entry(&bytes, "xl/worksheets/sheet1.xml");
+    assert!(summary.contains("ITC at risk"));
+    assert!(summary.contains("Return period"));
+}
+
+#[test]
+fn purchase_register_v2_4_export_layout_and_import_preset_round_trip() {
+    let s = seed();
+    let va = valid_gstin("27", "VDPFU0939F");
+    post_bill(&s, &s.vendor_a, "PR/001", "2026-05-10", "1.000");
+    post_bill(&s, &s.vendor_b, "PR-002", "2026-05-12", "2.000");
+    let path = export_purchase_register_template(
+        &s.db,
+        s._dir.path(),
+        ExportPurchaseRegisterInput {
+            gstin: s.biz_gstin.clone(),
+            financial_year_id: s.fy_id.clone(),
+            tax_period: "2026-05".into(),
+        },
+    )
+    .unwrap();
+    let bytes = std::fs::read(&path).unwrap();
+    let workbook = read_zip_entry(&bytes, "xl/workbook.xml");
+    assert!(workbook.contains("name=\"Purchase Register\""));
+    let sheet = read_zip_entry(&bytes, "xl/worksheets/sheet1.xml");
+    assert!(sheet.contains("GSTIN of Supplier/ECO *"));
+    assert!(sheet.contains("State/ UT tax (₹) "));
+    assert!(sheet.contains("GSTIN of recipient* : "));
+    assert!(sheet.contains("Financial year* : "));
+    assert!(sheet.contains("May"));
+    assert!(sheet.contains("10/05/2026"));
+    assert!(sheet.contains("PR/001"));
+    assert!(sheet.contains("<v>100.00</v>"));
+
+    // Import preset: the exported template re-imports with auto-mapping.
+    let preview = preview_received_invoice_import(
+        &s.db,
+        PreviewReceivedInvoiceInput {
+            bytes: bytes.clone(),
+            file_name: Some("purchase-register-2026-05.xlsx".into()),
+            gstin: s.biz_gstin.clone(),
+            tax_period: Some("2026-05".into()),
+            mapping: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(preview.preset.as_deref(), Some("purchase_register_v2_4"));
+    assert_eq!(preview.headers.len(), 11);
+    assert_eq!(preview.headers[0], "GSTIN of Supplier/ECO *");
+    assert_eq!(preview.total_rows, 2);
+    assert_eq!(preview.error_rows, 0);
+    let mapping = preview.mapping.expect("preset mapping");
+    assert_eq!(mapping.invoice_number_col, 4);
+    assert_eq!(mapping.igst_col, Some(7));
+    assert_eq!(mapping.cgst_col, Some(8));
+    let committed = commit_received_invoice_import(
+        &s.db,
+        CommitReceivedInvoiceInput {
+            bytes,
+            file_name: Some("purchase-register-2026-05.xlsx".into()),
+            gstin: s.biz_gstin.clone(),
+            tax_period: Some("2026-05".into()),
+            mapping,
+        },
+    )
+    .unwrap();
+    assert_eq!(committed.imported_count, 2);
+    let report = get_gstr2b_report(
+        &s.db,
+        ReconciliationInput {
+            gstin: s.biz_gstin.clone(),
+            tax_period: "2026-05".into(),
+            date_tolerance_days: Some(0),
+            amount_tolerance_paise: Some(0),
+        },
+    )
+    .unwrap();
+    assert_eq!(report.matched_count, 2);
+    assert!(
+        report
+            .rows
+            .iter()
+            .all(|r| r.supplier_gstin == va || r.supplier_gstin == valid_gstin("27", "VDEFU0939G"))
+    );
+}
+
+#[test]
+fn ims_utility_download_import_seeds_decisions_and_exports_verified_upload_json() {
+    let s = seed();
+    let fixture_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/gst/ims_download_synthetic.json");
+    let bytes = std::fs::read(fixture_path).unwrap();
+    let preview = preview_ims_json_import(
+        &s.db,
+        PreviewImsJsonInput {
+            bytes: bytes.clone(),
+            file_name: Some("ims-download-synthetic.json".into()),
+            gstin: s.biz_gstin.clone(),
+            tax_period: "2026-05".into(),
+        },
+    )
+    .unwrap();
+    assert_eq!(preview.total_rows, 3);
+    assert_eq!(preview.rtin.as_deref(), Some(s.biz_gstin.as_str()));
+    assert!(preview.ignored_sections.contains(&"eco".to_owned()));
+    assert!(
+        preview
+            .ignored_sections
+            .contains(&"futureSection".to_owned())
+    );
+    assert_eq!(preview.rows[1].action.as_deref(), Some("accept"));
+    assert_eq!(preview.rows[2].action.as_deref(), Some("pending"));
+
+    let committed = commit_ims_json_import(
+        &s.db,
+        PreviewImsJsonInput {
+            bytes: bytes.clone(),
+            file_name: Some("ims-download-synthetic.json".into()),
+            gstin: s.biz_gstin.clone(),
+            tax_period: "2026-05".into(),
+        },
+    )
+    .unwrap();
+    assert_eq!(committed.imported_count, 3);
+    let invoices = list_received_invoices(
+        &s.db,
+        ListReceivedInvoicesInput {
+            gstin: s.biz_gstin.clone(),
+            tax_period: "2026-05".into(),
+            bucket: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(invoices.len(), 3);
+    let by_no = |no: &str| invoices.iter().find(|i| i.invoice_number == no).unwrap();
+    assert!(by_no("SYN-IMS-001").ims_status.is_none());
+    assert_eq!(by_no("SYN-IMS-002").ims_status.as_deref(), Some("accept"));
+    assert_eq!(
+        by_no("SYN-IMS-CN-001").ims_status.as_deref(),
+        Some("pending")
+    );
+    assert_eq!(
+        by_no("SYN-IMS-CN-001").ims_reason.as_deref(),
+        Some("Check with supplier")
+    );
+
+    // User changes a decision; re-import is idempotent and preserves it.
+    let first_key = by_no("SYN-IMS-001").source_key.clone();
+    set_ims_decision(
+        &s.db,
+        SetImsDecisionInput {
+            gstin: s.biz_gstin.clone(),
+            tax_period: "2026-05".into(),
+            source_key: first_key.clone(),
+            status: "reject".into(),
+            reason: Some("Goods not received".into()),
+        },
+    )
+    .unwrap();
+    let again = commit_ims_json_import(
+        &s.db,
+        PreviewImsJsonInput {
+            bytes: bytes.clone(),
+            file_name: Some("ims-download-synthetic.json".into()),
+            gstin: s.biz_gstin.clone(),
+            tax_period: "2026-05".into(),
+        },
+    )
+    .unwrap();
+    assert_eq!(again.duplicate_count, 3);
+    assert_eq!(again.imported_count, 0);
+    let invoices = list_received_invoices(
+        &s.db,
+        ListReceivedInvoicesInput {
+            gstin: s.biz_gstin.clone(),
+            tax_period: "2026-05".into(),
+            bucket: None,
+        },
+    )
+    .unwrap();
+    let first = invoices.iter().find(|i| i.source_key == first_key).unwrap();
+    assert_eq!(first.ims_status.as_deref(), Some("reject"));
+    assert_eq!(first.ims_reason.as_deref(), Some("Goods not received"));
+
+    // Decision export uses the verified upload structure and action codes.
+    let export = build_ims_decision_export(
+        &s.db,
+        PeriodInput {
+            gstin: s.biz_gstin.clone(),
+            tax_period: "2026-05".into(),
+        },
+    )
+    .unwrap();
+    assert_eq!(export.record_count, 3);
+    let json: serde_json::Value = serde_json::from_str(&export.json).unwrap();
+    assert_eq!(json["rtin"], s.biz_gstin);
+    assert_eq!(json["reqtyp"], "SAVE");
+    let b2b = json["invdata"]["b2b"].as_array().unwrap();
+    assert_eq!(b2b.len(), 2);
+    let rec1 = b2b.iter().find(|r| r["inum"] == "SYN-IMS-001").unwrap();
+    assert_eq!(rec1["action"], "R");
+    assert_eq!(rec1["remarks"], "Goods not received");
+    assert_eq!(rec1["inv_typ"], "R");
+    let rec2 = b2b.iter().find(|r| r["inum"] == "SYN-IMS-002").unwrap();
+    assert_eq!(rec2["action"], "A");
+    let cn = json["invdata"]["b2bcn"].as_array().unwrap();
+    assert_eq!(cn.len(), 1);
+    assert_eq!(cn[0]["nt_num"], "SYN-IMS-CN-001");
+    assert_eq!(cn[0]["action"], "P");
+    let path = export_ims_decisions(
+        &s.db,
+        s._dir.path(),
+        PeriodInput {
+            gstin: s.biz_gstin.clone(),
+            tax_period: "2026-05".into(),
+        },
+    )
+    .unwrap();
+    let written = std::fs::read_to_string(&path).unwrap();
+    assert!(written.contains("\"reqtyp\": \"SAVE\""));
+}
+
+#[test]
+fn official_gstr2b_portal_json_remains_blocked_and_itc_at_risk_is_reported() {
+    let s = seed();
+    let va = valid_gstin("27", "VDPFU0939F");
+    // Unrecognised JSON is still refused (GSTR-2B portal schema unverified).
+    let err = preview_received_invoice_import(
+        &s.db,
+        PreviewReceivedInvoiceInput {
+            bytes: br#"{"gstr2b":[{"inum":"INV-1"}]}"#.to_vec(),
+            file_name: Some("gstr2b.json".into()),
+            gstin: s.biz_gstin.clone(),
+            tax_period: Some("2026-05".into()),
+            mapping: None,
+        },
+    )
+    .unwrap_err();
+    assert_eq!(err.code, "GST_FORMAT_UNVERIFIED");
+
+    let bytes = csv_for(
+        &s,
+        &[format!(
+            "{va},Synthetic Supplier A,RISK-1,10-05-2026,invoice,100.00,9.00,9.00,0,0,118.00,yes"
+        )],
+    );
+    commit_received_invoice_import(
+        &s.db,
+        CommitReceivedInvoiceInput {
+            bytes,
+            file_name: Some("risk.csv".into()),
+            gstin: s.biz_gstin.clone(),
+            tax_period: Some("2026-05".into()),
+            mapping: mapping(),
+        },
+    )
+    .unwrap();
+    let invoice = list_received_invoices(
+        &s.db,
+        ListReceivedInvoicesInput {
+            gstin: s.biz_gstin.clone(),
+            tax_period: "2026-05".into(),
+            bucket: None,
+        },
+    )
+    .unwrap()
+    .into_iter()
+    .next()
+    .unwrap();
+    set_ims_decision(
+        &s.db,
+        SetImsDecisionInput {
+            gstin: s.biz_gstin.clone(),
+            tax_period: "2026-05".into(),
+            source_key: invoice.source_key,
+            status: "pending".into(),
+            reason: Some("Awaiting confirmation".into()),
+        },
+    )
+    .unwrap();
+    let itc = get_itc_summary(
+        &s.db,
+        PeriodInput {
+            gstin: s.biz_gstin.clone(),
+            tax_period: "2026-05".into(),
+        },
+    )
+    .unwrap();
+    assert_eq!(itc.at_risk_itc, "18.00");
+    assert_eq!(itc.available_2b_itc, "18.00");
 }

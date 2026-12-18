@@ -141,7 +141,10 @@ export function ReportsPage() {
           <OperationalReportsTab {...periodProps} />
         </TabsContent>
         <TabsContent value="gstr2b" className="mt-3">
-          <Gstr2bImsTab businessGstin={businessGstin} />
+          <Gstr2bImsTab
+            businessGstin={businessGstin}
+            financialYearId={financialYearId ?? null}
+          />
         </TabsContent>
         <TabsContent value="gstr13b" className="mt-3">
           <Gstr1Gstr3bTab

@@ -1501,7 +1501,7 @@ mod tests {
 
         let settings = get_business_settings(&db, dir.path()).unwrap();
         assert_eq!(settings.profile.legal_name, "Tectune Industries Pvt Ltd");
-        assert_eq!(settings.document_series.len(), 14);
+        assert_eq!(settings.document_series.len(), 15);
         assert_eq!(
             settings.active_financial_year.as_ref().unwrap().label,
             "2026-27"

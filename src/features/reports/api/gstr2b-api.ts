@@ -6,9 +6,12 @@ import { unwrapCommand } from "@/lib/ipc";
 import {
   commands,
   type CommitReceivedInvoiceInput,
+  type ConfirmPossibleMatchInput,
+  type ExportPurchaseRegisterInput,
   type FollowupMessageInput,
   type ListReceivedInvoicesInput,
   type PeriodInput,
+  type PreviewImsJsonInput,
   type PreviewReceivedInvoiceInput,
   type ReconciliationInput,
   type SaveReceivedInvoiceMappingInput,
@@ -145,5 +148,63 @@ export function useSupplierFollowupMessage() {
   return useMutation({
     mutationFn: (input: FollowupMessageInput) =>
       unwrapCommand(commands.buildSupplierFollowupMessage(input)),
+  });
+}
+
+export function useGstr2bReport(input: ReconciliationInput, enabled: boolean) {
+  return useQuery({
+    queryKey: [...gstr2bKeys.period(input.gstin, input.tax_period), "report", input.date_tolerance_days ?? null, input.amount_tolerance_paise ?? null] as const,
+    queryFn: () => unwrapCommand(commands.getGstr2bReport(input)),
+    enabled,
+  });
+}
+
+export function useConfirmPossibleMatch() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ConfirmPossibleMatchInput) =>
+      unwrapCommand(commands.confirmGstr2bPossibleMatch(input, "user")),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: gstr2bKeys.all });
+    },
+  });
+}
+
+export function usePreviewImsJsonImport() {
+  return useMutation({
+    mutationFn: (input: PreviewImsJsonInput) =>
+      unwrapCommand(commands.previewImsJsonImport(input)),
+  });
+}
+
+export function useCommitImsJsonImport() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: PreviewImsJsonInput) =>
+      unwrapCommand(commands.commitImsJsonImport(input, "user")),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: gstr2bKeys.all });
+    },
+  });
+}
+
+export function useExportGstr2bReport() {
+  return useMutation({
+    mutationFn: (input: ReconciliationInput) =>
+      unwrapCommand(commands.exportGstr2bReport(input)),
+  });
+}
+
+export function useExportPurchaseRegisterTemplate() {
+  return useMutation({
+    mutationFn: (input: ExportPurchaseRegisterInput) =>
+      unwrapCommand(commands.exportPurchaseRegisterTemplate(input)),
+  });
+}
+
+export function useExportImsDecisions() {
+  return useMutation({
+    mutationFn: (input: PeriodInput) =>
+      unwrapCommand(commands.exportImsDecisions(input, "user")),
   });
 }

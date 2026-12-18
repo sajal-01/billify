@@ -16,13 +16,16 @@ use crate::{
         audit::record_audit,
         banking::load_device_id,
         gstr2b_adapter::{
-            OFFICIAL_FORMAT_STATUS, ParsedReceivedInvoice, SourceFormat, detect_source_format,
+            GSTR2B_JSON_STATUS, IMS_FORMAT_STATUS, ImsDecisionExportRow, ParsedReceivedInvoice,
+            SourceFormat, action_code, build_ims_upload_json, detect_source_format,
+            parse_ims_download,
         },
         sharing,
         tabular_import::{
-            TabularLimits, header_index, header_signature, parse_amount, parse_date,
-            parse_tabular_rows,
+            TabularLimits, header_index, header_signature, normalize_header, parse_amount,
+            parse_date, parse_tabular_rows,
         },
+        xlsx_writer::{XlsxCell, XlsxSheet, write_xlsx},
     },
 };
 use billing_core::{gstin::validate_gstin, money_string};
@@ -66,6 +69,15 @@ fn normalize_gstin(raw: &str) -> String {
 fn valid_gstin(raw: &str) -> bool {
     let g = normalize_gstin(raw);
     g.len() == 15 && validate_gstin(&g).is_ok()
+}
+
+/// Supplier GSTIN check for imported rows: 15 alphanumeric characters after
+/// trimming and uppercasing. Checksum/PAN checks are reported by G01 offline
+/// validation; a one-character typo must still import so the possible-match
+/// suggestion can point it out.
+fn importable_gstin(raw: &str) -> bool {
+    let g = normalize_gstin(raw);
+    g.len() == 15 && g.bytes().all(|b| b.is_ascii_alphanumeric())
 }
 
 /// Normalises an invoice number for matching: uppercase, remove whitespace and
@@ -233,6 +245,7 @@ pub struct PreviewReceivedInvoiceInput {
 #[derive(Debug, Clone, Serialize, Type)]
 pub struct ReceivedInvoicePreviewResult {
     pub file_kind: String,
+    pub preset: Option<String>,
     pub headers: Vec<String>,
     pub header_signature: String,
     pub mapping: Option<ReceivedInvoiceColumnMapping>,
@@ -267,6 +280,43 @@ pub struct CommitReceivedInvoiceResult {
     pub imported_count: u32,
     pub duplicate_count: u32,
     pub updated_count: u32,
+}
+
+/// Preset mapping for the official PurchaseRegister_Template_v2.4 layout:
+/// supplier GSTIN, trade/legal name, type of inward supplies, document type,
+/// document number, document date, taxable value, integrated tax, central tax,
+/// state/UT tax, cess.
+pub fn purchase_register_preset_mapping() -> ReceivedInvoiceColumnMapping {
+    ReceivedInvoiceColumnMapping {
+        gstin_col: None,
+        tax_period_col: None,
+        supplier_gstin_col: 0,
+        supplier_name_col: Some(1),
+        invoice_number_col: 4,
+        invoice_date_col: 5,
+        document_type_col: Some(3),
+        taxable_col: 6,
+        cgst_col: Some(8),
+        sgst_col: Some(9),
+        igst_col: Some(7),
+        cess_col: Some(10),
+        total_col: None,
+        itc_eligible_col: None,
+    }
+}
+
+/// Locates the Purchase Register v2.4 header row (row 5 in the official
+/// template; meta rows 1–2 and blank rows may precede it). Returns the index
+/// of the header row when the row matches the template's first header cell and
+/// at least eleven columns.
+fn locate_purchase_register_header(rows: &[Vec<String>]) -> Option<usize> {
+    rows.iter().take(12).position(|row| {
+        let Some(first) = row.first().map(|c| normalize_header(c)) else {
+            return false;
+        };
+        let non_empty = row.iter().filter(|c| !c.trim().is_empty()).count();
+        first.starts_with("gstin of supplier") && non_empty >= 11
+    })
 }
 
 fn suggest_mapping(headers: &[String]) -> Option<ReceivedInvoiceColumnMapping> {
@@ -487,7 +537,7 @@ fn parse_rows(
 
         let supplier_gstin_raw = cell(row, Some(mapping.supplier_gstin_col)).unwrap_or("");
         let supplier_gstin = normalize_gstin(supplier_gstin_raw);
-        if !valid_gstin(&supplier_gstin) {
+        if !importable_gstin(&supplier_gstin) {
             errors.push(format!(
                 "Row {row_number}: invalid supplier GSTIN '{supplier_gstin_raw}'."
             ));
@@ -680,7 +730,30 @@ pub fn preview_received_invoice_import(
         ),
         None => None,
     };
-    let (kind, rows) = parse_tabular_rows(input.file_name.as_deref(), &input.bytes, LIMITS)?;
+    match detect_source_format(input.file_name.as_deref(), &input.bytes)? {
+        SourceFormat::Tabular => {}
+        SourceFormat::OfficialIms => {
+            return Err(field_err(
+                "bytes",
+                "This is an IMS Offline Utility download JSON. Use the IMS JSON import instead.",
+            ));
+        }
+        SourceFormat::OfficialGstr2b => {
+            return Err(AppError {
+                code: "GST_FORMAT_UNVERIFIED".into(),
+                message: "No official GSTR-2B portal JSON format has been verified. Use the generic CSV/XLSX import or the IMS utility JSON import.".into(),
+                fields: None,
+            });
+        }
+    }
+    let (kind, mut rows) = parse_tabular_rows(input.file_name.as_deref(), &input.bytes, LIMITS)?;
+    let mut preset: Option<String> = None;
+    if let Some(header_idx) = locate_purchase_register_header(&rows) {
+        if header_idx > 0 {
+            rows = rows.split_off(header_idx);
+        }
+        preset = Some("purchase_register_v2_4".into());
+    }
     let headers: Vec<String> = rows[0].iter().map(|s| s.trim().to_owned()).collect();
     let signature = header_signature(&headers);
     let conn =
@@ -693,11 +766,18 @@ pub fn preview_received_invoice_import(
             .iter()
             .find(|m| m.header_signature == signature)
             .map(|m| m.mapping.clone())
-            .or_else(|| suggest_mapping(&headers)),
+            .or_else(|| {
+                if preset.is_some() {
+                    Some(purchase_register_preset_mapping())
+                } else {
+                    suggest_mapping(&headers)
+                }
+            }),
     };
     let Some(mapping) = mapping else {
         return Ok(ReceivedInvoicePreviewResult {
             file_kind: kind.into(),
+            preset,
             headers,
             header_signature: signature,
             mapping: None,
@@ -753,6 +833,7 @@ pub fn preview_received_invoice_import(
         .collect();
     Ok(ReceivedInvoicePreviewResult {
         file_kind: kind.into(),
+        preset,
         headers,
         header_signature: signature,
         mapping: Some(mapping),
@@ -901,9 +982,20 @@ pub fn import_normalised_rows_tx(
     let mut imported_count: u32 = 0;
     let mut duplicate_count: u32 = 0;
     let mut updated_count: u32 = 0;
-    let mut seen: HashMap<String, (String, bool)> = HashMap::new();
+    // Repeated source documents inside one portal file are kept as distinct
+    // rows (`<source_key>#2`, ...) so the duplicate watch can flag them for
+    // review; the first occurrence keeps the plain source key. Re-importing
+    // the same file produces the same keys, so it stays idempotent.
+    let mut occurrences: HashMap<String, u32> = HashMap::new();
     for row in &parsed {
-        let key = row.source_key();
+        let base_key = row.source_key();
+        let occurrence = occurrences.entry(base_key.clone()).or_insert(0);
+        *occurrence += 1;
+        let key = if *occurrence == 1 {
+            base_key
+        } else {
+            format!("{base_key}#{occurrence}")
+        };
         let fp = row.fingerprint();
         let existing: Option<(String, String)> = tx
             .query_row(
@@ -952,13 +1044,6 @@ pub fn import_normalised_rows_tx(
                 updated_count += 1;
             }
             None => {
-                // Guard against duplicate source keys inside one file: the
-                // second occurrence updates the row written moments ago.
-                if let Some((_, first)) = seen.get(&key) {
-                    let _ = first;
-                    duplicate_count += 1;
-                    continue;
-                }
                 let row_id = uuid::Uuid::now_v7().to_string();
                 tx.execute(
                     "INSERT INTO received_invoices (
@@ -996,7 +1081,6 @@ pub fn import_normalised_rows_tx(
                     ],
                 )
                 .map_err(|_| AppError::internal("ri_insert"))?;
-                seen.insert(key, (fp, true));
                 imported_count += 1;
             }
         }
@@ -1056,7 +1140,28 @@ pub fn commit_received_invoice_import(
         ),
         None => None,
     };
-    let (kind, rows) = parse_tabular_rows(input.file_name.as_deref(), &input.bytes, LIMITS)?;
+    match detect_source_format(input.file_name.as_deref(), &input.bytes)? {
+        SourceFormat::Tabular => {}
+        SourceFormat::OfficialIms => {
+            return Err(field_err(
+                "bytes",
+                "This is an IMS Offline Utility download JSON. Use the IMS JSON import instead.",
+            ));
+        }
+        SourceFormat::OfficialGstr2b => {
+            return Err(AppError {
+                code: "GST_FORMAT_UNVERIFIED".into(),
+                message: "No official GSTR-2B portal JSON format has been verified. Use the generic CSV/XLSX import or the IMS utility JSON import.".into(),
+                fields: None,
+            });
+        }
+    }
+    let (kind, mut rows) = parse_tabular_rows(input.file_name.as_deref(), &input.bytes, LIMITS)?;
+    if let Some(header_idx) = locate_purchase_register_header(&rows)
+        && header_idx > 0
+    {
+        rows = rows.split_off(header_idx);
+    }
     let headers: Vec<String> = rows[0].iter().map(|s| s.trim().to_owned()).collect();
     validate_mapping(&input.mapping, headers.len())?;
     if default_period.is_none() && input.mapping.tax_period_col.is_none() {
@@ -1231,6 +1336,10 @@ pub struct ReconciliationRowDto {
     pub total_2b: Option<String>,
     pub total_books: Option<String>,
     pub differences: Vec<FieldDifferenceDto>,
+    /// Differences that fall within the configured tolerance. The row stays
+    /// in `matched` (or the appropriate bucket) but is flagged separately.
+    pub minor_difference: bool,
+    pub minor_differences: Vec<FieldDifferenceDto>,
     pub source_key: Option<String>,
     pub ims_status: Option<String>,
     pub ims_reason: Option<String>,
@@ -1425,15 +1534,22 @@ fn compare_amounts(
     in_books: i64,
     tolerance: i64,
     diffs: &mut Vec<FieldDifferenceDto>,
+    minor_diffs: &mut Vec<FieldDifferenceDto>,
 ) {
     let delta = in_2b - in_books;
+    if delta == 0 {
+        return;
+    }
+    let difference = FieldDifferenceDto {
+        field: field.to_owned(),
+        in_2b: money_string(in_2b),
+        in_books: money_string(in_books),
+        difference: money_string(delta),
+    };
     if delta.abs() > tolerance {
-        diffs.push(FieldDifferenceDto {
-            field: field.to_owned(),
-            in_2b: money_string(in_2b),
-            in_books: money_string(in_books),
-            difference: money_string(delta),
-        });
+        diffs.push(difference);
+    } else {
+        minor_diffs.push(difference);
     }
 }
 
@@ -1463,6 +1579,8 @@ fn empty_row(bucket: &str, supplier_gstin: &str, supplier_name: &str) -> Reconci
         total_2b: None,
         total_books: None,
         differences: vec![],
+        minor_difference: false,
+        minor_differences: vec![],
         source_key: None,
         ims_status: None,
         ims_reason: None,
@@ -1562,8 +1680,16 @@ fn reconcile(
         let bill = &bills[best];
         let date_diff = days_between(&inv.invoice_date, &bill.invoice_date);
         let mut diffs: Vec<FieldDifferenceDto> = Vec::new();
+        let mut minor_diffs: Vec<FieldDifferenceDto> = Vec::new();
         if date_diff.abs() > date_tol {
             diffs.push(FieldDifferenceDto {
+                field: "invoice_date".into(),
+                in_2b: inv.invoice_date.clone(),
+                in_books: bill.invoice_date.clone(),
+                difference: format!("{date_diff} days"),
+            });
+        } else if date_diff != 0 {
+            minor_diffs.push(FieldDifferenceDto {
                 field: "invoice_date".into(),
                 in_2b: inv.invoice_date.clone(),
                 in_books: bill.invoice_date.clone(),
@@ -1576,12 +1702,48 @@ fn reconcile(
             bill.taxable,
             amount_tol,
             &mut diffs,
+            &mut minor_diffs,
         );
-        compare_amounts("cgst", cgst_2b, bill.cgst, amount_tol, &mut diffs);
-        compare_amounts("sgst", sgst_2b, bill.sgst, amount_tol, &mut diffs);
-        compare_amounts("igst", igst_2b, bill.igst, amount_tol, &mut diffs);
-        compare_amounts("cess", cess_2b, bill.cess, amount_tol, &mut diffs);
-        compare_amounts("total", total_2b, bill.total, amount_tol, &mut diffs);
+        compare_amounts(
+            "cgst",
+            cgst_2b,
+            bill.cgst,
+            amount_tol,
+            &mut diffs,
+            &mut minor_diffs,
+        );
+        compare_amounts(
+            "sgst",
+            sgst_2b,
+            bill.sgst,
+            amount_tol,
+            &mut diffs,
+            &mut minor_diffs,
+        );
+        compare_amounts(
+            "igst",
+            igst_2b,
+            bill.igst,
+            amount_tol,
+            &mut diffs,
+            &mut minor_diffs,
+        );
+        compare_amounts(
+            "cess",
+            cess_2b,
+            bill.cess,
+            amount_tol,
+            &mut diffs,
+            &mut minor_diffs,
+        );
+        compare_amounts(
+            "total",
+            total_2b,
+            bill.total,
+            amount_tol,
+            &mut diffs,
+            &mut minor_diffs,
+        );
         // A credit note should not match a purchase bill (or vice versa) on
         // document type: same supplier and number with different type is a
         // mismatch even when amounts agree.
@@ -1634,6 +1796,8 @@ fn reconcile(
         row.total_2b = Some(inv.total.clone());
         row.total_books = Some(money_string(bill.total));
         row.differences = diffs;
+        row.minor_difference = !minor_diffs.is_empty();
+        row.minor_differences = minor_diffs;
         row.source_key = Some(inv.source_key.clone());
         row.ims_status = inv.ims_status.clone();
         row.ims_reason = inv.ims_reason.clone();
@@ -1695,6 +1859,637 @@ pub fn get_gstr2b_reconciliation(
         .amount_tolerance_paise
         .unwrap_or(stored.amount_tolerance_paise);
     reconcile(&conn, &gstin, &period, date_tol, amount_tol)
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct PossibleMatchDto {
+    /// `gstin_one_char_difference` | `different_number_or_date`
+    pub kind: String,
+    pub supplier_gstin_2b: String,
+    pub supplier_gstin_books: String,
+    pub supplier_name: String,
+    pub invoice_number_2b: String,
+    pub invoice_number_books: String,
+    pub invoice_date_2b: String,
+    pub invoice_date_books: String,
+    pub taxable_2b: String,
+    pub taxable_books: String,
+    pub total_2b: String,
+    pub total_books: String,
+    pub received_invoice_id: String,
+    pub purchase_bill_id: String,
+    pub purchase_bill_number: Option<String>,
+    pub differences: Vec<FieldDifferenceDto>,
+    pub confirmed: bool,
+    pub confirmed_at: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct DuplicateWatchDto {
+    /// `books` | `portal`
+    pub source: String,
+    /// `same_gstin_and_invoice_number` | `same_gstin_amounts_and_date`
+    pub reason: String,
+    pub supplier_gstin: String,
+    pub supplier_name: String,
+    pub invoice_number: String,
+    pub invoice_date: String,
+    pub taxable_value: String,
+    pub total: String,
+    pub received_invoice_ids: Vec<String>,
+    pub purchase_bill_ids: Vec<String>,
+    pub count: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct Gstr2bReportDto {
+    pub gstin: String,
+    pub tax_period: String,
+    pub date_tolerance_days: u32,
+    pub amount_tolerance_paise: u32,
+    pub rows: Vec<ReconciliationRowDto>,
+    pub possible_matches: Vec<PossibleMatchDto>,
+    pub duplicates: Vec<DuplicateWatchDto>,
+    pub matched_count: u32,
+    pub mismatch_count: u32,
+    pub only_in_2b_count: u32,
+    pub only_in_books_count: u32,
+    pub minor_difference_count: u32,
+    pub possible_match_count: u32,
+    pub duplicate_count: u32,
+}
+
+#[derive(Debug, Clone, Deserialize, Type)]
+pub struct ConfirmPossibleMatchInput {
+    pub gstin: String,
+    pub tax_period: String,
+    pub received_invoice_id: String,
+    pub purchase_bill_id: String,
+    pub confirmed: bool,
+}
+
+fn book_document_type(bill: &BookBill) -> &'static str {
+    if bill.doc_type == "purchase_return" {
+        "credit_note"
+    } else {
+        "invoice"
+    }
+}
+
+fn gstin_char_diff(a: &str, b: &str) -> usize {
+    let ab = a.as_bytes();
+    let bb = b.as_bytes();
+    if ab.len() != bb.len() {
+        return usize::MAX;
+    }
+    ab.iter().zip(bb.iter()).filter(|(x, y)| x != y).count()
+}
+
+fn amounts_within_tolerance(inv: &ReceivedInvoiceDto, bill: &BookBill, tol: i64) -> bool {
+    let close = |field_a: &str, field_b: i64| {
+        let a = parse_money_value(field_a);
+        (a - field_b).abs() <= tol
+    };
+    close(&inv.taxable_value, bill.taxable)
+        && close(&inv.cgst, bill.cgst)
+        && close(&inv.sgst, bill.sgst)
+        && close(&inv.igst, bill.igst)
+        && close(&inv.cess, bill.cess)
+        && close(&inv.total, bill.total)
+}
+
+fn build_possible_matches(
+    rows: &[ReconciliationRowDto],
+    received: &[ReceivedInvoiceDto],
+    bills: &[BookBill],
+    date_tol: i64,
+    amount_tol: i64,
+    confirmations: &HashMap<(String, String), String>,
+) -> Vec<PossibleMatchDto> {
+    let received_by_id: HashMap<&str, &ReceivedInvoiceDto> =
+        received.iter().map(|r| (r.id.as_str(), r)).collect();
+    let bills_by_id: HashMap<&str, &BookBill> = bills.iter().map(|b| (b.id.as_str(), b)).collect();
+    let portal_only: Vec<&ReceivedInvoiceDto> = rows
+        .iter()
+        .filter(|r| r.bucket == "only_in_2b")
+        .filter_map(|r| r.received_invoice_id.as_deref())
+        .filter_map(|id| received_by_id.get(id).copied())
+        .collect();
+    let books_only: Vec<&BookBill> = rows
+        .iter()
+        .filter(|r| r.bucket == "only_in_books")
+        .filter_map(|r| r.purchase_bill_id.as_deref())
+        .filter_map(|id| bills_by_id.get(id).copied())
+        .collect();
+
+    let mut candidates: Vec<(u8, i64, PossibleMatchDto)> = Vec::new();
+    for inv in &portal_only {
+        for bill in &books_only {
+            if inv.document_type != book_document_type(bill) {
+                continue;
+            }
+            if !amounts_within_tolerance(inv, bill, amount_tol) {
+                continue;
+            }
+            let norm_equal = inv.invoice_number_normalised == bill.invoice_number_normalised;
+            let date_diff = days_between(&inv.invoice_date, &bill.invoice_date).abs();
+            let same_gstin = inv.supplier_gstin == bill.vendor_gstin;
+            let one_char =
+                !same_gstin && gstin_char_diff(&inv.supplier_gstin, &bill.vendor_gstin) == 1;
+            let (kind, rank) = if same_gstin && (!norm_equal || date_diff > date_tol) {
+                ("different_number_or_date", 1u8)
+            } else if one_char && norm_equal && date_diff <= date_tol {
+                ("gstin_one_char_difference", 0u8)
+            } else {
+                continue;
+            };
+            let mut differences: Vec<FieldDifferenceDto> = Vec::new();
+            if kind == "gstin_one_char_difference" {
+                differences.push(FieldDifferenceDto {
+                    field: "supplier_gstin".into(),
+                    in_2b: inv.supplier_gstin.clone(),
+                    in_books: bill.vendor_gstin.clone(),
+                    difference: "1 character differs".into(),
+                });
+            } else {
+                if !norm_equal {
+                    differences.push(FieldDifferenceDto {
+                        field: "invoice_number".into(),
+                        in_2b: inv.invoice_number.clone(),
+                        in_books: bill.invoice_number_raw.clone(),
+                        difference: "invoice number differs".into(),
+                    });
+                }
+                if date_diff > date_tol {
+                    differences.push(FieldDifferenceDto {
+                        field: "invoice_date".into(),
+                        in_2b: inv.invoice_date.clone(),
+                        in_books: bill.invoice_date.clone(),
+                        difference: format!(
+                            "{} days",
+                            days_between(&inv.invoice_date, &bill.invoice_date)
+                        ),
+                    });
+                }
+            }
+            let confirmed_at = confirmations
+                .get(&(inv.id.clone(), bill.id.clone()))
+                .cloned();
+            candidates.push((
+                rank,
+                date_diff,
+                PossibleMatchDto {
+                    kind: kind.to_owned(),
+                    supplier_gstin_2b: inv.supplier_gstin.clone(),
+                    supplier_gstin_books: bill.vendor_gstin.clone(),
+                    supplier_name: inv
+                        .supplier_name
+                        .clone()
+                        .unwrap_or_else(|| bill.vendor_name.clone()),
+                    invoice_number_2b: inv.invoice_number.clone(),
+                    invoice_number_books: bill.invoice_number_raw.clone(),
+                    invoice_date_2b: inv.invoice_date.clone(),
+                    invoice_date_books: bill.invoice_date.clone(),
+                    taxable_2b: inv.taxable_value.clone(),
+                    taxable_books: money_string(bill.taxable),
+                    total_2b: inv.total.clone(),
+                    total_books: money_string(bill.total),
+                    received_invoice_id: inv.id.clone(),
+                    purchase_bill_id: bill.id.clone(),
+                    purchase_bill_number: bill.doc_number.clone(),
+                    differences,
+                    confirmed: confirmed_at.is_some(),
+                    confirmed_at,
+                },
+            ));
+        }
+    }
+    candidates.sort_by(|a, b| {
+        (a.0, a.1, &a.2.received_invoice_id, &a.2.purchase_bill_id).cmp(&(
+            b.0,
+            b.1,
+            &b.2.received_invoice_id,
+            &b.2.purchase_bill_id,
+        ))
+    });
+    // Greedy one-to-one suggestions: each unmatched document appears in at
+    // most one suggestion. Nothing is matched automatically.
+    let mut used_received: HashSet<String> = HashSet::new();
+    let mut used_bills: HashSet<String> = HashSet::new();
+    let mut out: Vec<PossibleMatchDto> = Vec::new();
+    for (_, _, candidate) in candidates {
+        if used_received.contains(&candidate.received_invoice_id)
+            || used_bills.contains(&candidate.purchase_bill_id)
+        {
+            continue;
+        }
+        used_received.insert(candidate.received_invoice_id.clone());
+        used_bills.insert(candidate.purchase_bill_id.clone());
+        out.push(candidate);
+    }
+    out
+}
+
+#[allow(clippy::too_many_arguments)]
+fn push_duplicate_group(
+    out: &mut Vec<DuplicateWatchDto>,
+    seen_signatures: &mut HashSet<Vec<String>>,
+    source: &str,
+    reason: &str,
+    supplier_gstin: &str,
+    supplier_name: &str,
+    invoice_number: &str,
+    invoice_date: &str,
+    taxable: i64,
+    total: i64,
+    received_ids: Vec<String>,
+    bill_ids: Vec<String>,
+) {
+    let mut signature = bill_ids.clone();
+    signature.extend(received_ids.clone());
+    signature.sort();
+    if signature.len() < 2 || !seen_signatures.insert(signature) {
+        return;
+    }
+    let count = u32::try_from(bill_ids.len() + received_ids.len()).unwrap_or(0);
+    out.push(DuplicateWatchDto {
+        source: source.to_owned(),
+        reason: reason.to_owned(),
+        supplier_gstin: supplier_gstin.to_owned(),
+        supplier_name: supplier_name.to_owned(),
+        invoice_number: invoice_number.to_owned(),
+        invoice_date: invoice_date.to_owned(),
+        taxable_value: money_string(taxable),
+        total: money_string(total),
+        received_invoice_ids: received_ids,
+        purchase_bill_ids: bill_ids,
+        count,
+    });
+}
+
+fn build_duplicate_watch(
+    received: &[ReceivedInvoiceDto],
+    bills: &[BookBill],
+) -> Vec<DuplicateWatchDto> {
+    let mut out: Vec<DuplicateWatchDto> = Vec::new();
+    let mut seen_signatures: HashSet<Vec<String>> = HashSet::new();
+
+    // Books: same GSTIN + normalised supplier invoice number.
+    type BookAmountKey = (String, i64, i64, i64, i64, i64, i64, String);
+    let mut by_number: BTreeMap<(String, String), Vec<&BookBill>> = BTreeMap::new();
+    let mut by_amounts: BTreeMap<BookAmountKey, Vec<&BookBill>> = BTreeMap::new();
+    for bill in bills {
+        by_number
+            .entry((
+                bill.vendor_gstin.clone(),
+                bill.invoice_number_normalised.clone(),
+            ))
+            .or_default()
+            .push(bill);
+        by_amounts
+            .entry((
+                bill.vendor_gstin.clone(),
+                bill.taxable,
+                bill.cgst,
+                bill.sgst,
+                bill.igst,
+                bill.cess,
+                bill.total,
+                bill.invoice_date.clone(),
+            ))
+            .or_default()
+            .push(bill);
+    }
+    for ((gstin, _norm), group) in &by_number {
+        if group.len() > 1 {
+            push_duplicate_group(
+                &mut out,
+                &mut seen_signatures,
+                "books",
+                "same_gstin_and_invoice_number",
+                gstin,
+                &group[0].vendor_name,
+                &group[0].invoice_number_raw,
+                &group[0].invoice_date,
+                group[0].taxable,
+                group[0].total,
+                vec![],
+                group.iter().map(|b| b.id.clone()).collect(),
+            );
+        }
+    }
+    for ((gstin, _, _, _, _, _, _, date), group) in &by_amounts {
+        if group.len() > 1 {
+            push_duplicate_group(
+                &mut out,
+                &mut seen_signatures,
+                "books",
+                "same_gstin_amounts_and_date",
+                gstin,
+                &group[0].vendor_name,
+                &group[0].invoice_number_raw,
+                date,
+                group[0].taxable,
+                group[0].total,
+                vec![],
+                group.iter().map(|b| b.id.clone()).collect(),
+            );
+        }
+    }
+
+    // Portal: same supplier GSTIN + normalised invoice number (+ doc type),
+    // or same supplier GSTIN + amounts + date (+ doc type).
+    let mut p_number: BTreeMap<(String, String, String), Vec<&ReceivedInvoiceDto>> =
+        BTreeMap::new();
+    type PortalAmountKey = (String, String, i64, i64, i64, i64, i64, i64, String);
+    let mut p_amounts: BTreeMap<PortalAmountKey, Vec<&ReceivedInvoiceDto>> = BTreeMap::new();
+    for inv in received {
+        p_number
+            .entry((
+                inv.supplier_gstin.clone(),
+                inv.invoice_number_normalised.clone(),
+                inv.document_type.clone(),
+            ))
+            .or_default()
+            .push(inv);
+        p_amounts
+            .entry((
+                inv.supplier_gstin.clone(),
+                inv.document_type.clone(),
+                parse_money_value(&inv.taxable_value),
+                parse_money_value(&inv.cgst),
+                parse_money_value(&inv.sgst),
+                parse_money_value(&inv.igst),
+                parse_money_value(&inv.cess),
+                parse_money_value(&inv.total),
+                inv.invoice_date.clone(),
+            ))
+            .or_default()
+            .push(inv);
+    }
+    for ((gstin, _norm, _doc_type), group) in &p_number {
+        if group.len() > 1 {
+            push_duplicate_group(
+                &mut out,
+                &mut seen_signatures,
+                "portal",
+                "same_gstin_and_invoice_number",
+                gstin,
+                group[0].supplier_name.as_deref().unwrap_or(""),
+                &group[0].invoice_number,
+                &group[0].invoice_date,
+                parse_money_value(&group[0].taxable_value),
+                parse_money_value(&group[0].total),
+                group.iter().map(|r| r.id.clone()).collect(),
+                vec![],
+            );
+        }
+    }
+    for ((gstin, _doc_type, taxable, _cgst, _sgst, _igst, _cess, total, date), group) in &p_amounts
+    {
+        if group.len() > 1 {
+            push_duplicate_group(
+                &mut out,
+                &mut seen_signatures,
+                "portal",
+                "same_gstin_amounts_and_date",
+                gstin,
+                group[0].supplier_name.as_deref().unwrap_or(""),
+                &group[0].invoice_number,
+                date,
+                *taxable,
+                *total,
+                group.iter().map(|r| r.id.clone()).collect(),
+                vec![],
+            );
+        }
+    }
+    out.sort_by(|a, b| {
+        (
+            &a.source,
+            &a.supplier_gstin,
+            &a.invoice_date,
+            &a.invoice_number,
+        )
+            .cmp(&(
+                &b.source,
+                &b.supplier_gstin,
+                &b.invoice_date,
+                &b.invoice_number,
+            ))
+    });
+    out
+}
+
+fn load_confirmations(
+    conn: &Connection,
+    gstin: &str,
+    period: &str,
+) -> Result<HashMap<(String, String), String>, AppError> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT received_invoice_id, purchase_bill_id, confirmed_at
+             FROM gstr2b_match_confirmations
+             WHERE gstin = ?1 AND tax_period = ?2",
+        )
+        .map_err(|_| AppError::internal("gstr2b_conf_prepare"))?;
+    let rows = stmt
+        .query_map(params![gstin, period], |r| {
+            Ok(((r.get::<_, String>(0)?, r.get::<_, String>(1)?), r.get(2)?))
+        })
+        .map_err(|_| AppError::internal("gstr2b_conf_map"))?
+        .collect::<Result<HashMap<_, _>, _>>()
+        .map_err(|_| AppError::internal("gstr2b_conf_collect"))?;
+    Ok(rows)
+}
+
+fn build_gstr2b_report(
+    conn: &Connection,
+    gstin: &str,
+    period: &str,
+    date_tolerance_days: u32,
+    amount_tolerance_paise: u32,
+) -> Result<Gstr2bReportDto, AppError> {
+    let (from, to) = period_bounds(period)?;
+    let rows = reconcile(
+        conn,
+        gstin,
+        period,
+        date_tolerance_days,
+        amount_tolerance_paise,
+    )?;
+    let received = load_received_invoices(conn, gstin, period)?;
+    let bills = load_book_bills(conn, &from, &to)?;
+    let confirmations = load_confirmations(conn, gstin, period)?;
+    let possible_matches = build_possible_matches(
+        &rows,
+        &received,
+        &bills,
+        i64::from(date_tolerance_days),
+        i64::from(amount_tolerance_paise),
+        &confirmations,
+    );
+    let duplicates = build_duplicate_watch(&received, &bills);
+    let count_bucket = |bucket: &str| -> u32 {
+        u32::try_from(rows.iter().filter(|r| r.bucket == bucket).count()).unwrap_or(0)
+    };
+    Ok(Gstr2bReportDto {
+        gstin: gstin.to_owned(),
+        tax_period: period.to_owned(),
+        date_tolerance_days,
+        amount_tolerance_paise,
+        matched_count: count_bucket("matched"),
+        mismatch_count: count_bucket("mismatch"),
+        only_in_2b_count: count_bucket("only_in_2b"),
+        only_in_books_count: count_bucket("only_in_books"),
+        minor_difference_count: u32::try_from(
+            rows.iter()
+                .filter(|r| r.bucket == "matched" && r.minor_difference)
+                .count(),
+        )
+        .unwrap_or(0),
+        possible_match_count: u32::try_from(possible_matches.len()).unwrap_or(0),
+        duplicate_count: u32::try_from(duplicates.len()).unwrap_or(0),
+        rows,
+        possible_matches,
+        duplicates,
+    })
+}
+
+pub fn get_gstr2b_report(
+    db: &Database,
+    input: ReconciliationInput,
+) -> Result<Gstr2bReportDto, AppError> {
+    let gstin = check_gstin_field(&input.gstin)?;
+    let period = normalise_tax_period(&input.tax_period)
+        .ok_or_else(|| field_err("tax_period", "Enter the return period as YYYY-MM."))?;
+    let conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let stored = load_tolerance(&conn)?;
+    let date_tol = input
+        .date_tolerance_days
+        .unwrap_or(stored.date_tolerance_days);
+    let amount_tol = input
+        .amount_tolerance_paise
+        .unwrap_or(stored.amount_tolerance_paise);
+    build_gstr2b_report(&conn, &gstin, &period, date_tol, amount_tol)
+}
+
+pub fn confirm_gstr2b_possible_match(
+    db: &Database,
+    input: ConfirmPossibleMatchInput,
+) -> Result<Gstr2bReportDto, AppError> {
+    let gstin = check_gstin_field(&input.gstin)?;
+    let period = normalise_tax_period(&input.tax_period)
+        .ok_or_else(|| field_err("tax_period", "Enter the return period as YYYY-MM."))?;
+    let received_id = input.received_invoice_id.trim().to_owned();
+    let bill_id = input.purchase_bill_id.trim().to_owned();
+    let mut conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let stored = load_tolerance(&conn)?;
+    let dev_id = load_device_id(&conn)?;
+    let actor = crate::services::auth::current_actor().unwrap_or_else(|| dev_id.clone());
+    let now = chrono::Utc::now().to_rfc3339();
+    let tx = conn
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(|_| AppError::internal("gstr2b_conf_tx"))?;
+    let received_ok: bool = tx
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM received_invoices
+                           WHERE id = ?1 AND gstin = ?2 AND tax_period = ?3)",
+            params![received_id, gstin, period],
+            |r| r.get(0),
+        )
+        .map_err(|_| AppError::internal("gstr2b_conf_received"))?;
+    if !received_ok {
+        return Err(field_err(
+            "received_invoice_id",
+            "The portal document was not found for this GSTIN and period.",
+        ));
+    }
+    let bill_exists: bool = tx
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM purchase_bills
+                           WHERE id = ?1 AND status = 'posted'
+                             AND doc_type IN ('purchase_bill', 'purchase_return'))",
+            [&bill_id],
+            |r| r.get(0),
+        )
+        .map_err(|_| AppError::internal("gstr2b_conf_bill"))?;
+    if !bill_exists {
+        return Err(field_err(
+            "purchase_bill_id",
+            "The book purchase bill was not found.",
+        ));
+    }
+    let before: Option<String> = tx
+        .query_row(
+            "SELECT confirmed_at FROM gstr2b_match_confirmations
+             WHERE gstin = ?1 AND tax_period = ?2 AND received_invoice_id = ?3
+               AND purchase_bill_id = ?4",
+            params![gstin, period, received_id, bill_id],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(|_| AppError::internal("gstr2b_conf_before"))?;
+    if input.confirmed {
+        tx.execute(
+            "INSERT INTO gstr2b_match_confirmations (
+                gstin, tax_period, received_invoice_id, purchase_bill_id, confirmed_by, confirmed_at
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+             ON CONFLICT(gstin, tax_period, received_invoice_id, purchase_bill_id) DO UPDATE SET
+                confirmed_by = excluded.confirmed_by, confirmed_at = excluded.confirmed_at",
+            params![gstin, period, received_id, bill_id, actor, now],
+        )
+        .map_err(|_| AppError::internal("gstr2b_conf_upsert"))?;
+    } else {
+        tx.execute(
+            "DELETE FROM gstr2b_match_confirmations
+             WHERE gstin = ?1 AND tax_period = ?2 AND received_invoice_id = ?3
+               AND purchase_bill_id = ?4",
+            params![gstin, period, received_id, bill_id],
+        )
+        .map_err(|_| AppError::internal("gstr2b_conf_delete"))?;
+    }
+    let action = if input.confirmed && before.is_none() {
+        "create"
+    } else if input.confirmed {
+        "update"
+    } else {
+        "delete"
+    };
+    record_audit(
+        &tx,
+        "gstr2b_match_confirmations",
+        &format!("{gstin}:{period}:{received_id}:{bill_id}"),
+        action,
+        Some(&actor),
+        before
+            .as_deref()
+            .map(|v| serde_json::json!({"confirmed_at": v}).to_string())
+            .as_deref(),
+        Some(
+            &serde_json::json!({
+                "gstin": gstin, "tax_period": period,
+                "received_invoice_id": received_id, "purchase_bill_id": bill_id,
+                "confirmed": input.confirmed,
+            })
+            .to_string(),
+        ),
+        &dev_id,
+    )
+    .map_err(|_| AppError::internal("gstr2b_conf_audit"))?;
+    tx.commit()
+        .map_err(|_| AppError::internal("gstr2b_conf_commit"))?;
+    build_gstr2b_report(
+        &conn,
+        &gstin,
+        &period,
+        stored.date_tolerance_days,
+        stored.amount_tolerance_paise,
+    )
 }
 
 pub fn list_received_invoices(
@@ -1874,6 +2669,8 @@ pub struct ItcSummaryDto {
     pub ims_undecided_count: u32,
     pub ims_rejected_itc: String,
     pub ims_pending_itc: String,
+    /// ITC at risk: tax on received invoices marked reject or pending in IMS.
+    pub at_risk_itc: String,
 }
 
 #[derive(Debug, Clone, Deserialize, Type)]
@@ -2019,6 +2816,7 @@ pub fn get_itc_summary(db: &Database, input: PeriodInput) -> Result<ItcSummaryDt
         ims_undecided_count: undecided_count,
         ims_rejected_itc: money_string(rejected_itc),
         ims_pending_itc: money_string(pending_itc),
+        at_risk_itc: money_string(rejected_itc + pending_itc),
     })
 }
 
@@ -2263,19 +3061,930 @@ pub fn build_supplier_followup_message(
 }
 
 #[derive(Debug, Clone, Serialize, Type)]
+pub struct ImsPreviewRowDto {
+    pub row_number: u32,
+    pub section: String,
+    pub document_type: String,
+    pub supplier_gstin: String,
+    pub supplier_name: Option<String>,
+    pub invoice_number: String,
+    pub invoice_number_normalised: String,
+    pub invoice_date: String,
+    pub taxable_value: String,
+    pub cgst: String,
+    pub sgst: String,
+    pub igst: String,
+    pub cess: String,
+    pub total: String,
+    /// `accept` | `reject` | `pending` | None (No Action)
+    pub action: Option<String>,
+    pub remarks: Option<String>,
+    pub duplicate: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct ImsPreviewDto {
+    pub gstin: String,
+    pub tax_period: String,
+    pub rtin: Option<String>,
+    pub ignored_sections: Vec<String>,
+    pub total_rows: u32,
+    pub duplicate_rows: u32,
+    pub rows: Vec<ImsPreviewRowDto>,
+}
+
+#[derive(Debug, Clone, Deserialize, Type)]
+pub struct PreviewImsJsonInput {
+    pub bytes: Vec<u8>,
+    pub file_name: Option<String>,
+    pub gstin: String,
+    pub tax_period: String,
+}
+
+fn check_ims_scope(gstin: &str, period: &str) -> Result<(String, String), AppError> {
+    let gstin = check_gstin_field(gstin)?;
+    let period_norm = normalise_tax_period(period)
+        .ok_or_else(|| field_err("tax_period", "Enter the return period as YYYY-MM."))?;
+    if period_norm != period.trim() {
+        return Err(field_err(
+            "tax_period",
+            "Enter the return period as YYYY-MM.",
+        ));
+    }
+    Ok((gstin, period_norm))
+}
+
+fn ims_source_key(
+    gstin: &str,
+    period: &str,
+    supplier_gstin: &str,
+    invoice_number: &str,
+    doc_type: &str,
+    invoice_date: &str,
+) -> String {
+    sha256_hex(&format!(
+        "{gstin}|{period}|{supplier_gstin}|{}|{doc_type}|{invoice_date}",
+        normalise_invoice_number(invoice_number)
+    ))
+}
+
+pub fn preview_ims_json_import(
+    db: &Database,
+    input: PreviewImsJsonInput,
+) -> Result<ImsPreviewDto, AppError> {
+    let (gstin, period) = check_ims_scope(&input.gstin, &input.tax_period)?;
+    let parsed = parse_ims_download(&input.bytes, MAX_RECEIVED_INVOICE_BYTES)?;
+    let rtin = parsed.rtin.trim();
+    if !rtin.is_empty() && rtin != gstin {
+        return Err(field_err(
+            "gstin",
+            format!("The IMS file belongs to GSTIN {rtin}, not the selected GSTIN."),
+        ));
+    }
+    let conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let existing = existing_fingerprints(&conn, &gstin)?;
+    let mut rows: Vec<ImsPreviewRowDto> = Vec::with_capacity(parsed.rows.len());
+    let mut duplicate_rows = 0u32;
+    for (idx, row) in parsed.rows.iter().enumerate() {
+        let key = ims_source_key(
+            &gstin,
+            &period,
+            &row.supplier_gstin,
+            &row.invoice_number,
+            &row.document_type,
+            &row.invoice_date,
+        );
+        let duplicate = existing
+            .get(&key)
+            .is_some_and(|fp| *fp == ims_row_fingerprint(row, &key));
+        if duplicate {
+            duplicate_rows += 1;
+        }
+        rows.push(ImsPreviewRowDto {
+            row_number: u32::try_from(idx + 1).unwrap_or(u32::MAX),
+            section: row.section.clone(),
+            document_type: row.document_type.clone(),
+            supplier_gstin: row.supplier_gstin.clone(),
+            supplier_name: row.supplier_name.clone(),
+            invoice_number: row.invoice_number.clone(),
+            invoice_number_normalised: normalise_invoice_number(&row.invoice_number),
+            invoice_date: row.invoice_date.clone(),
+            taxable_value: money_string(row.taxable_value_paise),
+            cgst: money_string(row.cgst_paise),
+            sgst: money_string(row.sgst_paise),
+            igst: money_string(row.igst_paise),
+            cess: money_string(row.cess_paise),
+            total: money_string(row.total_paise),
+            action: row.action.clone(),
+            remarks: row.remarks.clone(),
+            duplicate,
+        });
+    }
+    Ok(ImsPreviewDto {
+        gstin,
+        tax_period: period,
+        rtin: (!parsed.rtin.is_empty()).then_some(parsed.rtin),
+        ignored_sections: parsed.ignored_sections,
+        total_rows: u32::try_from(rows.len()).unwrap_or(0),
+        duplicate_rows,
+        rows,
+    })
+}
+
+fn ims_row_fingerprint(row: &crate::services::gstr2b_adapter::ImsDownloadRow, key: &str) -> String {
+    sha256_hex(&format!(
+        "{}|{}|{}|{}|{}|{}|{}|{}|{}|{}",
+        key,
+        row.taxable_value_paise,
+        row.cgst_paise,
+        row.sgst_paise,
+        row.igst_paise,
+        row.cess_paise,
+        row.total_paise,
+        1,
+        row.supplier_name.as_deref().unwrap_or(""),
+        row.invoice_number
+    ))
+}
+
+pub fn commit_ims_json_import(
+    db: &Database,
+    input: PreviewImsJsonInput,
+) -> Result<CommitReceivedInvoiceResult, AppError> {
+    let (gstin, period) = check_ims_scope(&input.gstin, &input.tax_period)?;
+    let parsed = parse_ims_download(&input.bytes, MAX_RECEIVED_INVOICE_BYTES)?;
+    let rtin = parsed.rtin.trim();
+    if !rtin.is_empty() && rtin != gstin {
+        return Err(field_err(
+            "gstin",
+            format!("The IMS file belongs to GSTIN {rtin}, not the selected GSTIN."),
+        ));
+    }
+    let mut conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let dev_id = load_device_id(&conn)?;
+    let actor = crate::services::auth::current_actor().unwrap_or_else(|| dev_id.clone());
+    let now = chrono::Utc::now().to_rfc3339();
+    let tx = conn
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(|_| AppError::internal("ims_commit_tx"))?;
+    let rows: Vec<ParsedReceivedInvoice> = parsed
+        .rows
+        .iter()
+        .map(|row| ParsedReceivedInvoice {
+            gstin: gstin.clone(),
+            tax_period: period.clone(),
+            document_type: row.document_type.clone(),
+            supplier_gstin: row.supplier_gstin.clone(),
+            supplier_name: row.supplier_name.clone(),
+            invoice_number_raw: row.invoice_number.clone(),
+            invoice_date: row.invoice_date.clone(),
+            taxable_value_paise: row.taxable_value_paise,
+            cgst_paise: row.cgst_paise,
+            sgst_paise: row.sgst_paise,
+            igst_paise: row.igst_paise,
+            cess_paise: row.cess_paise,
+            total_paise: row.total_paise,
+            itc_eligible: true,
+        })
+        .collect();
+    let file_name = input
+        .file_name
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("ims-download.json");
+    let result = import_normalised_rows_tx(
+        &tx,
+        &ImportContext {
+            gstin: &gstin,
+            tax_period: &period,
+            file_name: Some(file_name),
+            file_kind: "ims_json",
+            mapping_json: "{}",
+            dev_id: &dev_id,
+            now: &now,
+        },
+        &rows,
+    )?;
+    // Store the raw IMS payload for each row (suffix keys mirror the import
+    // loop for duplicates inside one file) and seed initial decisions without
+    // touching existing user decisions.
+    let mut occurrences: HashMap<String, u32> = HashMap::new();
+    for row in &parsed.rows {
+        let base_key = ims_source_key(
+            &gstin,
+            &period,
+            &row.supplier_gstin,
+            &row.invoice_number,
+            &row.document_type,
+            &row.invoice_date,
+        );
+        let occurrence = occurrences.entry(base_key.clone()).or_insert(0);
+        *occurrence += 1;
+        let key = if *occurrence == 1 {
+            base_key
+        } else {
+            format!("{base_key}#{occurrence}")
+        };
+        tx.execute(
+            "UPDATE received_invoices
+             SET source_format = 'ims_json', ims_payload_json = ?1
+             WHERE gstin = ?2 AND source_key = ?3",
+            params![row.payload.to_string(), gstin, key],
+        )
+        .map_err(|_| AppError::internal("ims_payload_update"))?;
+        if let Some(status) = row.action.as_deref()
+            && matches!(status, "accept" | "reject" | "pending")
+        {
+            let reason = if status == "accept" {
+                None
+            } else {
+                Some(
+                    row.remarks
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|r| !r.is_empty())
+                        .unwrap_or("Imported from the IMS utility status.")
+                        .to_owned(),
+                )
+            };
+            tx.execute(
+                "INSERT OR IGNORE INTO ims_decisions (
+                    gstin, tax_period, source_key, status, reason, decided_by, decided_at, updated_at
+                 ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)",
+                params![gstin, period, key, status, reason, actor, now],
+            )
+            .map_err(|_| AppError::internal("ims_initial_decision"))?;
+        }
+    }
+    tx.commit()
+        .map_err(|_| AppError::internal("ims_commit_commit"))?;
+    Ok(result)
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct ImsDecisionExportDto {
+    pub json: String,
+    pub record_count: u32,
+    pub skipped_rows: u32,
+}
+
+/// Builds the IMS Offline Utility V2.0 upload JSON (`reqtyp: SAVE`) from the
+/// recorded decisions. Only records imported from the IMS utility download
+/// JSON have the utility's verified fields to echo; generic CSV/XLSX rows are
+/// counted as skipped.
+pub fn build_ims_decision_export(
+    db: &Database,
+    input: PeriodInput,
+) -> Result<ImsDecisionExportDto, AppError> {
+    let (gstin, period) = check_ims_scope(&input.gstin, &input.tax_period)?;
+    let conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let mut stmt = conn
+        .prepare(
+            "SELECT r.document_type, r.ims_payload_json, d.status, d.reason
+             FROM received_invoices r
+             LEFT JOIN ims_decisions d
+               ON d.gstin = r.gstin AND d.tax_period = r.tax_period AND d.source_key = r.source_key
+             WHERE r.gstin = ?1 AND r.tax_period = ?2
+             ORDER BY r.invoice_date, r.supplier_gstin, r.invoice_number_normalised, r.id",
+        )
+        .map_err(|_| AppError::internal("ims_export_prepare"))?;
+    let rows = stmt
+        .query_map(params![gstin, period], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, Option<String>>(1)?,
+                r.get::<_, Option<String>>(2)?,
+                r.get::<_, Option<String>>(3)?,
+            ))
+        })
+        .map_err(|_| AppError::internal("ims_export_map"))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| AppError::internal("ims_export_collect"))?;
+    let mut export_rows: Vec<ImsDecisionExportRow> = Vec::new();
+    let mut skipped_rows = 0u32;
+    for (doc_type, payload, status, reason) in rows {
+        let Some(payload) = payload else {
+            skipped_rows += 1;
+            continue;
+        };
+        let Ok(payload) = serde_json::from_str::<serde_json::Value>(&payload) else {
+            skipped_rows += 1;
+            continue;
+        };
+        let section = match doc_type.as_str() {
+            "credit_note" => "b2bcn",
+            "debit_note" => "b2bdn",
+            _ => "b2b",
+        };
+        export_rows.push(ImsDecisionExportRow {
+            section: section.to_owned(),
+            payload,
+            action: action_code(status.as_deref()),
+            remarks: if status.as_deref() == Some("accept") {
+                None
+            } else {
+                reason
+            },
+        });
+    }
+    if export_rows.is_empty() {
+        return Err(field_err(
+            "tax_period",
+            "No IMS-imported records exist for this GSTIN and period. Import the IMS Offline Utility download JSON first.",
+        ));
+    }
+    let json_value = build_ims_upload_json(&gstin, &export_rows);
+    let json = serde_json::to_string_pretty(&json_value)
+        .map_err(|_| AppError::internal("ims_export_serialize"))?;
+    Ok(ImsDecisionExportDto {
+        json,
+        record_count: u32::try_from(export_rows.len()).unwrap_or(0),
+        skipped_rows,
+    })
+}
+
+pub fn export_ims_decisions(
+    db: &Database,
+    data_dir: &std::path::Path,
+    input: PeriodInput,
+) -> Result<String, AppError> {
+    let export = build_ims_decision_export(db, input)?;
+    let dir = data_dir.join("exports");
+    std::fs::create_dir_all(&dir).map_err(|_| AppError::internal("ims_export_dir"))?;
+    let id = uuid::Uuid::now_v7().to_string();
+    let path = dir.join(format!("ims-decisions-{id}.json"));
+    std::fs::write(&path, export.json.as_bytes())
+        .map_err(|_| AppError::internal("ims_export_write"))?;
+    let conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let device: String = conn
+        .query_row(
+            "SELECT device_id FROM device_info WHERE singleton = 1",
+            [],
+            |r| r.get(0),
+        )
+        .map_err(|_| AppError::internal("device_identity"))?;
+    record_audit(
+        &conn,
+        "report_export",
+        &id,
+        "create",
+        Some(&device),
+        None,
+        Some(
+            &serde_json::json!({
+                "kind": "ims_decision_export",
+                "record_count": export.record_count,
+                "skipped_rows": export.skipped_rows,
+            })
+            .to_string(),
+        ),
+        &device,
+    )
+    .map_err(|_| AppError::internal("ims_export_audit"))?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
+fn opt_money(value: &Option<String>) -> String {
+    value.clone().unwrap_or_default()
+}
+
+/// Exports the reconciliation report as an XLSX workbook with the sheets
+/// Summary, Matched, Differences, Books only, Portal only, Possible matches
+/// and Duplicates.
+pub fn export_gstr2b_report(
+    db: &Database,
+    data_dir: &std::path::Path,
+    input: ReconciliationInput,
+) -> Result<String, AppError> {
+    let gstin = check_gstin_field(&input.gstin)?;
+    let period = normalise_tax_period(&input.tax_period)
+        .ok_or_else(|| field_err("tax_period", "Enter the return period as YYYY-MM."))?;
+    let report = get_gstr2b_report(
+        db,
+        ReconciliationInput {
+            gstin: gstin.clone(),
+            tax_period: period.clone(),
+            date_tolerance_days: input.date_tolerance_days,
+            amount_tolerance_paise: input.amount_tolerance_paise,
+        },
+    )?;
+    let itc = get_itc_summary(
+        db,
+        PeriodInput {
+            gstin: gstin.clone(),
+            tax_period: period.clone(),
+        },
+    )?;
+    let header = vec![
+        "Supplier GSTIN".to_owned(),
+        "Supplier".to_owned(),
+        "2B Invoice No".to_owned(),
+        "Books Invoice No".to_owned(),
+        "2B Date".to_owned(),
+        "Books Date".to_owned(),
+        "Taxable 2B".to_owned(),
+        "Taxable Books".to_owned(),
+        "CGST 2B".to_owned(),
+        "CGST Books".to_owned(),
+        "SGST 2B".to_owned(),
+        "SGST Books".to_owned(),
+        "IGST 2B".to_owned(),
+        "IGST Books".to_owned(),
+        "Cess 2B".to_owned(),
+        "Cess Books".to_owned(),
+        "Total 2B".to_owned(),
+        "Total Books".to_owned(),
+        "Minor difference".to_owned(),
+    ];
+    let row_cells = |row: &ReconciliationRowDto| -> Vec<String> {
+        vec![
+            row.supplier_gstin.clone(),
+            row.supplier_name.clone(),
+            opt_money(&row.invoice_number_2b),
+            opt_money(&row.invoice_number_books),
+            opt_money(&row.invoice_date_2b),
+            opt_money(&row.invoice_date_books),
+            opt_money(&row.taxable_2b),
+            opt_money(&row.taxable_books),
+            opt_money(&row.cgst_2b),
+            opt_money(&row.cgst_books),
+            opt_money(&row.sgst_2b),
+            opt_money(&row.sgst_books),
+            opt_money(&row.igst_2b),
+            opt_money(&row.igst_books),
+            opt_money(&row.cess_2b),
+            opt_money(&row.cess_books),
+            opt_money(&row.total_2b),
+            opt_money(&row.total_books),
+            if row.minor_difference { "Yes" } else { "No" }.to_owned(),
+        ]
+    };
+    let summary_rows: Vec<Vec<String>> = vec![
+        vec!["Field".into(), "Value".into()],
+        vec!["GSTIN".into(), report.gstin.clone()],
+        vec!["Return period".into(), report.tax_period.clone()],
+        vec![
+            "Date tolerance (days)".into(),
+            report.date_tolerance_days.to_string(),
+        ],
+        vec![
+            "Amount tolerance (paise)".into(),
+            report.amount_tolerance_paise.to_string(),
+        ],
+        vec!["Matched".into(), report.matched_count.to_string()],
+        vec!["Differences".into(), report.mismatch_count.to_string()],
+        vec!["Portal only".into(), report.only_in_2b_count.to_string()],
+        vec!["Books only".into(), report.only_in_books_count.to_string()],
+        vec![
+            "Matched with minor difference".into(),
+            report.minor_difference_count.to_string(),
+        ],
+        vec![
+            "Possible matches (unconfirmed)".into(),
+            report
+                .possible_matches
+                .iter()
+                .filter(|m| !m.confirmed)
+                .count()
+                .to_string(),
+        ],
+        vec![
+            "Possible matches (confirmed)".into(),
+            report
+                .possible_matches
+                .iter()
+                .filter(|m| m.confirmed)
+                .count()
+                .to_string(),
+        ],
+        vec![
+            "Duplicate watch groups".into(),
+            report.duplicate_count.to_string(),
+        ],
+        vec!["ITC available in 2B".into(), itc.available_2b_itc.clone()],
+        vec!["ITC ineligible in 2B".into(), itc.ineligible_2b_itc.clone()],
+        vec!["Book eligible ITC".into(), itc.book_eligible_itc.clone()],
+        vec![
+            "ITC at risk (rejected + pending)".into(),
+            itc.at_risk_itc.clone(),
+        ],
+        vec!["IMS accepted".into(), itc.ims_accept_count.to_string()],
+        vec!["IMS rejected".into(), itc.ims_reject_count.to_string()],
+        vec!["IMS pending".into(), itc.ims_pending_count.to_string()],
+        vec!["IMS undecided".into(), itc.ims_undecided_count.to_string()],
+    ];
+
+    let matched_rows: Vec<Vec<String>> = std::iter::once(header.clone())
+        .chain(
+            report
+                .rows
+                .iter()
+                .filter(|r| r.bucket == "matched")
+                .map(&row_cells),
+        )
+        .collect();
+    let mut diff_header = header.clone();
+    diff_header.push("Differences".into());
+    let difference_rows: Vec<Vec<String>> = std::iter::once(diff_header)
+        .chain(
+            report
+                .rows
+                .iter()
+                .filter(|r| r.bucket == "mismatch")
+                .map(|r| {
+                    let mut cells = row_cells(r);
+                    cells.push(
+                        r.differences
+                            .iter()
+                            .map(|d| {
+                                format!(
+                                    "{}: 2B={} books={} diff={}",
+                                    d.field, d.in_2b, d.in_books, d.difference
+                                )
+                            })
+                            .collect::<Vec<_>>()
+                            .join("; "),
+                    );
+                    cells
+                }),
+        )
+        .collect();
+    let books_only_rows: Vec<Vec<String>> = std::iter::once(header.clone())
+        .chain(
+            report
+                .rows
+                .iter()
+                .filter(|r| r.bucket == "only_in_books")
+                .map(&row_cells),
+        )
+        .collect();
+    let portal_only_rows: Vec<Vec<String>> = std::iter::once(header)
+        .chain(
+            report
+                .rows
+                .iter()
+                .filter(|r| r.bucket == "only_in_2b")
+                .map(&row_cells),
+        )
+        .collect();
+    let possible_rows: Vec<Vec<String>> = std::iter::once(vec![
+        "Kind".to_owned(),
+        "Supplier GSTIN 2B".to_owned(),
+        "Supplier GSTIN Books".to_owned(),
+        "Supplier".to_owned(),
+        "2B Invoice No".to_owned(),
+        "Books Invoice No".to_owned(),
+        "2B Date".to_owned(),
+        "Books Date".to_owned(),
+        "Taxable 2B".to_owned(),
+        "Taxable Books".to_owned(),
+        "Total 2B".to_owned(),
+        "Total Books".to_owned(),
+        "Differences".to_owned(),
+        "Confirmed".to_owned(),
+        "Confirmed at".to_owned(),
+    ])
+    .chain(report.possible_matches.iter().map(|m| {
+        vec![
+            m.kind.clone(),
+            m.supplier_gstin_2b.clone(),
+            m.supplier_gstin_books.clone(),
+            m.supplier_name.clone(),
+            m.invoice_number_2b.clone(),
+            m.invoice_number_books.clone(),
+            m.invoice_date_2b.clone(),
+            m.invoice_date_books.clone(),
+            m.taxable_2b.clone(),
+            m.taxable_books.clone(),
+            m.total_2b.clone(),
+            m.total_books.clone(),
+            m.differences
+                .iter()
+                .map(|d| format!("{}: 2B={} books={}", d.field, d.in_2b, d.in_books))
+                .collect::<Vec<_>>()
+                .join("; "),
+            if m.confirmed { "Yes" } else { "No" }.to_owned(),
+            opt_money(&m.confirmed_at),
+        ]
+    }))
+    .collect();
+    let duplicate_rows: Vec<Vec<String>> = std::iter::once(vec![
+        "Source".to_owned(),
+        "Reason".to_owned(),
+        "Supplier GSTIN".to_owned(),
+        "Supplier".to_owned(),
+        "Invoice number".to_owned(),
+        "Invoice date".to_owned(),
+        "Taxable value".to_owned(),
+        "Total".to_owned(),
+        "Count".to_owned(),
+        "Portal row IDs".to_owned(),
+        "Book bill IDs".to_owned(),
+    ])
+    .chain(report.duplicates.iter().map(|d| {
+        vec![
+            d.source.clone(),
+            d.reason.clone(),
+            d.supplier_gstin.clone(),
+            d.supplier_name.clone(),
+            d.invoice_number.clone(),
+            d.invoice_date.clone(),
+            d.taxable_value.clone(),
+            d.total.clone(),
+            d.count.to_string(),
+            d.received_invoice_ids.join(", "),
+            d.purchase_bill_ids.join(", "),
+        ]
+    }))
+    .collect();
+
+    let sheets = vec![
+        XlsxSheet::with_rows("Summary", summary_rows),
+        XlsxSheet::with_rows("Matched", matched_rows),
+        XlsxSheet::with_rows("Differences", difference_rows),
+        XlsxSheet::with_rows("Books only", books_only_rows),
+        XlsxSheet::with_rows("Portal only", portal_only_rows),
+        XlsxSheet::with_rows("Possible matches", possible_rows),
+        XlsxSheet::with_rows("Duplicates", duplicate_rows),
+    ];
+    let dir = data_dir.join("exports");
+    std::fs::create_dir_all(&dir).map_err(|_| AppError::internal("gstr2b_export_dir"))?;
+    let id = uuid::Uuid::now_v7().to_string();
+    let path = dir.join(format!("gstr2b-report-{id}.xlsx"));
+    write_xlsx(&path, &sheets)?;
+    let conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let device: String = conn
+        .query_row(
+            "SELECT device_id FROM device_info WHERE singleton = 1",
+            [],
+            |r| r.get(0),
+        )
+        .map_err(|_| AppError::internal("device_identity"))?;
+    record_audit(
+        &conn,
+        "report_export",
+        &id,
+        "create",
+        Some(&device),
+        None,
+        Some(
+            &serde_json::json!({
+                "kind": "gstr2b_reconciliation",
+                "gstin": gstin,
+                "tax_period": period,
+            })
+            .to_string(),
+        ),
+        &device,
+    )
+    .map_err(|_| AppError::internal("gstr2b_export_audit"))?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
+#[derive(Debug, Clone, Deserialize, Type)]
+pub struct ExportPurchaseRegisterInput {
+    pub gstin: String,
+    pub financial_year_id: String,
+    /// `YYYY-MM` return month.
+    pub tax_period: String,
+}
+
+fn tax_period_month_name(period: &str) -> Result<String, AppError> {
+    let month: u32 = period
+        .get(5..7)
+        .and_then(|m| m.parse().ok())
+        .ok_or_else(|| field_err("tax_period", "Enter the return period as YYYY-MM."))?;
+    let name = match month {
+        4 => "April",
+        5 => "May",
+        6 => "June",
+        7 => "July",
+        8 => "August",
+        9 => "September",
+        10 => "October",
+        11 => "November",
+        12 => "December",
+        1 => "January",
+        2 => "February",
+        3 => "March",
+        _ => {
+            return Err(field_err(
+                "tax_period",
+                "Enter the return period as YYYY-MM.",
+            ));
+        }
+    };
+    Ok(name.to_owned())
+}
+
+pub const PURCHASE_REGISTER_V2_4_HEADERS: [&str; 11] = [
+    "GSTIN of Supplier/ECO *",
+    "Trade/Legal name",
+    "Type of inward supplies *",
+    "Document type *",
+    "Document number *",
+    "Document date *",
+    "Taxable value (₹) *",
+    "Integrated tax (₹) ",
+    "Central tax (₹) ",
+    "State/ UT tax (₹) ",
+    "Cess (₹) ",
+];
+
+/// Exports Billify's posted purchase register in the official
+/// PurchaseRegister_Template_v2.4 layout (sheet `Purchase Register`, meta rows
+/// 1–2, header row 5, data from row 6, DD/MM/YYYY dates, numeric amounts).
+pub fn export_purchase_register_template(
+    db: &Database,
+    data_dir: &std::path::Path,
+    input: ExportPurchaseRegisterInput,
+) -> Result<String, AppError> {
+    let gstin = check_gstin_field(&input.gstin)?;
+    let period = normalise_tax_period(&input.tax_period)
+        .ok_or_else(|| field_err("tax_period", "Enter the return period as YYYY-MM."))?;
+    if period != input.tax_period.trim() {
+        return Err(field_err(
+            "tax_period",
+            "Enter the return period as YYYY-MM.",
+        ));
+    }
+    let month_name = tax_period_month_name(&period)?;
+    let (from, to) = period_bounds(&period)?;
+    let conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let fy_label: Option<String> = conn
+        .query_row(
+            "SELECT label FROM financial_years WHERE id = ?1",
+            [&input.financial_year_id],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(|_| AppError::internal("pr_export_fy"))?;
+    let Some(fy_label) = fy_label else {
+        return Err(field_err(
+            "financial_year_id",
+            "Choose an existing financial year.",
+        ));
+    };
+    let business: Option<(String, Option<String>)> = conn
+        .query_row(
+            "SELECT legal_name, trade_name FROM business_profile WHERE is_active = 1 LIMIT 1",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .map_err(|_| AppError::internal("pr_export_business"))?;
+    let Some((legal_name, trade_name)) = business else {
+        return Err(field_err(
+            "gstin",
+            "Complete business setup before exporting the purchase register.",
+        ));
+    };
+    let display_name = trade_name
+        .filter(|t| !t.trim().is_empty())
+        .unwrap_or(legal_name);
+    let mut stmt = conn
+        .prepare(
+            "SELECT COALESCE(vendor_gstin_snapshot, ''), vendor_name_snapshot, doc_type,
+                    vendor_invoice_no, vendor_invoice_date, total_taxable_paise,
+                    total_igst_paise, total_cgst_paise, total_sgst_paise, total_cess_paise
+             FROM purchase_bills
+             WHERE status = 'posted' AND doc_type IN ('purchase_bill', 'purchase_return')
+               AND financial_year_id = ?1 AND vendor_invoice_date BETWEEN ?2 AND ?3
+             ORDER BY vendor_invoice_date, COALESCE(doc_number, ''), id",
+        )
+        .map_err(|_| AppError::internal("pr_export_prepare"))?;
+    let bills = stmt
+        .query_map(params![input.financial_year_id, from, to], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+                r.get::<_, String>(3)?,
+                r.get::<_, String>(4)?,
+                r.get::<_, i64>(5)?,
+                r.get::<_, i64>(6)?,
+                r.get::<_, i64>(7)?,
+                r.get::<_, i64>(8)?,
+                r.get::<_, i64>(9)?,
+            ))
+        })
+        .map_err(|_| AppError::internal("pr_export_map"))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| AppError::internal("pr_export_collect"))?;
+
+    let format_ddmmyyyy = |date: &str| -> String {
+        chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d")
+            .map(|d| d.format("%d/%m/%Y").to_string())
+            .unwrap_or_else(|_| date.to_owned())
+    };
+    let empty = || vec![XlsxCell::Text(String::new())];
+    let mut sheet = XlsxSheet::new("Purchase Register");
+    sheet.push_row(vec![
+        XlsxCell::text(""),
+        XlsxCell::text("GSTIN of recipient* : "),
+        XlsxCell::text(gstin.clone()),
+        XlsxCell::text("Financial year* : "),
+        XlsxCell::text(fy_label.clone()),
+    ]);
+    sheet.push_row(vec![
+        XlsxCell::text(""),
+        XlsxCell::text("Trade/Legal name:"),
+        XlsxCell::text(display_name.clone()),
+        XlsxCell::text("Tax period* : "),
+        XlsxCell::text(month_name.clone()),
+    ]);
+    sheet.push_row(empty());
+    sheet.push_row(empty());
+    sheet.push_row(
+        PURCHASE_REGISTER_V2_4_HEADERS
+            .iter()
+            .map(|h| XlsxCell::text(*h))
+            .collect(),
+    );
+    for (vendor_gstin, vendor_name, doc_type, number, date, taxable, igst, cgst, sgst, cess) in
+        &bills
+    {
+        let document_type = if doc_type == "purchase_return" {
+            "Debit Note"
+        } else {
+            "Invoice"
+        };
+        sheet.push_row(vec![
+            XlsxCell::text(vendor_gstin.clone()),
+            XlsxCell::text(vendor_name.clone()),
+            XlsxCell::text("B2B"),
+            XlsxCell::text(document_type),
+            XlsxCell::text(number.clone()),
+            XlsxCell::text(format_ddmmyyyy(date)),
+            XlsxCell::number(money_string(*taxable)),
+            XlsxCell::number(money_string(*igst)),
+            XlsxCell::number(money_string(*cgst)),
+            XlsxCell::number(money_string(*sgst)),
+            XlsxCell::number(money_string(*cess)),
+        ]);
+    }
+    let dir = data_dir.join("exports");
+    std::fs::create_dir_all(&dir).map_err(|_| AppError::internal("pr_export_dir"))?;
+    let id = uuid::Uuid::now_v7().to_string();
+    let path = dir.join(format!("purchase-register-{period}-{id}.xlsx"));
+    write_xlsx(&path, &[sheet])?;
+    let device: String = conn
+        .query_row(
+            "SELECT device_id FROM device_info WHERE singleton = 1",
+            [],
+            |r| r.get(0),
+        )
+        .map_err(|_| AppError::internal("device_identity"))?;
+    record_audit(
+        &conn,
+        "report_export",
+        &id,
+        "create",
+        Some(&device),
+        None,
+        Some(
+            &serde_json::json!({
+                "kind": "purchase_register_v2_4",
+                "gstin": gstin,
+                "tax_period": period,
+                "row_count": bills.len(),
+            })
+            .to_string(),
+        ),
+        &device,
+    )
+    .map_err(|_| AppError::internal("pr_export_audit"))?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
 pub struct ImsExportStatusDto {
     pub upload_format_available: bool,
     pub official_format_status: String,
     pub message: String,
 }
 
-/// B12a records IMS decisions locally only. No official IMS upload format has
-/// been verified, so no export file is generated.
+/// IMS Offline Utility V2.0 upload JSON is verified from the utility, so the
+/// decision export is available for records imported from the utility's
+/// download JSON. GSTR-2B portal JSON stays unverified/blocked.
 pub fn get_ims_export_status() -> ImsExportStatusDto {
     ImsExportStatusDto {
-        upload_format_available: false,
-        official_format_status: OFFICIAL_FORMAT_STATUS.to_owned(),
-        message: "No verified IMS upload format is available. Decisions are recorded locally and nothing is sent to the portal.".into(),
+        upload_format_available: true,
+        official_format_status: IMS_FORMAT_STATUS.to_owned(),
+        message: "IMS decisions can be exported in the IMS Offline Utility V2.0 upload JSON format (verified from the utility) for records imported from the utility's download JSON. Decisions are recorded locally and nothing is sent to the portal automatically. Official GSTR-2B portal JSON remains unverified; the generic CSV/XLSX import covers it meanwhile.".into(),
     }
 }
 
@@ -2289,9 +3998,9 @@ pub fn describe_import_source(
     detect_source_format(file_name, bytes)
 }
 
-/// Ensures unused-import warnings cannot hide a missing adapter reference.
+/// Adapter status pair: official GSTR-2B JSON status and IMS format status.
 pub fn adapter_status() -> (&'static str, &'static str) {
-    (OFFICIAL_FORMAT_STATUS, "generic_tabular")
+    (GSTR2B_JSON_STATUS, IMS_FORMAT_STATUS)
 }
 
 #[cfg(test)]

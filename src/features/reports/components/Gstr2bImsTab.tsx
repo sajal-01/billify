@@ -12,11 +12,17 @@ import type {
 } from "@/types/generated/bindings";
 import { Button } from "@/components/ui/button";
 import {
+  useCommitImsJsonImport,
   useCommitReceivedInvoiceImport,
-  useGstr2bReconciliation,
+  useConfirmPossibleMatch,
+  useExportGstr2bReport,
+  useExportImsDecisions,
+  useExportPurchaseRegisterTemplate,
+  useGstr2bReport,
   useGstr2bTolerance,
   useImsExportStatus,
   useItcSummary,
+  usePreviewImsJsonImport,
   usePreviewReceivedInvoiceImport,
   useSaveReceivedInvoiceMapping,
   useSetGstr2bTolerance,
@@ -32,7 +38,13 @@ function todayPeriod(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
-export function Gstr2bImsTab({ businessGstin }: { businessGstin: string | null }) {
+export function Gstr2bImsTab({
+  businessGstin,
+  financialYearId,
+}: {
+  businessGstin: string | null;
+  financialYearId?: string | null;
+}) {
   const { t } = useTranslation();
   const ids = useId();
   const [gstin, setGstin] = useState(businessGstin ?? "");
@@ -42,33 +54,36 @@ export function Gstr2bImsTab({ businessGstin }: { businessGstin: string | null }
   const [rupees, setRupees] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
+  const [exportMessage, setExportMessage] = useState<string | null>(null);
 
   const effectiveGstin = gstin.trim().toUpperCase();
   const validScope = effectiveGstin.length === 15 && /^\d{4}-\d{2}$/.test(period);
   const periodInput = { gstin: effectiveGstin, tax_period: period };
+  const reconciliationInput = {
+    gstin: effectiveGstin,
+    tax_period: period,
+    date_tolerance_days: days.trim() === "" ? null : Number(days),
+    amount_tolerance_paise:
+      rupees.trim() === "" ? null : Math.round(Number(rupees) * 100),
+  };
 
   const tolerance = useGstr2bTolerance();
   const exportStatus = useImsExportStatus();
-  const reconciliation = useGstr2bReconciliation(
-    {
-      gstin: effectiveGstin,
-      tax_period: period,
-      date_tolerance_days: days.trim() === "" ? null : Number(days),
-      amount_tolerance_paise:
-        rupees.trim() === "" ? null : Math.round(Number(rupees) * 100),
-    },
-    validScope,
-  );
+  const report = useGstr2bReport(reconciliationInput, validScope);
   const itc = useItcSummary(periodInput, validScope);
   const followups = useSupplierFollowups(periodInput, validScope);
   const setDecision = useSetImsDecision();
   const followupMessage = useSupplierFollowupMessage();
   const setTolerance = useSetGstr2bTolerance();
+  const confirmMatch = useConfirmPossibleMatch();
+  const exportReport = useExportGstr2bReport();
+  const exportPurchaseRegister = useExportPurchaseRegisterTemplate();
+  const exportIms = useExportImsDecisions();
 
   const rows = useMemo(() => {
-    const all = reconciliation.data ?? [];
+    const all = report.data?.rows ?? [];
     return bucket === "all" ? all : all.filter((row) => row.bucket === bucket);
-  }, [reconciliation.data, bucket]);
+  }, [report.data, bucket]);
 
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [decisions, setDecisions] = useState<Record<string, "accept" | "reject" | "pending">>({});
@@ -126,6 +141,75 @@ export function Gstr2bImsTab({ businessGstin }: { businessGstin: string | null }
         commands.openShareUrl(kind, null, null, null, result.message, "user"),
       );
       setStatus(t("reports.gstr2b.shareOpened"));
+    } catch (err: unknown) {
+      setError(err instanceof IpcError ? err.message : t("reports.gstr2b.saveFailed"));
+    }
+  }
+
+  async function confirmPossible(
+    receivedInvoiceId: string,
+    purchaseBillId: string,
+    confirmed: boolean,
+  ) {
+    setError(null);
+    setStatus(null);
+    try {
+      await confirmMatch.mutateAsync({
+        gstin: effectiveGstin,
+        tax_period: period,
+        received_invoice_id: receivedInvoiceId,
+        purchase_bill_id: purchaseBillId,
+        confirmed,
+      });
+      setStatus(
+        confirmed
+          ? t("reports.gstr2b.possibleConfirmed")
+          : t("reports.gstr2b.possibleUnconfirmed"),
+      );
+    } catch (err: unknown) {
+      setError(err instanceof IpcError ? err.message : t("reports.gstr2b.saveFailed"));
+    }
+  }
+
+  async function onExportReport() {
+    setError(null);
+    setExportMessage(null);
+    try {
+      const path = await exportReport.mutateAsync(reconciliationInput);
+      setExportMessage(t("reports.gstr2b.exportDone", { path }));
+    } catch (err: unknown) {
+      setError(err instanceof IpcError ? err.message : t("reports.gstr2b.saveFailed"));
+    }
+  }
+
+  async function onExportPurchaseRegister() {
+    setError(null);
+    setExportMessage(null);
+    if (!financialYearId) {
+      setError(t("reports.gstr2b.needFinancialYear"));
+      return;
+    }
+    try {
+      const path = await exportPurchaseRegister.mutateAsync({
+        gstin: effectiveGstin,
+        financial_year_id: financialYearId,
+        tax_period: period,
+      });
+      setExportMessage(t("reports.gstr2b.exportDone", { path }));
+    } catch (err: unknown) {
+      setError(err instanceof IpcError ? err.message : t("reports.gstr2b.saveFailed"));
+    }
+  }
+
+  async function onExportImsDecisions() {
+    setError(null);
+    setExportMessage(null);
+    try {
+      const path = await exportIms.mutateAsync({
+        gstin: effectiveGstin,
+        tax_period: period,
+      });
+      setExportMessage(t("reports.gstr2b.exportDone", { path }));
     } catch (err: unknown) {
       setError(err instanceof IpcError ? err.message : t("reports.gstr2b.saveFailed"));
     }
@@ -197,6 +281,25 @@ export function Gstr2bImsTab({ businessGstin }: { businessGstin: string | null }
         </Button>
       </div>
 
+      {validScope && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" onClick={() => void onExportReport()}>
+            {t("reports.gstr2b.exportReport")}
+          </Button>
+          <Button type="button" onClick={() => void onExportPurchaseRegister()}>
+            {t("reports.gstr2b.exportPurchaseRegister")}
+          </Button>
+          <Button type="button" onClick={() => void onExportImsDecisions()}>
+            {t("reports.gstr2b.exportImsDecisions")}
+          </Button>
+        </div>
+      )}
+      {exportMessage && (
+        <p role="status" className="m-0 text-xs font-mono">
+          {exportMessage}
+        </p>
+      )}
+
       {!validScope ? (
         <p role="status">{t("reports.gstr2b.needScope")}</p>
       ) : (
@@ -204,7 +307,7 @@ export function Gstr2bImsTab({ businessGstin }: { businessGstin: string | null }
           {itc.data && (
             <section aria-label={t("reports.gstr2b.itcSummary")} className="space-y-2">
               <h3 className="m-0 text-sm font-semibold">{t("reports.gstr2b.itcSummary")}</h3>
-              <dl className="grid grid-cols-2 gap-2 text-xs md:grid-cols-4">
+              <dl className="grid grid-cols-2 gap-2 text-xs md:grid-cols-5">
                 <div>
                   <dt>{t("reports.gstr2b.available2b")}</dt>
                   <dd className="font-mono">{formatINR(itc.data.available_2b_itc)}</dd>
@@ -216,6 +319,10 @@ export function Gstr2bImsTab({ businessGstin }: { businessGstin: string | null }
                 <div>
                   <dt>{t("reports.gstr2b.bookEligible")}</dt>
                   <dd className="font-mono">{formatINR(itc.data.book_eligible_itc)}</dd>
+                </div>
+                <div>
+                  <dt>{t("reports.gstr2b.atRisk")}</dt>
+                  <dd className="font-mono">{formatINR(itc.data.at_risk_itc ?? "0.00")}</dd>
                 </div>
                 <div>
                   <dt>{t("reports.gstr2b.imsCounts")}</dt>
@@ -290,6 +397,17 @@ export function Gstr2bImsTab({ businessGstin }: { businessGstin: string | null }
                               `${d.field}: ${d.in_2b} vs ${d.in_books} (${d.difference})`,
                           )
                           .join("; ")}
+                        {row.minor_difference && (
+                          <span className="block text-muted-foreground">
+                            {t("reports.gstr2b.minorDifference")}:{" "}
+                            {(row.minor_differences ?? [])
+                              .map(
+                                (d) =>
+                                  `${d.field}: ${d.in_2b} vs ${d.in_books} (${d.difference})`,
+                              )
+                              .join("; ")}
+                          </span>
+                        )}
                       </td>
                       <td className="p-2">
                         {is2b && row.source_key ? (
@@ -343,6 +461,101 @@ export function Gstr2bImsTab({ businessGstin }: { businessGstin: string | null }
             </table>
           </div>
 
+          {report.data && report.data.possible_matches.length > 0 && (
+            <section
+              aria-label={t("reports.gstr2b.possibleMatches")}
+              className="space-y-2"
+            >
+              <h3 className="m-0 text-sm font-semibold">
+                {t("reports.gstr2b.possibleMatches")}
+              </h3>
+              <p className="m-0 text-xs text-muted-foreground">
+                {t("reports.gstr2b.possibleMatchesHelp")}
+              </p>
+              <ul className="space-y-2 text-xs">
+                {report.data.possible_matches.map((m) => (
+                  <li
+                    key={`${m.received_invoice_id}-${m.purchase_bill_id}`}
+                    className="rounded border p-2"
+                  >
+                    <div className="font-medium">
+                      {t(`reports.gstr2b.possibleKind_${m.kind}`)}
+                    </div>
+                    <div className="font-mono">
+                      {m.supplier_gstin_2b} ({m.invoice_number_2b}) ↔{" "}
+                      {m.supplier_gstin_books} ({m.invoice_number_books})
+                    </div>
+                    <div>
+                      {m.invoice_date_2b} / {m.invoice_date_books} ·{" "}
+                      {formatINR(m.total_2b)} / {formatINR(m.total_books)}
+                    </div>
+                    <div>
+                      {m.differences
+                        .map((d) => `${d.field}: ${d.in_2b} vs ${d.in_books}`)
+                        .join("; ")}
+                    </div>
+                    <div className="mt-1 flex items-center gap-2">
+                      {m.confirmed ? (
+                        <>
+                          <span>{t("reports.gstr2b.confirmed")}</span>
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() =>
+                              void confirmPossible(
+                                m.received_invoice_id,
+                                m.purchase_bill_id,
+                                false,
+                              )
+                            }
+                          >
+                            {t("reports.gstr2b.undoConfirm")}
+                          </Button>
+                        </>
+                      ) : (
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() =>
+                            void confirmPossible(
+                              m.received_invoice_id,
+                              m.purchase_bill_id,
+                              true,
+                            )
+                          }
+                        >
+                          {t("reports.gstr2b.confirmMatch")}
+                        </Button>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {report.data && report.data.duplicates.length > 0 && (
+            <section aria-label={t("reports.gstr2b.duplicates")} className="space-y-2">
+              <h3 className="m-0 text-sm font-semibold">
+                {t("reports.gstr2b.duplicates")}
+              </h3>
+              <p className="m-0 text-xs text-muted-foreground">
+                {t("reports.gstr2b.duplicatesHelp")}
+              </p>
+              <ul className="space-y-1 text-xs">
+                {report.data.duplicates.map((d, idx) => (
+                  <li key={`${d.source}-${d.reason}-${idx}`}>
+                    {d.source === "portal"
+                      ? t("reports.gstr2b.duplicatePortal")
+                      : t("reports.gstr2b.duplicateBooks")}{" "}
+                    · {d.supplier_gstin} · {d.invoice_number} · {d.invoice_date} ·{" "}
+                    {formatINR(d.total)} · {t("reports.gstr2b.duplicateCount", { count: d.count })}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           {followups.data && followups.data.length > 0 && (
             <section aria-label={t("reports.gstr2b.followups")} className="space-y-2">
               <h3 className="m-0 text-sm font-semibold">{t("reports.gstr2b.followups")}</h3>
@@ -388,7 +601,125 @@ export function Gstr2bImsTab({ businessGstin }: { businessGstin: string | null }
       )}
 
       <ReceivedInvoiceImportPanel gstin={effectiveGstin} period={period} />
+      <ImsJsonImportPanel gstin={effectiveGstin} period={period} />
     </div>
+  );
+}
+
+function ImsJsonImportPanel({ gstin, period }: { gstin: string; period: string }) {
+  const { t } = useTranslation();
+  const ids = useId();
+  const preview = usePreviewImsJsonImport();
+  const commit = useCommitImsJsonImport();
+  const [bytes, setBytes] = useState<number[] | null>(null);
+  const [fileName, setFileName] = useState<string | null>(null);
+  const [previewData, setPreviewData] = useState<{
+    total_rows: number;
+    duplicate_rows: number;
+    ignored_sections: string[];
+    rows: Array<{ invoice_number: string; supplier_gstin: string; document_type: string; total: string; action: string | null }>;
+  } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+
+  async function onFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setError(null);
+    setStatus(null);
+    setPreviewData(null);
+    try {
+      const buf = await file.arrayBuffer();
+      const data = Array.from(new Uint8Array(buf));
+      setBytes(data);
+      setFileName(file.name);
+      const result = await preview.mutateAsync({
+        bytes: data,
+        file_name: file.name,
+        gstin,
+        tax_period: period,
+      });
+      setPreviewData(result);
+    } catch (err: unknown) {
+      setError(err instanceof IpcError ? err.message : t("reports.gstr2b.importFailed"));
+    }
+  }
+
+  async function onCommit() {
+    if (!bytes) return;
+    setError(null);
+    setStatus(null);
+    try {
+      const committed = await commit.mutateAsync({
+        bytes,
+        file_name: fileName,
+        gstin,
+        tax_period: period,
+      });
+      setStatus(
+        t("reports.gstr2b.imported", {
+          imported: committed.imported_count,
+          updated: committed.updated_count,
+          duplicates: committed.duplicate_count,
+        }),
+      );
+      setBytes(null);
+      setPreviewData(null);
+    } catch (err: unknown) {
+      setError(err instanceof IpcError ? err.message : t("reports.gstr2b.importFailed"));
+    }
+  }
+
+  return (
+    <section aria-label={t("reports.gstr2b.imsImportTitle")} className="space-y-2 rounded-md border p-3">
+      <h3 className="m-0 text-sm font-semibold">{t("reports.gstr2b.imsImportTitle")}</h3>
+      <p className="m-0 text-xs">{t("reports.gstr2b.imsImportHelp")}</p>
+      <label htmlFor={`${ids}-ims-file`} className="block text-xs font-medium">
+        {t("reports.gstr2b.imsImportFile")}
+      </label>
+      <input
+        id={`${ids}-ims-file`}
+        type="file"
+        accept=".json,application/json"
+        onChange={(e) => void onFile(e)}
+        className="min-h-11 max-w-full"
+      />
+      {preview.isPending && <p role="status">{t("reports.gstr2b.previewing")}</p>}
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      {status && (
+        <p role="status" className="text-sm text-success">
+          {status}
+        </p>
+      )}
+      {previewData && (
+        <div className="space-y-2 text-xs">
+          <p className="m-0">
+            {t("reports.gstr2b.imsPreviewSummary", {
+              total: previewData.total_rows,
+              duplicates: previewData.duplicate_rows,
+            })}
+          </p>
+          {previewData.ignored_sections.length > 0 && (
+            <p className="m-0 text-muted-foreground">
+              {t("reports.gstr2b.imsIgnoredSections", {
+                sections: previewData.ignored_sections.join(", "),
+              })}
+            </p>
+          )}
+          <Button
+            type="button"
+            disabled={!bytes || commit.isPending}
+            onClick={() => void onCommit()}
+          >
+            {t("reports.gstr2b.commitImport")}
+          </Button>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -540,6 +871,11 @@ function ReceivedInvoiceImportPanel({
       )}
       {result && mapping && (
         <div className="space-y-2">
+          {result.preset && (
+            <p role="note" className="m-0 text-xs">
+              {t("reports.gstr2b.presetDetected", { preset: result.preset })}
+            </p>
+          )}
           <p className="m-0 text-xs">
             {t("reports.gstr2b.previewSummary", {
               total: result.total_rows,

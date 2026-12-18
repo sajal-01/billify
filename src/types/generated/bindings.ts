@@ -270,6 +270,14 @@ export const commands = {
 	listSupplierFollowups: (input: PeriodInput, options?: InvokeOptions) => typedError<SupplierFollowupDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_supplier_followups", { input }, options)),
 	buildSupplierFollowupMessage: (input: FollowupMessageInput_Deserialize, options?: InvokeOptions) => typedError<FollowupMessageDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("build_supplier_followup_message", { input }, options)),
 	getImsExportStatus: (options?: InvokeOptions) => __TAURI_INVOKE<ImsExportStatusDto>("get_ims_export_status", undefined, options),
+	getGstr2bReport: (input: ReconciliationInput_Deserialize, options?: InvokeOptions) => typedError<Gstr2bReportDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_gstr2b_report", { input }, options)),
+	confirmGstr2bPossibleMatch: (input: ConfirmPossibleMatchInput, caller: string | null, options?: InvokeOptions) => typedError<Gstr2bReportDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("confirm_gstr2b_possible_match", { input, caller }, options)),
+	previewImsJsonImport: (input: PreviewImsJsonInput_Deserialize, options?: InvokeOptions) => typedError<ImsPreviewDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("preview_ims_json_import", { input }, options)),
+	commitImsJsonImport: (input: PreviewImsJsonInput_Deserialize, caller: string | null, options?: InvokeOptions) => typedError<CommitReceivedInvoiceResult, AppError_Serialize>(__TAURI_INVOKE("commit_ims_json_import", { input, caller }, options)),
+	buildImsDecisionExport: (input: PeriodInput, options?: InvokeOptions) => typedError<ImsDecisionExportDto, AppError_Serialize>(__TAURI_INVOKE("build_ims_decision_export", { input }, options)),
+	exportImsDecisions: (input: PeriodInput, caller: string | null, options?: InvokeOptions) => typedError<string, AppError_Serialize>(__TAURI_INVOKE("export_ims_decisions", { input, caller }, options)),
+	exportGstr2bReport: (input: ReconciliationInput_Deserialize, options?: InvokeOptions) => typedError<string, AppError_Serialize>(__TAURI_INVOKE("export_gstr2b_report", { input }, options)),
+	exportPurchaseRegisterTemplate: (input: ExportPurchaseRegisterInput, options?: InvokeOptions) => typedError<string, AppError_Serialize>(__TAURI_INVOKE("export_purchase_register_template", { input }, options)),
 	getGstr1Preflight: (input: GstfilingInput, options?: InvokeOptions) => typedError<Gstr1PreflightDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_gstr1_preflight", { input }, options)),
 	getGstr1ExportStatus: (input: GstfilingInput, options?: InvokeOptions) => typedError<Gstr1ExportStatusDto, AppError_Serialize>(__TAURI_INVOKE("get_gstr1_export_status", { input }, options)),
 	requestGstr1Export: (input: GstfilingInput, caller: string | null, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("request_gstr1_export", { input, caller }, options)),
@@ -1543,6 +1551,14 @@ export type ConfirmMatchInput = {
 	payment_ids: string[],
 };
 
+export type ConfirmPossibleMatchInput = {
+	gstin: string,
+	tax_period: string,
+	received_invoice_id: string,
+	purchase_bill_id: string,
+	confirmed: boolean,
+};
+
 export type ConstructionContextDto = ConstructionContextDto_Serialize | ConstructionContextDto_Deserialize;
 
 export type ConstructionContextDto_Deserialize = {
@@ -2483,6 +2499,22 @@ export type DueSoonSettingDto = {
 	due_soon_days: number,
 };
 
+export type DuplicateWatchDto = {
+	/**  `books` | `portal` */
+	source: string,
+	/**  `same_gstin_and_invoice_number` | `same_gstin_amounts_and_date` */
+	reason: string,
+	supplier_gstin: string,
+	supplier_name: string,
+	invoice_number: string,
+	invoice_date: string,
+	taxable_value: string,
+	total: string,
+	received_invoice_ids: string[],
+	purchase_bill_ids: string[],
+	count: number,
+};
+
 export type EinvoiceRegistrationDto = EinvoiceRegistrationDto_Serialize | EinvoiceRegistrationDto_Deserialize;
 
 export type EinvoiceRegistrationDto_Deserialize = {
@@ -2764,6 +2796,13 @@ export type ExportPurchasePdfInput = {
 	pdf_bytes: number[],
 };
 
+export type ExportPurchaseRegisterInput = {
+	gstin: string,
+	financial_year_id: string,
+	/**  `YYYY-MM` return month. */
+	tax_period: string,
+};
+
 export type ExportSalesInvoicePdfInput = {
 	invoice_id: string,
 	/**  `"a4"` | `"a5"` | `"thermal80"` */
@@ -2975,6 +3014,42 @@ export type Gstr1SectionDto_Serialize = {
 	documents: DocumentRefDto_Serialize[],
 };
 
+export type Gstr2bReportDto = Gstr2bReportDto_Serialize | Gstr2bReportDto_Deserialize;
+
+export type Gstr2bReportDto_Deserialize = {
+	gstin: string,
+	tax_period: string,
+	date_tolerance_days: number,
+	amount_tolerance_paise: number,
+	rows: ReconciliationRowDto_Deserialize[],
+	possible_matches: PossibleMatchDto_Deserialize[],
+	duplicates: DuplicateWatchDto[],
+	matched_count: number,
+	mismatch_count: number,
+	only_in_2b_count: number,
+	only_in_books_count: number,
+	minor_difference_count: number,
+	possible_match_count: number,
+	duplicate_count: number,
+};
+
+export type Gstr2bReportDto_Serialize = {
+	gstin: string,
+	tax_period: string,
+	date_tolerance_days: number,
+	amount_tolerance_paise: number,
+	rows: ReconciliationRowDto_Serialize[],
+	possible_matches: PossibleMatchDto_Serialize[],
+	duplicates: DuplicateWatchDto[],
+	matched_count: number,
+	mismatch_count: number,
+	only_in_2b_count: number,
+	only_in_books_count: number,
+	minor_difference_count: number,
+	possible_match_count: number,
+	duplicate_count: number,
+};
+
 export type Gstr2bToleranceDto = {
 	amount_tolerance_paise: number,
 	date_tolerance_days: number,
@@ -3095,10 +3170,82 @@ export type ImportEinvoiceResponseInput = {
 	response_json: string,
 };
 
+export type ImsDecisionExportDto = {
+	json: string,
+	record_count: number,
+	skipped_rows: number,
+};
+
 export type ImsExportStatusDto = {
 	upload_format_available: boolean,
 	official_format_status: string,
 	message: string,
+};
+
+export type ImsPreviewDto = ImsPreviewDto_Serialize | ImsPreviewDto_Deserialize;
+
+export type ImsPreviewDto_Deserialize = {
+	gstin: string,
+	tax_period: string,
+	rtin?: string | null,
+	ignored_sections: string[],
+	total_rows: number,
+	duplicate_rows: number,
+	rows: ImsPreviewRowDto_Deserialize[],
+};
+
+export type ImsPreviewDto_Serialize = {
+	gstin: string,
+	tax_period: string,
+	rtin: string | null,
+	ignored_sections: string[],
+	total_rows: number,
+	duplicate_rows: number,
+	rows: ImsPreviewRowDto_Serialize[],
+};
+
+export type ImsPreviewRowDto = ImsPreviewRowDto_Serialize | ImsPreviewRowDto_Deserialize;
+
+export type ImsPreviewRowDto_Deserialize = {
+	row_number: number,
+	section: string,
+	document_type: string,
+	supplier_gstin: string,
+	supplier_name?: string | null,
+	invoice_number: string,
+	invoice_number_normalised: string,
+	invoice_date: string,
+	taxable_value: string,
+	cgst: string,
+	sgst: string,
+	igst: string,
+	cess: string,
+	total: string,
+	/**  `accept` | `reject` | `pending` | None (No Action) */
+	action?: string | null,
+	remarks?: string | null,
+	duplicate: boolean,
+};
+
+export type ImsPreviewRowDto_Serialize = {
+	row_number: number,
+	section: string,
+	document_type: string,
+	supplier_gstin: string,
+	supplier_name: string | null,
+	invoice_number: string,
+	invoice_number_normalised: string,
+	invoice_date: string,
+	taxable_value: string,
+	cgst: string,
+	sgst: string,
+	igst: string,
+	cess: string,
+	total: string,
+	/**  `accept` | `reject` | `pending` | None (No Action) */
+	action: string | null,
+	remarks: string | null,
+	duplicate: boolean,
 };
 
 export type InventoryReconciliationDto = {
@@ -3237,6 +3384,8 @@ export type ItcSummaryDto = {
 	ims_undecided_count: number,
 	ims_rejected_itc: string,
 	ims_pending_itc: string,
+	/**  ITC at risk: tax on received invoices marked reject or pending in IMS. */
+	at_risk_itc: string,
 };
 
 export type ItemBarcodeDto = ItemBarcodeDto_Serialize | ItemBarcodeDto_Deserialize;
@@ -5346,6 +5495,52 @@ export type PosUpiQrResult_Serialize = {
 	doc_number: string | null,
 };
 
+export type PossibleMatchDto = PossibleMatchDto_Serialize | PossibleMatchDto_Deserialize;
+
+export type PossibleMatchDto_Deserialize = {
+	/**  `gstin_one_char_difference` | `different_number_or_date` */
+	kind: string,
+	supplier_gstin_2b: string,
+	supplier_gstin_books: string,
+	supplier_name: string,
+	invoice_number_2b: string,
+	invoice_number_books: string,
+	invoice_date_2b: string,
+	invoice_date_books: string,
+	taxable_2b: string,
+	taxable_books: string,
+	total_2b: string,
+	total_books: string,
+	received_invoice_id: string,
+	purchase_bill_id: string,
+	purchase_bill_number?: string | null,
+	differences: FieldDifferenceDto[],
+	confirmed: boolean,
+	confirmed_at?: string | null,
+};
+
+export type PossibleMatchDto_Serialize = {
+	/**  `gstin_one_char_difference` | `different_number_or_date` */
+	kind: string,
+	supplier_gstin_2b: string,
+	supplier_gstin_books: string,
+	supplier_name: string,
+	invoice_number_2b: string,
+	invoice_number_books: string,
+	invoice_date_2b: string,
+	invoice_date_books: string,
+	taxable_2b: string,
+	taxable_books: string,
+	total_2b: string,
+	total_books: string,
+	received_invoice_id: string,
+	purchase_bill_id: string,
+	purchase_bill_number: string | null,
+	differences: FieldDifferenceDto[],
+	confirmed: boolean,
+	confirmed_at: string | null,
+};
+
 export type PreflightCheckDto = PreflightCheckDto_Serialize | PreflightCheckDto_Deserialize;
 
 export type PreflightCheckDto_Deserialize = {
@@ -5418,6 +5613,22 @@ export type PreviewHsnSummaryRow = {
 	igst: string,
 	cess: string,
 	total_tax: string,
+};
+
+export type PreviewImsJsonInput = PreviewImsJsonInput_Serialize | PreviewImsJsonInput_Deserialize;
+
+export type PreviewImsJsonInput_Deserialize = {
+	bytes: number[],
+	file_name?: string | null,
+	gstin: string,
+	tax_period: string,
+};
+
+export type PreviewImsJsonInput_Serialize = {
+	bytes: number[],
+	file_name: string | null,
+	gstin: string,
+	tax_period: string,
 };
 
 export type PreviewLineInput = PreviewLineInput_Serialize | PreviewLineInput_Deserialize;
@@ -6494,6 +6705,7 @@ export type ReceivedInvoicePreviewResult = ReceivedInvoicePreviewResult_Serializ
 
 export type ReceivedInvoicePreviewResult_Deserialize = {
 	file_kind: string,
+	preset?: string | null,
 	headers: string[],
 	header_signature: string,
 	mapping?: ReceivedInvoiceColumnMapping_Deserialize | null,
@@ -6507,6 +6719,7 @@ export type ReceivedInvoicePreviewResult_Deserialize = {
 
 export type ReceivedInvoicePreviewResult_Serialize = {
 	file_kind: string,
+	preset: string | null,
 	headers: string[],
 	header_signature: string,
 	mapping: ReceivedInvoiceColumnMapping_Serialize | null,
@@ -6612,6 +6825,12 @@ export type ReconciliationRowDto_Deserialize = {
 	total_2b?: string | null,
 	total_books?: string | null,
 	differences: FieldDifferenceDto[],
+	/**
+	 *  Differences that fall within the configured tolerance. The row stays
+	 *  in `matched` (or the appropriate bucket) but is flagged separately.
+	 */
+	minor_difference: boolean,
+	minor_differences: FieldDifferenceDto[],
 	source_key?: string | null,
 	ims_status?: string | null,
 	ims_reason?: string | null,
@@ -6643,6 +6862,12 @@ export type ReconciliationRowDto_Serialize = {
 	total_2b: string | null,
 	total_books: string | null,
 	differences: FieldDifferenceDto[],
+	/**
+	 *  Differences that fall within the configured tolerance. The row stays
+	 *  in `matched` (or the appropriate bucket) but is flagged separately.
+	 */
+	minor_difference: boolean,
+	minor_differences: FieldDifferenceDto[],
 	source_key: string | null,
 	ims_status: string | null,
 	ims_reason: string | null,

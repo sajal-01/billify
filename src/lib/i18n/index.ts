@@ -818,7 +818,7 @@ void i18n.use(initReactI18next).init({
           gstr2b: {
             tab: "GSTR-2B & IMS",
             syntheticNotice:
-              "B12a works on a normalised received-invoice record imported from your own CSV/XLSX with a column mapping. No official GSTR-2B or IMS portal format is parsed yet, and nothing here posts to the books automatically.",
+              "Works on normalised received invoices from your own CSV/XLSX (with a column mapping, including a Purchase Register v2.4 preset) or from the verified IMS Offline Utility V2.0 download JSON. No official GSTR-2B portal JSON format is verified, and nothing here posts to the books automatically.",
             exportStatusLoading: "Checking IMS upload format status…",
             gstin: "Your GSTIN",
             period: "Return period (YYYY-MM)",
@@ -886,6 +886,36 @@ void i18n.use(initReactI18next).init({
             imported:
               "Imported {{imported}} new rows, updated {{updated}}, skipped {{duplicates}} duplicates.",
             importFailed: "Unable to import the received-invoice file.",
+            atRisk: "ITC at risk (IMS rejected + pending)",
+            minorDifference: "Minor difference within tolerance",
+            exportReport: "Export reconciliation report (XLSX)",
+            exportPurchaseRegister: "Export Purchase Register v2.4 (XLSX)",
+            exportImsDecisions: "Export IMS decisions (JSON)",
+            exportDone: "Saved to {{path}}",
+            needFinancialYear: "Select an active financial year to export the purchase register.",
+            possibleMatches: "Possible matches (review needed)",
+            possibleMatchesHelp:
+              "Suggestions only. Nothing is matched or posted until you confirm a suggestion.",
+            possibleKind_gstin_one_char_difference: "Same invoice, supplier GSTIN differs by one character",
+            possibleKind_different_number_or_date: "Same GSTIN and amounts within tolerance, different invoice number or date",
+            confirmMatch: "Confirm match",
+            undoConfirm: "Undo confirmation",
+            confirmed: "Confirmed by user",
+            possibleConfirmed: "Possible match confirmed (recorded locally; nothing posted).",
+            possibleUnconfirmed: "Confirmation removed.",
+            duplicates: "Duplicate watch",
+            duplicatesHelp: "Flagged for review only. No row is removed automatically.",
+            duplicatePortal: "Portal data",
+            duplicateBooks: "Books",
+            duplicateCount: "{{count}} rows",
+            imsImportTitle: "Import IMS Offline Utility V2.0 download JSON",
+            imsImportHelp:
+              "Upload the download JSON exported from the official IMS Offline Utility V2.0. Unknown sections are ignored, missing ones are accepted, and re-importing the same file adds nothing.",
+            imsImportFile: "IMS download JSON file",
+            imsPreviewSummary:
+              "{{total}} IMS record(s) parsed, {{duplicates}} already present. Import to save them and seed decisions from the utility.",
+            imsIgnoredSections: "Ignored sections: {{sections}}",
+            presetDetected: "Purchase Register v2.4 template detected ({{preset}}); columns were pre-mapped.",
           },
           gstr13b: {
             tab: "GSTR-1 & 3B",
@@ -1693,7 +1723,7 @@ void i18n.use(initReactI18next).init({
           gstr2b: {
             tab: "GSTR-2B और IMS",
             syntheticNotice:
-              "B12a आपकी अपनी CSV/XLSX फ़ाइल से स्तंभ मैपिंग के साथ सामान्यीकृत खरीद चालान रिकॉर्ड पर काम करता है। अभी कोई आधिकारिक GSTR-2B या IMS पोर्टल प्रारूप नहीं पढ़ा जाता, और यहाँ से बही में स्वतः कुछ पोस्ट नहीं होता।",
+              "आपकी अपनी CSV/XLSX फ़ाइल (स्तंभ मैपिंग अथवा Purchase Register v2.4 प्रीसेट सहित) या सत्यापित IMS Offline Utility V2.0 डाउनलोड JSON से सामान्यीकृत प्राप्त चालान पर काम करता है। कोई आधिकारिक GSTR-2B पोर्टल JSON प्रारूप सत्यापित नहीं है, और यहाँ से बही में स्वतः कुछ पोस्ट नहीं होता।",
             exportStatusLoading: "IMS अपलोड प्रारूप स्थिति जाँची जा रही है…",
             gstin: "आपका GSTIN",
             period: "रिटर्न अवधि (YYYY-MM)",
@@ -1761,6 +1791,36 @@ void i18n.use(initReactI18next).init({
             imported:
               "{{imported}} नई पंक्तियाँ आयात हुईं, {{updated}} अपडेट हुईं, {{duplicates}} डुप्लिकेट छोड़े गए।",
             importFailed: "प्राप्त चालान फ़ाइल आयात नहीं हो सकी।",
+            atRisk: "जोखिम में ITC (IMS अस्वीकृत + लंबित)",
+            minorDifference: "सहनशीलता के भीतर मामूली अंतर",
+            exportReport: "मिलान रिपोर्ट निर्यात करें (XLSX)",
+            exportPurchaseRegister: "खरीद रजिस्टर v2.4 निर्यात करें (XLSX)",
+            exportImsDecisions: "IMS निर्णय निर्यात करें (JSON)",
+            exportDone: "{{path}} में सहेजा गया",
+            needFinancialYear: "खरीद रजिस्टर निर्यात के लिए सक्रिय वित्त वर्ष चुनें।",
+            possibleMatches: "संभावित मिलान (समीक्षा आवश्यक)",
+            possibleMatchesHelp:
+              "केवल सुझाव। पुष्टि किए बिना कुछ मिलान या पोस्ट नहीं होता।",
+            possibleKind_gstin_one_char_difference: "वही चालान, आपूर्तिकर्ता GSTIN में एक अक्षर का अंतर",
+            possibleKind_different_number_or_date: "वही GSTIN और सहनशीलता में राशि, चालान संख्या या तिथि भिन्न",
+            confirmMatch: "मिलान की पुष्टि करें",
+            undoConfirm: "पुष्टि हटाएँ",
+            confirmed: "उपयोगकर्ता द्वारा पुष्ट",
+            possibleConfirmed: "संभावित मिलान की पुष्टि हुई (स्थानीय रूप से दर्ज; कुछ पोस्ट नहीं)।",
+            possibleUnconfirmed: "पुष्टि हटाई गई।",
+            duplicates: "डुप्लिकेट निगरानी",
+            duplicatesHelp: "केवल समीक्षा के लिए चिह्नित। कोई पंक्ति स्वतः नहीं हटाई जाती।",
+            duplicatePortal: "पोर्टल डेटा",
+            duplicateBooks: "बही",
+            duplicateCount: "{{count}} पंक्तियाँ",
+            imsImportTitle: "IMS Offline Utility V2.0 डाउनलोड JSON आयात करें",
+            imsImportHelp:
+              "आधिकारिक IMS Offline Utility V2.0 से निर्यातित डाउनलोड JSON अपलोड करें। अज्ञात अनुभाग अनदेखे होते हैं, अनुपस्थित स्वीकार्य हैं, और वही फ़ाइल दोबारा आयात करने पर कुछ नहीं जुड़ता।",
+            imsImportFile: "IMS डाउनलोड JSON फ़ाइल",
+            imsPreviewSummary:
+              "{{total}} IMS रिकॉर्ड पढ़े गए, {{duplicates}} पहले से मौजूद। सहेजने और यूटिलिटी से निर्णय भरने के लिए आयात करें।",
+            imsIgnoredSections: "अनदेखे अनुभाग: {{sections}}",
+            presetDetected: "Purchase Register v2.4 टेम्पलेट पहचाना गया ({{preset}}); स्तंभ पहले से मैप किए गए।",
           },
           gstr13b: {
             tab: "GSTR-1 और 3B",

@@ -172,29 +172,102 @@ pub fn parse_xlsx(bytes: &[u8], limits: TabularLimits) -> Result<Vec<Vec<String>
         }
     }
 
-    // Pick the first worksheet (numeric suffix order).
-    let mut sheet_names: Vec<(u32, String)> = (0..archive.len())
-        .filter_map(|i| {
-            let name = archive.by_index(i).ok()?.name().ok()?.into_owned();
-            if name.starts_with("xl/worksheets/sheet") && name.ends_with(".xml") {
-                let num: u32 = name
-                    .trim_start_matches("xl/worksheets/sheet")
-                    .trim_end_matches(".xml")
-                    .parse()
-                    .unwrap_or(u32::MAX);
-                Some((num, name))
-            } else {
-                None
-            }
-        })
-        .collect();
-    sheet_names.sort_by_key(|(n, _)| *n);
-    let Some((_, sheet_name)) = sheet_names.into_iter().next() else {
-        return Err(AppError {
-            code: "VALIDATION_ERROR".into(),
-            message: "The XLSX workbook has no worksheet.".into(),
-            fields: None,
+    // Prefer a worksheet named "Purchase Register" (the official v2.4
+    // template puts "Read Me" first); otherwise pick the first worksheet in
+    // numeric suffix order.
+    let mut preferred_sheet: Option<String> = None;
+    let wb_xml = archive.by_name("xl/workbook.xml").ok().and_then(|mut f| {
+        let mut s = String::new();
+        f.read_to_string(&mut s).ok().map(|_| s)
+    });
+    let rels_xml = archive
+        .by_name("xl/_rels/workbook.xml.rels")
+        .ok()
+        .and_then(|mut f| {
+            let mut s = String::new();
+            f.read_to_string(&mut s).ok().map(|_| s)
         });
+    if let (Some(wb_xml), Some(rels_xml)) = (wb_xml, rels_xml) {
+        {
+            let mut targets: Vec<(String, String)> = Vec::new();
+            let mut search = rels_xml.as_str();
+            while let Some(pos) = search.find("<Relationship") {
+                let rest = &search[pos..];
+                let end = rest.find('>').map(|e| e + 1).unwrap_or(rest.len());
+                let tag = &rest[..end];
+                let attr = |name: &str| -> Option<String> {
+                    let needle = format!("{name}=\"");
+                    let start = tag.find(&needle)? + needle.len();
+                    let tail = &tag[start..];
+                    let stop = tail.find('"')?;
+                    Some(tail[..stop].to_owned())
+                };
+                if let (Some(id), Some(target)) = (attr("Id"), attr("Target")) {
+                    targets.push((id, target));
+                }
+                search = &rest[end..];
+            }
+            let mut search = wb_xml.as_str();
+            while let Some(pos) = search.find("<sheet ") {
+                let rest = &search[pos..];
+                let end = rest.find('>').map(|e| e + 1).unwrap_or(rest.len());
+                let tag = &rest[..end];
+                let attr = |name: &str| -> Option<String> {
+                    let needle = format!("{name}=\"");
+                    let start = tag.find(&needle)? + needle.len();
+                    let tail = &tag[start..];
+                    let stop = tail.find('"')?;
+                    Some(tail[..stop].to_owned())
+                };
+                let name = attr("name");
+                let rid = attr("r:id");
+                if let (Some(name), Some(rid)) = (name, rid)
+                    && name.eq_ignore_ascii_case("Purchase Register")
+                    && let Some((_, target)) = targets.iter().find(|(id, _)| *id == rid)
+                {
+                    let path = if target.starts_with("xl/") {
+                        target.clone()
+                    } else if let Some(stripped) = target.strip_prefix('/') {
+                        stripped.to_owned()
+                    } else {
+                        format!("xl/{}", target.trim_start_matches("./"))
+                    };
+                    preferred_sheet = Some(path);
+                    break;
+                }
+                search = &rest[end..];
+            }
+        }
+    }
+    let sheet_name = if let Some(path) = preferred_sheet {
+        path
+    } else {
+        let mut sheet_names: Vec<(u32, String)> = (0..archive.len())
+            .filter_map(|i| {
+                let name = archive.by_index(i).ok()?.name().ok()?.into_owned();
+                if name.starts_with("xl/worksheets/sheet") && name.ends_with(".xml") {
+                    let num: u32 = name
+                        .trim_start_matches("xl/worksheets/sheet")
+                        .trim_end_matches(".xml")
+                        .parse()
+                        .unwrap_or(u32::MAX);
+                    Some((num, name))
+                } else {
+                    None
+                }
+            })
+            .collect();
+        sheet_names.sort_by_key(|(n, _)| *n);
+        match sheet_names.into_iter().next() {
+            Some((_, sheet_name)) => sheet_name,
+            None => {
+                return Err(AppError {
+                    code: "VALIDATION_ERROR".into(),
+                    message: "The XLSX workbook has no worksheet.".into(),
+                    fields: None,
+                });
+            }
+        }
     };
     let mut sheet_xml = String::new();
     archive
@@ -287,9 +360,13 @@ pub fn parse_xlsx(bytes: &[u8], limits: TabularLimits) -> Result<Vec<Vec<String>
                         .unwrap_or_default()
                 }
                 Some("inlineStr") => {
-                    // First <t> inside <is>.
-                    if let Some(t_start) = cell_inner.find("<t") {
-                        xml_text(&cell_inner[t_start..])
+                    // First <t> inside <is>; take text up to its closing </t>.
+                    if let Some(t_start) = cell_inner.find("<t")
+                        && let Some(gt) = cell_inner[t_start..].find('>')
+                    {
+                        let body = &cell_inner[t_start + gt + 1..];
+                        let end = body.find("</t>").unwrap_or(body.len());
+                        xml_unescape(&body[..end])
                     } else {
                         String::new()
                     }
