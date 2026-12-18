@@ -4,6 +4,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useAuthSession } from "@/features/auth/auth-api";
 import { IpcError } from "@/lib/ipc";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { Button } from "@/components/ui/button";
 import {
   exportAuditLogCsv,
@@ -576,32 +577,16 @@ export function AuditLogSection() {
               className="mt-1 block min-h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
             />
           </label>
-          <label className="text-xs font-medium">
-            From date
-            <input
-              id="audit_filter_from"
-              type="date"
-              value={dateFrom}
-              onChange={(e) => {
-                setDateFrom(e.target.value);
-                setOffset(0);
-              }}
-              className="mt-1 block min-h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
-            />
-          </label>
-          <label className="text-xs font-medium">
-            To date
-            <input
-              id="audit_filter_to"
-              type="date"
-              value={dateTo}
-              onChange={(e) => {
-                setDateTo(e.target.value);
-                setOffset(0);
-              }}
-              className="mt-1 block min-h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
-            />
-          </label>
+          <DateRangePicker
+            label="Audit date range"
+            from={dateFrom}
+            to={dateTo}
+            onChange={(from, to) => {
+              setDateFrom(from);
+              setDateTo(to);
+              setOffset(0);
+            }}
+          />
           <label className="text-xs font-medium">
             Search
             <input

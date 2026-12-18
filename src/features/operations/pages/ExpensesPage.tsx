@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { formatINR } from "@/lib/format";
 import { IpcError } from "@/lib/ipc";
 import { useUIStore } from "@/stores/ui-store";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/common/PageHeader";
 import { useAccountsList } from "@/features/reports/api/reports-api";
@@ -458,24 +459,17 @@ function CostCentreSummaryPanel() {
     <section aria-label={t("operations.costCentreSummary")} className="space-y-2">
       <h2 className="m-0 text-sm font-semibold">{t("operations.costCentreSummary")}</h2>
       <div className="flex flex-wrap items-end gap-2">
-        <label className="flex flex-col text-xs font-medium">
-          {t("operations.from")}
-          <input
-            type="date"
-            value={from}
-            onChange={(e) => setFrom(e.target.value)}
-            className="min-h-11 rounded border border-input bg-background px-2"
-          />
-        </label>
-        <label className="flex flex-col text-xs font-medium">
-          {t("operations.to")}
-          <input
-            type="date"
-            value={to}
-            onChange={(e) => setTo(e.target.value)}
-            className="min-h-11 rounded border border-input bg-background px-2"
-          />
-        </label>
+        <DateRangePicker
+          label={t("operations.from") + " / " + t("operations.to")}
+          fromLabel={t("operations.from")}
+          toLabel={t("operations.to")}
+          from={from}
+          to={to}
+          onChange={(from, to) => {
+            setFrom(from);
+            setTo(to);
+          }}
+        />
       </div>
       <div className="overflow-x-auto rounded border">
         <table className="w-full text-xs">
@@ -619,24 +613,17 @@ export function OperationsReportsPanel() {
       <section aria-label={t("operations.commissionReport")} className="space-y-2">
         <h2 className="m-0 text-sm font-semibold">{t("operations.commissionReport")}</h2>
         <div className="flex flex-wrap items-end gap-2">
-          <label className="flex flex-col text-xs font-medium">
-            {t("operations.from")}
-            <input
-              type="date"
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
-              className="min-h-11 rounded border border-input bg-background px-2"
-            />
-          </label>
-          <label className="flex flex-col text-xs font-medium">
-            {t("operations.to")}
-            <input
-              type="date"
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
-              className="min-h-11 rounded border border-input bg-background px-2"
-            />
-          </label>
+          <DateRangePicker
+            label={t("operations.from") + " / " + t("operations.to")}
+            fromLabel={t("operations.from")}
+            toLabel={t("operations.to")}
+            from={from}
+            to={to}
+            onChange={(from, to) => {
+              setFrom(from);
+              setTo(to);
+            }}
+          />
         </div>
         <div className="overflow-x-auto rounded border">
           <table className="w-full text-xs">

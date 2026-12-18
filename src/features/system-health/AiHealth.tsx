@@ -416,7 +416,7 @@ export function AiHealth() {
             <UsageBar
               value={stats.data?.cpu_percent ?? 0}
               label="CPU usage"
-              color="bg-[var(--palette-orchid)]"
+              color="bg-chart-2"
             />
           </div>
           <div className="flex flex-col gap-1">
@@ -440,7 +440,7 @@ export function AiHealth() {
               className="h-2 w-full overflow-hidden rounded-full bg-muted"
             >
               <div
-                className="h-full rounded-full bg-[var(--palette-rose)]"
+                className="h-full rounded-full bg-primary"
                 style={{ inlineSize: `${memoryPercent}%` }}
               />
             </div>

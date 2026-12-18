@@ -8,6 +8,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
+import { AppThemeSettings } from "@/features/settings/components/AppThemeSettings";
 import { BusinessBrandingSettings } from "@/features/settings/components/BusinessBrandingSettings";
 import { DataBackupSection } from "./DataBackupPage";
 import { GstinProviderSection } from "@/features/settings/components/GstinProviderSection";
@@ -441,6 +442,8 @@ export function SettingsPage() {
           {errorMessage}
         </p>
       )}
+
+      <AppThemeSettings />
 
       {!scope ? (
         <p className="text-sm text-muted-foreground">

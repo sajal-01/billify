@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "@/components/common/PageHeader";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { Button } from "@/components/ui/button";
 import { useUIStore } from "@/stores/ui-store";
 import { formatINR } from "@/lib/format";
@@ -245,28 +246,18 @@ export function PriceListsPage() {
                 className="mt-1 min-h-11 w-full rounded border border-input bg-background px-2 text-sm"
               />
             </div>
-            <div>
-              <label htmlFor="price_list_from" className="block text-xs font-medium">
-                {t("pricing.effectiveFrom")}
-              </label>
-              <input
-                id="price_list_from"
-                type="date"
-                value={listFrom}
-                onChange={(e) => setListFrom(e.target.value)}
-                className="mt-1 min-h-11 w-full rounded border border-input bg-background px-2 text-sm"
-              />
-            </div>
-            <div>
-              <label htmlFor="price_list_to" className="block text-xs font-medium">
-                {t("pricing.effectiveTo")}
-              </label>
-              <input
-                id="price_list_to"
-                type="date"
-                value={listTo}
-                onChange={(e) => setListTo(e.target.value)}
-                className="mt-1 min-h-11 w-full rounded border border-input bg-background px-2 text-sm"
+            <div className="min-w-0 sm:col-span-2">
+              <DateRangePicker
+                label={t("pricing.effectiveFrom") + " / " + t("pricing.effectiveTo")}
+                fromLabel={t("pricing.effectiveFrom")}
+                toLabel={t("pricing.effectiveTo")}
+                from={listFrom}
+                to={listTo}
+                onChange={(from, to) => {
+                  setListFrom(from);
+                  setListTo(to);
+                }}
+                className="w-full"
               />
             </div>
             <div className="flex flex-col justify-end gap-2">
@@ -583,28 +574,18 @@ export function PriceListsPage() {
                 />
               </div>
             )}
-            <div>
-              <label htmlFor="scheme_from" className="block text-xs font-medium">
-                {t("pricing.effectiveFrom")}
-              </label>
-              <input
-                id="scheme_from"
-                type="date"
-                value={schemeFrom}
-                onChange={(e) => setSchemeFrom(e.target.value)}
-                className="mt-1 min-h-11 w-full rounded border border-input bg-background px-2 text-sm"
-              />
-            </div>
-            <div>
-              <label htmlFor="scheme_to" className="block text-xs font-medium">
-                {t("pricing.effectiveTo")}
-              </label>
-              <input
-                id="scheme_to"
-                type="date"
-                value={schemeTo}
-                onChange={(e) => setSchemeTo(e.target.value)}
-                className="mt-1 min-h-11 w-full rounded border border-input bg-background px-2 text-sm"
+            <div className="min-w-0 sm:col-span-2">
+              <DateRangePicker
+                label={t("pricing.effectiveFrom") + " / " + t("pricing.effectiveTo")}
+                fromLabel={t("pricing.effectiveFrom")}
+                toLabel={t("pricing.effectiveTo")}
+                from={schemeFrom}
+                to={schemeTo}
+                onChange={(from, to) => {
+                  setSchemeFrom(from);
+                  setSchemeTo(to);
+                }}
+                className="w-full"
               />
             </div>
             {schemeType === "buy_x_get_y" && (

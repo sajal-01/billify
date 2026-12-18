@@ -661,7 +661,7 @@ function NewChatButton({ onDestination }: { onDestination?: () => void }) {
     <Button
       type="button"
       variant="ghost"
-      className="h-8 shrink-0 gap-1.5 rounded-full border-0 bg-[color-mix(in_srgb,var(--palette-rose)_16%,transparent)] px-3 text-xs font-semibold text-[var(--chrome-fg)] hover:bg-[color-mix(in_srgb,var(--palette-rose)_26%,transparent)]"
+      className="h-8 shrink-0 gap-1.5 rounded-full border-0 bg-[color-mix(in_srgb,var(--primary)_16%,transparent)] px-3 text-xs font-semibold text-[var(--chrome-fg)] hover:bg-[color-mix(in_srgb,var(--primary)_26%,transparent)]"
       aria-label="New chat"
       title="New chat"
       disabled={createConversation.isPending}

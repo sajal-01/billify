@@ -9,6 +9,7 @@ import {
   type UseFormRegister,
   type UseFormSetValue,
 } from "react-hook-form";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { Button } from "@/components/ui/button";
 import { formatINR } from "@/lib/format";
 import type { QueryScope } from "@/lib/ipc/query-keys";
@@ -371,26 +372,16 @@ export function ConstructionBillingPanel({
           />
         </div>
 
-        <div>
-          <label htmlFor="construction_period_from" className="block text-sm font-medium">
-            Bill period from
-          </label>
-          <input
-            id="construction_period_from"
-            type="date"
-            className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
-            {...register("construction.bill_period_from")}
-          />
-        </div>
-        <div>
-          <label htmlFor="construction_period_to" className="block text-sm font-medium">
-            Bill period to
-          </label>
-          <input
-            id="construction_period_to"
-            type="date"
-            className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
-            {...register("construction.bill_period_to")}
+        <div className="min-w-0 sm:col-span-2">
+          <DateRangePicker
+            label="Bill period"
+            from={watchedConstruction?.bill_period_from ?? ""}
+            to={watchedConstruction?.bill_period_to ?? ""}
+            onChange={(from, to) => {
+              setValue("construction.bill_period_from", from, { shouldDirty: true });
+              setValue("construction.bill_period_to", to, { shouldDirty: true, shouldValidate: true });
+            }}
+            className="w-full"
           />
         </div>
         <div>
