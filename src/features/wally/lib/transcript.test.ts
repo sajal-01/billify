@@ -46,6 +46,67 @@ describe("toTranscriptEntry", () => {
     expect(entry.reasoning).toBe("");
     expect(entry.activity).toEqual([]);
     expect(entry.links).toEqual([]);
+    expect(entry.documents).toEqual([]);
+    expect(entry.approvals).toEqual([]);
+  });
+
+  it("collects typed document and approval references", () => {
+    const entry = toTranscriptEntry(
+      "m5",
+      "assistant",
+      [
+        {
+          type: "document_ref",
+          doc_type: "sales_invoice",
+          id: "inv-1",
+          version: 2,
+          title: "INV-0001",
+        },
+        {
+          type: "approval_ref",
+          approval_id: "ap-1",
+          action_key: "sales.invoice.issue",
+          summary: "Issues INV-0001",
+          status: "pending",
+          record_type: "sales_invoice",
+          record_id: "inv-1",
+          record_version: 2,
+        },
+      ],
+      "",
+    );
+    expect(entry.documents).toEqual([
+      { docType: "sales_invoice", id: "inv-1", version: 2, title: "INV-0001" },
+    ]);
+    expect(entry.approvals).toEqual([
+      {
+        approvalId: "ap-1",
+        actionKey: "sales.invoice.issue",
+        summary: "Issues INV-0001",
+        status: "pending",
+        recordType: "sales_invoice",
+        recordId: "inv-1",
+        recordVersion: 2,
+      },
+    ]);
+    expect(entry.text).toBe("");
+  });
+
+  it("renders untrusted text as text, never HTML", () => {
+    const entry = toTranscriptEntry(
+      "m6",
+      "assistant",
+      [
+        {
+          type: "document_ref",
+          doc_type: "sales_invoice",
+          id: "inv-1",
+          title: '<script>alert("x")</script>',
+        },
+      ],
+      "",
+    );
+    expect(entry.documents[0].title).toBe('<script>alert("x")</script>');
   });
 
   it("collects document deep links separately from activity", () => {

@@ -67,6 +67,29 @@ pub enum Part {
         label: String,
         href: String,
     },
+    /// A previewable document produced by Rust from a tool result. The model
+    /// cannot set this: Rust validates the record exists and is readable by the
+    /// signed-in user, and only React text is rendered from it.
+    DocumentRef {
+        doc_type: String,
+        id: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        version: Option<u32>,
+        title: String,
+    },
+    /// An approval card created by Rust when a write needs the user's consent.
+    ApprovalRef {
+        approval_id: String,
+        action_key: String,
+        summary: String,
+        status: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        record_type: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        record_id: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        record_version: Option<u32>,
+    },
 }
 
 impl Part {
@@ -167,6 +190,29 @@ fn part_cost(part: &Part) -> usize {
             name.chars().count() + summary.chars().count()
         }
         Part::DeepLink { label, href } => label.chars().count() + href.chars().count(),
+        Part::DocumentRef {
+            doc_type,
+            id,
+            version,
+            title,
+        } => {
+            doc_type.chars().count()
+                + id.chars().count()
+                + title.chars().count()
+                + version.map_or(0, |_| 4)
+        }
+        Part::ApprovalRef {
+            approval_id,
+            action_key,
+            summary,
+            status,
+            ..
+        } => {
+            approval_id.chars().count()
+                + action_key.chars().count()
+                + summary.chars().count()
+                + status.chars().count()
+        }
     }
 }
 
@@ -332,5 +378,31 @@ mod tests {
         let usage = TokenUsage::default();
         assert_eq!(usage.output_tokens, 0);
         assert_eq!(serde_json::to_value(usage).unwrap()["latency_ms"], 0);
+    }
+
+    #[test]
+    fn document_ref_and_approval_ref_round_trip_as_typed_parts() {
+        let parts = vec![
+            Part::DocumentRef {
+                doc_type: "sales_invoice".into(),
+                id: "inv-1".into(),
+                version: Some(2),
+                title: "INV-1".into(),
+            },
+            Part::ApprovalRef {
+                approval_id: "ap-1".into(),
+                action_key: "sales.invoice.issue".into(),
+                summary: "Issue INV-1".into(),
+                status: "pending".into(),
+                record_type: Some("sales_invoice".into()),
+                record_id: Some("inv-1".into()),
+                record_version: Some(2),
+            },
+        ];
+        let json = serde_json::to_string(&parts).unwrap();
+        assert!(json.contains("\"type\":\"document_ref\""));
+        assert!(json.contains("\"type\":\"approval_ref\""));
+        let back: Vec<Part> = serde_json::from_str(&json).unwrap();
+        assert_eq!(parts, back);
     }
 }

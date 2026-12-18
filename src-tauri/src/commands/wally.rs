@@ -559,6 +559,361 @@ pub async fn wally_set_developer_mode(
     .map_err(|_| AppError::internal("wally_settings_worker"))?
 }
 
+// ---------------------------------------------------------------------------
+// Agent modes, policy, approvals and runs (AGENT-MEGA Stages 5–7, 9)
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+#[specta::specta]
+pub async fn wally_conversation_mode_get(
+    db: tauri::State<'_, Arc<Database>>,
+    conversation_id: String,
+) -> Result<crate::services::agent_policy::ConversationMode, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::services::agent_policy::get_conversation_mode(&db, &conversation_id)
+    })
+    .await
+    .map_err(|_| AppError::internal("agent_mode_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn wally_conversation_mode_set(
+    db: tauri::State<'_, Arc<Database>>,
+    conversation_id: String,
+    mode: String,
+    caller: Option<String>,
+) -> Result<crate::services::agent_policy::ConversationMode, AppError> {
+    crate::services::agent_policy::require_user_for_policy(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::services::agent_policy::set_conversation_mode(
+            &db,
+            &conversation_id,
+            &mode,
+            Some("user"),
+        )
+    })
+    .await
+    .map_err(|_| AppError::internal("agent_mode_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn agent_action_list(
+    db: tauri::State<'_, Arc<Database>>,
+) -> Result<Vec<crate::services::agent_registry::ActionSummary>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || crate::services::agent_registry::summaries(&db))
+        .await
+        .map_err(|_| AppError::internal("agent_policy_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn agent_policy_get(
+    db: tauri::State<'_, Arc<Database>>,
+) -> Result<crate::services::agent_policy::AgentPolicySettings, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || crate::services::agent_policy::get_settings(&db))
+        .await
+        .map_err(|_| AppError::internal("agent_policy_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn agent_policy_set(
+    db: tauri::State<'_, Arc<Database>>,
+    input: crate::services::agent_policy::SetAgentPolicyInput,
+    caller: Option<String>,
+) -> Result<crate::services::agent_policy::AgentPolicySettings, AppError> {
+    crate::services::agent_policy::require_user_for_policy(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::services::agent_policy::set_settings(&db, input, Some("user"))
+    })
+    .await
+    .map_err(|_| AppError::internal("agent_policy_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn agent_pin_list(
+    db: tauri::State<'_, Arc<Database>>,
+) -> Result<Vec<crate::services::agent_policy::AgentActionPinDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || crate::services::agent_policy::list_pins(&db))
+        .await
+        .map_err(|_| AppError::internal("agent_policy_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn agent_pin_set(
+    db: tauri::State<'_, Arc<Database>>,
+    input: crate::services::agent_policy::SetAgentActionPinInput,
+    caller: Option<String>,
+) -> Result<crate::services::agent_policy::AgentActionPinDto, AppError> {
+    crate::services::agent_policy::require_user_for_policy(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::services::agent_policy::set_pin(&db, input, Some("user"))
+    })
+    .await
+    .map_err(|_| AppError::internal("agent_policy_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn agent_approval_list(
+    db: tauri::State<'_, Arc<Database>>,
+    state: Option<String>,
+    conversation_id: Option<String>,
+) -> Result<Vec<crate::services::agent_approvals::AgentApprovalDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::services::agent_approvals::list_approvals(
+            &db,
+            state.as_deref(),
+            conversation_id.as_deref(),
+        )
+    })
+    .await
+    .map_err(|_| AppError::internal("agent_approval_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn agent_approval_approve(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+    caller: Option<String>,
+) -> Result<crate::services::agent_approvals::ApprovalDecisionResult, AppError> {
+    if caller.as_deref().map(str::trim) == Some("agent") {
+        return Err(AppError {
+            code: "FORBIDDEN_CALLER".into(),
+            message: "The assistant cannot approve its own actions.".into(),
+            fields: None,
+        });
+    }
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        let result = crate::services::agent_approvals::approve_and_execute(&db, &id, Some("user"))?;
+        if let Some(outcome) = &result.outcome {
+            let _ = crate::services::agent_runs::complete_step_for_approval(&db, &id, outcome);
+        }
+        Ok(result)
+    })
+    .await
+    .map_err(|_| AppError::internal("agent_approval_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn agent_approval_reject(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+    caller: Option<String>,
+) -> Result<crate::services::agent_approvals::AgentApprovalDto, AppError> {
+    if caller.as_deref().map(str::trim) == Some("agent") {
+        return Err(AppError {
+            code: "FORBIDDEN_CALLER".into(),
+            message: "The assistant cannot reject approvals.".into(),
+            fields: None,
+        });
+    }
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::services::agent_approvals::reject(&db, &id, Some("user"))
+    })
+    .await
+    .map_err(|_| AppError::internal("agent_approval_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn agent_run_create(
+    db: tauri::State<'_, Arc<Database>>,
+    input: crate::services::agent_runs::CreateRunInput,
+) -> Result<crate::services::agent_runs::AgentRunDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::services::agent_runs::create_run(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("agent_run_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn agent_run_list(
+    db: tauri::State<'_, Arc<Database>>,
+    conversation_id: Option<String>,
+) -> Result<Vec<crate::services::agent_runs::AgentRunDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::services::agent_runs::list_runs(&db, conversation_id.as_deref())
+    })
+    .await
+    .map_err(|_| AppError::internal("agent_run_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn agent_run_get(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+) -> Result<crate::services::agent_runs::AgentRunDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || crate::services::agent_runs::get_run(&db, &id))
+        .await
+        .map_err(|_| AppError::internal("agent_run_worker"))?
+}
+
+#[derive(Debug, Clone, serde::Serialize, specta::Type)]
+pub struct AgentRunStepResult {
+    pub run: crate::services::agent_runs::AgentRunDto,
+    pub outcome: Option<agent_core::ActionOutcome>,
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn agent_run_next(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+    session_id: Option<String>,
+) -> Result<AgentRunStepResult, AppError> {
+    let db = Arc::clone(&db);
+    let session = session_id.unwrap_or_else(|| "run".into());
+    tauri::async_runtime::spawn_blocking(move || {
+        let (run, outcome) = crate::services::agent_runs::run_next_step(&db, &id, &session)?;
+        Ok(AgentRunStepResult { run, outcome })
+    })
+    .await
+    .map_err(|_| AppError::internal("agent_run_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn agent_run_cancel(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+    caller: Option<String>,
+) -> Result<crate::services::agent_runs::AgentRunDto, AppError> {
+    if caller.as_deref().map(str::trim) == Some("agent") {
+        return Err(AppError {
+            code: "FORBIDDEN_CALLER".into(),
+            message: "The assistant cannot cancel a run; ask the user.".into(),
+            fields: None,
+        });
+    }
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::services::agent_runs::cancel_run(&db, &id, Some("user"))
+    })
+    .await
+    .map_err(|_| AppError::internal("agent_run_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn agent_run_resume(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+) -> Result<crate::services::agent_runs::AgentRunDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || crate::services::agent_runs::resume_run(&db, &id))
+        .await
+        .map_err(|_| AppError::internal("agent_run_worker"))?
+}
+
+#[derive(Debug, Clone, serde::Serialize, specta::Type)]
+pub struct AgentActivityItem {
+    pub id: String,
+    pub kind: String,
+    pub action_key: String,
+    pub summary: String,
+    pub status: String,
+    pub created_at: String,
+}
+
+/// Recent agent activity for the Agent Activity view: executions, approvals
+/// and run updates from the append-only audit log, newest first.
+#[tauri::command]
+#[specta::specta]
+pub async fn agent_activity_list(
+    db: tauri::State<'_, Arc<Database>>,
+    limit: Option<u32>,
+) -> Result<Vec<AgentActivityItem>, AppError> {
+    let limit = limit.unwrap_or(50).clamp(1, 200) as i64;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        let conn =
+            db.0.lock()
+                .map_err(|_| AppError::internal("database_lock"))?;
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, entity, entity_id, action, after_json, actor, created_at
+                 FROM audit_log
+                 WHERE entity IN ('agent_executions', 'agent_approvals', 'agent_runs')
+                 ORDER BY created_at DESC, id DESC LIMIT ?1",
+            )
+            .map_err(|_| AppError::internal("agent_activity_list"))?;
+        let rows = stmt
+            .query_map([limit], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, String>(3)?,
+                    row.get::<_, Option<String>>(4)?,
+                    row.get::<_, Option<String>>(5)?,
+                    row.get::<_, String>(6)?,
+                ))
+            })
+            .map_err(|_| AppError::internal("agent_activity_list"))?;
+        let mut items = Vec::new();
+        for row in rows {
+            let (id, entity, entity_id, action, after_json, actor, created_at) =
+                row.map_err(|_| AppError::internal("agent_activity_list"))?;
+            let parsed: serde_json::Value = after_json
+                .as_deref()
+                .and_then(|json| serde_json::from_str(json).ok())
+                .unwrap_or(serde_json::Value::Null);
+            let action_key = parsed
+                .get("action_key")
+                .and_then(|v| v.as_str())
+                .unwrap_or(entity_id.as_str())
+                .to_string();
+            let summary = parsed
+                .get("effect")
+                .or_else(|| parsed.get("effect_text"))
+                .and_then(|v| v.as_str())
+                .map(str::to_string)
+                .unwrap_or_else(|| format!("{entity} {action}"));
+            let status = parsed
+                .get("status")
+                .or_else(|| parsed.get("state"))
+                .and_then(|v| v.as_str())
+                .unwrap_or(action.as_str())
+                .to_string();
+            items.push(AgentActivityItem {
+                id,
+                kind: entity,
+                action_key,
+                summary,
+                status,
+                created_at,
+            });
+            let _ = actor;
+        }
+        Ok(items)
+    })
+    .await
+    .map_err(|_| AppError::internal("agent_activity_worker"))?
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

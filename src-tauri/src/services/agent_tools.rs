@@ -60,12 +60,13 @@ fn draft_line_properties() -> Value {
 /// Input schema for create and validate. One shape covers the six sales
 /// document types; fields a type does not use are accepted and ignored by the
 /// service, which owns the validation rules.
-fn draft_input_schema() -> String {
+pub(crate) fn draft_input_schema() -> String {
     json!({
         "type": "object",
         "additionalProperties": false,
         "required": ["party_id", "lines"],
         "properties": {
+            "operation_key": { "type": ["string", "null"], "maxLength": 128 },
             "party_id": { "type": "string", "minLength": 1, "maxLength": 64 },
             "doc_type": {
                 "type": "string",
@@ -90,7 +91,7 @@ fn draft_input_schema() -> String {
     .to_string()
 }
 
-fn draft_update_input_schema() -> String {
+pub(crate) fn draft_update_input_schema() -> String {
     let mut schema: Value =
         serde_json::from_str(&draft_input_schema()).expect("draft schema is valid JSON");
     schema["properties"]["invoice_id"] =
@@ -107,6 +108,12 @@ fn draft_update_input_schema() -> String {
 
 /// The read tools offered to the model, in the order the prompt lists them.
 pub fn tool_schemas() -> Vec<ToolSchema> {
+    let mut tools = legacy_tool_schemas();
+    tools.extend(crate::services::agent_tools_ext::schemas());
+    tools
+}
+
+fn legacy_tool_schemas() -> Vec<ToolSchema> {
     let empty =
         || json!({ "type": "object", "additionalProperties": false, "properties": {} }).to_string();
     vec![
@@ -272,6 +279,7 @@ pub fn tool_schemas() -> Vec<ToolSchema> {
                 "additionalProperties": false,
                 "required": ["source_doc_type", "source_doc_id", "target_doc_type"],
                 "properties": {
+                    "operation_key": { "type": ["string", "null"], "maxLength": 128 },
                     "source_doc_type": { "type": "string", "enum": ["quotation", "proforma_invoice", "delivery_challan", "purchase_order"] },
                     "source_doc_id": { "type": "string", "minLength": 1, "maxLength": 64 },
                     "target_doc_type": { "type": "string", "enum": ["sales_invoice", "proforma_invoice", "construction_invoice", "purchase_bill"] },
@@ -336,6 +344,8 @@ pub struct ToolObservation {
     pub ok: bool,
     /// Set when the call drafted something, so the UI can offer the link.
     pub outcome: Option<ActionOutcome>,
+    /// Set when the action needs a user approval card.
+    pub approval: Option<crate::services::agent_approvals::AgentApprovalDto>,
 }
 
 /// Execute one proposal. Unknown tools and invalid arguments are observed as
@@ -348,33 +358,33 @@ pub fn execute(db: &Database, proposal: &ToolCallProposal, session_id: &str) -> 
             summary,
             ok: true,
             outcome,
+            approval: None,
         },
-        Err(error) => ToolObservation {
-            name: proposal.action_key.clone(),
-            body: json!({ "error": error.message }).to_string(),
-            summary: format!("{} failed: {}", proposal.action_key, error.message),
-            ok: false,
-            outcome: None,
-        },
+        Err(error) => failure_observation(&proposal.action_key, &error.message),
     }
 }
 
-fn run(
-    db: &Database,
-    proposal: &ToolCallProposal,
-    session_id: &str,
-) -> Result<(String, String, Option<ActionOutcome>), AppError> {
-    let arguments: Value = serde_json::from_str(&proposal.arguments).map_err(|_| AppError {
+fn failure_observation(name: &str, message: &str) -> ToolObservation {
+    ToolObservation {
+        name: name.to_string(),
+        body: json!({ "error": message }).to_string(),
+        summary: format!("{name} failed: {message}"),
+        ok: false,
+        outcome: None,
+        approval: None,
+    }
+}
+
+/// Parse and schema-validate tool arguments.
+pub fn parse_and_validate_arguments(action_key: &str, raw: &str) -> Result<Value, AppError> {
+    let arguments: Value = serde_json::from_str(raw).map_err(|_| AppError {
         code: "INVALID_INPUT".into(),
         message: "The tool arguments were not valid JSON.".into(),
         fields: None,
     })?;
-    // Validate against the exact schema the model was shown before any service
-    // is called. The executor still re-checks required fields; this is the
-    // first line of defence against a malformed or injected proposal.
     if let Some(tool) = tool_schemas()
         .into_iter()
-        .find(|tool| tool.name == proposal.action_key)
+        .find(|tool| tool.name == action_key)
     {
         let schema: Value = serde_json::from_str(&tool.input_schema)
             .map_err(|_| AppError::internal("agent_tool_schema"))?;
@@ -389,13 +399,203 @@ fn run(
             return Err(AppError {
                 code: "INVALID_INPUT".into(),
                 message: format!(
-                    "The arguments for {} did not match its schema: {message}",
-                    proposal.action_key
+                    "The arguments for {action_key} did not match its schema: {message}"
                 ),
                 fields: None,
             });
         }
     }
+    Ok(arguments)
+}
+
+/// Execute one proposal with Agent-mode enforcement.
+///
+/// Reads run immediately. Writes are classified from the coverage manifest and
+/// evaluated against the conversation's stored mode, the owner's pins, limits,
+/// the signed-in role and the pause switch. `Run` executes through the Rust
+/// service; `Approve` creates an approval card bound to the exact payload and
+/// record version; `Block` refuses. The mode never comes from the frontend.
+pub fn execute_authorized(
+    db: &Database,
+    proposal: &ToolCallProposal,
+    session_id: &str,
+    conversation_id: Option<&str>,
+) -> ToolObservation {
+    let arguments = match parse_and_validate_arguments(&proposal.action_key, &proposal.arguments) {
+        Ok(arguments) => arguments,
+        Err(error) => return failure_observation(&proposal.action_key, &error.message),
+    };
+    // The legacy issue request only records a pending confirmation; it never
+    // changes document state and stays available in every mode.
+    if proposal.action_key == "documents.issue.request" {
+        return execute(db, proposal, session_id);
+    }
+    let mapped = match crate::services::agent_tools_ext::action_for_write_tool(
+        db,
+        &proposal.action_key,
+        &arguments,
+    ) {
+        Ok(mapped) => mapped,
+        Err(error) => return failure_observation(&proposal.action_key, &error.message),
+    };
+    let Some((action_key, payload)) = mapped else {
+        return execute(db, proposal, session_id);
+    };
+
+    let amount = amount_for_action(db, &action_key, &payload);
+    let decision = match crate::services::agent_policy::authorize(
+        db,
+        conversation_id,
+        &action_key,
+        amount.as_deref(),
+    ) {
+        Ok(decision) => decision,
+        Err(error) => return failure_observation(&proposal.action_key, &error.message),
+    };
+    let mode = conversation_id
+        .and_then(|id| crate::services::agent_policy::get_conversation_mode(db, id).ok())
+        .map(|mode| mode.mode)
+        .unwrap_or_else(agent_core::AgentMode::default_mode);
+
+    match decision {
+        agent_core::ModeDecision::Block => {
+            let outcome = ActionOutcome {
+                status: OutcomeStatus::Rejected,
+                record: None,
+                effect: None,
+                checks: vec![CheckResult::block(
+                    "POLICY_BLOCKED",
+                    "This action is blocked for the assistant. Only the user can do it.",
+                )],
+                operation_key: None,
+                payload_hash: agent_core::payload_hash(&payload),
+                next_action: NextAction::ResolveInUi,
+                message: "Blocked: the assistant cannot perform this action.".into(),
+            };
+            ToolObservation {
+                name: proposal.action_key.clone(),
+                body: json!({
+                    "status": "blocked",
+                    "error": "This action is blocked for the assistant. Ask the user to do it.",
+                    "action_key": action_key,
+                })
+                .to_string(),
+                summary: "Blocked by agent policy".into(),
+                ok: false,
+                outcome: Some(outcome),
+                approval: None,
+            }
+        }
+        agent_core::ModeDecision::Approve => {
+            let effect =
+                crate::services::agent_tools_ext::describe_effect(db, &action_key, &payload);
+            let record =
+                crate::services::agent_tools_ext::record_ref_for_action(db, &action_key, &payload);
+            match crate::services::agent_approvals::request_approval(
+                db,
+                &action_key,
+                &payload,
+                &effect,
+                record.as_ref(),
+                conversation_id,
+                session_id,
+                mode.as_str(),
+            ) {
+                Ok(approval) => {
+                    let outcome = ActionOutcome {
+                        status: OutcomeStatus::PendingApproval,
+                        record: record.clone(),
+                        effect: None,
+                        checks: vec![CheckResult::pass("APPROVAL_REQUIRED", effect.clone())],
+                        operation_key: payload
+                            .get("operation_key")
+                            .and_then(Value::as_str)
+                            .map(str::to_string),
+                        payload_hash: agent_core::payload_hash(&payload),
+                        next_action: NextAction::RequestApproval,
+                        message: format!("Waiting for the user to approve: {effect}"),
+                    };
+                    ToolObservation {
+                        name: proposal.action_key.clone(),
+                        body: json!({
+                            "status": "pending_approval",
+                            "approval_id": approval.id,
+                            "action_key": action_key,
+                            "effect": effect,
+                            "expires_at": approval.expires_at,
+                            "note": "Show the approval card. Nothing has run yet."
+                        })
+                        .to_string(),
+                        summary: format!("Approval requested: {effect}"),
+                        ok: true,
+                        outcome: Some(outcome),
+                        approval: Some(approval),
+                    }
+                }
+                Err(error) => failure_observation(&proposal.action_key, &error.message),
+            }
+        }
+        agent_core::ModeDecision::Run => {
+            let context = crate::services::agent_execution::ExecutionContext {
+                session_id,
+                mode: mode.as_str(),
+            };
+            match crate::services::agent_execution::execute_action(
+                db,
+                &action_key,
+                &payload,
+                &context,
+            ) {
+                Ok(outcome) => {
+                    let body = serde_json::to_string(&outcome).unwrap_or_default();
+                    ToolObservation {
+                        name: proposal.action_key.clone(),
+                        body,
+                        summary: outcome.message.clone(),
+                        ok: outcome.status != OutcomeStatus::Failed,
+                        outcome: Some(outcome),
+                        approval: None,
+                    }
+                }
+                Err(error) => failure_observation(&proposal.action_key, &error.message),
+            }
+        }
+    }
+}
+
+pub(crate) fn amount_for_action(
+    db: &Database,
+    action_key: &str,
+    payload: &Value,
+) -> Option<String> {
+    if let Some(amount) = payload.get("amount").and_then(Value::as_str) {
+        return Some(amount.to_string());
+    }
+    let id = payload
+        .get("invoice_id")
+        .or_else(|| payload.get("bill_id"))
+        .and_then(Value::as_str)?;
+    match action_key {
+        "sales.invoice.issue" | "sales.invoice.cancel" | "sales.draft.update" => {
+            get_sales_invoice(db, id.to_string())
+                .ok()
+                .map(|dto| dto.grand_total)
+        }
+        "purchases.bill.post" | "purchases.bill.cancel" | "purchases.draft.update" => {
+            crate::services::purchases::get_purchase_bill(db, id.to_string())
+                .ok()
+                .map(|dto| dto.grand_total)
+        }
+        _ => None,
+    }
+}
+
+fn run(
+    db: &Database,
+    proposal: &ToolCallProposal,
+    session_id: &str,
+) -> Result<(String, String, Option<ActionOutcome>), AppError> {
+    let arguments = parse_and_validate_arguments(&proposal.action_key, &proposal.arguments)?;
     let arg = |key: &str| {
         arguments
             .get(key)
@@ -665,15 +865,23 @@ fn run(
         "documents.convert" => convert_document_tool(db, &arguments, session_id),
         "documents.issue.request" => request_issue(db, &arguments, session_id),
         "sales.draft.create" => create_draft(db, &arguments, session_id),
-        other => Err(AppError {
-            code: "UNKNOWN_TOOL".into(),
-            message: format!("No tool named {other}."),
-            fields: None,
-        }),
+        other => {
+            if let Some(result) =
+                crate::services::agent_tools_ext::run(db, other, &arguments, session_id)
+            {
+                result
+            } else {
+                Err(AppError {
+                    code: "UNKNOWN_TOOL".into(),
+                    message: format!("No tool named {other}."),
+                    fields: None,
+                })
+            }
+        }
     }
 }
 
-fn agent_actor(session_id: &str) -> String {
+pub(crate) fn agent_actor(session_id: &str) -> String {
     format!("agent:{session_id}")
 }
 
@@ -686,7 +894,7 @@ fn arg_string(arguments: &Value, key: &str) -> Option<String> {
 
 /// Build the same `SalesInvoiceInput` the editor sends. The model supplies ids,
 /// quantities and an optional price; everything else comes from the services.
-fn build_sales_input(
+pub(crate) fn build_sales_input(
     db: &Database,
     arguments: &Value,
     existing: Option<&SalesInvoiceDto>,
@@ -810,7 +1018,7 @@ fn build_sales_input(
     })
 }
 
-fn draft_outcome(dto: &SalesInvoiceDto, message: String) -> ActionOutcome {
+pub(crate) fn draft_outcome(dto: &SalesInvoiceDto, message: String) -> ActionOutcome {
     ActionOutcome {
         status: OutcomeStatus::Draft,
         record: Some(RecordRef {
@@ -1297,14 +1505,14 @@ fn request_issue(
     ))
 }
 
-struct Scope {
-    financial_year_id: String,
+pub(crate) struct Scope {
+    pub financial_year_id: String,
 }
 
 /// The dashboard and ageing tools need the active financial year. The agent
 /// runs in one business, so the value comes from the stored settings rather
 /// than from the model.
-fn active_scope(db: &Database) -> Result<Scope, AppError> {
+pub(crate) fn active_scope(db: &Database) -> Result<Scope, AppError> {
     let conn =
         db.0.lock()
             .map_err(|_| AppError::internal("database_lock"))?;
@@ -1359,7 +1567,7 @@ mod tests {
     }
 
     #[test]
-    fn no_tool_accepts_model_supplied_money_or_a_privileged_action() {
+    fn no_tool_accepts_model_supplied_totals_or_a_blocked_action() {
         let tools = tool_schemas();
         for tool in &tools {
             let schema: Value = serde_json::from_str(&tool.input_schema).unwrap();
@@ -1367,12 +1575,13 @@ mod tests {
                 .as_object()
                 .cloned()
                 .unwrap_or_default();
+            // Computed totals and tax are never model-supplied. A payment
+            // `amount` is an input decimal string validated in Rust.
             for forbidden in [
                 "grand_total",
                 "total",
                 "total_tax",
                 "tax",
-                "amount",
                 "caller",
                 "password",
             ] {
@@ -1382,19 +1591,18 @@ mod tests {
                     tool.name
                 );
             }
-            for privileged in ["cancel", "delete", "restore", "backup"] {
+            for blocked in ["delete", "restore", "backup", "export_all_data"] {
                 assert!(
-                    !tool.name.contains(privileged),
-                    "{} exposes a privileged action",
+                    !tool.name.contains(blocked),
+                    "{} exposes a blocked action",
                     tool.name
                 );
             }
-            if tool.name.contains("issue") {
-                assert_eq!(
-                    tool.name, "documents.issue.request",
-                    "only the request tool may mention issue"
-                );
-            }
+        }
+        // Issue and cancel exist only as sensitive writes routed through
+        // policy and approvals, never as direct unguarded tools.
+        for name in ["sales.invoice.issue", "sales.invoice.cancel"] {
+            assert!(tools.iter().any(|tool| tool.name == name), "missing {name}");
         }
         assert!(
             tools

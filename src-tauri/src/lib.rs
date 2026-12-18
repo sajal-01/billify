@@ -350,7 +350,24 @@ fn bindings() -> tauri_specta::Builder<tauri::Wry> {
             commands::wally::wally_model_remove,
             commands::wally::wally_model_terms_accept,
             commands::wally::wally_model_requirement,
-            commands::wally::wally_set_developer_mode
+            commands::wally::wally_set_developer_mode,
+            commands::wally::wally_conversation_mode_get,
+            commands::wally::wally_conversation_mode_set,
+            commands::wally::agent_action_list,
+            commands::wally::agent_policy_get,
+            commands::wally::agent_policy_set,
+            commands::wally::agent_pin_list,
+            commands::wally::agent_pin_set,
+            commands::wally::agent_approval_list,
+            commands::wally::agent_approval_approve,
+            commands::wally::agent_approval_reject,
+            commands::wally::agent_run_create,
+            commands::wally::agent_run_list,
+            commands::wally::agent_run_get,
+            commands::wally::agent_run_next,
+            commands::wally::agent_run_cancel,
+            commands::wally::agent_run_resume,
+            commands::wally::agent_activity_list
         ])
         // Event payloads are exported so the frontend never hand-duplicates
         // the streaming contract.

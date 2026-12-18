@@ -18,6 +18,8 @@ import {
   type DownloadProgress,
   type ModelTier,
   type Requirement,
+  type SetAgentActionPinInput,
+  type SetAgentPolicyInput,
   type WallySettingsInput,
 } from "@/types/generated/bindings";
 
@@ -263,3 +265,184 @@ export type WallyRun = {
   conversationId: string;
   userMessage: ChatStart["user_message"];
 };
+
+// ---------------------------------------------------------------------------
+// Agent modes, policy, approvals, runs and activity (AGENT-MEGA)
+// ---------------------------------------------------------------------------
+
+export const wallyAgentKeys = {
+  mode: (conversationId: string | null) =>
+    ["wally", "mode", conversationId ?? "none"] as const,
+  policy: () => ["wally", "policy"] as const,
+  actions: () => ["wally", "actions"] as const,
+  pins: () => ["wally", "pins"] as const,
+  approvals: (conversationId?: string | null, state?: string | null) =>
+    ["wally", "approvals", conversationId ?? "all", state ?? "all"] as const,
+  runs: (conversationId?: string | null) =>
+    ["wally", "runs", conversationId ?? "all"] as const,
+  activity: (limit: number) => ["wally", "activity", limit] as const,
+};
+
+export const getConversationMode = (conversationId: string) =>
+  unwrapCommand(commands.wallyConversationModeGet(conversationId));
+export const setConversationMode = (conversationId: string, mode: string) =>
+  unwrapCommand(commands.wallyConversationModeSet(conversationId, mode, "user"));
+export const getAgentPolicy = () => unwrapCommand(commands.agentPolicyGet());
+export const setAgentPolicy = (input: SetAgentPolicyInput) =>
+  unwrapCommand(commands.agentPolicySet(input, "user"));
+export const listAgentActions = () => unwrapCommand(commands.agentActionList());
+export const listAgentPins = () => unwrapCommand(commands.agentPinList());
+export const setAgentPin = (input: SetAgentActionPinInput) =>
+  unwrapCommand(commands.agentPinSet(input, "user"));
+export const listAgentApprovals = (
+  state?: string | null,
+  conversationId?: string | null,
+) =>
+  unwrapCommand(
+    commands.agentApprovalList(state ?? null, conversationId ?? null),
+  );
+export const approveAgentApproval = (id: string) =>
+  unwrapCommand(commands.agentApprovalApprove(id, "user"));
+export const rejectAgentApproval = (id: string) =>
+  unwrapCommand(commands.agentApprovalReject(id, "user"));
+export const listAgentRuns = (conversationId?: string | null) =>
+  unwrapCommand(commands.agentRunList(conversationId ?? null));
+export const getAgentRun = (id: string) =>
+  unwrapCommand(commands.agentRunGet(id));
+export const createAgentRun = (input: {
+  conversation_id: string;
+  goal: string;
+  steps: { action_key: string; title: string; input_json: string }[];
+}) => unwrapCommand(commands.agentRunCreate(input));
+export const nextAgentRunStep = (id: string) =>
+  unwrapCommand(commands.agentRunNext(id, null));
+export const cancelAgentRun = (id: string) =>
+  unwrapCommand(commands.agentRunCancel(id, "user"));
+export const resumeAgentRun = (id: string) =>
+  unwrapCommand(commands.agentRunResume(id));
+export const listAgentActivity = (limit = 50) =>
+  unwrapCommand(commands.agentActivityList(limit));
+
+export function useConversationMode(conversationId: string | null) {
+  return useQuery({
+    queryKey: wallyAgentKeys.mode(conversationId),
+    queryFn: () => getConversationMode(conversationId as string),
+    enabled: conversationId !== null,
+    staleTime: 5_000,
+  });
+}
+
+export function useSetConversationMode() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      conversationId,
+      mode,
+    }: {
+      conversationId: string;
+      mode: string;
+    }) => setConversationMode(conversationId, mode),
+    onSuccess: (_result, { conversationId }) => {
+      void client.invalidateQueries({
+        queryKey: wallyAgentKeys.mode(conversationId),
+      });
+      void client.invalidateQueries({ queryKey: wallyAgentKeys.policy() });
+    },
+  });
+}
+
+export function useAgentPolicy() {
+  return useQuery({
+    queryKey: wallyAgentKeys.policy(),
+    queryFn: getAgentPolicy,
+    staleTime: 10_000,
+  });
+}
+
+export function useSetAgentPolicy() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: setAgentPolicy,
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: wallyAgentKeys.policy() });
+    },
+  });
+}
+
+export function useAgentActions() {
+  return useQuery({
+    queryKey: wallyAgentKeys.actions(),
+    queryFn: listAgentActions,
+    staleTime: 60_000,
+  });
+}
+
+export function useAgentPins() {
+  return useQuery({
+    queryKey: wallyAgentKeys.pins(),
+    queryFn: listAgentPins,
+    staleTime: 10_000,
+  });
+}
+
+export function useSetAgentPin() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: setAgentPin,
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: wallyAgentKeys.pins() });
+      void client.invalidateQueries({ queryKey: wallyAgentKeys.policy() });
+    },
+  });
+}
+
+export function useAgentApprovals(
+  conversationId?: string | null,
+  state?: string | null,
+) {
+  return useQuery({
+    queryKey: wallyAgentKeys.approvals(conversationId, state),
+    queryFn: () => listAgentApprovals(state, conversationId),
+    staleTime: 0,
+  });
+}
+
+export function useApproveAgentApproval() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: approveAgentApproval,
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["wally", "approvals"] });
+      void client.invalidateQueries({ queryKey: ["wally", "runs"] });
+      void client.invalidateQueries({ queryKey: ["wally", "conversation"] });
+      void client.invalidateQueries({ queryKey: ["wally", "activity"] });
+    },
+  });
+}
+
+export function useRejectAgentApproval() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: rejectAgentApproval,
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["wally", "approvals"] });
+      void client.invalidateQueries({ queryKey: ["wally", "conversation"] });
+    },
+  });
+}
+
+export function useAgentRuns(conversationId?: string | null) {
+  return useQuery({
+    queryKey: wallyAgentKeys.runs(conversationId),
+    queryFn: () => listAgentRuns(conversationId),
+    staleTime: 5_000,
+  });
+}
+
+export function useAgentActivity(limit = 50) {
+  return useQuery({
+    queryKey: wallyAgentKeys.activity(limit),
+    queryFn: () => listAgentActivity(limit),
+    staleTime: 10_000,
+  });
+}

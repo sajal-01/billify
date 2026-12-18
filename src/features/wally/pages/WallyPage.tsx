@@ -4,6 +4,8 @@
 import { useCallback } from "react";
 import { useSearchParams } from "react-router";
 import { WallyPanel } from "@/features/wally/components/WallyPanel";
+import { ApprovalsInbox } from "@/features/wally/components/ApprovalsInbox";
+import { AgentActivityView } from "@/features/wally/components/AgentActivityView";
 import { WallyArchive } from "./WallyArchive";
 
 /**
@@ -28,10 +30,15 @@ export function WallyPage() {
     <div className="wally-screen w-full">
       {view === "archived" ? (
         <WallyArchive />
+      ) : view === "approvals" ? (
+        <ApprovalsInbox />
+      ) : view === "activity" ? (
+        <AgentActivityView />
       ) : (
         <WallyPanel
           initialConversationId={chat}
           onConversationSelected={selectChat}
+          enablePreviewPanel
           className="h-full w-full"
         />
       )}

@@ -8,6 +8,7 @@
 //! deterministic and unit-testable, matching the discipline of `billing-core`.
 
 pub mod action;
+pub mod agent_mode;
 pub mod envelope;
 pub mod error;
 pub mod message;
@@ -22,6 +23,9 @@ pub mod validate;
 pub use action::{
     ActionDescriptor, ActionKind, ActionMode, ApprovalThreshold, keys as action_keys,
 };
+pub use agent_mode::{
+    ActionClass, ActionPins, AgentMode, ModeDecision, PolicyLimits, decide_agent_action,
+};
 pub use envelope::{
     ActionOutcome, CheckResult, CheckSeverity, Effect, NextAction, OutcomeStatus, RecordRef,
 };
@@ -33,7 +37,7 @@ pub use message::{
 pub use model::{EngineCapability, EngineKind, EngineProbe, ModelInfo, ModelState, ModelTier};
 pub use operation::{OperationKey, OperationKeyError, ReplayDecision};
 pub use policy::{PolicyDecision, PolicyInput, PolicyRule};
-pub use prompt::WALLY_SYSTEM_PROMPT_V2;
+pub use prompt::{WALLY_SYSTEM_PROMPT_V2, WALLY_SYSTEM_PROMPT_V3};
 pub use stream_filter::ToolStreamFilter;
 pub use tools::{parse_tool_proposals, render_observations, strip_tool_blocks, tools_prompt};
 pub use validate::{SchemaValidation, validate_input};

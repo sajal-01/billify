@@ -1548,7 +1548,8 @@ pub fn update_item(db: &Database, id: String, input: ItemInput) -> Result<ItemDt
             name = ?1, sku = ?2, hsn_sac_id = ?3, unit_code = ?4, tax_rate_id = ?5,
             sale_price_paise = ?6, purchase_price_paise = ?7, is_service = ?8,
             track_stock = ?9, reorder_level = ?10, tax_inclusive = ?11, updated_at = ?12,
-            category = ?13, brand = ?14, mrp_paise = ?15, mrp_inclusive = ?16
+            category = ?13, brand = ?14, mrp_paise = ?15, mrp_inclusive = ?16,
+            version = version + 1
          WHERE id = ?17",
         params![
             validated.name,
@@ -1642,7 +1643,7 @@ pub fn deactivate_item(db: &Database, id: String) -> Result<ItemDto, AppError> {
     }
     let now = chrono::Utc::now().to_rfc3339();
     tx.execute(
-        "UPDATE items SET is_active = 0, deleted_at = ?1, updated_at = ?1 WHERE id = ?2",
+        "UPDATE items SET is_active = 0, deleted_at = ?1, updated_at = ?1, version = version + 1 WHERE id = ?2",
         params![now, id],
     )
     .map_err(|_| AppError::internal("deactivate_item_exec"))?;
@@ -1694,7 +1695,7 @@ pub fn restore_item(db: &Database, id: String) -> Result<ItemDto, AppError> {
     check_duplicate_barcodes(&tx, Some(&id), &existing_barcodes)?;
     let now = chrono::Utc::now().to_rfc3339();
     tx.execute(
-        "UPDATE items SET is_active = 1, deleted_at = NULL, updated_at = ?1 WHERE id = ?2",
+        "UPDATE items SET is_active = 1, deleted_at = NULL, updated_at = ?1, version = version + 1 WHERE id = ?2",
         params![now, id],
     )
     .map_err(|_| AppError::internal("restore_item_exec"))?;

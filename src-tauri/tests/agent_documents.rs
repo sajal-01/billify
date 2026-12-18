@@ -920,7 +920,7 @@ fn issue_request_is_pending_and_never_changes_document_state() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn tool_schemas_expose_no_issue_cancel_delete_restore_or_backup_tool() {
+fn tool_schemas_expose_no_delete_restore_or_backup_and_gate_issue_cancel() {
     let schemas = tool_schemas();
     assert!(
         schemas.iter().any(|s| s.name == "documents.issue.request"),
@@ -929,31 +929,24 @@ fn tool_schemas_expose_no_issue_cancel_delete_restore_or_backup_tool() {
 
     for schema in &schemas {
         let segments: Vec<&str> = schema.name.split('.').collect();
-        for forbidden in ["cancel", "delete", "restore", "backup"] {
+        for blocked in ["delete", "restore", "backup"] {
             assert!(
-                !segments.contains(&forbidden),
-                "{} exposes a destructive {forbidden} segment",
+                !segments.contains(&blocked),
+                "{} exposes a blocked {blocked} segment",
                 schema.name
             );
         }
-        if schema.name != "documents.issue.request" {
-            assert!(
-                !segments.contains(&"issue"),
-                "{} must not expose issuing",
-                schema.name
-            );
+        // Issue and cancel are sensitive writes that must pass the Agent mode
+        // policy and approval gate; they are never executed directly by `execute`.
+        for exact in ["delete", "restore", "backup"] {
+            assert_ne!(schema.name, exact, "blocked tool {exact} is exposed");
         }
-        for exact in [
-            "issue",
-            "cancel",
-            "delete",
-            "restore",
-            "backup",
-            "sales.invoice.issue",
-            "sales.invoice.cancel",
-        ] {
-            assert_ne!(schema.name, exact, "destructive tool {exact} is exposed");
-        }
+    }
+    for sensitive in ["sales.invoice.issue", "sales.invoice.cancel"] {
+        assert!(
+            schemas.iter().any(|schema| schema.name == sensitive),
+            "sensitive write tool {sensitive} must exist for the approval path"
+        );
     }
 }
 
@@ -1076,10 +1069,18 @@ fn no_tool_schema_exposes_model_supplied_money_totals() {
     fn walk(value: &Value, path: &str) {
         if let Some(properties) = value.get("properties").and_then(Value::as_object) {
             for name in properties.keys() {
-                for forbidden in ["grand_total", "total", "tax", "amount"] {
+                for forbidden in ["grand_total", "total", "tax"] {
                     assert_ne!(
                         name, forbidden,
                         "{path} exposes a model-supplied money property {name}"
+                    );
+                }
+                // A payment/adjustment amount is an input decimal string that
+                // Rust validates; computed invoice totals are never accepted.
+                if name == "amount" {
+                    assert!(
+                        path.contains("payments") || path.contains("inventory"),
+                        "{path} exposes a model-supplied amount outside payment/adjustment inputs"
                     );
                 }
             }

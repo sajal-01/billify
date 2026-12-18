@@ -1507,7 +1507,8 @@ pub fn update_purchase_draft(
             total_tax_paise = ?30, round_off_paise = ?31, grand_total_paise = ?32, vendor_payable_paise = ?33,
             eligible_itc_paise = ?34, ineligible_itc_paise = ?35, blocked_itc_17_5_paise = ?36,
             notes = ?37, updated_at = ?38,
-            warehouse_id = ?40
+            warehouse_id = ?40,
+            version = version + 1
          WHERE id = ?39",
         params![
             computed.doc_type,
@@ -1665,7 +1666,7 @@ pub fn post_purchase_bill(db: &Database, id: String) -> Result<PurchaseBillDto, 
     .map_err(|_| AppError::internal("bump_purchase_series"))?;
 
     tx.execute(
-        "UPDATE purchase_bills SET doc_number = ?1, status = 'posted', posted_at = ?2, updated_at = ?3 WHERE id = ?4",
+        "UPDATE purchase_bills SET doc_number = ?1, status = 'posted', posted_at = ?2, updated_at = ?3, version = version + 1 WHERE id = ?4",
         params![doc_number, now, now, id],
     )
     .map_err(|_| AppError::internal("mark_purchase_posted"))?;
@@ -1772,7 +1773,7 @@ pub fn cancel_purchase_bill(
         .map_err(|_| AppError::internal("cancel_purchase_tx"))?;
 
     tx.execute(
-        "UPDATE purchase_bills SET status = 'cancelled', cancelled_at = ?1, cancel_reason = ?2, updated_at = ?3 WHERE id = ?4",
+        "UPDATE purchase_bills SET status = 'cancelled', cancelled_at = ?1, cancel_reason = ?2, updated_at = ?3, version = version + 1 WHERE id = ?4",
         params![now, clean_reason, now, id],
     )
     .map_err(|_| AppError::internal("mark_purchase_cancelled"))?;

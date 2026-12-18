@@ -11,6 +11,7 @@ import { useSearchParams } from "react-router";
 import { AppThemeSettings } from "@/features/settings/components/AppThemeSettings";
 import { BusinessBrandingSettings } from "@/features/settings/components/BusinessBrandingSettings";
 import { DataBackupSection } from "./DataBackupPage";
+import { AgentPolicySection } from "@/features/settings/components/AgentPolicySection";
 import { GstinProviderSection } from "@/features/settings/components/GstinProviderSection";
 import {
   ApprovalsSection,
@@ -1264,6 +1265,7 @@ export function SettingsPage() {
       </div>
       <UsersSection />
       <ApprovalsSection />
+      <AgentPolicySection />
       <AuditLogSection />
     </section>
   );

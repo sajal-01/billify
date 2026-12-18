@@ -114,7 +114,7 @@ pub struct CheckResult {
     pub expected: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub actual: Option<String>,
-    /// Reference to supporting evidence, when there is any.
+    /// Reference to supporting evidence, when present.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub evidence_ref: Option<String>,
     /// Shown to the user; safe, localisable text.

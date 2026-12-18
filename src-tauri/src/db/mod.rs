@@ -53,6 +53,7 @@ const MIGRATION_SQL: &[&str] = &[
     include_str!("0040.sql"),
     include_str!("0041.sql"),
     include_str!("0042.sql"),
+    include_str!("0043.sql"),
 ];
 
 fn migrations() -> Migrations<'static> {
@@ -140,6 +141,7 @@ fn open_with_backup(
     // Registry contracts are seeded from Rust so the stored schemas cannot
     // drift from the ones the pipeline validates against.
     agent_seed::seed_agent_registry(&conn)?;
+    agent_seed::seed_agent_coverage(&conn)?;
     let tx = conn.transaction()?;
     let has_device: bool = tx.query_row(
         "SELECT EXISTS(SELECT 1 FROM device_info WHERE singleton=1)",

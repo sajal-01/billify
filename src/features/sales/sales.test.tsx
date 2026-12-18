@@ -119,6 +119,7 @@ const sampleSummary: SalesInvoiceSummaryDto = {
   expired: false,
   project_id: null,
   project_name: null,
+  created_by_agent: false,
 };
 
 const sampleDetail: SalesInvoiceDto = {

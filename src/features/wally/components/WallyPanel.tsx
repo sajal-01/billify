@@ -78,7 +78,24 @@ import {
 } from "../api/wally-api";
 import { useVoiceInput } from "../hooks/use-voice-input";
 import { useWallyComposer } from "../hooks/use-wally-composer";
-import { toTranscriptEntry, type TranscriptEntry } from "../lib/transcript";
+import {
+  toTranscriptEntry,
+  type DocumentRef,
+  type TranscriptEntry,
+} from "../lib/transcript";
+import {
+  useAgentApprovals,
+  useAgentPolicy,
+  useApproveAgentApproval,
+  useConversationMode,
+  useRejectAgentApproval,
+  useSetConversationMode,
+} from "../api/wally-api";
+import {
+  DocumentPreviewPane,
+  PreviewPanelLayout,
+  previewPaneWidth,
+} from "./DocumentPreviewPane";
 import {
   PromptInput,
   PromptInputHeader,
@@ -157,11 +174,14 @@ export function WallyPanel({
   className,
   initialConversationId,
   onConversationSelected,
+  enablePreviewPanel = false,
 }: {
   className?: string;
   /** Chat selected in the URL, so the full-page route can be linked. */
   initialConversationId?: string | null;
   onConversationSelected?: (id: string | null) => void;
+  /** Full-screen chat enables the right-hand document preview panel. */
+  enablePreviewPanel?: boolean;
 }) {
   const { t } = useTranslation();
   const status = useWallyStatus();
@@ -186,7 +206,6 @@ export function WallyPanel({
   const [modelError, setModelError] = useState<string | null>(null);
   const [progress, setProgress] = useState<ModelProgressMap>({});
   const [attachments, setAttachments] = useState<File[]>([]);
-  const [agentMode, setAgentMode] = useState<AgentMode>("ask");
   const [cloudModel, setCloudModel] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   // Derived, not synchronised: opening Wally resumes the most recent thread
@@ -199,6 +218,161 @@ export function WallyPanel({
   };
   const conversation = useWallyConversation(conversationId);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Agent mode comes from Rust (per conversation, with a business default).
+  const policy = useAgentPolicy();
+  const conversationMode = useConversationMode(conversationId);
+  const setModeMutation = useSetConversationMode();
+  const effectiveMode: AgentMode = (conversationMode.data?.mode ??
+    policy.data?.default_mode ??
+    "ask") as AgentMode;
+  const [showFullConfirm, setShowFullConfirm] = useState(false);
+
+  // Approvals for this conversation, keyed by id so a card reflects the
+  // current state after approve or reject.
+  const approvalsQuery = useAgentApprovals(conversationId, null);
+  const approveMutation = useApproveAgentApproval();
+  const rejectMutation = useRejectAgentApproval();
+  const [busyApprovalId, setBusyApprovalId] = useState<string | null>(null);
+  const approvalsById = useMemo(() => {
+    const map: Record<string, {
+      id: string;
+      action_key: string;
+      state: string;
+      effect_text: string;
+      stale: boolean;
+      record_type: string | null;
+      record_id: string | null;
+      record_version: number | null;
+    }> = {};
+    for (const approval of approvalsQuery.data ?? []) {
+      map[approval.id] = {
+        id: approval.id,
+        action_key: approval.action_key,
+        state: approval.state,
+        effect_text: approval.effect_text,
+        stale: approval.stale,
+        record_type: approval.record_type,
+        record_id: approval.record_id,
+        record_version: approval.record_version,
+      };
+    }
+    return map;
+  }, [approvalsQuery.data]);
+
+  // Preview panel state, remembered per conversation.
+  const [openDocument, setOpenDocument] = useState<DocumentRef | null>(null);
+  const [previewWidth, setPreviewWidth] = useState<number>(
+    previewPaneWidth.default,
+  );
+  const lastAutoDocKey = useRef<string | null>(null);
+  const closedDocKey = useRef<string | null>(null);
+  const userClosedPanel = useRef(false);
+  const loadedConversation = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!conversationId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clearing the panel when no conversation is selected
+      setOpenDocument(null);
+      loadedConversation.current = null;
+      return;
+    }
+    if (loadedConversation.current === conversationId) return;
+    loadedConversation.current = conversationId;
+    userClosedPanel.current = false;
+    closedDocKey.current = null;
+    try {
+      const raw = window.localStorage.getItem(
+        `billify:wally:preview:${conversationId}`,
+      );
+      if (raw) {
+        const saved = JSON.parse(raw) as {
+          document?: DocumentRef | null;
+          width?: number;
+        };
+        setOpenDocument(saved.document ?? null);
+        if (typeof saved.width === "number") setPreviewWidth(saved.width);
+      } else {
+        setOpenDocument(null);
+      }
+    } catch {
+      setOpenDocument(null);
+    }
+    // When a saved panel state exists, treat the last document as already
+    // seen so reopening a conversation does not override the restored state.
+    // With no saved state, let the auto-open effect show the latest document.
+    let hadSavedState: boolean;
+    try {
+      hadSavedState =
+        window.localStorage.getItem(`billify:wally:preview:${conversationId}`) !==
+        null;
+    } catch {
+      hadSavedState = false;
+    }
+    if (!hadSavedState) {
+      lastAutoDocKey.current = null;
+      return;
+    }
+    const persisted = conversation.data?.messages ?? [];
+    const lastAssistant = [...persisted]
+      .reverse()
+      .find((message) => message.role === "assistant");
+    if (lastAssistant) {
+      const entry = toTranscriptEntry(
+        lastAssistant.id,
+        "assistant",
+        lastAssistant.parts,
+        lastAssistant.created_at,
+      );
+      const doc = entry.documents[0];
+      lastAutoDocKey.current = doc
+        ? `${doc.docType}:${doc.id}:${doc.version ?? ""}`
+        : null;
+    } else {
+      lastAutoDocKey.current = null;
+    }
+  }, [conversationId, conversation.data]);
+
+  const persistPreview = useCallback(
+    (document: DocumentRef | null, width: number) => {
+      if (!conversationId) return;
+      try {
+        window.localStorage.setItem(
+          `billify:wally:preview:${conversationId}`,
+          JSON.stringify({ document, width }),
+        );
+      } catch {
+        // Storage is best-effort; the panel still works for this session.
+      }
+    },
+    [conversationId],
+  );
+
+  const openPreview = useCallback(
+    (document: DocumentRef) => {
+      userClosedPanel.current = false;
+      setOpenDocument(document);
+      persistPreview(document, previewWidth);
+    },
+    [persistPreview, previewWidth],
+  );
+
+  const closePreview = useCallback(() => {
+    userClosedPanel.current = true;
+    if (openDocument) {
+      closedDocKey.current = `${openDocument.docType}:${openDocument.id}:${openDocument.version ?? ""}`;
+    }
+    setOpenDocument(null);
+    persistPreview(null, previewWidth);
+  }, [openDocument, persistPreview, previewWidth]);
+
+  const changePreviewWidth = useCallback(
+    (width: number) => {
+      setPreviewWidth(width);
+      persistPreview(openDocument, width);
+    },
+    [openDocument, persistPreview],
+  );
 
   const onFinished = useCallback(() => {
     void conversation.refetch();
@@ -253,6 +427,25 @@ export function WallyPanel({
     if (node) node.scrollTop = node.scrollHeight;
   }, [entries.length, composer.state.draft?.parts.length]);
 
+  // Agent-opened previews: open for the first document produced in a turn,
+  // never steal focus, and do not reopen after a user close until a new
+  // document appears.
+  useEffect(() => {
+    if (!enablePreviewPanel) return;
+    const lastAssistant = [...entries]
+      .reverse()
+      .find((entry) => entry.role === "assistant" && entry.documents.length > 0);
+    const doc = lastAssistant?.documents[0];
+    if (!doc) return;
+    const key = `${doc.docType}:${doc.id}:${doc.version ?? ""}`;
+    if (lastAutoDocKey.current === key) return;
+    lastAutoDocKey.current = key;
+    if (userClosedPanel.current && closedDocKey.current === key) return;
+    userClosedPanel.current = false;
+    setOpenDocument(doc);
+    persistPreview(doc, previewWidth);
+  }, [entries, enablePreviewPanel, persistPreview, previewWidth]);
+
   const startTitleEdit = () => {
     if (!conversationId) return;
     skipTitleSave.current = false;
@@ -280,6 +473,51 @@ export function WallyPanel({
       // Keep the old name; the header stays editable.
     }
     setEditingTitle(false);
+  };
+
+  const applyMode = async (mode: AgentMode) => {
+    let target = conversationId;
+    if (!target) {
+      const created = await create.mutateAsync();
+      setConversationId(created.id);
+      target = created.id;
+    }
+    try {
+      await setModeMutation.mutateAsync({ conversationId: target, mode });
+    } catch {
+      // The Rust command owns validation; keep the stored mode on failure.
+    }
+  };
+
+  const requestModeChange = (value: AgentMode) => {
+    if (value === effectiveMode) return;
+    if (value === "full") {
+      setShowFullConfirm(true);
+      return;
+    }
+    void applyMode(value);
+  };
+
+  const approveApproval = async (id: string) => {
+    setBusyApprovalId(id);
+    try {
+      await approveMutation.mutateAsync(id);
+      await approvalsQuery.refetch();
+      await conversation.refetch();
+    } finally {
+      setBusyApprovalId(null);
+    }
+  };
+
+  const rejectApproval = async (id: string) => {
+    setBusyApprovalId(id);
+    try {
+      await rejectMutation.mutateAsync(id);
+      await approvalsQuery.refetch();
+      await conversation.refetch();
+    } finally {
+      setBusyApprovalId(null);
+    }
   };
 
   const submit = async () => {
@@ -481,7 +719,7 @@ export function WallyPanel({
     setInput((value) => (value ? `${value} ${today}` : today));
   };
 
-  return (
+  const chatSurface = (
     <div className={cn("relative flex h-full min-h-0 flex-col", className)}>
       <header className="flex shrink-0 items-center gap-2 border-b px-3 py-2">
         {editingTitle ? (
@@ -651,6 +889,16 @@ export function WallyPanel({
                 key={entry.key}
                 entry={entry}
                 streaming={entry.key === "draft" && streaming}
+                onOpenDocument={enablePreviewPanel ? openPreview : undefined}
+                activeDocumentKey={
+                  openDocument
+                    ? `${openDocument.docType}:${openDocument.id}`
+                    : null
+                }
+                approvals={approvalsById}
+                onApprove={(id) => void approveApproval(id)}
+                onReject={(id) => void rejectApproval(id)}
+                busyApprovalId={busyApprovalId}
               />
             ))}
           </div>
@@ -742,9 +990,9 @@ export function WallyPanel({
               <DropdownMenuTrigger
                 className="flex size-8 min-h-0 min-w-0 shrink-0 items-center justify-center rounded-full border border-input bg-background p-0 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                 aria-label="Prompt options"
-                title={`Prompt options · Agent mode: ${
-                  AGENT_MODES.find((mode) => mode.value === agentMode)?.label
-                }`}
+                title={`Prompt options · ${t("wally.agentMode.title")}: ${t(
+                  `wally.agentMode.${effectiveMode}.label`,
+                )}`}
               >
                 <Plus aria-hidden="true" className="size-4" />
               </DropdownMenuTrigger>
@@ -769,18 +1017,18 @@ export function WallyPanel({
                 <DropdownMenuSeparator />
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger>
-                    <ShieldCheck aria-hidden="true" /> Agent mode
+                    <ShieldCheck aria-hidden="true" /> {t("wally.agentMode.title")}
                   </DropdownMenuSubTrigger>
                   <DropdownMenuSubContent className="w-64">
                     <DropdownMenuRadioGroup
-                      value={agentMode}
+                      value={effectiveMode}
                       onValueChange={(value) => {
                         if (
                           value === "ask" ||
                           value === "approve" ||
                           value === "full"
                         )
-                          setAgentMode(value);
+                          requestModeChange(value);
                       }}
                     >
                       {AGENT_MODES.map((mode) => (
@@ -790,9 +1038,9 @@ export function WallyPanel({
                           className="items-start"
                         >
                           <span className="flex min-w-0 flex-col gap-0.5">
-                            <span>{mode.label}</span>
+                            <span>{t(`wally.agentMode.${mode.value}.label`)}</span>
                             <span className="text-xs text-muted-foreground">
-                              {mode.description}
+                              {t(`wally.agentMode.${mode.value}.description`)}
                             </span>
                           </span>
                         </DropdownMenuRadioItem>
@@ -802,6 +1050,15 @@ export function WallyPanel({
                 </DropdownMenuSub>
               </DropdownMenuContent>
             </DropdownMenu>
+
+            {effectiveMode === "full" && (
+              <span
+                role="status"
+                className="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900"
+              >
+                {t("wally.agentMode.fullChip")}
+              </span>
+            )}
 
             <span className="ml-auto" aria-hidden="true" />
 
@@ -975,7 +1232,64 @@ export function WallyPanel({
           </p>
         )}
       </div>
+
+      {showFullConfirm && (
+        <div
+          className="absolute inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="full-access-title"
+        >
+          <div className="flex w-full max-w-sm flex-col gap-3 rounded-lg border bg-background p-4 shadow-lg">
+            <h2 id="full-access-title" className="m-0 text-sm font-semibold">
+              {t("wally.agentMode.fullConfirmTitle")}
+            </h2>
+            <p className="m-0 text-xs text-muted-foreground">
+              {t("wally.agentMode.fullConfirmBody")}
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowFullConfirm(false)}
+              >
+                {t("wally.agentMode.cancel")}
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => {
+                  setShowFullConfirm(false);
+                  void applyMode("full");
+                }}
+              >
+                {t("wally.agentMode.confirmFull")}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
+  );
+
+  if (!enablePreviewPanel) return chatSurface;
+
+  return (
+    <PreviewPanelLayout
+      open={Boolean(openDocument)}
+      panel={
+        openDocument ? (
+          <DocumentPreviewPane
+            key={`${openDocument.docType}:${openDocument.id}`}
+            document={openDocument}
+            onClose={closePreview}
+            width={previewWidth}
+            onWidthChange={changePreviewWidth}
+          />
+        ) : null
+      }
+    >
+      {chatSurface}
+    </PreviewPanelLayout>
   );
 }
 

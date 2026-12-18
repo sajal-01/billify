@@ -338,21 +338,21 @@ export const commands = {
 	wallyStatus: (options?: InvokeOptions) => typedError<WallyStatus_Serialize, AppError_Serialize>(__TAURI_INVOKE("wally_status", undefined, options)),
 	wallySettingsGet: (options?: InvokeOptions) => typedError<WallySettings, AppError_Serialize>(__TAURI_INVOKE("wally_settings_get", undefined, options)),
 	wallySettingsSet: (input: WallySettingsInput, options?: InvokeOptions) => typedError<WallySettings, AppError_Serialize>(__TAURI_INVOKE("wally_settings_set", { input }, options)),
-	wallyConversationCreate: (options?: InvokeOptions) => typedError<WallyConversation, AppError_Serialize>(__TAURI_INVOKE("wally_conversation_create", undefined, options)),
+	wallyConversationCreate: (options?: InvokeOptions) => typedError<WallyConversation_Serialize, AppError_Serialize>(__TAURI_INVOKE("wally_conversation_create", undefined, options)),
 	wallyConversationList: (options?: InvokeOptions) => typedError<WallyConversationSummary[], AppError_Serialize>(__TAURI_INVOKE("wally_conversation_list", undefined, options)),
 	/**  One page of active conversations for the scrollable sidebar list. */
 	wallyConversationPage: (offset: number, limit: number, options?: InvokeOptions) => typedError<WallyConversationPage_Serialize, AppError_Serialize>(__TAURI_INVOKE("wally_conversation_page", { offset, limit }, options)),
 	wallyArchivedConversations: (options?: InvokeOptions) => typedError<WallyConversationSummary[], AppError_Serialize>(__TAURI_INVOKE("wally_archived_conversations", undefined, options)),
 	/**  Archive or restore a conversation. */
 	wallyConversationArchive: (id: string, archived: boolean, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("wally_conversation_archive", { id, archived }, options)),
-	wallyConversationGet: (id: string, options?: InvokeOptions) => typedError<WallyConversation, AppError_Serialize>(__TAURI_INVOKE("wally_conversation_get", { id }, options)),
+	wallyConversationGet: (id: string, options?: InvokeOptions) => typedError<WallyConversation_Serialize, AppError_Serialize>(__TAURI_INVOKE("wally_conversation_get", { id }, options)),
 	wallyConversationDelete: (id: string, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("wally_conversation_delete", { id }, options)),
 	/**  Rename a conversation. Only the stored display name changes. */
 	wallyConversationRename: (id: string, title: string, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("wally_conversation_rename", { id, title }, options)),
 	/**  Recent narrated agent actions, newest first, for the System health card. */
 	wallyRecentActivity: (limit: number, options?: InvokeOptions) => typedError<WallyActivity[], AppError_Serialize>(__TAURI_INVOKE("wally_recent_activity", { limit }, options)),
 	/**  Persist the user turn and start a streaming run. */
-	wallyChatSend: (conversationId: string, text: string, options?: InvokeOptions) => typedError<ChatStart, AppError_Serialize>(__TAURI_INVOKE("wally_chat_send", { conversationId, text }, options)),
+	wallyChatSend: (conversationId: string, text: string, options?: InvokeOptions) => typedError<ChatStart_Serialize, AppError_Serialize>(__TAURI_INVOKE("wally_chat_send", { conversationId, text }, options)),
 	/**  Stop a run. Late cancels are a no-op. */
 	wallyChatCancel: (runId: string, options?: InvokeOptions) => typedError<boolean, AppError_Serialize>(__TAURI_INVOKE("wally_chat_cancel", { runId }, options)),
 	/**
@@ -393,6 +393,27 @@ export const commands = {
 	wallyModelRequirement: (tier: ModelTier, options?: InvokeOptions) => typedError<Requirement_Serialize, AppError_Serialize>(__TAURI_INVOKE("wally_model_requirement", { tier }, options)),
 	/**  Turn the development override on or off. Release builds refuse it. */
 	wallySetDeveloperMode: (enabled: boolean, options?: InvokeOptions) => typedError<boolean, AppError_Serialize>(__TAURI_INVOKE("wally_set_developer_mode", { enabled }, options)),
+	wallyConversationModeGet: (conversationId: string, options?: InvokeOptions) => typedError<ConversationMode, AppError_Serialize>(__TAURI_INVOKE("wally_conversation_mode_get", { conversationId }, options)),
+	wallyConversationModeSet: (conversationId: string, mode: string, caller: string | null, options?: InvokeOptions) => typedError<ConversationMode, AppError_Serialize>(__TAURI_INVOKE("wally_conversation_mode_set", { conversationId, mode, caller }, options)),
+	agentActionList: (options?: InvokeOptions) => typedError<ActionSummary[], AppError_Serialize>(__TAURI_INVOKE("agent_action_list", undefined, options)),
+	agentPolicyGet: (options?: InvokeOptions) => typedError<AgentPolicySettings_Serialize, AppError_Serialize>(__TAURI_INVOKE("agent_policy_get", undefined, options)),
+	agentPolicySet: (input: SetAgentPolicyInput, caller: string | null, options?: InvokeOptions) => typedError<AgentPolicySettings_Serialize, AppError_Serialize>(__TAURI_INVOKE("agent_policy_set", { input, caller }, options)),
+	agentPinList: (options?: InvokeOptions) => typedError<AgentActionPinDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("agent_pin_list", undefined, options)),
+	agentPinSet: (input: SetAgentActionPinInput_Deserialize, caller: string | null, options?: InvokeOptions) => typedError<AgentActionPinDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("agent_pin_set", { input, caller }, options)),
+	agentApprovalList: (state: string | null, conversationId: string | null, options?: InvokeOptions) => typedError<AgentApprovalDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("agent_approval_list", { state, conversationId }, options)),
+	agentApprovalApprove: (id: string, caller: string | null, options?: InvokeOptions) => typedError<ApprovalDecisionResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("agent_approval_approve", { id, caller }, options)),
+	agentApprovalReject: (id: string, caller: string | null, options?: InvokeOptions) => typedError<AgentApprovalDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("agent_approval_reject", { id, caller }, options)),
+	agentRunCreate: (input: CreateRunInput, options?: InvokeOptions) => typedError<AgentRunDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("agent_run_create", { input }, options)),
+	agentRunList: (conversationId: string | null, options?: InvokeOptions) => typedError<AgentRunDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("agent_run_list", { conversationId }, options)),
+	agentRunGet: (id: string, options?: InvokeOptions) => typedError<AgentRunDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("agent_run_get", { id }, options)),
+	agentRunNext: (id: string, sessionId: string | null, options?: InvokeOptions) => typedError<AgentRunStepResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("agent_run_next", { id, sessionId }, options)),
+	agentRunCancel: (id: string, caller: string | null, options?: InvokeOptions) => typedError<AgentRunDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("agent_run_cancel", { id, caller }, options)),
+	agentRunResume: (id: string, options?: InvokeOptions) => typedError<AgentRunDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("agent_run_resume", { id }, options)),
+	/**
+	 *  Recent agent activity for the Agent Activity view: executions, approvals
+	 *  and run updates from the append-only audit log, newest first.
+	 */
+	agentActivityList: (limit: number | null, options?: InvokeOptions) => typedError<AgentActivityItem[], AppError_Serialize>(__TAURI_INVOKE("agent_activity_list", { limit }, options)),
 };
 
 /* Types */
@@ -527,6 +548,63 @@ export type AccountingReconciliationDto = {
 	all_reconciled: boolean,
 };
 
+/**  The four action classes from the AGENT-MEGA table. */
+export type ActionClass = 
+/**  No state change. Always runs (unless explicitly disabled by the owner). */
+"read" | 
+/**  Create or edit drafts, parties and items, convert to draft, mark reminded. */
+"draft_low_risk" | 
+/**
+ *  Issue, cancel, receipts, payments, refunds, reversals, stock adjustments
+ *  and transfers, production start/complete, GST and e-way export files.
+ */
+"sensitive_write" | 
+/**
+ *  Delete, restore, backup, data export, users, roles, permissions,
+ *  licences, changing the mode or policy. Blocked in every mode.
+ */
+"blocked";
+
+/**  The single envelope returned for every action call. */
+export type ActionOutcome = ActionOutcome_Serialize | ActionOutcome_Deserialize;
+
+/**  The single envelope returned for every action call. */
+export type ActionOutcome_Deserialize = {
+	status: OutcomeStatus,
+	record?: RecordRef_Deserialize | null,
+	effect?: Effect | null,
+	checks: CheckResult_Deserialize[],
+	operation_key?: string | null,
+	payload_hash: string,
+	next_action: NextAction,
+	message: string,
+};
+
+/**  The single envelope returned for every action call. */
+export type ActionOutcome_Serialize = {
+	status: OutcomeStatus,
+	record?: RecordRef_Serialize,
+	effect?: Effect,
+	checks: CheckResult_Serialize[],
+	operation_key?: string,
+	payload_hash: string,
+	next_action: NextAction,
+	message: string,
+};
+
+/**
+ *  One seeded registry row, as the frontend sees it. Schemas are omitted from
+ *  the wire form: they are a server contract, not something the UI evaluates.
+ */
+export type ActionSummary = {
+	action_key: string,
+	module: string,
+	kind: string,
+	schema_version: number,
+	required_permission: string,
+	supported_modes: string[],
+};
+
 export type AgeingQueryInput = AgeingQueryInput_Serialize | AgeingQueryInput_Deserialize;
 
 export type AgeingQueryInput_Deserialize = {
@@ -571,6 +649,93 @@ export type AgeingReportDto_Serialize = {
 	open_invoices: OpenInvoiceDto_Serialize[],
 };
 
+export type AgentActionPinDto = AgentActionPinDto_Serialize | AgentActionPinDto_Deserialize;
+
+export type AgentActionPinDto_Deserialize = {
+	action_key: string,
+	class: ActionClass,
+	always_ask: boolean,
+	disabled: boolean,
+	amount_limit?: string | null,
+	daily_limit?: number | null,
+	updated_by?: string | null,
+	updated_at?: string | null,
+};
+
+export type AgentActionPinDto_Serialize = {
+	action_key: string,
+	class: ActionClass,
+	always_ask: boolean,
+	disabled: boolean,
+	amount_limit: string | null,
+	daily_limit: number | null,
+	updated_by: string | null,
+	updated_at: string | null,
+};
+
+export type AgentActivityItem = {
+	id: string,
+	kind: string,
+	action_key: string,
+	summary: string,
+	status: string,
+	created_at: string,
+};
+
+export type AgentApprovalDto = AgentApprovalDto_Serialize | AgentApprovalDto_Deserialize;
+
+export type AgentApprovalDto_Deserialize = {
+	id: string,
+	action_key: string,
+	action_class: string,
+	payload_hash: string,
+	payload_json: string,
+	effect_text: string,
+	record_type?: string | null,
+	record_id?: string | null,
+	record_version?: number | null,
+	record_current_version?: number | null,
+	/**  True when the record changed after the approval was proposed. */
+	stale: boolean,
+	policy_version: number,
+	state: string,
+	mode?: string | null,
+	conversation_id?: string | null,
+	session_id?: string | null,
+	requested_at: string,
+	decided_at?: string | null,
+	expires_at: string,
+	consumed_by?: string | null,
+	rationale?: string | null,
+	result_json?: string | null,
+};
+
+export type AgentApprovalDto_Serialize = {
+	id: string,
+	action_key: string,
+	action_class: string,
+	payload_hash: string,
+	payload_json: string,
+	effect_text: string,
+	record_type: string | null,
+	record_id: string | null,
+	record_version: number | null,
+	record_current_version: number | null,
+	/**  True when the record changed after the approval was proposed. */
+	stale: boolean,
+	policy_version: number,
+	state: string,
+	mode: string | null,
+	conversation_id: string | null,
+	session_id: string | null,
+	requested_at: string,
+	decided_at: string | null,
+	expires_at: string,
+	consumed_by: string | null,
+	rationale: string | null,
+	result_json: string | null,
+};
+
 export type AgentErrorCode = 
 /**  No engine can serve a request on this device. */
 "AI_UNAVAILABLE" | 
@@ -590,6 +755,99 @@ export type AgentErrorCode =
 "INVALID_INPUT" | 
 /**  Anything else. Detail is logged with a static operation name. */
 "INTERNAL";
+
+/**  The three levels of the composer's permission dropdown. */
+export type AgentMode = 
+/**  Review every write before it runs. */
+"ask" | 
+/**  Non-sensitive writes run automatically; sensitive writes show a card. */
+"approve_for_me" | 
+/**  Every non-blocked action runs without confirmation. */
+"full_access";
+
+export type AgentPolicySettings = AgentPolicySettings_Serialize | AgentPolicySettings_Deserialize;
+
+export type AgentPolicySettings_Deserialize = {
+	default_mode: AgentMode,
+	full_access_persists: boolean,
+	paused: boolean,
+	daily_volume_limit: number,
+	policy_version: number,
+	updated_by?: string | null,
+	updated_at: string,
+};
+
+export type AgentPolicySettings_Serialize = {
+	default_mode: AgentMode,
+	full_access_persists: boolean,
+	paused: boolean,
+	daily_volume_limit: number,
+	policy_version: number,
+	updated_by: string | null,
+	updated_at: string,
+};
+
+export type AgentRunDto = AgentRunDto_Serialize | AgentRunDto_Deserialize;
+
+export type AgentRunDto_Deserialize = {
+	id: string,
+	conversation_id: string,
+	goal: string,
+	status: string,
+	mode: string,
+	steps: AgentRunStepDto_Deserialize[],
+	created_at: string,
+	updated_at: string,
+};
+
+export type AgentRunDto_Serialize = {
+	id: string,
+	conversation_id: string,
+	goal: string,
+	status: string,
+	mode: string,
+	steps: AgentRunStepDto_Serialize[],
+	created_at: string,
+	updated_at: string,
+};
+
+export type AgentRunStepDto = AgentRunStepDto_Serialize | AgentRunStepDto_Deserialize;
+
+export type AgentRunStepDto_Deserialize = {
+	id: string,
+	seq: number,
+	action_key: string,
+	title: string,
+	input_json: string,
+	operation_key: string,
+	status: string,
+	approval_id?: string | null,
+	result_json?: string | null,
+};
+
+export type AgentRunStepDto_Serialize = {
+	id: string,
+	seq: number,
+	action_key: string,
+	title: string,
+	input_json: string,
+	operation_key: string,
+	status: string,
+	approval_id: string | null,
+	result_json: string | null,
+};
+
+export type AgentRunStepResult = AgentRunStepResult_Serialize | AgentRunStepResult_Deserialize;
+
+export type AgentRunStepResult_Deserialize = {
+	run: AgentRunDto_Deserialize,
+	outcome?: ActionOutcome_Deserialize | null,
+};
+
+export type AgentRunStepResult_Serialize = {
+	run: AgentRunDto_Serialize,
+	outcome: ActionOutcome_Serialize | null,
+};
 
 export type AppError = AppError_Serialize | AppError_Deserialize;
 
@@ -666,6 +924,18 @@ export type ApplyImportedPartyInput_Serialize = {
 	phone: string | null,
 	email: string | null,
 	confirm_update: boolean,
+};
+
+export type ApprovalDecisionResult = ApprovalDecisionResult_Serialize | ApprovalDecisionResult_Deserialize;
+
+export type ApprovalDecisionResult_Deserialize = {
+	approval: AgentApprovalDto_Deserialize,
+	outcome?: ActionOutcome_Deserialize | null,
+};
+
+export type ApprovalDecisionResult_Serialize = {
+	approval: AgentApprovalDto_Serialize,
+	outcome: ActionOutcome_Serialize | null,
 };
 
 export type ApprovalRequestDto = ApprovalRequestDto_Serialize | ApprovalRequestDto_Deserialize;
@@ -1289,13 +1559,29 @@ export type CashCreditSummaryDto = {
 };
 
 /**  A single streamed fragment. The UI appends these in order. */
-export type ChatChunk = 
+export type ChatChunk = ChatChunk_Serialize | ChatChunk_Deserialize;
+
+/**  A single streamed fragment. The UI appends these in order. */
+export type ChatChunk_Deserialize = 
 /**  A fragment of the visible answer. */
 { type: "text"; delta: string } | 
 /**  A fragment of reasoning/thinking output. */
 { type: "reasoning"; delta: string } | 
 /**  A narration event for the activity trace. */
-{ type: "activity"; part: Part } | 
+{ type: "activity"; part: Part_Deserialize } | 
+/**  The model proposed a tool call. Untrusted until validated. */
+{ type: "tool_call"; proposal: ToolCallProposal } | 
+/**  Terminal success. Carries usage and timing for the run record. */
+{ type: "done"; usage: TokenUsage };
+
+/**  A single streamed fragment. The UI appends these in order. */
+export type ChatChunk_Serialize = 
+/**  A fragment of the visible answer. */
+{ type: "text"; delta: string } | 
+/**  A fragment of reasoning/thinking output. */
+{ type: "reasoning"; delta: string } | 
+/**  A narration event for the activity trace. */
+{ type: "activity"; part: Part_Serialize } | 
 /**  The model proposed a tool call. Untrusted until validated. */
 { type: "tool_call"; proposal: ToolCallProposal } | 
 /**  Terminal success. Carries usage and timing for the run record. */
@@ -1305,10 +1591,26 @@ export type ChatChunk =
  *  A chunk as delivered to the frontend. `run_id` scopes it to one turn so a
  *  cancelled or superseded run can never write into the wrong transcript.
  */
-export type ChatEvent = {
+export type ChatEvent = ChatEvent_Serialize | ChatEvent_Deserialize;
+
+/**
+ *  A chunk as delivered to the frontend. `run_id` scopes it to one turn so a
+ *  cancelled or superseded run can never write into the wrong transcript.
+ */
+export type ChatEvent_Deserialize = {
 	run_id: string,
 	conversation_id: string,
-	chunk: ChatChunk,
+	chunk: ChatChunk_Deserialize,
+};
+
+/**
+ *  A chunk as delivered to the frontend. `run_id` scopes it to one turn so a
+ *  cancelled or superseded run can never write into the wrong transcript.
+ */
+export type ChatEvent_Serialize = {
+	run_id: string,
+	conversation_id: string,
+	chunk: ChatChunk_Serialize,
 };
 
 export type ChatFailure = ChatFailure_Serialize | ChatFailure_Deserialize;
@@ -1329,11 +1631,72 @@ export type ChatFailure_Serialize = {
 	hint: string | null,
 };
 
-export type ChatStart = {
+export type ChatStart = ChatStart_Serialize | ChatStart_Deserialize;
+
+export type ChatStart_Deserialize = {
 	run_id: string,
 	conversation_id: string,
-	user_message: Message,
+	user_message: Message_Deserialize,
 };
+
+export type ChatStart_Serialize = {
+	run_id: string,
+	conversation_id: string,
+	user_message: Message_Serialize,
+};
+
+/**
+ *  One row from a correctness stage. The UI, the run trace and the future eval
+ *  harness all read the same consultation of the pipeline.
+ */
+export type CheckResult = CheckResult_Serialize | CheckResult_Deserialize;
+
+/**
+ *  One row from a correctness stage. The UI, the run trace and the future eval
+ *  harness all read the same consultation of the pipeline.
+ */
+export type CheckResult_Deserialize = {
+	/**  Stable machine code, for example `ARITHMETIC_TOTAL_MISMATCH`. */
+	code: string,
+	severity: CheckSeverity,
+	/**  Field name when the check is about one value. */
+	field?: string | null,
+	/**  Expected value, as text, when useful. Never a secret. */
+	expected?: string | null,
+	actual?: string | null,
+	/**  Reference to supporting evidence, when present. */
+	evidence_ref?: string | null,
+	/**  Shown to the user; safe, localisable text. */
+	message: string,
+};
+
+/**
+ *  One row from a correctness stage. The UI, the run trace and the future eval
+ *  harness all read the same consultation of the pipeline.
+ */
+export type CheckResult_Serialize = {
+	/**  Stable machine code, for example `ARITHMETIC_TOTAL_MISMATCH`. */
+	code: string,
+	severity: CheckSeverity,
+	/**  Field name when the check is about one value. */
+	field?: string,
+	/**  Expected value, as text, when useful. Never a secret. */
+	expected?: string,
+	actual?: string,
+	/**  Reference to supporting evidence, when present. */
+	evidence_ref?: string,
+	/**  Shown to the user; safe, localisable text. */
+	message: string,
+};
+
+/**  Severity of one correctness check (AGENT-ROADMAP §5.3). */
+export type CheckSeverity = 
+/**  The action may not proceed. */
+"block" | 
+/**  The action should be left to a person. */
+"abstain" | 
+/**  The action proceeds; the note is recorded. */
+"warn" | "pass";
 
 /**
  *  Per-document commercial fields, shared by the editor panel and the print
@@ -1937,6 +2300,15 @@ export type ConstructionLineInput_Serialize = {
 	is_variation: boolean,
 };
 
+export type ConversationMode = {
+	conversation_id: string,
+	/**  The stored value. */
+	stored_mode: AgentMode,
+	/**  The effective value (Full access may have fallen back to Ask). */
+	mode: AgentMode,
+	full_access_persists: boolean,
+};
+
 export type ConvertDocumentInput = ConvertDocumentInput_Serialize | ConvertDocumentInput_Deserialize;
 
 export type ConvertDocumentInput_Deserialize = {
@@ -2185,6 +2557,12 @@ export type CreateRecurringInvoiceInput_Serialize = {
 	/**  First run date (YYYY-MM-DD). */
 	next_run_date: string,
 	end_date: string | null,
+};
+
+export type CreateRunInput = {
+	conversation_id: string,
+	goal: string,
+	steps: PlanStepInput[],
 };
 
 export type CreateUnitInput = {
@@ -2598,6 +2976,14 @@ export type DuplicateWatchDto = {
 	received_invoice_ids: string[],
 	purchase_bill_ids: string[],
 	count: number,
+};
+
+/**  Money and posting effects of an action, for the approval dialog. */
+export type Effect = {
+	/**  Ungrouped decimal string, for example `11800.00`. */
+	grand_total: string,
+	stock_moved: boolean,
+	journal_posted: boolean,
 };
 
 export type EinvoiceRegistrationDto = EinvoiceRegistrationDto_Serialize | EinvoiceRegistrationDto_Deserialize;
@@ -4648,10 +5034,23 @@ export type MatchProposalsInput_Serialize = {
 	date_window_days: number | null,
 };
 
-export type Message = {
+export type Message = Message_Serialize | Message_Deserialize;
+
+export type Message_Deserialize = {
 	id: string,
 	role: Role,
-	parts: Part[],
+	parts: Part_Deserialize[],
+	/**  Engine id that produced this message (`stub`, `litert`, `external`). */
+	engine: string,
+	/**  Model identifier, for example `gemma-4-e2b`. */
+	model: string,
+	created_at: string,
+};
+
+export type Message_Serialize = {
+	id: string,
+	role: Role,
+	parts: Part_Serialize[],
 	/**  Engine id that produced this message (`stub`, `litert`, `external`). */
 	engine: string,
 	/**  Model identifier, for example `gemma-4-e2b`. */
@@ -4865,6 +5264,9 @@ export type NegativeStockPolicyDto = {
 	policy: string,
 };
 
+/**  What the caller should do next. The UI maps this to a single control. */
+export type NextAction = "none" | "request_approval" | "resolve_in_ui" | "ask_user";
+
 export type OpenInvoiceDto = OpenInvoiceDto_Serialize | OpenInvoiceDto_Deserialize;
 
 export type OpenInvoiceDto_Deserialize = {
@@ -4955,6 +5357,21 @@ export type OpeningStockInput_Serialize = {
 	idempotency_key: string | null,
 };
 
+/**  Terminal state of one action call. */
+export type OutcomeStatus = 
+/**  The record was committed in one transaction. */
+"committed" | 
+/**  A draft was written; nothing is issued or posted. */
+"draft" | 
+/**  The action passed every check but needs a human approval first. */
+"pending_approval" | 
+/**  A check blocked the action. */
+"rejected" | 
+/**  The action needs human input; it is not an error. */
+"abstained" | 
+/**  An unexpected failure, with a safe message. */
+"failed";
+
 /**
  *  One ordered piece of a message. Stored as JSON, streamed as deltas.
  * 
@@ -4962,7 +5379,16 @@ export type OpeningStockInput_Serialize = {
  *  stub engine also emits `ToolCall`/`ToolResult` so the activity UI is
  *  exercised before tools are enabled for real (AGENT-ROADMAP A6).
  */
-export type Part = { type: "text"; text: string } | 
+export type Part = Part_Serialize | Part_Deserialize;
+
+/**
+ *  One ordered piece of a message. Stored as JSON, streamed as deltas.
+ * 
+ *  Phase 1 only emits `Text`, `Reasoning` and `Error` from real engines; the
+ *  stub engine also emits `ToolCall`/`ToolResult` so the activity UI is
+ *  exercised before tools are enabled for real (AGENT-ROADMAP A6).
+ */
+export type Part_Deserialize = { type: "text"; text: string } | 
 /**  A separate thought channel. Never rendered as the answer. */
 { type: "reasoning"; text: string } | 
 /**  A narration line for an action the agent took or considered. */
@@ -4974,7 +5400,44 @@ summary: string } | { type: "tool_result"; name: string; summary: string; ok: bo
  *  target, or a pending issue request). The agent never follows it; only
  *  the user's click navigates.
  */
-{ type: "deep_link"; label: string; href: string };
+{ type: "deep_link"; label: string; href: string } | 
+/**
+ *  A previewable document produced by Rust from a tool result. The model
+ *  cannot set this: Rust validates the record exists and is readable by the
+ *  signed-in user, and only React text is rendered from it.
+ */
+{ type: "document_ref"; doc_type: string; id: string; version?: number | null; title: string } | 
+/**  An approval card created by Rust when a write needs the user's consent. */
+{ type: "approval_ref"; approval_id: string; action_key: string; summary: string; status: string; record_type?: string | null; record_id?: string | null; record_version?: number | null };
+
+/**
+ *  One ordered piece of a message. Stored as JSON, streamed as deltas.
+ * 
+ *  Phase 1 only emits `Text`, `Reasoning` and `Error` from real engines; the
+ *  stub engine also emits `ToolCall`/`ToolResult` so the activity UI is
+ *  exercised before tools are enabled for real (AGENT-ROADMAP A6).
+ */
+export type Part_Serialize = { type: "text"; text: string } | 
+/**  A separate thought channel. Never rendered as the answer. */
+{ type: "reasoning"; text: string } | 
+/**  A narration line for an action the agent took or considered. */
+{ type: "tool_call"; name: string; 
+/**  Human-readable summary; never raw JSON in the UI. */
+summary: string } | { type: "tool_result"; name: string; summary: string; ok: boolean } | 
+/**
+ *  A document the user can open in the app (created draft, conversion
+ *  target, or a pending issue request). The agent never follows it; only
+ *  the user's click navigates.
+ */
+{ type: "deep_link"; label: string; href: string } | 
+/**
+ *  A previewable document produced by Rust from a tool result. The model
+ *  cannot set this: Rust validates the record exists and is readable by the
+ *  signed-in user, and only React text is rendered from it.
+ */
+{ type: "document_ref"; doc_type: string; id: string; version?: number; title: string } | 
+/**  An approval card created by Rust when a write needs the user's consent. */
+{ type: "approval_ref"; approval_id: string; action_key: string; summary: string; status: string; record_type?: string; record_id?: string; record_version?: number };
 
 export type PartyAgeingSummaryDto = {
 	party_id: string,
@@ -5766,6 +6229,13 @@ export type PendingReturnDto_Serialize = {
 export type PeriodInput = {
 	gstin: string,
 	tax_period: string,
+};
+
+export type PlanStepInput = {
+	action_key: string,
+	title: string,
+	/**  Step arguments as a JSON object string. */
+	input_json: string,
 };
 
 export type PoLineTrackingDto = PoLineTrackingDto_Serialize | PoLineTrackingDto_Deserialize;
@@ -7498,6 +7968,33 @@ export type RecordPortalCancellationInput_Serialize = {
 	reference: string | null,
 };
 
+/**  An existing or newly written business record. */
+export type RecordRef = RecordRef_Serialize | RecordRef_Deserialize;
+
+/**  An existing or newly written business record. */
+export type RecordRef_Deserialize = {
+	/**  `sales_invoice`, `payment`, `party`, … */
+	record_type: string,
+	id: string,
+	/**  Optimistic-concurrency token. Echoed on every write. */
+	version: number,
+	number?: string | null,
+	/**  Route a person would open, for example `/sales/abc`. */
+	deep_link: string,
+};
+
+/**  An existing or newly written business record. */
+export type RecordRef_Serialize = {
+	/**  `sales_invoice`, `payment`, `party`, … */
+	record_type: string,
+	id: string,
+	/**  Optimistic-concurrency token. Echoed on every write. */
+	version: number,
+	number?: string,
+	/**  Route a person would open, for example `/sales/abc`. */
+	deep_link: string,
+};
+
 export type RecurringInvoiceDto = RecurringInvoiceDto_Serialize | RecurringInvoiceDto_Deserialize;
 
 export type RecurringInvoiceDto_Deserialize = {
@@ -7737,7 +8234,7 @@ export type RunPoll = RunPoll_Serialize | RunPoll_Deserialize;
 /**  Read cursor plus everything a poller needs to reconcile one turn. */
 export type RunPoll_Deserialize = {
 	/**  Chunks after `cursor`; the caller advances by `next_cursor`. */
-	chunks: ChatChunk[],
+	chunks: ChatChunk_Deserialize[],
 	/**  Chunk count consumed so far. `u32` because Specta cannot export `usize`. */
 	next_cursor: number,
 	finished: boolean,
@@ -7749,7 +8246,7 @@ export type RunPoll_Deserialize = {
 /**  Read cursor plus everything a poller needs to reconcile one turn. */
 export type RunPoll_Serialize = {
 	/**  Chunks after `cursor`; the caller advances by `next_cursor`. */
-	chunks: ChatChunk[],
+	chunks: ChatChunk_Serialize[],
 	/**  Chunk count consumed so far. `u32` because Specta cannot export `usize`. */
 	next_cursor: number,
 	finished: boolean,
@@ -8240,6 +8737,11 @@ export type SalesInvoiceSummaryDto_Deserialize = {
 	expired: boolean,
 	project_id?: string | null,
 	project_name?: string | null,
+	/**
+	 *  True when the document was created by the assistant and not yet saved
+	 *  by a user. Used for the "Created by assistant" badge and filter.
+	 */
+	created_by_agent: boolean,
 };
 
 export type SalesInvoiceSummaryDto_Serialize = {
@@ -8264,6 +8766,11 @@ export type SalesInvoiceSummaryDto_Serialize = {
 	expired: boolean,
 	project_id: string | null,
 	project_name: string | null,
+	/**
+	 *  True when the document was created by the assistant and not yet saved
+	 *  by a user. Used for the "Created by assistant" badge and filter.
+	 */
+	created_by_agent: boolean,
 };
 
 export type SalesSummaryInput = SalesSummaryInput_Serialize | SalesSummaryInput_Deserialize;
@@ -8570,6 +9077,31 @@ export type SellerRowDto_Serialize = {
 	stock_quantity: string,
 	stock_value: string,
 	last_sold_date: string | null,
+};
+
+export type SetAgentActionPinInput = SetAgentActionPinInput_Serialize | SetAgentActionPinInput_Deserialize;
+
+export type SetAgentActionPinInput_Deserialize = {
+	action_key: string,
+	always_ask: boolean,
+	disabled: boolean,
+	amount_limit?: string | null,
+	daily_limit?: number | null,
+};
+
+export type SetAgentActionPinInput_Serialize = {
+	action_key: string,
+	always_ask: boolean,
+	disabled: boolean,
+	amount_limit: string | null,
+	daily_limit: number | null,
+};
+
+export type SetAgentPolicyInput = {
+	default_mode: string,
+	full_access_persists: boolean,
+	paused: boolean,
+	daily_volume_limit: number,
 };
 
 export type SetBankChargeAccountInput = SetBankChargeAccountInput_Serialize | SetBankChargeAccountInput_Deserialize;
@@ -9534,13 +10066,7 @@ export type WallyActivity = {
 	created_at: string,
 };
 
-export type WallyConversation = {
-	id: string,
-	title: string,
-	created_at: string,
-	updated_at: string,
-	messages: Message[],
-};
+export type WallyConversation = WallyConversation_Serialize | WallyConversation_Deserialize;
 
 export type WallyConversationPage = WallyConversationPage_Serialize | WallyConversationPage_Deserialize;
 
@@ -9571,6 +10097,22 @@ export type WallyConversationSummary = {
 	title: string,
 	updated_at: string,
 	message_count: number,
+};
+
+export type WallyConversation_Deserialize = {
+	id: string,
+	title: string,
+	created_at: string,
+	updated_at: string,
+	messages: Message_Deserialize[],
+};
+
+export type WallyConversation_Serialize = {
+	id: string,
+	title: string,
+	created_at: string,
+	updated_at: string,
+	messages: Message_Serialize[],
 };
 
 export type WallySettings = {
