@@ -406,25 +406,20 @@ describe("Operational reports", () => {
     expect(operational.get).toHaveBeenCalledTimes(1);
   });
 
-  it("opens either calendar from the combined date-range control", async () => {
+  it("opens one range calendar and closes it with Escape without applying changes", async () => {
     const user = userEvent.setup();
     mountReports();
-    await user.click(await screen.findByRole("button", { name: "Date range" }));
-    const range = within(await screen.findByRole("dialog", { name: "Date range" }));
-    const from = range.getByRole("button", { name: "From" });
-    const to = range.getByRole("button", { name: "To / As of" });
+    const trigger = await screen.findByRole("button", { name: "Date range" });
+    await user.click(trigger);
+    const dialog = await screen.findByRole("dialog", { name: "Date range" });
+    expect(within(dialog).getByRole("grid")).toBeVisible();
+    expect(within(dialog).getByRole("button", { name: "Apply" })).toBeDisabled();
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
 
-    await user.click(from);
-    expect(
-      await screen.findByRole("dialog", { name: "Choose date" }),
-    ).toBeVisible();
-    expect(from).toHaveAttribute("aria-expanded", "true");
     await user.keyboard("{Escape}");
-    await user.click(to);
-    expect(
-      await screen.findByRole("dialog", { name: "Choose date" }),
-    ).toBeVisible();
-    expect(to).toHaveAttribute("aria-expanded", "true");
+    expect(dialog).not.toBeInTheDocument();
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(trigger).toHaveTextContent("Date range");
   });
 
   it("shares period filters, resets pagination, and exports the filtered report", async () => {
@@ -469,9 +464,16 @@ describe("Operational reports", () => {
     );
     await user.click(screen.getByRole("button", { name: "Date range" }));
     const range = within(await screen.findByRole("dialog", { name: "Date range" }));
-    await user.click(range.getByRole("button", { name: "From" }));
-    await user.click(
-      await screen.findByRole("button", { name: /April 10th, 2026/ }),
+    await user.click(range.getByRole("button", { name: /April 10th, 2026/ }));
+    await user.click(range.getByRole("button", { name: "Apply" }));
+    await waitFor(() =>
+      expect(operational.get).toHaveBeenLastCalledWith({
+        kind: "sales",
+        financial_year_id: "fy-1",
+        date_from: "2026-04-10",
+        date_to: null,
+        page: 0,
+      }),
     );
     await user.click(screen.getByRole("checkbox", { name: "Active FY only" }));
     await waitFor(() =>
