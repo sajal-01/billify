@@ -1381,7 +1381,7 @@ pub fn post_payment_journal_tx(
     let row = tx
         .query_row(
             "SELECT payment_type, mode, party_id, doc_number, payment_date, financial_year_id,
-                    amount_paise, tds_paise, discount_allowed_paise
+                    amount_paise, tds_paise, discount_allowed_paise, bank_account
              FROM payments WHERE id = ?1",
             [payment_id],
             |r| {
@@ -1395,12 +1395,31 @@ pub fn post_payment_journal_tx(
                     r.get::<_, i64>(6)?,
                     r.get::<_, i64>(7)?,
                     r.get::<_, i64>(8)?,
+                    r.get::<_, Option<String>>(9)?,
                 ))
             },
         )
         .map_err(|_| AppError::internal("payment_journal_lookup"))?;
 
-    let (payment_type, mode, party_id, doc_number, payment_date, fy_id, amount, tds, disc) = row;
+    let (
+        payment_type,
+        mode,
+        party_id,
+        doc_number,
+        payment_date,
+        fy_id,
+        amount,
+        tds,
+        disc,
+        bank_account,
+    ) = row;
+    // B10: a payment naming a mapped bank account posts to that account's
+    // ledger account; otherwise the historical cash/bank fallback applies.
+    let resolved_account = crate::services::banking::resolve_payment_ledger_account(
+        tx,
+        &mode,
+        bank_account.as_deref(),
+    )?;
     let lines = build_payment_journal_lines(&PaymentJournalInput {
         payment_type: payment_type.clone(),
         mode,
@@ -1409,6 +1428,7 @@ pub fn post_payment_journal_tx(
         amount_paise: amount,
         tds_paise: tds,
         discount_allowed_paise: disc,
+        cash_bank_account_id: resolved_account,
     });
     if lines.is_empty() {
         return Ok(false);
@@ -1497,6 +1517,7 @@ pub fn post_payment_edit_journal_tx(
         amount_paise: amount,
         tds_paise: new_tds,
         discount_allowed_paise: new_disc,
+        cash_bank_account_id: None,
     });
     post_journal_tx(
         tx,

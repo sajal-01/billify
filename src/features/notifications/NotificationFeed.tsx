@@ -45,12 +45,16 @@ export function NotificationFeed({
   actions?: ReactNode;
   onNavigate?: () => void;
 }) {
-  const { readIds, sentDemos, markRead, markAllRead } = useNotificationState();
-  const notifications = useMemo(() => getNotifications(sentDemos), [sentDemos]);
+  const { readIds, sentDemos, dueNotifications, markRead, markAllRead } =
+    useNotificationState();
+  const notifications = useMemo(
+    () => getNotifications(sentDemos, dueNotifications),
+    [sentDemos, dueNotifications],
+  );
   const [category, setCategory] = useState("all");
   const unreadTab = useRef<HTMLButtonElement>(null);
   const feedId = useId();
-  const hasUnread = countUnread(readIds, sentDemos) > 0;
+  const hasUnread = countUnread(readIds, sentDemos, dueNotifications) > 0;
   const tabClass =
     "min-h-8 rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring data-active:text-foreground";
   const muted = "text-muted-foreground";

@@ -23,6 +23,7 @@ import { formatDate, formatINR } from "@/lib/format";
 import { IpcError } from "@/lib/ipc";
 import type { QueryScope } from "@/lib/ipc/query-keys";
 import { usePartiesList } from "@/features/parties/api/parties-api";
+import { useBankAccounts } from "@/features/banking/api/banking-api";
 import {
   useEditPaymentAllocations,
   usePartyOpenInvoices,
@@ -82,6 +83,7 @@ export function RecordReceiptDialog({
   });
 
   const recordMutation = useRecordPayment(scope);
+  const bankAccountsQuery = useBankAccounts(true);
 
   const form = useForm<RecordPaymentFormValues>({
     resolver: zodResolver(recordPaymentFormSchema),
@@ -489,13 +491,22 @@ export function RecordReceiptDialog({
               >
                 Bank / Cash account (optional)
               </label>
-              <input
+              <select
                 id="pay_bank_account"
-                type="text"
-                placeholder="e.g. HDFC Main"
                 {...form.register("bank_account")}
                 className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
-              />
+              >
+                <option value="">Default bank account</option>
+                {(Array.isArray(bankAccountsQuery.data)
+                  ? bankAccountsQuery.data
+                  : []
+                ).map((account) => (
+                  <option key={account.id} value={account.name}>
+                    {account.name}
+                    {account.bank_name ? ` (${account.bank_name})` : ""}
+                  </option>
+                ))}
+              </select>
             </div>
 
             {watchedMode === "cheque" && (

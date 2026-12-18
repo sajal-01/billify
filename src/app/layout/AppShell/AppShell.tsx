@@ -42,7 +42,7 @@ import {
   UserRound,
   UsersRound,
 } from "lucide-react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -74,6 +74,7 @@ import {
 } from "@/features/wally/api/wally-api";
 import { WallyLauncher } from "@/features/wally/WallyLauncher";
 import { NotificationButton } from "@/features/notifications/NotificationButton";
+import { useDueBillNotificationsOnOpen } from "@/features/notifications/useDueBillNotificationsOnOpen";
 import { Button } from "@/components/ui/button";
 import { hint } from "@/lib/common/hint";
 import { formatDate } from "@/lib/format";
@@ -104,6 +105,7 @@ const sectionDestinations: Record<AppSection, SectionDestination[]> = {
   dashboard: [{ label: "Overview", to: "/" }],
   sales: [
     { label: "Sales invoices", to: "/sales" },
+    { label: "POS counter", to: "/pos" },
     { label: "IRN pending", to: "/sales/irn-pending" },
     { label: "New invoice", to: "/sales/new" },
     { label: "Proforma invoice", to: "/sales/new?docType=proforma_invoice" },
@@ -133,7 +135,11 @@ const sectionDestinations: Record<AppSection, SectionDestination[]> = {
     { label: "Production orders", to: "/production" },
     { label: "New production order", to: "/production/orders/new" },
   ],
-  payments: [{ label: "Payments", to: "/payments" }],
+  payments: [
+    { label: "Payments", to: "/payments" },
+    { label: "Payment reminders", to: "/reminders" },
+    { label: "Bank & reconciliation", to: "/banking" },
+  ],
   reports: [{ label: "Reports", to: "/reports" }],
   settings: [
     { label: "Settings", to: "/settings" },
@@ -157,9 +163,70 @@ const sectionShortcuts: Record<AppSection, string> = {
 
 const dashboardKeys = createFeatureQueryKeys("dashboard");
 
+/**
+ * Every top-level route that belongs to a rail section. Sidebar destinations
+ * such as `/pos`, `/pricing`, `/reminders` and `/banking` do not share their
+ * section's name, so the pathname alone cannot be matched against `sections`.
+ */
+const sectionPathPrefixes: Record<AppSection, readonly string[]> = {
+  dashboard: ["/"],
+  sales: ["/sales", "/pos"],
+  purchases: ["/purchases"],
+  parties: ["/parties"],
+  items: ["/items", "/pricing"],
+  inventory: ["/inventory"],
+  production: ["/production"],
+  payments: ["/payments", "/reminders", "/banking"],
+  reports: ["/reports"],
+  settings: ["/settings"],
+};
+
+function normalizePathname(pathname: string): string {
+  const trimmed = pathname.replace(/\/+$/, "");
+  return trimmed === "" ? "/" : trimmed;
+}
+
 function sectionFromPath(pathname: string): AppSection {
-  const pathSection = pathname.split("/").filter(Boolean)[0];
-  return sections.find((section) => section === pathSection) ?? "dashboard";
+  const normalized = normalizePathname(pathname);
+  let best: { section: AppSection; length: number } = {
+    section: "dashboard",
+    length: 0,
+  };
+  for (const section of sections) {
+    for (const prefix of sectionPathPrefixes[section]) {
+      if (prefix === "/") continue;
+      if (
+        normalized === prefix ||
+        normalized.startsWith(`${prefix}/`)
+      ) {
+        if (prefix.length > best.length) {
+          best = { section, length: prefix.length };
+        }
+      }
+    }
+  }
+  return best.section;
+}
+
+/**
+ * A sidebar row is active only when both its pathname and its query
+ * parameters match the current location. Exact matching keeps a single row
+ * highlighted on `/sales/new?docType=...` and `/settings?section=...`.
+ */
+function isDestinationActive(
+  pathname: string,
+  search: string,
+  to: string,
+): boolean {
+  const [toPath, toQuery = ""] = to.split("?");
+  if (normalizePathname(pathname) !== normalizePathname(toPath)) return false;
+  const target = new URLSearchParams(toQuery);
+  const current = new URLSearchParams(search);
+  const keys = new Set([...target.keys(), ...current.keys()]);
+  for (const key of keys) {
+    if ((target.get(key) ?? null) !== (current.get(key) ?? null)) return false;
+  }
+  return true;
 }
 
 const navigationIcons = {
@@ -759,6 +826,8 @@ function SecondarySidebar({
   searchPalette,
   open,
   onDestination,
+  pathname,
+  locationSearch,
 }: {
   section: AppSection;
   view: "menu" | "activity";
@@ -767,6 +836,8 @@ function SecondarySidebar({
   searchPalette: ReactNode;
   open: boolean;
   onDestination: () => void;
+  pathname: string;
+  locationSearch: string;
 }) {
   const { t } = useTranslation();
   return (
@@ -818,17 +889,22 @@ function SecondarySidebar({
             {t(`navigation.${section}`)}
           </h2>
           <div className="secondary-sidebar-links">
-            {sectionDestinations[section].map(({ label, to }) => (
-              <NavLink
-                key={to}
-                to={to}
-                className={({ isActive }) =>
-                  `secondary-sidebar-link${isActive ? "active" : ""}`
-                }
-              >
-                <span>{label}</span>
-              </NavLink>
-            ))}
+            {sectionDestinations[section].map(({ label, to }) => {
+              const active = isDestinationActive(pathname, locationSearch, to);
+              return (
+                <Link
+                  key={to}
+                  to={to}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "secondary-sidebar-link",
+                    active && "active",
+                  )}
+                >
+                  <span>{label}</span>
+                </Link>
+              );
+            })}
           </div>
           <RecentChats onDestination={onDestination} />
         </nav>
@@ -846,10 +922,13 @@ function subscribeToCompactLayout(callback: () => void) {
 export function AppShell() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, search: locationSearch } = useLocation();
   const pageRef = useRef<HTMLElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState("");
+  // While scanning sections from the rail the URL has not changed yet, so the
+  // panel shows the chosen section until a destination is opened. Keying the
+  // override to the pathname makes the URL win as soon as it changes.
   const [sectionOverride, setSectionOverride] = useState<{
     section: AppSection;
     pathname: string;
@@ -887,6 +966,7 @@ export function AppShell() {
     activeBusinessId && activeFinancialYearId
       ? { businessId: activeBusinessId, financialYearId: activeFinancialYearId }
       : null;
+  useDueBillNotificationsOnOpen();
   const closePalette = useCallback(
     (restoreFocus = false) => {
       if (restoreFocus) searchRef.current?.focus();
@@ -1016,6 +1096,8 @@ export function AppShell() {
             view={secondaryView}
             setView={setSecondaryView}
             scope={scope}
+            pathname={pathname}
+            locationSearch={locationSearch}
             searchPalette={
               <SearchPalette
                 open={paletteOpen}

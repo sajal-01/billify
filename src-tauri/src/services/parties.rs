@@ -869,6 +869,11 @@ pub fn list_parties(db: &Database, input: ListPartiesInput) -> Result<ListPartie
     let mut where_clauses: Vec<&str> = Vec::new();
     let mut sql_params: Vec<Value> = Vec::new();
 
+    // B08: the seeded walk-in customer is a counter-only identity, not a real
+    // party in the register, ledger or ageing. Hide it from party lists; the
+    // POS screen loads it by id.
+    where_clauses.push("is_walkin = 0");
+
     match input.active_filter.as_deref().unwrap_or("active") {
         "active" => where_clauses.push("is_active = 1"),
         "inactive" => where_clauses.push("is_active = 0"),

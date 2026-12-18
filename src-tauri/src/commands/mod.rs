@@ -15,6 +15,20 @@ use crate::{
             AccountingReconciliationDto, BalanceSheetDto, BalanceSheetInput, DayBookDto,
             DayBookInput, ProfitAndLossDto, TrialBalanceDto,
         },
+        banking::{
+            BankAccountDto, BankChargeAccountSettingDto, CreateBankAccountInput,
+            SetBankChargeAccountInput,
+        },
+        banking_reconcile::{
+            BankDraftDto, ConfirmMatchInput, CreateBankDraftInput, LineProposalsDto,
+            ListBankDraftsInput, MatchProposalsInput, PdcRegisterInput, PdcRemindersInput,
+            PdcRowDto, ReconciliationStatementDto, ReconciliationStatementInput, StatementLineDto,
+        },
+        banking_statement::{
+            BankStatementLineDto, CommitStatementInput, CommitStatementResult,
+            ListStatementLinesInput, PreviewStatementInput, SaveStatementMappingInput,
+            SavedStatementMappingDto, StatementPreviewResult,
+        },
         batches::{
             AssignItemStockToBatchInput, AssignItemStockToSerialsInput, BatchPickSuggestionsResult,
             CreateItemBatchInput, ExpiringBatchesResult, GetBatchPickSuggestionsInput,
@@ -75,6 +89,7 @@ use crate::{
             ExportPartyLedgerPdfInput, ExportPurchasePdfInput, ExportSalesInvoicePdfInput,
             ExportedPdfResult,
         },
+        pos::{HoldCartInput, PosCheckoutInput, PosCheckoutResult, PosHeldCartDto, PosUpiQrResult},
         pricing::{
             AssignPartyPriceListInput, CreditCheckDto, CreditCheckInput, PartyItemHistoryDto,
             PartyItemHistoryInput, PartyItemPriceDto, PriceListDto, PriceListInput,
@@ -87,6 +102,11 @@ use crate::{
         },
         rcm_self_invoice::{
             GenerateRcmSelfInvoiceInput, RcmSelfInvoiceDto, RcmSelfInvoiceExportInput,
+        },
+        reminders::{
+            DueBillNotificationDto, DueBillNotificationsInput, DueSoonSettingDto,
+            MarkRemindedInput, PartyReminderSettingsDto, PaymentReminderDto, PaymentRemindersInput,
+            SetDueSoonSettingInput, SetReminderOptOutInput,
         },
         sales::{
             ListSalesInvoicesInput, ListSalesInvoicesResult, SalesInvoiceDto, SalesInvoiceInput,
@@ -3104,4 +3124,591 @@ pub async fn export_all_data(
     })
     .await
     .map_err(|_| AppError::internal("full_export_worker"))?
+}
+
+// ---------------------------------------------------------------------------
+// POS counter billing (B08). Checkout issues and posts, so the agent is
+// refused exactly like every other issue path.
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+#[specta::specta]
+pub async fn pos_checkout(
+    db: tauri::State<'_, Arc<Database>>,
+    input: PosCheckoutInput,
+    caller: Option<String>,
+) -> Result<PosCheckoutResult, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::pos::checkout(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn pos_hold_cart(
+    db: tauri::State<'_, Arc<Database>>,
+    input: HoldCartInput,
+    caller: Option<String>,
+) -> Result<PosHeldCartDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::pos::hold_cart(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn pos_list_held_carts(
+    db: tauri::State<'_, Arc<Database>>,
+) -> Result<Vec<PosHeldCartDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::pos::list_held_carts(&db))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn pos_delete_held_cart(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+    caller: Option<String>,
+) -> Result<(), AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::pos::delete_held_cart(&db, id))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn pos_upi_qr(
+    db: tauri::State<'_, Arc<Database>>,
+    invoice_id: String,
+) -> Result<PosUpiQrResult, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::pos::upi_qr(&db, invoice_id))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+// ---------------------------------------------------------------------------
+// Sharing and reminders (B09). Offline only: URLs are built and validated in
+// Rust, and opened via the OS default handler; nothing is sent over a network.
+// ---------------------------------------------------------------------------
+
+#[cfg(desktop)]
+fn open_via_os_handler(target: &str) -> std::io::Result<()> {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        // rundll32 url.dll,FileProtocolHandler opens a URL or mailto with the
+        // user's default app. No shell is spawned; `target` is one argument.
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        std::process::Command::new("rundll32.exe")
+            .args(["url.dll,FileProtocolHandler", target])
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .map(|_| ())
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(target)
+            .spawn()
+            .map(|_| ())
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(target)
+            .spawn()
+            .map(|_| ())
+    }
+}
+
+/// Opens a WhatsApp or email link in the user's own client. The URL is built
+/// here from a validated phone/email and a capped, encoded message; the final
+/// allowlist accepts only `https://wa.me/<digits>` and `mailto:`.
+#[tauri::command]
+#[specta::specta]
+pub async fn open_share_url(
+    kind: String,
+    phone: Option<String>,
+    email: Option<String>,
+    subject: Option<String>,
+    message: String,
+    caller: Option<String>,
+) -> Result<(), AppError> {
+    require_user_caller(caller.as_deref())?;
+    let url = match kind.trim() {
+        "whatsapp" => {
+            services::sharing::build_whatsapp_url(phone.as_deref().unwrap_or(""), &message)?
+        }
+        "email" => services::sharing::build_mailto_url(
+            email.as_deref().unwrap_or(""),
+            subject.as_deref().unwrap_or(""),
+            &message,
+        )?,
+        _ => {
+            return Err(AppError {
+                code: "VALIDATION_ERROR".into(),
+                message: "Unsupported share target.".into(),
+                fields: None,
+            });
+        }
+    };
+    services::sharing::validate_external_url(&url)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        #[cfg(desktop)]
+        {
+            open_via_os_handler(&url).map_err(|_| AppError::internal("open_share_url"))?;
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+/// Reveals a saved PDF in the OS file manager. Validates that the path is an
+/// absolute, existing `.pdf` file before calling the file manager.
+#[tauri::command]
+#[specta::specta]
+pub async fn reveal_exported_file(path: String, caller: Option<String>) -> Result<(), AppError> {
+    require_user_caller(caller.as_deref())?;
+    let canonical = services::sharing::validate_export_path(&path)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        #[cfg(desktop)]
+        {
+            #[cfg(target_os = "windows")]
+            {
+                use std::os::windows::process::CommandExt;
+                const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+                std::process::Command::new("explorer.exe")
+                    .arg(format!("/select,{}", canonical.to_string_lossy()))
+                    .creation_flags(CREATE_NO_WINDOW)
+                    .spawn()
+                    .map_err(|_| AppError::internal("reveal_exported_file"))?;
+            }
+            #[cfg(target_os = "macos")]
+            {
+                std::process::Command::new("open")
+                    .args(["-R", &canonical.to_string_lossy()])
+                    .spawn()
+                    .map_err(|_| AppError::internal("reveal_exported_file"))?;
+            }
+            #[cfg(all(unix, not(target_os = "macos")))]
+            {
+                let parent = canonical.parent().unwrap_or(&canonical);
+                std::process::Command::new("xdg-open")
+                    .arg(parent)
+                    .spawn()
+                    .map_err(|_| AppError::internal("reveal_exported_file"))?;
+            }
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_payment_reminders(
+    db: tauri::State<'_, Arc<Database>>,
+    input: PaymentRemindersInput,
+) -> Result<Vec<PaymentReminderDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::reminders::list_payment_reminders(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_party_reminder_opt_out(
+    db: tauri::State<'_, Arc<Database>>,
+    input: SetReminderOptOutInput,
+    caller: Option<String>,
+) -> Result<PartyReminderSettingsDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::reminders::set_party_reminder_opt_out(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn mark_party_reminded(
+    db: tauri::State<'_, Arc<Database>>,
+    input: MarkRemindedInput,
+    caller: Option<String>,
+) -> Result<PartyReminderSettingsDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::reminders::mark_party_reminded(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_party_reminder_settings(
+    db: tauri::State<'_, Arc<Database>>,
+    party_id: String,
+) -> Result<PartyReminderSettingsDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::reminders::get_party_reminder_settings(&db, party_id)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_due_bill_notifications(
+    db: tauri::State<'_, Arc<Database>>,
+    input: DueBillNotificationsInput,
+) -> Result<Vec<DueBillNotificationDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::reminders::get_due_bill_notifications(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_due_soon_setting(
+    db: tauri::State<'_, Arc<Database>>,
+) -> Result<DueSoonSettingDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::reminders::get_due_soon_setting(&db))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_due_soon_setting(
+    db: tauri::State<'_, Arc<Database>>,
+    input: SetDueSoonSettingInput,
+    caller: Option<String>,
+) -> Result<DueSoonSettingDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::reminders::set_due_soon_setting(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+// ---------------------------------------------------------------------------
+// Bank reconciliation (B10). Bank accounts mapped to ledger accounts.
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_bank_accounts(
+    db: tauri::State<'_, Arc<Database>>,
+    active_only: bool,
+) -> Result<Vec<BankAccountDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::banking::list_bank_accounts(&db, active_only)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_bank_account(
+    db: tauri::State<'_, Arc<Database>>,
+    input: CreateBankAccountInput,
+    caller: Option<String>,
+) -> Result<BankAccountDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::banking::create_bank_account(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_bank_account_active(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+    is_active: bool,
+    caller: Option<String>,
+) -> Result<BankAccountDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::banking::set_bank_account_active(&db, id, is_active)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_bank_charge_account_setting(
+    db: tauri::State<'_, Arc<Database>>,
+) -> Result<BankChargeAccountSettingDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::banking::get_bank_charge_account_setting(&db)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_bank_charge_account_setting(
+    db: tauri::State<'_, Arc<Database>>,
+    input: SetBankChargeAccountInput,
+    caller: Option<String>,
+) -> Result<BankChargeAccountSettingDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::banking::set_bank_charge_account_setting(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+// ---------------------------------------------------------------------------
+// Bank reconciliation (B10 task 2): statement import with saved mappings.
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+#[specta::specta]
+pub async fn preview_bank_statement_import(
+    db: tauri::State<'_, Arc<Database>>,
+    input: PreviewStatementInput,
+) -> Result<StatementPreviewResult, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::banking_statement::preview_statement_import(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn save_bank_statement_mapping(
+    db: tauri::State<'_, Arc<Database>>,
+    input: SaveStatementMappingInput,
+    caller: Option<String>,
+) -> Result<SavedStatementMappingDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::banking_statement::save_statement_mapping(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn commit_bank_statement_import(
+    db: tauri::State<'_, Arc<Database>>,
+    input: CommitStatementInput,
+    caller: Option<String>,
+) -> Result<CommitStatementResult, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::banking_statement::commit_statement_import(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_bank_statement_lines(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ListStatementLinesInput,
+) -> Result<Vec<BankStatementLineDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::banking_statement::list_statement_lines(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+// ---------------------------------------------------------------------------
+// Bank reconciliation (B10 task 3): match proposals, confirm/unmatch, drafts.
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_bank_match_proposals(
+    db: tauri::State<'_, Arc<Database>>,
+    input: MatchProposalsInput,
+) -> Result<Vec<LineProposalsDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::banking_reconcile::list_match_proposals(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn confirm_bank_match(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ConfirmMatchInput,
+    caller: Option<String>,
+) -> Result<StatementLineDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::banking_reconcile::confirm_match(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn unmatch_bank_line(
+    db: tauri::State<'_, Arc<Database>>,
+    line_id: String,
+    caller: Option<String>,
+) -> Result<StatementLineDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::banking_reconcile::unmatch_line(&db, line_id)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_bank_draft(
+    db: tauri::State<'_, Arc<Database>>,
+    input: CreateBankDraftInput,
+    caller: Option<String>,
+) -> Result<BankDraftDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::banking_reconcile::create_bank_draft(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_bank_drafts(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ListBankDraftsInput,
+) -> Result<Vec<BankDraftDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::banking_reconcile::list_bank_drafts(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn post_bank_draft(
+    db: tauri::State<'_, Arc<Database>>,
+    draft_id: String,
+    caller: Option<String>,
+) -> Result<BankDraftDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::banking_reconcile::post_bank_draft(&db, draft_id)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn discard_bank_draft(
+    db: tauri::State<'_, Arc<Database>>,
+    draft_id: String,
+    caller: Option<String>,
+) -> Result<BankDraftDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::banking_reconcile::discard_bank_draft(&db, draft_id)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_bank_reconciliation_statement(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ReconciliationStatementInput,
+) -> Result<ReconciliationStatementDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::banking_reconcile::get_reconciliation_statement(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_pdc_register(
+    db: tauri::State<'_, Arc<Database>>,
+    input: PdcRegisterInput,
+) -> Result<Vec<PdcRowDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::banking_reconcile::list_pdc_register(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_pdc_reminders(
+    db: tauri::State<'_, Arc<Database>>,
+    input: PdcRemindersInput,
+) -> Result<Vec<PdcRowDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::banking_reconcile::get_pdc_reminders(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
 }

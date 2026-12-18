@@ -555,6 +555,9 @@ pub struct PaymentJournalInput {
     pub amount_paise: i64,
     pub tds_paise: i64,
     pub discount_allowed_paise: i64,
+    /// Optional resolved cash/bank ledger account (B10: bank accounts mapped to
+    /// ledger accounts). When `None`, falls back to `account_for_payment_mode`.
+    pub cash_bank_account_id: Option<String>,
 }
 
 pub fn account_for_payment_mode(mode: &str) -> &'static str {
@@ -569,7 +572,11 @@ pub fn account_for_payment_mode(mode: &str) -> &'static str {
 pub fn build_payment_journal_lines(input: &PaymentJournalInput) -> Vec<JournalLineSpec> {
     let mut lines = Vec::new();
     let pid = Some(input.party_id.clone());
-    let cash_bank_acct = account_for_payment_mode(&input.mode);
+    let cash_bank_acct = input
+        .cash_bank_account_id
+        .as_deref()
+        .filter(|id| !id.trim().is_empty())
+        .unwrap_or_else(|| account_for_payment_mode(&input.mode));
     let total_settled = input.amount_paise + input.tds_paise + input.discount_allowed_paise;
 
     if input.payment_type == "payment" {
@@ -778,6 +785,7 @@ mod tests {
             amount_paise: 95_000,
             tds_paise: 3_000,
             discount_allowed_paise: 2_000,
+            cash_bank_account_id: None,
         });
         assert_eq!(validate_balanced_lines(&rcpt), Ok((100_000, 100_000)));
 

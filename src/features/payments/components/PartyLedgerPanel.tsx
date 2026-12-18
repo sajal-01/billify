@@ -6,7 +6,7 @@ import {
   TableSelectRow,
   useTableSelection,
 } from "@/components/common/TableSelection";
-import { Banknote, Printer, Receipt } from "lucide-react";
+import { Banknote, Printer, Receipt, Share2 } from "lucide-react";
 import { PageActions } from "@/components/common/PageActions";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,10 @@ import type { QueryScope } from "@/lib/ipc/query-keys";
 import { SortableTableHeading } from "@/components/ui/sortable-table-heading";
 import { exactPaymentAmount, usePaymentTableSort } from "@/features/payments/hooks/use-payment-table-sort";
 import { usePartyLedger } from "@/features/payments/api/payments-api";
+import { ShareDocumentDialog } from "@/features/sharing/components/ShareDocumentDialog";
+import { usePartyDetail } from "@/features/parties/api/parties-api";
+import { useBusinessSettings } from "@/features/setup/api/setup-api";
+import { documentShareMessage } from "@/features/reminders/reminder-templates";
 import { useProjects } from "@/features/sales/api/sales-api";
 import { LedgerStatementPrintDialog } from "@/features/payments/components/LedgerStatementPrintDialog";
 import { RecordReceiptDialog } from "@/features/payments/components/RecordReceiptDialog";
@@ -44,6 +48,9 @@ export function PartyLedgerPanel({ partyId, scope }: PartyLedgerPanelProps) {
     "receipt" | "payment"
   >("receipt");
   const [printOpen, setPrintOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const partyQuery = usePartyDetail(scope, partyId);
+  const businessQuery = useBusinessSettings(scope);
 
   const ledgerQuery = usePartyLedger(scope, {
     party_id: partyId,
@@ -106,6 +113,15 @@ export function PartyLedgerPanel({ partyId, scope }: PartyLedgerPanelProps) {
         >
           <Printer aria-hidden="true" className="size-4" />
           Print / PDF statement
+        </Button>
+        <Button
+          type="button"
+          onClick={() => setShareOpen(true)}
+          variant="outline"
+          className="min-h-11 min-w-11"
+        >
+          <Share2 aria-hidden="true" className="size-4" />
+          Share statement
         </Button>
       </PageActions>
 
@@ -308,6 +324,28 @@ export function PartyLedgerPanel({ partyId, scope }: PartyLedgerPanelProps) {
         onOpenChange={setPrintOpen}
         ledger={ledger}
         scope={scope}
+      />
+
+      <ShareDocumentDialog
+        open={shareOpen}
+        onOpenChange={setShareOpen}
+        scope={scope}
+        document={{ kind: "ledger", ledger }}
+        partyName={ledger.party_name}
+        partyPhone={partyQuery.data?.phone ?? null}
+        partyEmail={partyQuery.data?.email ?? null}
+        initialMessage={documentShareMessage({
+          documentLabel: "ledger statement",
+          documentNumber: null,
+          partyName: ledger.party_name,
+          amount: `${formatINR(ledger.closing_balance)} ${ledger.closing_balance_type === "cr" ? "(Cr)" : "(Dr)"}`,
+          businessName:
+            businessQuery.data?.profile.trade_name?.trim() ||
+            businessQuery.data?.profile.legal_name ||
+            "Business",
+          language: "en",
+        })}
+        subject={`Ledger statement - ${ledger.party_name}`}
       />
     </div>
   );

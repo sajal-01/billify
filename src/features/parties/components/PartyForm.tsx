@@ -18,6 +18,10 @@ import {
   useUpdateParty,
 } from "@/features/parties/api/parties-api";
 import {
+  usePartyReminderSettings,
+  useSetReminderOptOut,
+} from "@/features/sharing/api/sharing-api";
+import {
   partyFormSchema,
   type PartyFormValues,
 } from "@/features/parties/schemas/party-schema";
@@ -173,6 +177,15 @@ export function PartyForm({
     initialParty?.id,
   );
 
+  const reminderSettingsQuery = usePartyReminderSettings(initialParty?.id);
+  const setReminderOptOut = useSetReminderOptOut();
+  // `null` means "not edited yet" — fall back to the stored setting.
+  const [reminderOptOutEdit, setReminderOptOutEdit] = useState<boolean | null>(
+    null,
+  );
+  const reminderOptOut =
+    reminderOptOutEdit ?? reminderSettingsQuery.data?.opt_out ?? false;
+
   function copyBillingToShipping() {
     setValue("shipping_address_line1", getValues("billing_address_line1") ?? "");
     setValue("shipping_address_line2", getValues("billing_address_line2") ?? "");
@@ -188,6 +201,14 @@ export function PartyForm({
       const result = initialParty
         ? await updateParty.mutateAsync({ id: initialParty.id, input })
         : await createParty.mutateAsync(input);
+      try {
+        await setReminderOptOut.mutateAsync({
+          party_id: result.party.id,
+          opt_out: reminderOptOut,
+        });
+      } catch {
+        // Reminder preference is secondary; the party itself is saved.
+      }
       onSuccess(result.party, result.warnings);
     } catch (err: unknown) {
       if (err instanceof IpcError) {
@@ -573,6 +594,17 @@ export function PartyForm({
                     </option>
                   ))}
               </select>
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                id="party_reminder_opt_out"
+                type="checkbox"
+                checked={reminderOptOut}
+                onChange={(e) => setReminderOptOutEdit(e.target.checked)}
+              />
+              <label htmlFor="party_reminder_opt_out" className="text-sm">
+                Opt out of payment reminders
+              </label>
             </div>
             <div>
               <label
