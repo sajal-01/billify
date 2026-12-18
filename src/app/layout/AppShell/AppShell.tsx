@@ -75,6 +75,7 @@ import {
 import { WallyLauncher } from "@/features/wally/WallyLauncher";
 import { NotificationButton } from "@/features/notifications/NotificationButton";
 import { useDueBillNotificationsOnOpen } from "@/features/notifications/useDueBillNotificationsOnOpen";
+import { useRecurringInvoicesOnOpen } from "@/features/operations/useRecurringInvoicesOnOpen";
 import { Button } from "@/components/ui/button";
 import { hint } from "@/lib/common/hint";
 import { formatDate } from "@/lib/format";
@@ -988,6 +989,7 @@ export function AppShell() {
       ? { businessId: activeBusinessId, financialYearId: activeFinancialYearId }
       : null;
   useDueBillNotificationsOnOpen();
+  useRecurringInvoicesOnOpen();
   const closePalette = useCallback(
     (restoreFocus = false) => {
       if (restoreFocus) searchRef.current?.focus();

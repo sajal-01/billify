@@ -288,6 +288,11 @@ pub fn parse_ims_download(bytes: &[u8], max_bytes: usize) -> Result<ImsDownload,
                 ims_error(format!("{row_label}: unrecognised date '{date_raw}'."))
             })?;
             let amount = |key: &str| -> Result<i64, AppError> {
+                // Omitted or null optional amount fields are treated as zero;
+                // a present non-numeric value is still an error.
+                if matches!(obj.get(key), None | Some(Value::Null)) {
+                    return Ok(0);
+                }
                 let parsed = parse_paise(obj.get(key))
                     .ok_or_else(|| ims_error(format!("{row_label}: {key} is not a number.")))?;
                 if parsed < 0 {
@@ -423,8 +428,8 @@ mod tests {
         let raw = br#"{
             "rtin":"27AAPFU0939F1ZV",
             "imsDetails":{
-                "b2b":[{"stin":"29AASFK2271P1ZB","tradenm":"Synthetic Supplier","inum":"INV-1","inv_typ":"R","idt":"05-05-2026","val":118.00,"action":"A","pos":"27","txval":100.00,"iamt":0,"camt":9.00,"samt":9.00,"cess":0,"remarks":"ok"}],
-                "b2bcn":[{"stin":"29AASFK2271P1ZB","tradenm":"Synthetic Supplier","nt_num":"CN-1","nt_dt":"06-05-2026","val":59.00,"action":"P","pos":"27","txval":50.00,"camt":4.50,"samt":4.50,"remarks":"check"}],
+                "b2b":[{"stin":"29AASFK2271P1ZG","tradenm":"Synthetic Supplier","inum":"INV-1","inv_typ":"R","idt":"05-05-2026","val":118.00,"action":"A","pos":"27","txval":100.00,"iamt":0,"camt":9.00,"samt":9.00,"cess":0,"remarks":"ok"}],
+                "b2bcn":[{"stin":"29AASFK2271P1ZG","tradenm":"Synthetic Supplier","nt_num":"CN-1","nt_dt":"06-05-2026","val":59.00,"action":"P","pos":"27","txval":50.00,"camt":4.50,"samt":4.50,"remarks":"check"}],
                 "eco":[],
                 "futureSection":[{"x":1}]
             }
@@ -458,7 +463,7 @@ mod tests {
     #[test]
     fn builds_verified_upload_structure_from_payloads() {
         let payload = serde_json::json!({
-            "stin":"29AASFK2271P1ZB","inum":"INV-1","inv_typ":"R","idt":"05-05-2026",
+            "stin":"29AASFK2271P1ZG","inum":"INV-1","inv_typ":"R","idt":"05-05-2026",
             "val":118.0,"action":"N","pos":"27","txval":100.0,"iamt":0,"camt":9.0,
             "samt":9.0,"cess":0,"srcform":"R1","rtnprd":"052026","srcfilstatus":"Y",
             "ispendactblocked":"N","isRemarksBlocked":"N","isEdit":"N"
@@ -476,7 +481,7 @@ mod tests {
         assert_eq!(json["reqtyp"], "SAVE");
         assert_eq!(json["invdata"]["b2b"][0]["action"], "R");
         assert_eq!(json["invdata"]["b2b"][0]["remarks"], "Rate mismatch");
-        assert_eq!(json["invdata"]["b2b"][0]["stin"], "29AASFK2271P1ZB");
+        assert_eq!(json["invdata"]["b2b"][0]["stin"], "29AASFK2271P1ZG");
         assert_eq!(json["invdata"]["b2bcn"].as_array().unwrap().len(), 0);
     }
 }

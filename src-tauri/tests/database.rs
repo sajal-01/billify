@@ -76,7 +76,7 @@ fn migrations_are_idempotent_and_pragmas_are_per_connection() {
             ("foreign_keys", 1),
             ("busy_timeout", 5000),
             ("synchronous", 2),
-            ("user_version", 38),
+            ("user_version", 42),
         ] {
             let actual: u32 = conn
                 .query_row(&format!("PRAGMA {pragma}"), [], |r| r.get(0))
@@ -253,7 +253,7 @@ fn upgrade_from_v7_preserves_stock_movements_triggers_and_series() {
     assert_eq!(
         conn.query_row("PRAGMA user_version", [], |r| r.get::<_, u32>(0))
             .unwrap(),
-        38
+        42
     );
 
     // Existing stock_movements row survives & triggers stay active
@@ -351,7 +351,7 @@ fn assert_schema_version(conn: &Connection, version: u32) {
 }
 
 fn assert_backfilled_opening(conn: &Connection) -> (String, String) {
-    assert_schema_version(conn, 38);
+    assert_schema_version(conn, 42);
     let entry_id: String = conn
         .query_one(
             "SELECT id FROM journal_entries WHERE source_doc_type = 'party_opening' AND source_doc_id = 'p-1'
@@ -557,7 +557,7 @@ fn migration_0026_adds_irn_evidence_and_immutable_portal_cancellations() {
     let temp = tempfile::tempdir().unwrap();
     let database = db::open(&temp.path().join("billing.sqlite")).unwrap();
     let conn = database.0.lock().unwrap();
-    assert_schema_version(&conn, 38);
+    assert_schema_version(&conn, 42);
 
     // The 30-day reporting-limit setting lives on the business profile.
     let turnover_columns: i64 = conn
@@ -633,7 +633,7 @@ fn migration_0027_adds_item_master_depth_and_effective_rates() {
     let temp = tempfile::tempdir().unwrap();
     let database = db::open(&temp.path().join("billing.sqlite")).unwrap();
     let conn = database.0.lock().unwrap();
-    assert_schema_version(&conn, 38);
+    assert_schema_version(&conn, 42);
 
     // Item master attributes.
     for column in ["category", "brand", "mrp_paise", "mrp_inclusive"] {
@@ -721,7 +721,7 @@ fn migration_0029_adds_batches_serials_and_warranty() {
     let temp = tempfile::tempdir().unwrap();
     let database = db::open(&temp.path().join("billing.sqlite")).unwrap();
     let conn = database.0.lock().unwrap();
-    assert_schema_version(&conn, 38);
+    assert_schema_version(&conn, 42);
 
     for table in ["item_batches", "item_serials"] {
         let found: i64 = conn
@@ -838,7 +838,7 @@ fn migration_0030_adds_variants_and_attribute_registers() {
     let temp = tempfile::tempdir().unwrap();
     let database = db::open(&temp.path().join("billing.sqlite")).unwrap();
     let conn = database.0.lock().unwrap();
-    assert_schema_version(&conn, 38);
+    assert_schema_version(&conn, 42);
 
     let parent_col: i64 = conn
         .query_row(
@@ -921,7 +921,7 @@ fn migration_0031_adds_price_lists_schemes_and_credit_actions() {
     let temp = tempfile::tempdir().unwrap();
     let database = db::open(&temp.path().join("billing.sqlite")).unwrap();
     let conn = database.0.lock().unwrap();
-    assert_schema_version(&conn, 38);
+    assert_schema_version(&conn, 42);
 
     for table in [
         "price_lists",
@@ -1003,7 +1003,7 @@ fn migration_0032_adds_pos_tables_walkin_party_and_tender_guards() {
     let temp = tempfile::tempdir().unwrap();
     let database = db::open(&temp.path().join("billing.sqlite")).unwrap();
     let conn = database.0.lock().unwrap();
-    assert_schema_version(&conn, 38);
+    assert_schema_version(&conn, 42);
 
     for table in ["pos_held_carts", "pos_checkouts", "pos_tenders"] {
         let found: i64 = conn
@@ -1070,7 +1070,7 @@ fn migration_0033_adds_reminder_settings_and_due_soon_window() {
     let temp = tempfile::tempdir().unwrap();
     let database = db::open(&temp.path().join("billing.sqlite")).unwrap();
     let conn = database.0.lock().unwrap();
-    assert_schema_version(&conn, 38);
+    assert_schema_version(&conn, 42);
 
     let found: i64 = conn
         .query_row(
@@ -1131,7 +1131,7 @@ fn migration_0034_adds_bank_accounts_mapped_to_ledger_accounts() {
     let temp = tempfile::tempdir().unwrap();
     let database = db::open(&temp.path().join("billing.sqlite")).unwrap();
     let conn = database.0.lock().unwrap();
-    assert_schema_version(&conn, 38);
+    assert_schema_version(&conn, 42);
 
     for table in [
         "bank_accounts",

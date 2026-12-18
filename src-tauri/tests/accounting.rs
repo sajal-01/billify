@@ -369,6 +369,8 @@ fn setup_test_env(
             opening_balance: "200.00".into(),
             opening_balance_type: "dr".into(),
             price_list_id: None,
+            msme_type: None,
+            udyam_number: None,
         },
     )
     .unwrap()
@@ -399,6 +401,8 @@ fn setup_test_env(
             opening_balance: "150.00".into(),
             opening_balance_type: "cr".into(),
             price_list_id: None,
+            msme_type: None,
+            udyam_number: None,
         },
     )
     .unwrap()
@@ -429,6 +433,8 @@ fn setup_test_env(
             opening_balance: "0.00".into(),
             opening_balance_type: "cr".into(),
             price_list_id: None,
+            msme_type: None,
+            udyam_number: None,
         },
     )
     .unwrap()

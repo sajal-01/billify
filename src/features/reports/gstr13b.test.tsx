@@ -97,6 +97,32 @@ const sections = [
   },
 ];
 
+const gstr3bTables = {
+  period: "2026-05",
+  gstin,
+  legal_name: "Test Business",
+  itc_source: "gstr_2b_b12a",
+  direct_json_status: "unverified",
+  direct_json_message:
+    "Direct portal JSON for GSTR-1 and GSTR-3B is blocked until an official-tool-generated JSON is supplied.",
+  notes: ["GSTR-3B values use the labels defined in the official V5.8 worksheet."],
+  tables: [
+    {
+      table: "3.1",
+      title: "3.1 Details of Outward Supplies and inward supplies liable to reverse charge",
+      columns: ["Total Taxable value", "Integrated Tax", "Central Tax", "State/UT Tax", "Cess"],
+      rows: [
+        {
+          row_key: "3.1.a",
+          label:
+            "(a) Outward Taxable  supplies  (other than zero rated, nil rated and exempted)",
+          values: ["350.00", "0.00", "31.50", "31.50", "0.00"],
+        },
+      ],
+    },
+  ],
+};
+
 const summary = {
   period: "2026-05",
   gstin,
@@ -171,6 +197,24 @@ beforeEach(() => {
         return sections;
       case "get_gstr3b_summary":
         return summary;
+      case "get_gstr3b_tables":
+        return gstr3bTables;
+      case "export_gstr1_section_csvs":
+        return {
+          period: "2026-05",
+          directory: "C:/exports/gstr1",
+          files: [
+            {
+              section: "b2b,sez,de",
+              file_name: "b2b,sez,de.csv",
+              path: "C:/exports/gstr1/b2b,sez,de.csv",
+              row_count: 1,
+            },
+          ],
+          message: "ok",
+        };
+      case "export_gstr3b_csv":
+        return "C:/exports/gstr3b.csv";
       case "get_due_bill_notifications":
         return [];
       default:
@@ -218,6 +262,19 @@ it("shows pre-filing checks, blocked export status, sections and GSTR-3B differe
   expect(
     await screen.findByText(/GSTR-1 export is refused while 1 blocking pre-filing error/),
   ).toBeVisible();
+  // GSTR-3B V5.8 table labels and printable working report.
+  expect(
+    await screen.findByText("GSTR-3B working tables (V5.8 labels)"),
+  ).toBeVisible();
+  expect(
+    await screen.findByText(/Outward Taxable\s+supplies\s+\(other than zero rated, nil rated and exempted\)/),
+  ).toBeVisible();
+  expect(screen.getByRole("button", { name: "Print report" })).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Export GSTR-1 section CSVs" }));
+  expect(await screen.findByText(/GSTR-1 section CSVs written to/)).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Export GSTR-3B CSV" }));
+  expect(await screen.findByText(/GSTR-3B CSV saved to/)).toBeVisible();
+
   expect(requestExport).toHaveBeenCalledWith(
     {
       business_id: "biz-test",

@@ -164,6 +164,8 @@ fn party(s: &Seed, name: &str, phone: Option<&str>, email: Option<&str>) -> Stri
             price_list_id: None,
             opening_balance: "0.00".into(),
             opening_balance_type: "dr".into(),
+            msme_type: None,
+            udyam_number: None,
         },
     )
     .unwrap()

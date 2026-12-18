@@ -92,6 +92,8 @@ fn seed_party_and_invoices(db: &Database) -> (String, String, String, String) {
             opening_balance: "100.00".into(),
             opening_balance_type: "dr".into(),
             price_list_id: None,
+            msme_type: None,
+            udyam_number: None,
         },
     )
     .unwrap()

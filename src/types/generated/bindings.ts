@@ -283,6 +283,9 @@ export const commands = {
 	requestGstr1Export: (input: GstfilingInput, caller: string | null, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("request_gstr1_export", { input, caller }, options)),
 	getGstr1PreparedSections: (input: GstfilingInput, options?: InvokeOptions) => typedError<Gstr1SectionDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("get_gstr1_prepared_sections", { input }, options)),
 	getGstr3bSummary: (input: GstfilingInput, options?: InvokeOptions) => typedError<Gstr3bSummaryDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_gstr3b_summary", { input }, options)),
+	getGstr3bTables: (input: GstfilingInput, options?: InvokeOptions) => typedError<Gstr3bTablesDto, AppError_Serialize>(__TAURI_INVOKE("get_gstr3b_tables", { input }, options)),
+	exportGstr3bCsv: (input: GstfilingInput, caller: string | null, options?: InvokeOptions) => typedError<string, AppError_Serialize>(__TAURI_INVOKE("export_gstr3b_csv", { input, caller }, options)),
+	exportGstr1SectionCsvs: (input: GstfilingInput, caller: string | null, options?: InvokeOptions) => typedError<Gstr1SectionExportDto, AppError_Serialize>(__TAURI_INVOKE("export_gstr1_section_csvs", { input, caller }, options)),
 	listPendingSalesOrders: (input: PendingOrdersInput_Deserialize, options?: InvokeOptions) => typedError<PendingOrderDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_pending_sales_orders", { input }, options)),
 	listSalesmen: (activeOnly: boolean | null, options?: InvokeOptions) => typedError<SalesmanDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_salesmen", { activeOnly }, options)),
 	createSalesman: (input: SalesmanInput_Deserialize, caller: string | null, options?: InvokeOptions) => typedError<SalesmanDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_salesman", { input, caller }, options)),
@@ -304,6 +307,34 @@ export const commands = {
 	createRecurringInvoice: (input: CreateRecurringInvoiceInput_Deserialize, caller: string | null, options?: InvokeOptions) => typedError<RecurringInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_recurring_invoice", { input, caller }, options)),
 	setRecurringInvoiceActive: (id: string, isActive: boolean, caller: string | null, options?: InvokeOptions) => typedError<RecurringInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("set_recurring_invoice_active", { id, isActive, caller }, options)),
 	generateDueRecurringInvoices: (today: string, caller: string | null, options?: InvokeOptions) => typedError<RecurringRunResultDto, AppError_Serialize>(__TAURI_INVOKE("generate_due_recurring_invoices", { today, caller }, options)),
+	getProfitabilityReport: (input: ProfitabilityInput_Deserialize, options?: InvokeOptions) => typedError<ProfitabilityReportDto, AppError_Serialize>(__TAURI_INVOKE("get_profitability_report", { input }, options)),
+	getTopSlowSellers: (input: TopSlowInput_Deserialize, options?: InvokeOptions) => typedError<TopSlowSellersDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_top_slow_sellers", { input }, options)),
+	getCashCreditSalesSummary: (input: SalesSummaryInput_Deserialize, options?: InvokeOptions) => typedError<CashCreditSummaryDto, AppError_Serialize>(__TAURI_INVOKE("get_cash_credit_sales_summary", { input }, options)),
+	getPaymentModeSummary: (input: SalesSummaryInput_Deserialize, options?: InvokeOptions) => typedError<PaymentModeSummaryDto, AppError_Serialize>(__TAURI_INVOKE("get_payment_mode_summary", { input }, options)),
+	getMsmePayablesAgeing: (input: MsmeAgeingInput_Deserialize, options?: InvokeOptions) => typedError<MsmePayablesAgeingDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_msme_payables_ageing", { input }, options)),
+	getMsmeSettings: (options?: InvokeOptions) => typedError<MsmeSettingsDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_msme_settings", undefined, options)),
+	setMsmeSettings: (input: SetMsmeSettingsInput, caller: string | null, options?: InvokeOptions) => typedError<MsmeSettingsDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("set_msme_settings", { input, caller }, options)),
+	exportProfitabilityReport: (input: ProfitabilityInput_Deserialize, excel: boolean, caller: string | null, options?: InvokeOptions) => typedError<string, AppError_Serialize>(__TAURI_INVOKE("export_profitability_report", { input, excel, caller }, options)),
+	exportTopSlowSellers: (input: TopSlowInput_Deserialize, excel: boolean, caller: string | null, options?: InvokeOptions) => typedError<string, AppError_Serialize>(__TAURI_INVOKE("export_top_slow_sellers", { input, excel, caller }, options)),
+	exportCashCreditSummary: (input: SalesSummaryInput_Deserialize, excel: boolean, caller: string | null, options?: InvokeOptions) => typedError<string, AppError_Serialize>(__TAURI_INVOKE("export_cash_credit_summary", { input, excel, caller }, options)),
+	exportPaymentModeSummary: (input: SalesSummaryInput_Deserialize, excel: boolean, caller: string | null, options?: InvokeOptions) => typedError<string, AppError_Serialize>(__TAURI_INVOKE("export_payment_mode_summary", { input, excel, caller }, options)),
+	exportMsmePayablesReport: (input: MsmeAgeingInput_Deserialize, excel: boolean, caller: string | null, options?: InvokeOptions) => typedError<string, AppError_Serialize>(__TAURI_INVOKE("export_msme_payables_report", { input, excel, caller }, options)),
+	/**
+	 *  Opens an allowlisted external URL with the user's default browser or mail
+	 *  client. Only `https://wa.me/<digits>`, `mailto:` and the exact GST portal
+	 *  search page URL are accepted.
+	 */
+	openExternalUrl: (url: string, caller: string | null, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("open_external_url", { url, caller }, options)),
+	validateGstinDetailed: (gstin: string, options?: InvokeOptions) => typedError<GstinValidationDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("validate_gstin_detailed", { gstin }, options)),
+	getGstinProviderSettings: (options?: InvokeOptions) => typedError<GstinProviderSettingsDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_gstin_provider_settings", undefined, options)),
+	setGstinProviderSettings: (input: SetGstinProviderSettingsInput_Deserialize, caller: string | null, options?: InvokeOptions) => typedError<GstinProviderSettingsDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("set_gstin_provider_settings", { input, caller }, options)),
+	lookupGstinWithProvider: (input: LookupGstinInput_Deserialize, caller: string | null, options?: InvokeOptions) => typedError<GstinLookupPreviewDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("lookup_gstin_with_provider", { input, caller }, options)),
+	applyGstinProviderResult: (input: ApplyGstinLookupInput, caller: string | null, options?: InvokeOptions) => typedError<PartyDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("apply_gstin_provider_result", { input, caller }, options)),
+	recordPartyGstinStatus: (input: RecordPartyGstinStatusInput, caller: string | null, options?: InvokeOptions) => typedError<PartyDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("record_party_gstin_status", { input, caller }, options)),
+	getPartyGstinWarning: (partyId: string, options?: InvokeOptions) => typedError<string | null, AppError_Serialize>(__TAURI_INVOKE("get_party_gstin_warning", { partyId }, options)),
+	previewReceivedInvoicePartyCandidates: (gstin: string, taxPeriod: string, options?: InvokeOptions) => typedError<ImportedPartyCandidateDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("preview_received_invoice_party_candidates", { gstin, taxPeriod }, options)),
+	previewIrnResponsePartyCandidates: (responseJson: string, options?: InvokeOptions) => typedError<ImportedPartyCandidateDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("preview_irn_response_party_candidates", { responseJson }, options)),
+	applyImportedPartyCandidate: (input: ApplyImportedPartyInput_Deserialize, caller: string | null, options?: InvokeOptions) => typedError<PartyMutationResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("apply_imported_party_candidate", { input, caller }, options)),
 	wallyStatus: (options?: InvokeOptions) => typedError<WallyStatus_Serialize, AppError_Serialize>(__TAURI_INVOKE("wally_status", undefined, options)),
 	wallySettingsGet: (options?: InvokeOptions) => typedError<WallySettings, AppError_Serialize>(__TAURI_INVOKE("wally_settings_get", undefined, options)),
 	wallySettingsSet: (input: WallySettingsInput, options?: InvokeOptions) => typedError<WallySettings, AppError_Serialize>(__TAURI_INVOKE("wally_settings_set", { input }, options)),
@@ -598,6 +629,43 @@ export type AppInfo_Serialize = {
 	sqlite_version: string,
 	database_size_bytes: string,
 	app_binary_size_bytes: string | null,
+};
+
+export type ApplyGstinLookupInput = {
+	party_id: string,
+	gstin: string,
+};
+
+export type ApplyImportedPartyInput = ApplyImportedPartyInput_Serialize | ApplyImportedPartyInput_Deserialize;
+
+export type ApplyImportedPartyInput_Deserialize = {
+	source: string,
+	role: string,
+	gstin: string,
+	name?: string | null,
+	address_line1?: string | null,
+	address_line2?: string | null,
+	city?: string | null,
+	state_code?: string | null,
+	pincode?: string | null,
+	phone?: string | null,
+	email?: string | null,
+	confirm_update?: boolean,
+};
+
+export type ApplyImportedPartyInput_Serialize = {
+	source: string,
+	role: string,
+	gstin: string,
+	name: string | null,
+	address_line1: string | null,
+	address_line2: string | null,
+	city: string | null,
+	state_code: string | null,
+	pincode: string | null,
+	phone: string | null,
+	email: string | null,
+	confirm_update: boolean,
 };
 
 export type ApprovalRequestDto = ApprovalRequestDto_Serialize | ApprovalRequestDto_Deserialize;
@@ -1201,6 +1269,23 @@ export type CancelProductionOrderInput_Serialize = {
 	reason: string,
 	cancellation_date: string | null,
 	allow_negative_stock_warning: boolean,
+};
+
+export type CashCreditSummaryDto = {
+	from: string,
+	to: string,
+	cash_count: number,
+	cash_taxable: string,
+	cash_total: string,
+	credit_count: number,
+	credit_taxable: string,
+	credit_total: string,
+	total_count: number,
+	total_taxable: string,
+	total_total: string,
+	cash_share_bps: number,
+	credit_share_bps: number,
+	notes: string[],
 };
 
 /**  A single streamed fragment. The UI appends these in order. */
@@ -2961,6 +3046,115 @@ export type GstfilingInput = {
 	period: string,
 };
 
+export type GstinIssueDto = {
+	code: string,
+	message: string,
+};
+
+export type GstinLookupPreviewDto = GstinLookupPreviewDto_Serialize | GstinLookupPreviewDto_Deserialize;
+
+export type GstinLookupPreviewDto_Deserialize = {
+	gstin: string,
+	status: string,
+	legal_name?: string | null,
+	trade_name?: string | null,
+	state_code?: string | null,
+	address?: string | null,
+	source: string,
+	verified_on: string,
+	from_cache: boolean,
+	stale_after_days: number,
+	notice: string,
+};
+
+export type GstinLookupPreviewDto_Serialize = {
+	gstin: string,
+	status: string,
+	legal_name: string | null,
+	trade_name: string | null,
+	state_code: string | null,
+	address: string | null,
+	source: string,
+	verified_on: string,
+	from_cache: boolean,
+	stale_after_days: number,
+	notice: string,
+};
+
+export type GstinProviderSettingsDto = GstinProviderSettingsDto_Serialize | GstinProviderSettingsDto_Deserialize;
+
+export type GstinProviderSettingsDto_Deserialize = {
+	enabled: boolean,
+	provider_name: string,
+	endpoint_url?: string | null,
+	auth_header: string,
+	auth_scheme: string,
+	cache_days: number,
+	has_api_key: boolean,
+	updated_by?: string | null,
+	updated_at: string,
+	notice: string,
+};
+
+export type GstinProviderSettingsDto_Serialize = {
+	enabled: boolean,
+	provider_name: string,
+	endpoint_url: string | null,
+	auth_header: string,
+	auth_scheme: string,
+	cache_days: number,
+	has_api_key: boolean,
+	updated_by: string | null,
+	updated_at: string,
+	notice: string,
+};
+
+export type GstinValidationDto = GstinValidationDto_Serialize | GstinValidationDto_Deserialize;
+
+export type GstinValidationDto_Deserialize = {
+	input: string,
+	normalised: string,
+	valid: boolean,
+	format_valid: boolean,
+	checksum_valid: boolean,
+	state_code?: string | null,
+	state_name?: string | null,
+	state_code_known: boolean,
+	/**  The GSTIN state code is used as the default place of supply code. */
+	place_of_supply_state_code?: string | null,
+	pan?: string | null,
+	pan_valid: boolean,
+	entity_type_code?: string | null,
+	entity_type?: string | null,
+	char14?: string | null,
+	errors: GstinIssueDto[],
+	warnings: GstinIssueDto[],
+	/**  Number of days after which a verification is flagged stale. */
+	stale_after_days: number,
+};
+
+export type GstinValidationDto_Serialize = {
+	input: string,
+	normalised: string,
+	valid: boolean,
+	format_valid: boolean,
+	checksum_valid: boolean,
+	state_code: string | null,
+	state_name: string | null,
+	state_code_known: boolean,
+	/**  The GSTIN state code is used as the default place of supply code. */
+	place_of_supply_state_code: string | null,
+	pan: string | null,
+	pan_valid: boolean,
+	entity_type_code: string | null,
+	entity_type: string | null,
+	char14: string | null,
+	errors: GstinIssueDto[],
+	warnings: GstinIssueDto[],
+	/**  Number of days after which a verification is flagged stale. */
+	stale_after_days: number,
+};
+
 export type Gstr1ExportStatusDto = {
 	export_available: boolean,
 	official_format_status: string,
@@ -3012,6 +3206,20 @@ export type Gstr1SectionDto_Serialize = {
 	cess: string,
 	total: string,
 	documents: DocumentRefDto_Serialize[],
+};
+
+export type Gstr1SectionExportDto = {
+	period: string,
+	directory: string,
+	files: Gstr1SectionFileDto[],
+	message: string,
+};
+
+export type Gstr1SectionFileDto = {
+	section: string,
+	file_name: string,
+	path: string,
+	row_count: number,
 };
 
 export type Gstr2bReportDto = Gstr2bReportDto_Serialize | Gstr2bReportDto_Deserialize;
@@ -3113,6 +3321,31 @@ export type Gstr3bSummaryDto_Serialize = {
 	differences: BooksReturnDifferenceDto[],
 };
 
+export type Gstr3bTableDto = {
+	table: string,
+	title: string,
+	columns: string[],
+	rows: Gstr3bTableRowDto[],
+};
+
+export type Gstr3bTableRowDto = {
+	row_key: string,
+	label: string,
+	/**  Values aligned with `Gstr3bTableDto::columns`; empty for heading rows. */
+	values: string[],
+};
+
+export type Gstr3bTablesDto = {
+	period: string,
+	gstin: string,
+	legal_name: string,
+	itc_source: string,
+	tables: Gstr3bTableDto[],
+	notes: string[],
+	direct_json_status: string,
+	direct_json_message: string,
+};
+
 export type HoldCartInput = HoldCartInput_Serialize | HoldCartInput_Deserialize;
 
 export type HoldCartInput_Deserialize = {
@@ -3168,6 +3401,52 @@ export type ImportEinvoiceResponseInput = {
 	business_id: string,
 	financial_year_id: string,
 	response_json: string,
+};
+
+export type ImportedPartyCandidateDto = ImportedPartyCandidateDto_Serialize | ImportedPartyCandidateDto_Deserialize;
+
+export type ImportedPartyCandidateDto_Deserialize = {
+	/**  `irn_response` | `gstr2b_import` */
+	source: string,
+	/**  `customer` | `vendor` */
+	role: string,
+	gstin: string,
+	name?: string | null,
+	address_line1?: string | null,
+	address_line2?: string | null,
+	city?: string | null,
+	state_code?: string | null,
+	pincode?: string | null,
+	phone?: string | null,
+	email?: string | null,
+	gstin_valid: boolean,
+	gstin_message?: string | null,
+	existing_party_id?: string | null,
+	existing_party_name?: string | null,
+	/**  `create` | `update` | `invalid` */
+	action: string,
+};
+
+export type ImportedPartyCandidateDto_Serialize = {
+	/**  `irn_response` | `gstr2b_import` */
+	source: string,
+	/**  `customer` | `vendor` */
+	role: string,
+	gstin: string,
+	name: string | null,
+	address_line1: string | null,
+	address_line2: string | null,
+	city: string | null,
+	state_code: string | null,
+	pincode: string | null,
+	phone: string | null,
+	email: string | null,
+	gstin_valid: boolean,
+	gstin_message: string | null,
+	existing_party_id: string | null,
+	existing_party_name: string | null,
+	/**  `create` | `update` | `invalid` */
+	action: string,
 };
 
 export type ImsDecisionExportDto = {
@@ -4329,6 +4608,18 @@ export type ListWorkOrdersInput_Serialize = {
 	project_id: string | null,
 };
 
+export type LookupGstinInput = LookupGstinInput_Serialize | LookupGstinInput_Deserialize;
+
+export type LookupGstinInput_Deserialize = {
+	gstin: string,
+	refresh?: boolean | null,
+};
+
+export type LookupGstinInput_Serialize = {
+	gstin: string,
+	refresh: boolean | null,
+};
+
 export type MarkRemindedInput = {
 	party_id: string,
 	/**  The day the user shared the reminder (YYYY-MM-DD). */
@@ -4444,6 +4735,131 @@ export type ModelTier =
 "e2b" | 
 /**  ~3.65 GB. Higher quality; opt-in because Windows CPU peak RAM is ~9.4 GB. */
 "e4b";
+
+export type MsmeAgeingInput = MsmeAgeingInput_Serialize | MsmeAgeingInput_Deserialize;
+
+export type MsmeAgeingInput_Deserialize = {
+	as_of_date: string,
+	limit_days?: number | null,
+};
+
+export type MsmeAgeingInput_Serialize = {
+	as_of_date: string,
+	limit_days: number | null,
+};
+
+export type MsmeBucketDto = {
+	bucket: string,
+	label: string,
+	amount: string,
+	count: number,
+};
+
+export type MsmePayableRowDto = MsmePayableRowDto_Serialize | MsmePayableRowDto_Deserialize;
+
+export type MsmePayableRowDto_Deserialize = {
+	vendor_id: string,
+	vendor_name: string,
+	vendor_gstin?: string | null,
+	msme_type: string,
+	udyam_number?: string | null,
+	bill_id: string,
+	bill_number: string,
+	bill_date: string,
+	due_date?: string | null,
+	outstanding: string,
+	days_outstanding: number,
+	limit_days: number,
+	days_overdue: number,
+	bucket: string,
+	amount_exceeding_limit: string,
+	confirm_with_ca: boolean,
+};
+
+export type MsmePayableRowDto_Serialize = {
+	vendor_id: string,
+	vendor_name: string,
+	vendor_gstin: string | null,
+	msme_type: string,
+	udyam_number: string | null,
+	bill_id: string,
+	bill_number: string,
+	bill_date: string,
+	due_date: string | null,
+	outstanding: string,
+	days_outstanding: number,
+	limit_days: number,
+	days_overdue: number,
+	bucket: string,
+	amount_exceeding_limit: string,
+	confirm_with_ca: boolean,
+};
+
+export type MsmePayablesAgeingDto = MsmePayablesAgeingDto_Serialize | MsmePayablesAgeingDto_Deserialize;
+
+export type MsmePayablesAgeingDto_Deserialize = {
+	as_of_date: string,
+	limit_days: number,
+	confirm_with_ca: boolean,
+	notice: string,
+	rows: MsmePayableRowDto_Deserialize[],
+	vendors: MsmeVendorTotalDto_Deserialize[],
+	buckets: MsmeBucketDto[],
+	total_outstanding: string,
+	total_exceeding_limit: string,
+};
+
+export type MsmePayablesAgeingDto_Serialize = {
+	as_of_date: string,
+	limit_days: number,
+	confirm_with_ca: boolean,
+	notice: string,
+	rows: MsmePayableRowDto_Serialize[],
+	vendors: MsmeVendorTotalDto_Serialize[],
+	buckets: MsmeBucketDto[],
+	total_outstanding: string,
+	total_exceeding_limit: string,
+};
+
+export type MsmeSettingsDto = MsmeSettingsDto_Serialize | MsmeSettingsDto_Deserialize;
+
+export type MsmeSettingsDto_Deserialize = {
+	limit_days: number,
+	updated_by?: string | null,
+	updated_at: string,
+};
+
+export type MsmeSettingsDto_Serialize = {
+	limit_days: number,
+	updated_by: string | null,
+	updated_at: string,
+};
+
+export type MsmeVendorTotalDto = MsmeVendorTotalDto_Serialize | MsmeVendorTotalDto_Deserialize;
+
+export type MsmeVendorTotalDto_Deserialize = {
+	vendor_id: string,
+	vendor_name: string,
+	msme_type: string,
+	udyam_number?: string | null,
+	bill_count: number,
+	outstanding: string,
+	amount_exceeding_limit: string,
+	max_days_overdue: number,
+	confirm_with_ca: boolean,
+};
+
+export type MsmeVendorTotalDto_Serialize = {
+	vendor_id: string,
+	vendor_name: string,
+	msme_type: string,
+	udyam_number: string | null,
+	bill_count: number,
+	outstanding: string,
+	amount_exceeding_limit: string,
+	max_days_overdue: number,
+	confirm_with_ca: boolean,
+};
 
 export type NegativeStockPolicyDto = {
 	policy: string,
@@ -4648,6 +5064,21 @@ export type PartyDto_Deserialize = {
 	 *  until it appears on an issued sales invoice.
 	 */
 	is_prospect: boolean,
+	/**  MSME classification (`micro` | `small` | `medium`) when declared. */
+	msme_type?: string | null,
+	/**  Udyam registration number when declared. */
+	udyam_number?: string | null,
+	/**
+	 *  GSTIN verification status (`unverified` | `active` | `cancelled` |
+	 *  `suspended` | `inactive` | `unknown`).
+	 */
+	gstin_status?: string | null,
+	/**  Date the GSTIN was last verified (YYYY-MM-DD). */
+	gstin_verified_on?: string | null,
+	/**  Source of the verification (for example `manual_portal` or a provider). */
+	gstin_verification_source?: string | null,
+	/**  True when the GSTIN was verified more than 90 days ago. */
+	gstin_verification_stale?: boolean,
 	deleted_at?: string | null,
 	created_at: string,
 	updated_at: string,
@@ -4683,6 +5114,21 @@ export type PartyDto_Serialize = {
 	 *  until it appears on an issued sales invoice.
 	 */
 	is_prospect: boolean,
+	/**  MSME classification (`micro` | `small` | `medium`) when declared. */
+	msme_type: string | null,
+	/**  Udyam registration number when declared. */
+	udyam_number: string | null,
+	/**
+	 *  GSTIN verification status (`unverified` | `active` | `cancelled` |
+	 *  `suspended` | `inactive` | `unknown`).
+	 */
+	gstin_status: string | null,
+	/**  Date the GSTIN was last verified (YYYY-MM-DD). */
+	gstin_verified_on: string | null,
+	/**  Source of the verification (for example `manual_portal` or a provider). */
+	gstin_verification_source: string | null,
+	/**  True when the GSTIN was verified more than 90 days ago. */
+	gstin_verification_stale?: boolean,
 	deleted_at: string | null,
 	created_at: string,
 	updated_at: string,
@@ -4723,6 +5169,10 @@ export type PartyInput_Deserialize = {
 	 *  omitted and defaults are applied. Defaults to `false`.
 	 */
 	is_prospect?: boolean | null,
+	/**  MSME classification (`micro` | `small` | `medium`), optional. */
+	msme_type?: string | null,
+	/**  Udyam registration number, optional. */
+	udyam_number?: string | null,
 };
 
 export type PartyInput_Serialize = {
@@ -4752,6 +5202,10 @@ export type PartyInput_Serialize = {
 	 *  omitted and defaults are applied. Defaults to `false`.
 	 */
 	is_prospect: boolean | null,
+	/**  MSME classification (`micro` | `small` | `medium`), optional. */
+	msme_type: string | null,
+	/**  Udyam registration number, optional. */
+	udyam_number: string | null,
 };
 
 export type PartyItemHistoryDto = PartyItemHistoryDto_Serialize | PartyItemHistoryDto_Deserialize;
@@ -5024,6 +5478,23 @@ export type PaymentDto_Serialize = {
 	created_at: string,
 	updated_at: string,
 	allocations: PaymentAllocationDto_Serialize[],
+};
+
+export type PaymentModeRowDto = {
+	mode: string,
+	receipt_count: number,
+	receipt_amount: string,
+	payment_count: number,
+	payment_amount: string,
+};
+
+export type PaymentModeSummaryDto = {
+	from: string,
+	to: string,
+	rows: PaymentModeRowDto[],
+	total_receipts: string,
+	total_payments: string,
+	notes: string[],
 };
 
 export type PaymentReminderDto = PaymentReminderDto_Serialize | PaymentReminderDto_Deserialize;
@@ -6033,6 +6504,61 @@ export type ProfitAndLossDto = {
 	is_profit: boolean,
 };
 
+export type ProfitabilityInput = ProfitabilityInput_Serialize | ProfitabilityInput_Deserialize;
+
+export type ProfitabilityInput_Deserialize = {
+	financial_year_id?: string | null,
+	date_from?: string | null,
+	date_to?: string | null,
+	/**  `bill` | `party` | `item` | `godown` */
+	group_by: string,
+	limit?: number | null,
+};
+
+export type ProfitabilityInput_Serialize = {
+	financial_year_id: string | null,
+	date_from: string | null,
+	date_to: string | null,
+	/**  `bill` | `party` | `item` | `godown` */
+	group_by: string,
+	limit: number | null,
+};
+
+export type ProfitabilityReportDto = {
+	group_by: string,
+	from: string,
+	to: string,
+	rows: ProfitabilityRowDto[],
+	total_revenue: string,
+	total_cost: string,
+	total_gross_profit: string,
+	total_margin_bps: number,
+	/**  Signed taxable value of credit notes (returns reduce revenue). */
+	returns_revenue: string,
+	/**  Signed cost recorded for credit notes (returns reversal of COGS). */
+	returns_cost: string,
+	revenue_register_total: string,
+	revenue_difference: string,
+	cogs_journal_total: string,
+	cogs_difference: string,
+	notes: string[],
+};
+
+export type ProfitabilityRowDto = {
+	key: string,
+	label: string,
+	detail: string,
+	document_count: number,
+	line_count: number,
+	costed_line_count: number,
+	cost_coverage_bps: number,
+	quantity: string,
+	revenue: string,
+	cost: string,
+	gross_profit: string,
+	margin_bps: number,
+};
+
 export type ProjectDto = ProjectDto_Serialize | ProjectDto_Deserialize;
 
 export type ProjectDto_Deserialize = {
@@ -6905,6 +7431,11 @@ export type ReconciliationStatementInput = {
 	as_of_date: string,
 };
 
+export type RecordPartyGstinStatusInput = {
+	party_id: string,
+	status: string,
+};
+
 export type RecordPaymentInput = RecordPaymentInput_Serialize | RecordPaymentInput_Deserialize;
 
 export type RecordPaymentInput_Deserialize = {
@@ -7735,6 +8266,20 @@ export type SalesInvoiceSummaryDto_Serialize = {
 	project_name: string | null,
 };
 
+export type SalesSummaryInput = SalesSummaryInput_Serialize | SalesSummaryInput_Deserialize;
+
+export type SalesSummaryInput_Deserialize = {
+	financial_year_id?: string | null,
+	date_from?: string | null,
+	date_to?: string | null,
+};
+
+export type SalesSummaryInput_Serialize = {
+	financial_year_id: string | null,
+	date_from: string | null,
+	date_to: string | null,
+};
+
 export type SalesmanCommissionReportDto = {
 	from: string,
 	to: string,
@@ -8003,6 +8548,30 @@ export type SchemeInput_Serialize = {
 	gst_confirmed: boolean | null,
 };
 
+export type SellerRowDto = SellerRowDto_Serialize | SellerRowDto_Deserialize;
+
+export type SellerRowDto_Deserialize = {
+	item_id: string,
+	item_name: string,
+	sku?: string | null,
+	quantity: string,
+	revenue: string,
+	stock_quantity: string,
+	stock_value: string,
+	last_sold_date?: string | null,
+};
+
+export type SellerRowDto_Serialize = {
+	item_id: string,
+	item_name: string,
+	sku: string | null,
+	quantity: string,
+	revenue: string,
+	stock_quantity: string,
+	stock_value: string,
+	last_sold_date: string | null,
+};
+
 export type SetBankChargeAccountInput = SetBankChargeAccountInput_Serialize | SetBankChargeAccountInput_Deserialize;
 
 export type SetBankChargeAccountInput_Deserialize = {
@@ -8017,6 +8586,30 @@ export type SetBankChargeAccountInput_Serialize = {
 
 export type SetDueSoonSettingInput = {
 	due_soon_days: number,
+};
+
+export type SetGstinProviderSettingsInput = SetGstinProviderSettingsInput_Serialize | SetGstinProviderSettingsInput_Deserialize;
+
+export type SetGstinProviderSettingsInput_Deserialize = {
+	enabled: boolean,
+	provider_name: string,
+	endpoint_url?: string | null,
+	api_key?: string | null,
+	clear_api_key?: boolean | null,
+	auth_header?: string | null,
+	auth_scheme?: string | null,
+	cache_days?: number | null,
+};
+
+export type SetGstinProviderSettingsInput_Serialize = {
+	enabled: boolean,
+	provider_name: string,
+	endpoint_url: string | null,
+	api_key: string | null,
+	clear_api_key: boolean | null,
+	auth_header: string | null,
+	auth_scheme: string | null,
+	cache_days: number | null,
 };
 
 export type SetGstr2bToleranceInput = {
@@ -8061,6 +8654,10 @@ export type SetItemVariantParentInput_Deserialize = {
 export type SetItemVariantParentInput_Serialize = {
 	item_id: string,
 	parent_item_id: string | null,
+};
+
+export type SetMsmeSettingsInput = {
+	limit_days: number,
 };
 
 export type SetPartyItemPriceInput = SetPartyItemPriceInput_Serialize | SetPartyItemPriceInput_Deserialize;
@@ -8712,6 +9309,46 @@ export type ToolCallProposal = {
 	action_key: string,
 	/**  Arguments as serialised JSON. Parsed and validated server-side. */
 	arguments: string,
+};
+
+export type TopSlowInput = TopSlowInput_Serialize | TopSlowInput_Deserialize;
+
+export type TopSlowInput_Deserialize = {
+	financial_year_id?: string | null,
+	date_from?: string | null,
+	date_to?: string | null,
+	window_days?: number | null,
+	limit?: number | null,
+};
+
+export type TopSlowInput_Serialize = {
+	financial_year_id: string | null,
+	date_from: string | null,
+	date_to: string | null,
+	window_days: number | null,
+	limit: number | null,
+};
+
+export type TopSlowSellersDto = TopSlowSellersDto_Serialize | TopSlowSellersDto_Deserialize;
+
+export type TopSlowSellersDto_Deserialize = {
+	from: string,
+	to: string,
+	window_from: string,
+	window_to: string,
+	top_sellers: SellerRowDto_Deserialize[],
+	slow_sellers: SellerRowDto_Deserialize[],
+	notes: string[],
+};
+
+export type TopSlowSellersDto_Serialize = {
+	from: string,
+	to: string,
+	window_from: string,
+	window_to: string,
+	top_sellers: SellerRowDto_Serialize[],
+	slow_sellers: SellerRowDto_Serialize[],
+	notes: string[],
 };
 
 export type TransitionDocumentInput = TransitionDocumentInput_Serialize | TransitionDocumentInput_Deserialize;

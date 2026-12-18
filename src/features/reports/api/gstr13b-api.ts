@@ -43,9 +43,31 @@ export function useGstr3bSummary(input: GstfilingInput, enabled: boolean) {
   });
 }
 
+export function useGstr3bTables(input: GstfilingInput, enabled: boolean) {
+  return useQuery({
+    queryKey: [...gstr13bKeys.scoped(input), "gstr3b-tables"],
+    queryFn: () => unwrapCommand(commands.getGstr3bTables(input)),
+    enabled,
+  });
+}
+
 export function useRequestGstr1Export() {
   return useMutation({
     mutationFn: (input: GstfilingInput) =>
       unwrapCommand(commands.requestGstr1Export(input, "user")),
+  });
+}
+
+export function useExportGstr1SectionCsvs() {
+  return useMutation({
+    mutationFn: (input: GstfilingInput) =>
+      unwrapCommand(commands.exportGstr1SectionCsvs(input, "user")),
+  });
+}
+
+export function useExportGstr3bCsv() {
+  return useMutation({
+    mutationFn: (input: GstfilingInput) =>
+      unwrapCommand(commands.exportGstr3bCsv(input, "user")),
   });
 }

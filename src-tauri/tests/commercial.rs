@@ -119,6 +119,8 @@ fn fixture() -> Fixture {
             opening_balance_type: "dr".into(),
             is_prospect: None,
             price_list_id: None,
+            msme_type: None,
+            udyam_number: None,
         },
     )
     .unwrap()
@@ -993,6 +995,8 @@ fn vendor_fixture(fx: &Fixture) -> String {
             opening_balance_type: "dr".into(),
             is_prospect: None,
             price_list_id: None,
+            msme_type: None,
+            udyam_number: None,
         },
     )
     .unwrap()

@@ -12,8 +12,9 @@ use billify_lib::{
         documents::ConvertDocumentInput,
         gst_preview::PreviewDiscount,
         gstr_preparation::{
-            GstfilingInput, get_gstr1_export_status, get_gstr1_preflight,
-            get_gstr1_prepared_sections, get_gstr3b_summary, request_gstr1_export,
+            GstfilingInput, export_gstr1_section_csvs, export_gstr3b_csv, get_gstr1_export_status,
+            get_gstr1_preflight, get_gstr1_prepared_sections, get_gstr3b_summary,
+            get_gstr3b_tables, request_gstr1_export,
         },
         parties::{PartyInput, create_party},
         purchases::{
@@ -129,6 +130,8 @@ fn seed() -> Seed {
             opening_balance: "0.00".into(),
             opening_balance_type: "dr".into(),
             price_list_id: None,
+            msme_type: None,
+            udyam_number: None,
         },
     )
     .unwrap()
@@ -159,6 +162,8 @@ fn seed() -> Seed {
             opening_balance: "0.00".into(),
             opening_balance_type: "dr".into(),
             price_list_id: None,
+            msme_type: None,
+            udyam_number: None,
         },
     )
     .unwrap()
@@ -190,6 +195,8 @@ fn seed() -> Seed {
             opening_balance: "0.00".into(),
             opening_balance_type: "cr".into(),
             price_list_id: None,
+            msme_type: None,
+            udyam_number: None,
         },
     )
     .unwrap()
@@ -861,4 +868,435 @@ fn gstr3b_itc_comes_from_b12a_when_received_invoices_are_imported() {
         .unwrap();
     assert_eq!(difference.difference, "0.00");
     assert!(difference.note.contains("B12a"));
+}
+
+fn fixture_json(name: &str) -> serde_json::Value {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/gst-formats")
+        .join(name);
+    let raw = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {path:?}: {e}"));
+    serde_json::from_str(&raw).expect("valid fixture JSON")
+}
+
+fn normalise_label(label: &str) -> String {
+    label
+        .chars()
+        .map(|c| if c.is_whitespace() { ' ' } else { c })
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+#[test]
+fn gstr3b_tables_use_v5_8_labels_and_values_and_itc_from_b12() {
+    let s = seed();
+    issue(
+        &s,
+        sales_input(
+            &s,
+            "sales_invoice",
+            &s.party_id,
+            "2026-05-05",
+            "2",
+            "100.00",
+        ),
+    );
+    let mut b2c = sales_input(&s, "sales_invoice", &s.b2c_id, "2026-05-06", "1", "150.00");
+    b2c.buyer_type = Some("unregistered".into());
+    b2c.supply_type = Some("b2c".into());
+    issue(&s, b2c);
+
+    let tables = get_gstr3b_tables(&s.db, input(&s, "2026-05")).unwrap();
+    let codes: Vec<&str> = tables.tables.iter().map(|t| t.table.as_str()).collect();
+    assert_eq!(codes, vec!["3.1", "3.1.1", "3.2", "4", "5", "5.1", "6"]);
+    assert_eq!(tables.itc_source, "books_only");
+    assert_eq!(tables.direct_json_status, "unverified");
+
+    // Every non-heading row label and column label comes from the official
+    // GSTR-3B V5.8 snapshot.
+    let fixture = fixture_json("gstr3b_v5_8.json");
+    for table in &tables.tables {
+        if table.table == "3.2" {
+            continue;
+        }
+        let fixture_rows: Vec<String> = fixture["tables"][&table.table]["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| normalise_label(r["label"].as_str().unwrap()))
+            .collect();
+        for row in &table.rows {
+            assert!(
+                fixture_rows.contains(&normalise_label(&row.label)),
+                "table {} label {:?} is not a V5.8 sheet label",
+                table.table,
+                row.label
+            );
+        }
+    }
+    let fixture_states: Vec<String> = fixture["allowed_values"]["states_and_uts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v[1].as_str().unwrap().to_owned())
+        .collect();
+    let table32 = tables.tables.iter().find(|t| t.table == "3.2").unwrap();
+    for row in &table32.rows {
+        if row.label == "Total" {
+            continue;
+        }
+        assert!(
+            fixture_states.contains(&row.label),
+            "3.2 state label {:?} is not in the V5.8 state list",
+            row.label
+        );
+    }
+
+    let table31 = tables.tables.iter().find(|t| t.table == "3.1").unwrap();
+    let row_a = table31.rows.iter().find(|r| r.row_key == "3.1.a").unwrap();
+    assert_eq!(
+        row_a.values,
+        vec!["350.00", "0.00", "31.50", "31.50", "0.00"]
+    );
+    let total = table31
+        .rows
+        .iter()
+        .find(|r| r.row_key == "3.1.total")
+        .unwrap();
+    assert_eq!(total.values, row_a.values);
+    let table311 = tables.tables.iter().find(|t| t.table == "3.1.1").unwrap();
+    assert!(
+        table311
+            .rows
+            .iter()
+            .all(|r| r.values.iter().all(|v| v == "0.00"))
+    );
+    let table6 = tables.tables.iter().find(|t| t.table == "6").unwrap();
+    let nrc_cgst = table6
+        .rows
+        .iter()
+        .find(|r| r.row_key == "6.nrc.cgst")
+        .unwrap();
+    // Tax payable 31.50; no ITC yet; paid in cash 31.50.
+    assert_eq!(nrc_cgst.values[0], "31.50");
+    assert_eq!(nrc_cgst.values[1], "0.00");
+    assert_eq!(nrc_cgst.values[2], "0.00");
+    assert_eq!(nrc_cgst.values[6], "31.50");
+
+    // A posted purchase bill gives book eligible ITC 18.00 (9.00 CGST + 9.00 SGST).
+    let draft = create_purchase_draft(
+        &s.db,
+        PurchaseBillInput {
+            doc_type: "purchase_bill".into(),
+            linked_bill_id: None,
+            return_reason: None,
+            series_id: None,
+            vendor_invoice_no: "SUP-1".into(),
+            vendor_invoice_date: "2026-05-10".into(),
+            bill_date: "2026-05-10".into(),
+            due_date: None,
+            financial_year_id: s.fy_id.clone(),
+            warehouse_id: None,
+            vendor_id: s.vendor_id.clone(),
+            supplier_registration_type: Some("regular".into()),
+            place_of_supply_state_code: Some("27".into()),
+            is_reverse_charge: false,
+            round_off_enabled: false,
+            notes: None,
+            idempotency_key: None,
+            client_expected_grand_total: None,
+            lines: vec![PurchaseBillLineInput {
+                item_id: s.item_id.clone(),
+                quantity: "1".into(),
+                unit_code: None,
+                unit_price: Some("100.00".into()),
+                discount: PreviewDiscount::None,
+                tax_inclusive: Some(false),
+                treatment: Some("taxable".into()),
+                itc_eligibility: "eligible".into(),
+                itc_reason: None,
+                vendor_part_code: None,
+                required_by_date: None,
+                batch_no: None,
+                serial_no: None,
+                expiry_date: None,
+            }],
+        },
+    )
+    .unwrap();
+    post_purchase_bill(&s.db, draft.id).unwrap();
+    let books_tables = get_gstr3b_tables(&s.db, input(&s, "2026-05")).unwrap();
+    let table4 = books_tables.tables.iter().find(|t| t.table == "4").unwrap();
+    let a5 = table4.rows.iter().find(|r| r.row_key == "4.A.5").unwrap();
+    assert_eq!(a5.values, vec!["0.00", "9.00", "9.00", "0.00"]);
+    let net = table4.rows.iter().find(|r| r.row_key == "4.C").unwrap();
+    assert_eq!(net.values, vec!["0.00", "9.00", "9.00", "0.00"]);
+    let table6 = books_tables.tables.iter().find(|t| t.table == "6").unwrap();
+    let nrc_cgst = table6
+        .rows
+        .iter()
+        .find(|r| r.row_key == "6.nrc.cgst")
+        .unwrap();
+    // Payable 31.50; CGST credit 9.00 used; cash 22.50.
+    assert_eq!(nrc_cgst.values[0], "31.50");
+    assert_eq!(nrc_cgst.values[2], "9.00");
+    assert_eq!(nrc_cgst.values[6], "22.50");
+
+    // Import a GSTR-2B received invoice with 18.00 eligible ITC: table 4 uses B12.
+    let csv = format!(
+        "Supplier GSTIN,Supplier Name,Invoice Number,Invoice Date,Document Type,Taxable Value,CGST,SGST,IGST,Cess,Invoice Total,ITC Eligible\n{},\
+         Supplier A,SUP-1,10-05-2026,invoice,100.00,9.00,9.00,0,0,118.00,yes\n",
+        s.vendor_gstin
+    );
+    let mapping = ReceivedInvoiceColumnMapping {
+        gstin_col: None,
+        tax_period_col: None,
+        supplier_gstin_col: 0,
+        supplier_name_col: Some(1),
+        invoice_number_col: 2,
+        invoice_date_col: 3,
+        document_type_col: Some(4),
+        taxable_col: 5,
+        cgst_col: Some(6),
+        sgst_col: Some(7),
+        igst_col: Some(8),
+        cess_col: Some(9),
+        total_col: Some(10),
+        itc_eligible_col: Some(11),
+    };
+    commit_received_invoice_import(
+        &s.db,
+        CommitReceivedInvoiceInput {
+            bytes: csv.into_bytes(),
+            file_name: Some("synthetic.csv".into()),
+            gstin: s.biz_gstin.clone(),
+            tax_period: Some("2026-05".into()),
+            mapping,
+        },
+    )
+    .unwrap();
+    let b12_tables = get_gstr3b_tables(&s.db, input(&s, "2026-05")).unwrap();
+    assert_eq!(b12_tables.itc_source, "gstr_2b_b12a");
+    let table4 = b12_tables.tables.iter().find(|t| t.table == "4").unwrap();
+    let a5 = table4.rows.iter().find(|r| r.row_key == "4.A.5").unwrap();
+    assert_eq!(a5.values, vec!["0.00", "9.00", "9.00", "0.00"]);
+
+    // GSTR-3B CSV export writes table/row/column/value rows and audits.
+    let dir = tempfile::tempdir().unwrap();
+    let path = export_gstr3b_csv(&s.db, dir.path(), input(&s, "2026-05")).unwrap();
+    let content = std::fs::read_to_string(&path).unwrap();
+    assert!(content.starts_with("Table,Row,Column,Value\r\n"));
+    assert!(content.contains("3.1,\"(a) Outward Taxable  supplies  (other than zero rated, nil rated and exempted)\",Total Taxable value,350.00"));
+    let audit_count: u32 = s
+        .db
+        .0
+        .lock()
+        .unwrap()
+        .query_row(
+            "SELECT COUNT(*) FROM audit_log WHERE entity = 'report_export' AND after_json LIKE '%gstr3b_csv%'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(audit_count, 1);
+}
+
+#[test]
+fn gstr1_section_csv_export_matches_official_headers_and_uses_config_threshold() {
+    let s = seed();
+    // Registered B2B invoice (intra-state, 18%).
+    let b2b = sales_input(
+        &s,
+        "sales_invoice",
+        &s.party_id,
+        "2026-05-05",
+        "2",
+        "100.00",
+    );
+    let b2b_id = issue(&s, b2b);
+    // Registered credit note against the invoice.
+    let mut note = sales_input(&s, "credit_note", &s.party_id, "2026-05-10", "1", "100.00");
+    note.linked_invoice_id = Some(b2b_id.clone());
+    note.note_reason = Some("Return".into());
+    issue(&s, note);
+    // Inter-state consumer invoice above the 1,00,000 threshold (1,50,000 + 27,000 IGST).
+    let mut b2cl = sales_input(
+        &s,
+        "sales_invoice",
+        &s.b2c_id,
+        "2026-05-06",
+        "1",
+        "150000.00",
+    );
+    b2cl.buyer_type = Some("unregistered".into());
+    b2cl.supply_type = Some("b2c".into());
+    b2cl.place_of_supply_state_code = Some("24".into());
+    b2cl.place_of_supply_reason = Some("Inter-state delivery".into());
+    issue(&s, b2cl);
+    // Local consumer supply (B2CS).
+    let mut b2cs = sales_input(&s, "sales_invoice", &s.b2c_id, "2026-05-07", "1", "150.00");
+    b2cs.buyer_type = Some("unregistered".into());
+    b2cs.supply_type = Some("b2c".into());
+    issue(&s, b2cs);
+
+    let dir = tempfile::tempdir().unwrap();
+    let result = export_gstr1_section_csvs(&s.db, dir.path(), input(&s, "2026-05")).unwrap();
+    assert_eq!(result.files.len(), 12);
+    let fixture = fixture_json("gstr1_v2_2.json");
+    for file in &result.files {
+        let raw = std::fs::read_to_string(&file.path).unwrap();
+        let mut lines = raw.lines();
+        let header_line = lines.next().unwrap();
+        assert!(raw.contains("\r\n"), "CSV must use CRLF line endings");
+        let header_cells: Vec<&str> = header_line
+            .split(',')
+            .map(|c| c.trim_matches('"'))
+            .collect();
+        let expected: Vec<&str> = fixture["sections"][&file.section]["csv_headers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap())
+            .collect();
+        assert_eq!(header_cells, expected, "headers for {}", file.section);
+        assert_eq!(
+            lines.count(),
+            file.row_count as usize,
+            "row count for {}",
+            file.section
+        );
+    }
+    let read_section = |section: &str| -> String {
+        let f = result.files.iter().find(|f| f.section == section).unwrap();
+        std::fs::read_to_string(&f.path).unwrap()
+    };
+    let b2b_csv = read_section("b2b,sez,de");
+    assert!(b2b_csv.contains(",Buyer Corp,INV-0001,5-May-26,236.00,27-Maharashtra,N,,"));
+    assert!(b2b_csv.contains(",Regular B2B,,18,200.00,0.00"));
+    let cdnr_csv = read_section("cdnr");
+    assert!(
+        cdnr_csv
+            .contains("CN-0001,10-May-26,C,27-Maharashtra,N,Regular B2B,118.00,,18,100.00,0.00")
+    );
+    let b2cl_csv = read_section("b2cl");
+    assert!(b2cl_csv.contains("INV-0002,6-May-26,177000.00,24-Gujarat,,18,150000.00,0.00,"));
+    let b2cs_csv = read_section("b2cs");
+    assert!(b2cs_csv.contains("OE,27-Maharashtra,18,,150.00,0.00,"));
+    let docs_csv = read_section("docs");
+    assert!(docs_csv.contains("Invoices for outward supply,INV-0001,INV-0003,3,0"));
+    assert!(docs_csv.contains("Credit Note,CN-0001,CN-0001,1,0"));
+    // at/atadj are header-only because Billify has no advance-receipt ledger.
+    assert_eq!(read_section("at").lines().count(), 1);
+    assert_eq!(read_section("atadj").lines().count(), 1);
+    // hsn(b2b): HSN 8471 at 18% with both invoice and credit note netted.
+    let hsn_csv = read_section("hsn(b2b)");
+    assert!(hsn_csv.contains("8471,,NOS-NUMBERS,1.00,118.00,100.00,0.00,9.00,9.00,0.00,18"));
+
+    // Effective-dated threshold comes from configuration: raising the threshold
+    // from 2026-04-01 to 2,00,000 reclassifies the 1,77,000 invoice as B2CS.
+    {
+        let conn = s.db.0.lock().unwrap();
+        conn.execute(
+            "INSERT INTO gst_thresholds (threshold_key, effective_from, amount_paise, note, device_id, created_at, updated_at)
+             VALUES ('b2cl_invoice_value', '2026-04-01', 20000000, 'test', 'dev', '2026-04-01T00:00:00Z', '2026-04-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+    }
+    let dir2 = tempfile::tempdir().unwrap();
+    let result2 = export_gstr1_section_csvs(&s.db, dir2.path(), input(&s, "2026-05")).unwrap();
+    let b2cl2 = std::fs::read_to_string(
+        &result2
+            .files
+            .iter()
+            .find(|f| f.section == "b2cl")
+            .unwrap()
+            .path,
+    )
+    .unwrap();
+    assert_eq!(
+        b2cl2.lines().count(),
+        1,
+        "no B2CL rows above the new threshold"
+    );
+    let b2cs2 = std::fs::read_to_string(
+        &result2
+            .files
+            .iter()
+            .find(|f| f.section == "b2cs")
+            .unwrap()
+            .path,
+    )
+    .unwrap();
+    assert!(b2cs2.contains("OE,24-Gujarat,18,,150000.00,0.00,"));
+
+    // Missing configuration classifies nothing as B2CL.
+    {
+        let conn = s.db.0.lock().unwrap();
+        conn.execute(
+            "DELETE FROM gst_thresholds WHERE threshold_key = 'b2cl_invoice_value'",
+            [],
+        )
+        .unwrap();
+    }
+    let dir3 = tempfile::tempdir().unwrap();
+    let result3 = export_gstr1_section_csvs(&s.db, dir3.path(), input(&s, "2026-05")).unwrap();
+    let b2cl3 = std::fs::read_to_string(
+        &result3
+            .files
+            .iter()
+            .find(|f| f.section == "b2cl")
+            .unwrap()
+            .path,
+    )
+    .unwrap();
+    assert_eq!(b2cl3.lines().count(), 1);
+}
+
+#[test]
+fn gstr1_section_csv_export_is_refused_while_blocking_errors_exist() {
+    let s = seed();
+    // Simulate a legacy issued row with an invalid buyer GSTIN to trigger a
+    // blocking pre-filing error.
+    {
+        let conn = s.db.0.lock().unwrap();
+        let series_id: String = conn
+            .query_row(
+                "SELECT id FROM document_series WHERE doc_type = 'sales_invoice' LIMIT 1",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        conn.execute(
+            "INSERT INTO sales_invoices (
+                id, doc_type, series_id, doc_number, doc_date, financial_year_id, business_id,
+                party_id, buyer_type, supplier_gstin, supplier_state_code,
+                supplier_registration_type, party_name_snapshot, party_gstin_snapshot,
+                place_of_supply_state_code, document_kind, tax_regime, is_reverse_charge,
+                round_off_enabled, total_gross_paise, total_discount_paise, total_taxable_paise,
+                total_cgst_paise, total_sgst_paise, total_igst_paise, total_cess_paise,
+                total_tax_paise, round_off_paise, grand_total_paise, status, issued_at,
+                device_id, created_at, updated_at
+             ) VALUES (
+                'legacy-bad-csv', 'sales_invoice', ?1, 'INV-0099', '2026-05-20', ?2, ?3,
+                ?4, 'registered', ?5, '27', 'regular', 'Legacy Buyer', 'BADGSTIN',
+                '27', 'tax_invoice', 'intra_state_sgst', 0, 0, 1000, 0, 1000, 90, 90, 0, 0, 180,
+                0, 1180, 'draft', NULL, 'dev', '2026-05-20T00:00:00Z',
+                '2026-05-20T00:00:00Z'
+             )",
+            params![series_id, s.fy_id, s.business_id, s.party_id, s.biz_gstin],
+        )
+        .unwrap();
+        conn.execute(
+            "UPDATE sales_invoices SET status = 'issued', issued_at = '2026-05-20T00:00:00Z'
+             WHERE id = 'legacy-bad-csv'",
+            [],
+        )
+        .unwrap();
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let err = export_gstr1_section_csvs(&s.db, dir.path(), input(&s, "2026-05")).unwrap_err();
+    assert_eq!(err.code, "GSTR1_PREFLIGHT_BLOCKED");
+    assert!(!dir.path().join("exports").exists());
 }

@@ -104,6 +104,8 @@ fn seed() -> Seed {
             price_list_id: None,
             opening_balance: "0.00".into(),
             opening_balance_type: "dr".into(),
+            msme_type: None,
+            udyam_number: None,
         },
     )
     .unwrap()

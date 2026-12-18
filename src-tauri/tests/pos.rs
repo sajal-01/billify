@@ -414,6 +414,8 @@ fn the_cashier_can_switch_a_walkin_sale_to_a_named_party() {
             price_list_id: None,
             opening_balance: "0.00".into(),
             opening_balance_type: "dr".into(),
+            msme_type: None,
+            udyam_number: None,
         },
     )
     .unwrap()
@@ -504,6 +506,8 @@ fn a_receipt_reduces_the_party_outstanding() {
             price_list_id: None,
             opening_balance: "0.00".into(),
             opening_balance_type: "dr".into(),
+            msme_type: None,
+            udyam_number: None,
         },
     )
     .unwrap()

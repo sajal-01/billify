@@ -7,10 +7,13 @@ import { formatINR } from "@/lib/format";
 import { IpcError } from "@/lib/ipc";
 import { Button } from "@/components/ui/button";
 import {
+  useExportGstr1SectionCsvs,
+  useExportGstr3bCsv,
   useGstr1ExportStatus,
   useGstr1Preflight,
   useGstr1PreparedSections,
   useGstr3bSummary,
+  useGstr3bTables,
   useRequestGstr1Export,
 } from "@/features/reports/api/gstr13b-api";
 import type { PreflightDocumentDto, DocumentRefDto } from "@/types/generated/bindings";
@@ -55,6 +58,7 @@ export function Gstr1Gstr3bTab({
   const ids = useId();
   const [period, setPeriod] = useState(todayPeriod());
   const [error, setError] = useState<string | null>(null);
+  const [csvStatus, setCsvStatus] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
 
   const valid =
@@ -71,7 +75,10 @@ export function Gstr1Gstr3bTab({
   const exportStatus = useGstr1ExportStatus(input, valid);
   const sections = useGstr1PreparedSections(input, valid);
   const summary = useGstr3bSummary(input, valid);
+  const tables = useGstr3bTables(input, valid);
   const requestExport = useRequestGstr1Export();
+  const exportGstr1Sections = useExportGstr1SectionCsvs();
+  const exportGstr3b = useExportGstr3bCsv();
 
   async function onRequestExport() {
     setError(null);
@@ -79,6 +86,37 @@ export function Gstr1Gstr3bTab({
       await requestExport.mutateAsync(input);
     } catch (err: unknown) {
       setError(err instanceof IpcError ? err.message : t("reports.gstr13b.exportError"));
+    }
+  }
+
+  async function onExportGstr1Sections() {
+    setError(null);
+    setCsvStatus(null);
+    try {
+      const result = await exportGstr1Sections.mutateAsync(input);
+      setCsvStatus(
+        t("reports.gstr13b.gstr1CsvDone", {
+          directory: result.directory,
+          count: result.files.length,
+        }),
+      );
+    } catch (err: unknown) {
+      setError(
+        err instanceof IpcError ? err.message : t("reports.gstr13b.csvExportError"),
+      );
+    }
+  }
+
+  async function onExportGstr3b() {
+    setError(null);
+    setCsvStatus(null);
+    try {
+      const path = await exportGstr3b.mutateAsync(input);
+      setCsvStatus(t("reports.gstr13b.gstr3bCsvDone", { path }));
+    } catch (err: unknown) {
+      setError(
+        err instanceof IpcError ? err.message : t("reports.gstr13b.csvExportError"),
+      );
     }
   }
 
@@ -188,13 +226,37 @@ export function Gstr1Gstr3bTab({
             <p role="status" className="m-0 text-xs">
               {exportStatus.data?.message ?? t("reports.gstr13b.loading")}
             </p>
-            <Button
-              type="button"
-              disabled={requestExport.isPending}
-              onClick={() => void onRequestExport()}
-            >
-              {t("reports.gstr13b.requestExport")}
-            </Button>
+            <p className="m-0 text-xs">{t("reports.gstr13b.directJsonBlocked")}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                disabled={requestExport.isPending}
+                onClick={() => void onRequestExport()}
+              >
+                {t("reports.gstr13b.requestExport")}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={exportGstr1Sections.isPending}
+                onClick={() => void onExportGstr1Sections()}
+              >
+                {t("reports.gstr13b.exportGstr1Csv")}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={exportGstr3b.isPending}
+                onClick={() => void onExportGstr3b()}
+              >
+                {t("reports.gstr13b.exportGstr3bCsv")}
+              </Button>
+            </div>
+            {csvStatus && (
+              <p role="status" className="m-0 break-all text-xs">
+                {csvStatus}
+              </p>
+            )}
           </section>
 
           <section aria-label={t("reports.gstr13b.gstr1Sections")} className="space-y-2">
@@ -355,6 +417,65 @@ export function Gstr1Gstr3bTab({
                   </table>
                 </div>
               </>
+            )}
+          </section>
+
+          <section aria-label={t("reports.gstr13b.gstr3bTables")} className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="m-0 text-sm font-semibold">{t("reports.gstr13b.gstr3bTables")}</h3>
+              <Button type="button" variant="outline" size="sm" onClick={() => window.print()}>
+                {t("reports.gstr13b.printReport")}
+              </Button>
+            </div>
+            {tables.isError && (
+              <p role="alert" className="text-sm text-destructive">
+                {t("reports.gstr13b.loadError")}
+              </p>
+            )}
+            {tables.data && (
+              <div className="space-y-4">
+                <p className="m-0 text-xs">{tables.data.direct_json_message}</p>
+                {tables.data.tables.map((table) => (
+                  <div key={table.table} className="overflow-x-auto rounded border">
+                    <h4 className="m-0 border-b p-2 text-xs font-semibold">{table.title}</h4>
+                    <table className="w-full text-xs">
+                      <thead>
+                        <tr className="border-b text-left">
+                          <th className="p-2">{t("reports.gstr13b.row")}</th>
+                          {table.columns.map((column) => (
+                            <th key={column} className="p-2 text-right">
+                              {column}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {table.rows.map((row) => (
+                          <tr key={row.row_key} className="border-b align-top">
+                            <td className={row.values.length === 0 ? "p-2 font-semibold" : "p-2"}>
+                              {row.label}
+                            </td>
+                            {row.values.length === 0 ? (
+                              <td colSpan={table.columns.length} />
+                            ) : (
+                              row.values.map((value, index) => (
+                                <td key={index} className="p-2 text-right font-mono">
+                                  {formatINR(value)}
+                                </td>
+                              ))
+                            )}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ))}
+                <ul className="m-0 list-disc pl-4 text-xs">
+                  {tables.data.notes.map((note, index) => (
+                    <li key={index}>{note}</li>
+                  ))}
+                </ul>
+              </div>
             )}
           </section>
         </>

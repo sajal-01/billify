@@ -77,7 +77,9 @@ macro_rules! purchase_lines {
 }
 
 // Used for both invoices and the original invoice of a consumer note. The
-// cutoff is in paise, applies to the whole invoice, and is strictly greater than.
+// cutoff is in paise, applies to the whole invoice, is strictly greater than,
+// and is read from the effective-dated `gst_thresholds` configuration. When no
+// threshold row covers the date, nothing is classified as B2CL (safe fallback).
 macro_rules! consumer_class {
     () => {
         r#"consumer_class AS (
@@ -87,8 +89,10 @@ macro_rules! consumer_class {
                     WHEN COALESCE(o.supplier_state_code, s.supplier_state_code)
                        <> COALESCE(o.place_of_supply_state_code, s.place_of_supply_state_code)
                      AND COALESCE(o.grand_total_paise, s.grand_total_paise) >
-                         CASE WHEN COALESCE(o.doc_date, s.doc_date) >= '2024-08-01'
-                              THEN 10000000 ELSE 25000000 END
+                         COALESCE((SELECT t.amount_paise FROM gst_thresholds t
+                                   WHERE t.threshold_key = 'b2cl_invoice_value'
+                                     AND t.effective_from <= COALESCE(o.doc_date, s.doc_date)
+                                   ORDER BY t.effective_from DESC LIMIT 1), 9223372036854775807)
                     THEN 'B2CL' ELSE 'B2CS' END
                WHEN s.buyer_type = 'export_with_payment' THEN 'EXPWP'
                WHEN s.buyer_type = 'export_without_payment' THEN 'EXPWOP'

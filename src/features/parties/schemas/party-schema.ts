@@ -55,6 +55,10 @@ export const partyFormSchema = z
         "Enter a valid decimal amount (e.g. 1250.00).",
       ),
     opening_balance_type: z.enum(balanceTypes),
+    /** Optional MSME classification. */
+    msme_type: z.enum(["", "micro", "small", "medium"]).optional(),
+    /** Optional Udyam registration number (trimmed, uppercase). */
+    udyam_number: optionalTrimmed,
   })
   .superRefine((data, ctx) => {
     const gstin = (data.gstin ?? "").trim().toUpperCase();
@@ -132,6 +136,20 @@ export const partyFormSchema = z
         path: ["email"],
         message: "Enter a valid email address.",
       });
+    }
+    const udyam = (data.udyam_number ?? "").trim().toUpperCase();
+    if (udyam) {
+      if (
+        udyam.length < 5 ||
+        udyam.length > 40 ||
+        !/^[A-Z0-9-]+$/.test(udyam)
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["udyam_number"],
+          message: "Udyam number must be 5–40 letters, digits or hyphens.",
+        });
+      }
     }
     const phoneErr = validatePhoneValue(data.phone);
     if (phoneErr) {

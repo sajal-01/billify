@@ -468,6 +468,9 @@ pub const COMMAND_PERMISSIONS: &[(&str, Permission)] = &[
     ("request_gstr1_export", Permission::ReportsRead),
     ("get_gstr1_prepared_sections", Permission::ReportsRead),
     ("get_gstr3b_summary", Permission::ReportsRead),
+    ("get_gstr3b_tables", Permission::ReportsRead),
+    ("export_gstr3b_csv", Permission::ReportsRead),
+    ("export_gstr1_section_csvs", Permission::ReportsRead),
     // B14: orders, salesman, cost centres, expenses, recurring invoices.
     ("list_pending_sales_orders", Permission::SalesRead),
     ("list_salesmen", Permission::SalesRead),
@@ -490,6 +493,37 @@ pub const COMMAND_PERMISSIONS: &[(&str, Permission)] = &[
     ("create_recurring_invoice", Permission::SalesWrite),
     ("set_recurring_invoice_active", Permission::SalesWrite),
     ("generate_due_recurring_invoices", Permission::SalesWrite),
+    // B15: profitability, top/slow sellers, payment modes and MSME ageing.
+    ("get_profitability_report", Permission::ReportsRead),
+    ("get_top_slow_sellers", Permission::ReportsRead),
+    ("get_cash_credit_sales_summary", Permission::ReportsRead),
+    ("get_payment_mode_summary", Permission::ReportsRead),
+    ("get_msme_payables_ageing", Permission::ReportsRead),
+    ("get_msme_settings", Permission::ReportsRead),
+    ("set_msme_settings", Permission::ImportsData),
+    ("export_profitability_report", Permission::ReportsRead),
+    ("export_top_slow_sellers", Permission::ReportsRead),
+    ("export_cash_credit_summary", Permission::ReportsRead),
+    ("export_payment_mode_summary", Permission::ReportsRead),
+    ("export_msme_payables_report", Permission::ReportsRead),
+    // G01: GSTIN validation, provider lookup and imported party offers.
+    ("open_external_url", Permission::SharingUse),
+    ("validate_gstin_detailed", Permission::PartiesRead),
+    ("get_gstin_provider_settings", Permission::SettingsRead),
+    ("set_gstin_provider_settings", Permission::SettingsWrite),
+    ("lookup_gstin_with_provider", Permission::PartiesWrite),
+    ("apply_gstin_provider_result", Permission::PartiesWrite),
+    ("record_party_gstin_status", Permission::PartiesWrite),
+    ("get_party_gstin_warning", Permission::PartiesRead),
+    (
+        "preview_received_invoice_party_candidates",
+        Permission::PartiesRead,
+    ),
+    (
+        "preview_irn_response_party_candidates",
+        Permission::PartiesRead,
+    ),
+    ("apply_imported_party_candidate", Permission::PartiesWrite),
 ];
 
 /// Required permission for an IPC command, or `None` if unregistered.

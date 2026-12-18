@@ -99,6 +99,8 @@ impl Fixture {
                 opening_balance: opening.into(),
                 opening_balance_type: if kind == "customer" { "dr" } else { "cr" }.into(),
                 price_list_id: None,
+                msme_type: None,
+                udyam_number: None,
             },
         )
         .unwrap()

@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import { BusinessBrandingSettings } from "@/features/settings/components/BusinessBrandingSettings";
 import { DataBackupSection } from "./DataBackupPage";
+import { GstinProviderSection } from "@/features/settings/components/GstinProviderSection";
 import {
   ApprovalsSection,
   AuditLogSection,
@@ -1198,6 +1199,8 @@ export function SettingsPage() {
               </Button>
             </PageActions>
           </section>
+
+          <GstinProviderSection />
 
           {/* Inventory Policy */}
           <section

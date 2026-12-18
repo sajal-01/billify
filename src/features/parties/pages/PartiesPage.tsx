@@ -45,6 +45,7 @@ import {
 } from "@/features/parties/api/parties-api";
 import { PartyForm } from "@/features/parties/components/PartyForm";
 import { PartyCsvImportDialog } from "@/features/parties/components/PartyCsvImportDialog";
+import { ImportedPartyOffersPanel } from "@/features/parties/components/ImportedPartyOffersPanel";
 import type { PartyDto } from "@/types/generated/bindings";
 
 const features = tableFeatures({});
@@ -485,6 +486,8 @@ export function PartiesPage() {
           setBanner(`Imported ${count} parties from CSV.`);
         }}
       />
+
+      <ImportedPartyOffersPanel />
     </section>
   );
 }

@@ -306,7 +306,15 @@ mod tests {
             &mut workbook,
         )
         .unwrap();
-        assert!(!workbook.contains('/'));
-        assert!(!workbook.contains('['));
+        // Check the sanitized sheet name attribute itself (the XML namespace
+        // URIs legitimately contain slashes).
+        let sheet_name = workbook
+            .split("name=\"")
+            .nth(1)
+            .and_then(|rest| rest.split('"').next())
+            .expect("sheet name attribute");
+        assert!(!sheet_name.contains('/'), "sheet name: {sheet_name}");
+        assert!(!sheet_name.contains('['), "sheet name: {sheet_name}");
+        assert!(sheet_name.chars().count() <= 31, "sheet name: {sheet_name}");
     }
 }

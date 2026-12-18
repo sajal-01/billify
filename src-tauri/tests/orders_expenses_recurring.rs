@@ -182,6 +182,8 @@ fn create_party_simple(
                 "dr".into()
             },
             price_list_id: None,
+            msme_type: None,
+            udyam_number: None,
         },
     )
     .unwrap()

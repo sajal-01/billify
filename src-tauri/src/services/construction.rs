@@ -1883,6 +1883,8 @@ mod tests {
                 opening_balance: "0.00".into(),
                 opening_balance_type: "dr".into(),
                 price_list_id: None,
+                msme_type: None,
+                udyam_number: None,
             },
         )
         .unwrap()

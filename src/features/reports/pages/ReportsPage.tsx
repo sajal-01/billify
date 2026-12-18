@@ -17,6 +17,7 @@ import { ChartOfAccountsTab } from "@/features/reports/components/ChartOfAccount
 import { OperationalReportsTab } from "@/features/reports/components/OperationalReportsTab";
 import { Gstr2bImsTab } from "@/features/reports/components/Gstr2bImsTab";
 import { Gstr1Gstr3bTab } from "@/features/reports/components/Gstr1Gstr3bTab";
+import { ProfitabilityMsmeTab } from "@/features/reports/components/ProfitabilityMsmeTab";
 import { OperationsReportsPanel } from "@/features/operations/pages/ExpensesPage";
 import { useBusinessSettings } from "@/features/setup/api/setup-api";
 
@@ -30,6 +31,7 @@ type ReportsTabValue =
   | "operational"
   | "gstr2b"
   | "gstr13b"
+  | "profitability"
   | "operations";
 
 export function ReportsPage() {
@@ -114,6 +116,9 @@ export function ReportsPage() {
           <TabsTrigger value="gstr13b">
             {t("reports.gstr13b.tab")}
           </TabsTrigger>
+          <TabsTrigger value="profitability">
+            {t("reports.profitability.tab")}
+          </TabsTrigger>
           <TabsTrigger value="operations">
             {t("operations.tab")}
           </TabsTrigger>
@@ -150,6 +155,13 @@ export function ReportsPage() {
           <Gstr1Gstr3bTab
             businessId={businessId ?? null}
             financialYearId={financialYearId ?? null}
+          />
+        </TabsContent>
+        <TabsContent value="profitability" className="mt-3">
+          <ProfitabilityMsmeTab
+            financialYearId={financialYearId ?? null}
+            dateFrom={dateFrom}
+            dateTo={dateTo}
           />
         </TabsContent>
         <TabsContent value="operations" className="mt-3">

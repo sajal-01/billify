@@ -1039,6 +1039,11 @@ export function SalesInvoiceEditorPage() {
     return [...base, ...extraParties.filter((p) => !seen.has(p.id))];
   }, [partiesQuery.data?.items, extraParties]);
 
+  const selectedPartyForWarning = useMemo(
+    () => parties.find((p) => p.id === watched.party_id),
+    [parties, watched.party_id],
+  );
+
   // Debounced live preview input for Rust calc_invoice_preview
   const [debouncedPreviewInput, setDebouncedPreviewInput] =
     useState<InvoicePreviewInput | null>(null);
@@ -1884,6 +1889,15 @@ export function SalesInvoiceEditorPage() {
         noValidate
         className="space-y-5"
       >
+        {selectedPartyForWarning?.gstin_status === "cancelled" && (
+          <p
+            role="alert"
+            className="m-0 rounded-md border border-destructive p-3 text-sm text-destructive"
+          >
+            The party&apos;s GSTIN is marked cancelled. Verify it on the GST
+            portal before issuing documents.
+          </p>
+        )}
         <div className="diagnostic grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <label htmlFor="doc_type" className="block text-sm font-medium">
