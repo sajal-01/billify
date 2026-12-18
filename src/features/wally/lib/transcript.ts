@@ -3,6 +3,23 @@
 
 import type { Part } from "@/types/generated/bindings";
 
+export type DocumentRef = {
+  docType: string;
+  id: string;
+  version?: number;
+  title: string;
+};
+
+export type ApprovalRef = {
+  approvalId: string;
+  actionKey: string;
+  summary: string;
+  status: string;
+  recordType?: string;
+  recordId?: string;
+  recordVersion?: number;
+};
+
 export type TranscriptEntry = {
   key: string;
   role: "user" | "assistant";
@@ -11,6 +28,10 @@ export type TranscriptEntry = {
   activity: { name: string; summary: string; ok: boolean }[];
   /** Documents the user can open (created drafts, conversions, issue requests). */
   links: { label: string; href: string }[];
+  /** Typed previewable documents created by Rust from tool results. */
+  documents: DocumentRef[];
+  /** Approval cards created by Rust when a write needs the user's consent. */
+  approvals: ApprovalRef[];
   createdAt: string;
 };
 
@@ -30,6 +51,8 @@ export function toTranscriptEntry(
   let reasoning = "";
   const activity: TranscriptEntry["activity"] = [];
   const links: TranscriptEntry["links"] = [];
+  const documents: DocumentRef[] = [];
+  const approvals: ApprovalRef[] = [];
   for (const part of parts) {
     switch (part.type) {
       case "text":
@@ -47,9 +70,38 @@ export function toTranscriptEntry(
       case "deep_link":
         links.push({ label: part.label, href: part.href });
         break;
+      case "document_ref":
+        documents.push({
+          docType: part.doc_type,
+          id: part.id,
+          version: part.version ?? undefined,
+          title: part.title,
+        });
+        break;
+      case "approval_ref":
+        approvals.push({
+          approvalId: part.approval_id,
+          actionKey: part.action_key,
+          summary: part.summary,
+          status: part.status,
+          recordType: part.record_type ?? undefined,
+          recordId: part.record_id ?? undefined,
+          recordVersion: part.record_version ?? undefined,
+        });
+        break;
     }
   }
-  return { key, role, text, reasoning, activity, links, createdAt };
+  return {
+    key,
+    role,
+    text,
+    reasoning,
+    activity,
+    links,
+    documents,
+    approvals,
+    createdAt,
+  };
 }
 
 /** Cheap stable key for a streaming delta sequence. */

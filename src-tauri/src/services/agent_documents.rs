@@ -146,6 +146,7 @@ pub fn is_creatable(backend_doc_type: &str) -> bool {
             | "quotation"
             | "proforma_invoice"
             | "delivery_challan"
+            | "sales_order"
     )
 }
 
@@ -193,6 +194,7 @@ mod tests {
             "quotation",
             "proforma_invoice",
             "delivery_challan",
+            "sales_order",
         ] {
             assert!(is_creatable(backend), "{backend} should be creatable");
         }

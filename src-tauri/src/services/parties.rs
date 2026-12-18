@@ -772,7 +772,8 @@ pub fn update_party(
             phone = ?15, email = ?16, credit_days = ?17, credit_limit_paise = ?18,
             opening_balance_paise = ?19, opening_balance_type = ?20,
             is_prospect = ?21, updated_at = ?22, price_list_id = ?24,
-            msme_type = ?25, udyam_number = ?26
+            msme_type = ?25, udyam_number = ?26,
+            version = version + 1
          WHERE id = ?23",
         params![
             validated.name,
@@ -867,7 +868,7 @@ pub fn deactivate_party(db: &Database, id: String) -> Result<PartyDto, AppError>
     }
     let now = chrono::Utc::now().to_rfc3339();
     tx.execute(
-        "UPDATE parties SET is_active = 0, deleted_at = ?1, updated_at = ?1 WHERE id = ?2",
+        "UPDATE parties SET is_active = 0, deleted_at = ?1, updated_at = ?1, version = version + 1 WHERE id = ?2",
         params![now, id],
     )
     .map_err(|_| AppError::internal("deactivate_party_exec"))?;
@@ -915,7 +916,7 @@ pub fn restore_party(db: &Database, id: String) -> Result<PartyDto, AppError> {
     }
     let now = chrono::Utc::now().to_rfc3339();
     tx.execute(
-        "UPDATE parties SET is_active = 1, deleted_at = NULL, updated_at = ?1 WHERE id = ?2",
+        "UPDATE parties SET is_active = 1, deleted_at = NULL, updated_at = ?1, version = version + 1 WHERE id = ?2",
         params![now, id],
     )
     .map_err(|_| AppError::internal("restore_party_exec"))?;

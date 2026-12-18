@@ -323,6 +323,9 @@ pub struct SalesInvoiceSummaryDto {
     pub expired: bool,
     pub project_id: Option<String>,
     pub project_name: Option<String>,
+    /// True when the document was created by the assistant and not yet saved
+    /// by a user. Used for the "Created by assistant" badge and filter.
+    pub created_by_agent: bool,
 }
 
 #[derive(Debug, Clone, Deserialize, Type)]
@@ -2410,7 +2413,8 @@ pub(crate) fn update_sales_draft_as(
             received_now_paise = ?45,
             notes = ?46, updated_at = ?47,
             warehouse_id = ?49,
-            salesman_id = ?50, cost_centre_id = ?51
+            salesman_id = ?50, cost_centre_id = ?51,
+            version = version + 1
          WHERE id = ?48",
         params![
             computed.doc_type,
@@ -2780,6 +2784,7 @@ pub(crate) fn issue_sales_invoice_tx(
     tx.execute(
         "UPDATE sales_invoices SET
             doc_number = ?1, status = 'issued', issued_at = ?2, updated_at = ?2,
+            version = version + 1,
             supplier_gstin = ?3, supplier_state_code = ?4, supplier_registration_type = ?5,
             party_name_snapshot = ?6, party_gstin_snapshot = ?7, party_pan_snapshot = ?8,
             party_billing_address_snapshot = ?9, party_billing_state_code_snapshot = ?10,
@@ -2952,7 +2957,8 @@ pub fn cancel_sales_invoice(
 
     let now = chrono::Utc::now().to_rfc3339();
     tx.execute(
-        "UPDATE sales_invoices SET status = 'cancelled', cancelled_at = ?1, cancel_reason = ?2, updated_at = ?1
+        "UPDATE sales_invoices SET status = 'cancelled', cancelled_at = ?1, cancel_reason = ?2, updated_at = ?1,
+            version = version + 1
          WHERE id = ?3",
         params![now, clean_reason, id],
     )
@@ -3324,7 +3330,14 @@ pub fn list_sales_invoices(
                  WHERE cid.invoice_id = sales_invoices.id),
                 (SELECT pr.name FROM construction_invoice_details cid
                  JOIN projects pr ON pr.id = cid.project_id
-                 WHERE cid.invoice_id = sales_invoices.id)
+                 WHERE cid.invoice_id = sales_invoices.id),
+                (EXISTS (SELECT 1 FROM audit_log a
+                         WHERE a.entity = 'sales_invoices' AND a.entity_id = sales_invoices.id
+                           AND a.action = 'create' AND a.actor LIKE 'agent:%')
+                 AND NOT EXISTS (SELECT 1 FROM audit_log a
+                         WHERE a.entity = 'sales_invoices' AND a.entity_id = sales_invoices.id
+                           AND a.action IN ('create', 'update')
+                           AND (a.actor IS NULL OR a.actor NOT LIKE 'agent:%')))
          FROM sales_invoices {where_sql}
          ORDER BY {sort_col} {sort_dir}, id DESC LIMIT ? OFFSET ?"
     );
@@ -3364,6 +3377,7 @@ pub fn list_sales_invoices(
                 valid_until,
                 project_id: r.get(15)?,
                 project_name: r.get(16)?,
+                created_by_agent: r.get::<_, i64>(17)? != 0,
             })
         })
         .map_err(|_| AppError::internal("list_sales_invoices_query"))?;

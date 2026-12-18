@@ -263,10 +263,12 @@ pub fn create_conversation(db: &Database) -> Result<WallyConversation, AppError>
     let id = new_id();
     let at = now_rfc3339();
     let device = device_id(&conn)?;
+    let default_mode = crate::services::agent_policy::default_mode(&conn);
     conn.execute(
-        "INSERT INTO wally_conversations (id, title, created_at, updated_at, device_id)
-         VALUES (?1, 'New conversation', ?2, ?2, ?3)",
-        params![id, at, device],
+        "INSERT INTO wally_conversations
+         (id, title, created_at, updated_at, device_id, agent_mode, agent_mode_set_at, agent_mode_session)
+         VALUES (?1, 'New conversation', ?2, ?2, ?3, ?4, ?2, NULL)",
+        params![id, at, device, default_mode.as_str()],
     )
     .map_err(|_| AppError::internal("wally_conversation_create"))?;
     Ok(WallyConversation {
@@ -698,6 +700,8 @@ pub fn run_with_tools(
     let (mut request, _guard) = build_request(db, conversation_id, run_id, locale)?;
     let mut observations: Vec<(String, String)> = Vec::new();
     let mut link_parts: Vec<Part> = Vec::new();
+    let mut document_parts: Vec<Part> = Vec::new();
+    let mut approval_parts: Vec<Part> = Vec::new();
     let mut last: Option<ChatResult> = None;
 
     for round in 0..=MAX_TOOL_ROUNDS {
@@ -716,7 +720,12 @@ pub fn run_with_tools(
         // After the final allowed round, stop calling and let the model explain.
         let is_last_round = round == MAX_TOOL_ROUNDS;
         for proposal in proposals {
-            let observation = crate::services::agent_tools::execute(db, &proposal, conversation_id);
+            let observation = crate::services::agent_tools::execute_authorized(
+                db,
+                &proposal,
+                conversation_id,
+                Some(conversation_id),
+            );
             sink(ChatChunk::Activity {
                 part: Part::ToolCall {
                     name: proposal.action_key.clone(),
@@ -730,6 +739,42 @@ pub fn run_with_tools(
                     ok: observation.ok,
                 },
             });
+            // An approval card is created by Rust, bound to the exact payload.
+            if let Some(approval) = &observation.approval {
+                let part = Part::ApprovalRef {
+                    approval_id: approval.id.clone(),
+                    action_key: approval.action_key.clone(),
+                    summary: approval.effect_text.clone(),
+                    status: approval.state.clone(),
+                    record_type: approval.record_type.clone(),
+                    record_id: approval.record_id.clone(),
+                    record_version: approval.record_version,
+                };
+                sink(ChatChunk::Activity { part: part.clone() });
+                approval_parts.push(part);
+            }
+            // A previewable document result becomes a typed document_ref part.
+            if let Some(record) = observation
+                .outcome
+                .as_ref()
+                .and_then(|outcome| outcome.record.as_ref())
+                && crate::services::agent_tools_ext::is_previewable_record(&record.record_type)
+            {
+                let title = record
+                    .number
+                    .clone()
+                    .unwrap_or_else(|| format!("Draft {}", record.record_type));
+                let part = Part::DocumentRef {
+                    doc_type: record.record_type.clone(),
+                    id: record.id.clone(),
+                    version: Some(record.version),
+                    title,
+                };
+                if !document_parts.contains(&part) {
+                    sink(ChatChunk::Activity { part: part.clone() });
+                    document_parts.push(part);
+                }
+            }
             // A created draft or a pending issue request is actionable. Stream
             // a link so the user can open it; the assistant never follows it.
             if let Some(link) = observation
@@ -779,8 +824,10 @@ pub fn run_with_tools(
     }
 
     if let Some(result) = last.as_mut() {
-        // Keep the document links with the persisted assistant message so the
-        // user can reopen them after a reload.
+        // Keep the document links and typed preview references with the
+        // persisted assistant message so the user can reopen them after reload.
+        result.message.parts.extend(approval_parts);
+        result.message.parts.extend(document_parts);
         result.message.parts.extend(link_parts);
     }
     last.ok_or_else(|| AppError::internal("wally_tool_loop"))
@@ -800,12 +847,26 @@ pub fn build_request(
     if messages.len() > MAX_PROMPT_MESSAGES {
         messages = messages.split_off(messages.len() - MAX_PROMPT_MESSAGES);
     }
+    // Route the tool list for this turn: core tools plus the one or two
+    // domains the message and active screen point at (Stage 2).
+    let last_user_text = messages
+        .iter()
+        .rev()
+        .find(|message| message.role == Role::User)
+        .map(Message::plain_text)
+        .unwrap_or_default();
+    let domains = crate::services::agent_router::route(&last_user_text, None);
+    let allowed = crate::services::agent_router::tools_for_domains(&domains);
+    let tools: Vec<agent_core::ToolSchema> = crate::services::agent_tools::tool_schemas()
+        .into_iter()
+        .filter(|tool| allowed.iter().any(|name| name == &tool.name))
+        .collect();
     let request = ChatRequest {
         messages,
         model: settings.model_tier.id().to_string(),
         locale: locale.to_string(),
         max_output_tokens: MAX_OUTPUT_TOKENS,
-        tools: crate::services::agent_tools::tool_schemas(),
+        tools,
     };
     Ok((request.truncated(6_000), ChatSinkGuard::new(run_id)))
 }

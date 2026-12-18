@@ -87,6 +87,11 @@ fn current_role_is_owner() -> bool {
         .is_none_or(|role| role == "owner")
 }
 
+/// The signed-in role, or `None` before sign-in (treated as owner in tests).
+pub(crate) fn current_role_value() -> Option<String> {
+    role_cell().lock().ok().and_then(|guard| guard.clone())
+}
+
 fn current_actor() -> String {
     crate::services::auth::current_actor().unwrap_or_else(|| "user".into())
 }

@@ -90,6 +90,7 @@ export function SalesPage() {
   const [docType, setDocType] = useState<SalesListFilters["docType"]>("all");
   const [status, setStatus] = useState<SalesListFilters["status"]>("all");
   const [workflowFilter, setWorkflowFilter] = useState("all");
+  const [agentOnly, setAgentOnly] = useState(false);
   const [pendingReturnsOpen, setPendingReturnsOpen] = useState(false);
   const [projectId, setProjectId] = useState("");
   const [dateFrom, setDateFrom] = useState("");
@@ -150,7 +151,10 @@ export function SalesPage() {
     }
   }, [previewInvoiceId, previewInvoiceQuery.data]);
   const items = useMemo(() => {
-    const loaded = listQuery.data?.items ?? [];
+    let loaded = listQuery.data?.items ?? [];
+    if (agentOnly) {
+      loaded = loaded.filter((item) => item.created_by_agent);
+    }
     if (workflowFilter === "all") return loaded;
     if (workflowFilter === "expired") {
       return loaded.filter((item) => item.expired);
@@ -158,7 +162,7 @@ export function SalesPage() {
     return loaded.filter(
       (item) => item.workflow_status === workflowFilter,
     );
-  }, [listQuery.data?.items, workflowFilter]);
+  }, [listQuery.data?.items, workflowFilter, agentOnly]);
   const pendingReturns = Array.isArray(pendingReturnsQuery.data)
     ? pendingReturnsQuery.data
     : [];
@@ -209,8 +213,13 @@ export function SalesPage() {
                     />
                   </button>
                 </div>
-                <div className="text-[9px] mt-1 capitalize text-muted-foreground">
-                  {row.doc_type.replace(/_/g, " ")}
+                <div className="flex items-center gap-1 text-[9px] mt-1 capitalize text-muted-foreground">
+                  <span>{row.doc_type.replace(/_/g, " ")}</span>
+                  {row.created_by_agent && (
+                    <span className="rounded bg-amber-100 px-1 text-[9px] font-medium normal-case text-amber-900">
+                      {t("sales.createdByAssistant")}
+                    </span>
+                  )}
                 </div>
               </div>
             );
@@ -446,6 +455,17 @@ export function SalesPage() {
             setOffset(0);
           }}
         />
+        <label className="flex min-h-11 items-center gap-1.5 text-xs font-medium">
+          <input
+            type="checkbox"
+            checked={agentOnly}
+            onChange={(e) => {
+              setAgentOnly(e.target.checked);
+              setOffset(0);
+            }}
+          />
+          {t("sales.createdByAssistant")}
+        </label>
         <select
           aria-label="Filter by status"
           value={status}
