@@ -1,0 +1,131 @@
+{
+  "source_file": "PurchaseRegister_Template_v2.4.xlsx",
+  "title": "Goods and Services Tax - Purchase Register Template V2.4",
+  "version_from_file_name": "V2.4",
+  "version_visible_in_workbook": "Purchase Register Template V2.4",
+  "last_modified_utc": "2026-03-10T06:58:43Z",
+  "sheet_names": [
+    "Read Me",
+    "Purchase Register"
+  ],
+  "meta_rows": {
+    "row1": {
+      "1": "GSTIN of recipient* : ",
+      "3": "Financial year* :"
+    },
+    "row2": {
+      "1": "Trade/Legal name:",
+      "3": "Tax period* : ",
+      "5": "                  Please Note: Fields marked with * (red asterisk) are mandatory fields and need to be filled up"
+    }
+  },
+  "header_row": 5,
+  "headers": [
+    "GSTIN of Supplier/ECO *",
+    "Trade/Legal name",
+    "Type of inward supplies *",
+    "Document type *",
+    "Document number *",
+    "Document date *",
+    "Taxable value (₹) *",
+    "Integrated tax (₹) ",
+    "Central tax (₹) ",
+    "State/ UT tax (₹) ",
+    "Cess (₹) "
+  ],
+  "allowed_values": {
+    "document_type": [
+      "Invoice",
+      "Debit Note",
+      "Credit Note"
+    ],
+    "type_of_inward_supplies": [
+      "B2B",
+      "DE",
+      "SEZWP",
+      "SEZWOP"
+    ],
+    "financial_years": [
+      "2019-20",
+      "2020-21",
+      "2021-22",
+      "2022-23",
+      "2023-24",
+      "2024-25",
+      "2025-26",
+      "2026-27"
+    ],
+    "tax_periods": [
+      "April",
+      "May",
+      "June",
+      "July",
+      "August",
+      "September",
+      "October",
+      "November",
+      "December",
+      "January",
+      "February",
+      "March",
+      "April-June",
+      "July-September",
+      "October-December",
+      "January-March"
+    ]
+  },
+  "validations": [
+    {
+      "sqref": "A6:A3052 C1",
+      "type": "textLength",
+      "formula1": "15",
+      "error": "GSTIN should be 15 characters. Please enter valid GSTIN."
+    },
+    {
+      "sqref": "M5:N116",
+      "type": "textLength",
+      "formula1": "15",
+      "error": "GSTN should be a 15 digit"
+    },
+    {
+      "sqref": "E2",
+      "type": "list",
+      "formula1": "\"April,May,June,July,August,September,October,November,December,January,February,March,April-June,July-September,October-December,January-March\"",
+      "error": "Please enter a valid tax period."
+    },
+    {
+      "sqref": "E1",
+      "type": "list",
+      "formula1": "\"2019-20,2020-21,2021-22,2022-23,2023-24,2024-25,2025-26,2026-27\"",
+      "error": "Please enter a valid financial year."
+    },
+    {
+      "sqref": "D6:D3004",
+      "type": "list",
+      "formula1": "\"Invoice,Debit Note,Credit Note\"",
+      "error": "Please enter a valid document type "
+    },
+    {
+      "sqref": "C6:C2978",
+      "type": "list",
+      "formula1": "\"B2B,DE,SEZWP,SEZWOP\"",
+      "error": "Please enter a valid inward supply type "
+    },
+    {
+      "sqref": "G6:K2869",
+      "type": "decimal",
+      "formula1": "9999999999999.99",
+      "error": "Please enter numeric values and maximum value should not exceed 99,99,99,99,99,999.99"
+    }
+  ],
+  "data_row_first_row": 6,
+  "instruction_notes": [
+    "GSTIN of recipient and financial year are mandatory header fields (row 1).",
+    "Tax period is mandatory (row 2).",
+    "Register sheet headers are in row 5; data begins in row 6.",
+    "Document date format DD/MM/YYYY.",
+    "Document number: alpha-numeric with slash (/) and dash (-), maximum 16 characters.",
+    "Amounts: up to 13 digits and 2 decimals.",
+    "Do not alter the template headers or order."
+  ]
+}
