@@ -47,6 +47,20 @@ pub struct PartyDto {
     /// Quote-only party: no GSTIN required and hidden from ledgers/ageing
     /// until it appears on an issued sales invoice.
     pub is_prospect: bool,
+    /// MSME classification (`micro` | `small` | `medium`) when declared.
+    pub msme_type: Option<String>,
+    /// Udyam registration number when declared.
+    pub udyam_number: Option<String>,
+    /// GSTIN verification status (`unverified` | `active` | `cancelled` |
+    /// `suspended` | `inactive` | `unknown`).
+    pub gstin_status: Option<String>,
+    /// Date the GSTIN was last verified (YYYY-MM-DD).
+    pub gstin_verified_on: Option<String>,
+    /// Source of the verification (for example `manual_portal` or a provider).
+    pub gstin_verification_source: Option<String>,
+    /// True when the GSTIN was verified more than 90 days ago.
+    #[specta(optional)]
+    pub gstin_verification_stale: bool,
     pub deleted_at: Option<String>,
     pub created_at: String,
     pub updated_at: String,
@@ -93,6 +107,12 @@ pub struct PartyInput {
     /// omitted and defaults are applied. Defaults to `false`.
     #[serde(default)]
     pub is_prospect: Option<bool>,
+    /// MSME classification (`micro` | `small` | `medium`), optional.
+    #[serde(default)]
+    pub msme_type: Option<String>,
+    /// Udyam registration number, optional.
+    #[serde(default)]
+    pub udyam_number: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Type)]
@@ -182,6 +202,9 @@ struct ValidatedParty {
     opening_balance_type: String,
     is_prospect: bool,
     price_list_id: Option<String>,
+    msme_type: Option<String>,
+    udyam_number: Option<String>,
+    warnings: Vec<String>,
 }
 
 fn validate_party_input(input: PartyInput) -> Result<ValidatedParty, BTreeMap<String, String>> {
@@ -353,6 +376,38 @@ fn validate_party_input(input: PartyInput) -> Result<ValidatedParty, BTreeMap<St
         );
     }
 
+    let msme_type = opt_trimmed(input.msme_type).map(|v| v.to_lowercase());
+    if let Some(ref msme) = msme_type
+        && !matches!(msme.as_str(), "micro" | "small" | "medium")
+    {
+        fields.insert(
+            "msme_type".into(),
+            "MSME type must be micro, small, or medium.".into(),
+        );
+    }
+    let udyam_number = opt_trimmed(input.udyam_number).map(|v| v.to_uppercase());
+    let mut warnings: Vec<String> = Vec::new();
+    if let Some(ref udyam) = udyam_number {
+        let valid_chars = udyam.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+        if udyam.chars().count() < 5 || udyam.chars().count() > 40 || !valid_chars {
+            fields.insert(
+                "udyam_number".into(),
+                "Udyam number must be 5–40 letters, digits or hyphens.".into(),
+            );
+        } else {
+            let bytes = udyam.as_bytes();
+            let pattern_ok = udyam.starts_with("UDYAM-")
+                && bytes.len() == 19
+                && udyam.chars().filter(|c| *c == '-').count() == 3;
+            if !pattern_ok {
+                warnings.push(
+                    "Udyam number does not match the usual UDYAM-XX-00-0000000 format; confirm it with the party."
+                        .into(),
+                );
+            }
+        }
+    }
+
     if !fields.is_empty() {
         return Err(fields);
     }
@@ -380,6 +435,9 @@ fn validate_party_input(input: PartyInput) -> Result<ValidatedParty, BTreeMap<St
         opening_balance_type,
         is_prospect,
         price_list_id: opt_trimmed(input.price_list_id),
+        msme_type,
+        udyam_number,
+        warnings,
     })
 }
 
@@ -418,6 +476,15 @@ fn map_party_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<PartyDto> {
         opening_balance_type: r.get(20)?,
         is_active: r.get::<_, i64>(21)? != 0,
         is_prospect: r.get::<_, i64>(25)? != 0,
+        msme_type: r.get(27)?,
+        udyam_number: r.get(28)?,
+        gstin_status: r.get(29)?,
+        gstin_verified_on: r.get(30)?,
+        gstin_verification_source: r.get(31)?,
+        gstin_verification_stale: r
+            .get::<_, Option<String>>(30)?
+            .and_then(|v| chrono::NaiveDate::parse_from_str(&v, "%Y-%m-%d").ok())
+            .is_some_and(|d| (chrono::Local::now().date_naive() - d).num_days() > 90),
         deleted_at: r.get(22)?,
         created_at: r.get(23)?,
         updated_at: r.get(24)?,
@@ -428,7 +495,8 @@ const PARTY_SELECT_COLS: &str = "id, name, party_type, gstin, pan,
     billing_address_line1, billing_address_line2, billing_city, billing_state_code, billing_pincode,
     shipping_address_line1, shipping_address_line2, shipping_city, shipping_state_code, shipping_pincode,
     phone, email, credit_days, credit_limit_paise, opening_balance_paise, opening_balance_type,
-    is_active, deleted_at, created_at, updated_at, is_prospect, price_list_id";
+    is_active, deleted_at, created_at, updated_at, is_prospect, price_list_id, msme_type, udyam_number,
+    gstin_status, gstin_verified_on, gstin_verification_source";
 
 fn query_party_by_id(conn: &Connection, id: &str) -> Result<PartyDto, AppError> {
     let sql = format!("SELECT {PARTY_SELECT_COLS} FROM parties WHERE id = ?1");
@@ -530,13 +598,15 @@ fn insert_party_tx(
             billing_address_line1, billing_address_line2, billing_city, billing_state_code, billing_pincode,
             shipping_address_line1, shipping_address_line2, shipping_city, shipping_state_code, shipping_pincode,
             phone, email, credit_days, credit_limit_paise, opening_balance_paise, opening_balance_type,
-            is_active, is_prospect, price_list_id, device_id, created_at, updated_at
+            is_active, is_prospect, price_list_id, device_id, created_at, updated_at,
+            msme_type, udyam_number
         ) VALUES (
             ?1, ?2, ?3, ?4, ?5,
             ?6, ?7, ?8, ?9, ?10,
             ?11, ?12, ?13, ?14, ?15,
             ?16, ?17, ?18, ?19, ?20, ?21,
-            1, ?22, ?25, ?23, ?24, ?24
+            1, ?22, ?25, ?23, ?24, ?24,
+            ?26, ?27
         )",
         params![
             id,
@@ -564,6 +634,8 @@ fn insert_party_tx(
             dev_id,
             now,
             v.price_list_id,
+            v.msme_type,
+            v.udyam_number,
         ],
     )
     .map_err(|_| AppError::internal("insert_party"))?;
@@ -606,7 +678,8 @@ pub fn create_party(db: &Database, input: PartyInput) -> Result<PartyMutationRes
         .transaction()
         .map_err(|_| AppError::internal("create_party_tx"))?;
     let now = chrono::Utc::now().to_rfc3339();
-    let (id, warnings) = insert_party_tx(&tx, &validated, &dev_id, &now)?;
+    let (id, mut warnings) = insert_party_tx(&tx, &validated, &dev_id, &now)?;
+    warnings.extend(validated.warnings.clone());
     tx.commit()
         .map_err(|_| AppError::internal("create_party_commit"))?;
     let party = query_party_by_id(&conn, &id)?;
@@ -646,6 +719,8 @@ pub fn create_prospect(
             opening_balance_type: "dr".into(),
             is_prospect: Some(true),
             price_list_id: None,
+            msme_type: None,
+            udyam_number: None,
         },
     )
 }
@@ -696,7 +771,8 @@ pub fn update_party(
             shipping_state_code = ?13, shipping_pincode = ?14,
             phone = ?15, email = ?16, credit_days = ?17, credit_limit_paise = ?18,
             opening_balance_paise = ?19, opening_balance_type = ?20,
-            is_prospect = ?21, updated_at = ?22, price_list_id = ?24
+            is_prospect = ?21, updated_at = ?22, price_list_id = ?24,
+            msme_type = ?25, udyam_number = ?26
          WHERE id = ?23",
         params![
             validated.name,
@@ -723,10 +799,22 @@ pub fn update_party(
             now,
             id,
             validated.price_list_id,
+            validated.msme_type,
+            validated.udyam_number,
         ],
     )
     .map_err(|_| AppError::internal("update_party_exec"))?;
 
+    if before.gstin != validated.gstin {
+        tx.execute(
+            "UPDATE parties
+             SET gstin_status = NULL, gstin_verified_on = NULL,
+                 gstin_verification_source = NULL
+             WHERE id = ?1",
+            [&id],
+        )
+        .map_err(|_| AppError::internal("clear_party_gstin_verification"))?;
+    }
     let before_json = serde_json::json!({
         "name": before.name,
         "party_type": before.party_type,
@@ -756,10 +844,9 @@ pub fn update_party(
     tx.commit()
         .map_err(|_| AppError::internal("update_party_commit"))?;
     let party = query_party_by_id(&conn, &id)?;
-    Ok(PartyMutationResult {
-        party,
-        warnings: dup.warnings,
-    })
+    let mut warnings = dup.warnings;
+    warnings.extend(validated.warnings.clone());
+    Ok(PartyMutationResult { party, warnings })
 }
 
 pub fn deactivate_party(db: &Database, id: String) -> Result<PartyDto, AppError> {
@@ -1151,6 +1238,8 @@ fn parse_csv_parties(
                 .filter(|s| !s.is_empty())
                 .unwrap_or_else(|| "dr".into()),
             price_list_id: None,
+            msme_type: None,
+            udyam_number: None,
         };
 
         match validate_party_input(input) {
@@ -1344,6 +1433,8 @@ mod tests {
             opening_balance: "2500.50".into(),
             opening_balance_type: "dr".into(),
             price_list_id: None,
+            msme_type: None,
+            udyam_number: None,
         }
     }
 

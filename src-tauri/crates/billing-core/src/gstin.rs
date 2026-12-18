@@ -171,6 +171,250 @@ pub fn extract_state_code(gstin: &str) -> Result<&str, IdentityError> {
     Ok(&gstin[0..2])
 }
 
+/// Known GST state/UT codes and names (official GST template state list plus
+/// Centre Jurisdiction). Codes outside this table are flagged as unknown.
+pub const GST_STATE_CODES: &[(&str, &str)] = &[
+    ("01", "Jammu & Kashmir"),
+    ("02", "Himachal Pradesh"),
+    ("03", "Punjab"),
+    ("04", "Chandigarh"),
+    ("05", "Uttarakhand"),
+    ("06", "Haryana"),
+    ("07", "Delhi"),
+    ("08", "Rajasthan"),
+    ("09", "Uttar Pradesh"),
+    ("10", "Bihar"),
+    ("11", "Sikkim"),
+    ("12", "Arunachal Pradesh"),
+    ("13", "Nagaland"),
+    ("14", "Manipur"),
+    ("15", "Mizoram"),
+    ("16", "Tripura"),
+    ("17", "Meghalaya"),
+    ("18", "Assam"),
+    ("19", "West Bengal"),
+    ("20", "Jharkhand"),
+    ("21", "Odisha"),
+    ("22", "Chhattisgarh"),
+    ("23", "Madhya Pradesh"),
+    ("24", "Gujarat"),
+    ("25", "Daman & Diu"),
+    ("26", "Dadra & Nagar Haveli & Daman & Diu"),
+    ("27", "Maharashtra"),
+    ("29", "Karnataka"),
+    ("30", "Goa"),
+    ("31", "Lakshadweep"),
+    ("32", "Kerala"),
+    ("33", "Tamil Nadu"),
+    ("34", "Puducherry"),
+    ("35", "Andaman & Nicobar Islands"),
+    ("36", "Telangana"),
+    ("37", "Andhra Pradesh"),
+    ("38", "Ladakh"),
+    ("97", "Other Territory"),
+    ("99", "Centre Jurisdiction"),
+];
+
+/// Looks up the official state/UT name for a GST state code.
+pub fn gst_state_name(code: &str) -> Option<&'static str> {
+    GST_STATE_CODES
+        .iter()
+        .find(|(c, _)| *c == code)
+        .map(|(_, name)| *name)
+}
+
+/// Entity type derived from the 4th character of a PAN.
+pub fn pan_entity_type(pan: &str) -> Option<(char, &'static str)> {
+    let code = pan.chars().nth(3)?;
+    let label = match code {
+        'A' => "Association of Persons (AOP)",
+        'B' => "Body of Individuals (BOI)",
+        'C' => "Company",
+        'F' => "Firm / LLP",
+        'G' => "Government",
+        'H' => "Hindu Undivided Family (HUF)",
+        'J' => "Artificial Juridical Person",
+        'L' => "Local Authority",
+        'P' => "Individual / Proprietor",
+        'T' => "Trust",
+        _ => return None,
+    };
+    Some((code, label))
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GstinIssue {
+    pub code: &'static str,
+    pub message: String,
+}
+
+fn issue(code: &'static str, message: impl Into<String>) -> GstinIssue {
+    GstinIssue {
+        code,
+        message: message.into(),
+    }
+}
+
+/// Detailed offline GSTIN inspection for G01: format, state-code table (unknown
+/// codes flagged), PAN pattern in characters 3–12, 13th entity number, 14th
+/// character (warning only) and the checksum. Also derives the state, place of
+/// supply state code, PAN and entity type from the PAN's 4th letter.
+#[derive(Debug, Clone)]
+pub struct GstinInspection {
+    pub input: String,
+    pub normalised: String,
+    pub valid: bool,
+    pub format_valid: bool,
+    pub checksum_valid: bool,
+    pub state_code: Option<String>,
+    pub state_name: Option<String>,
+    pub state_code_known: bool,
+    pub place_of_supply_state_code: Option<String>,
+    pub pan: Option<String>,
+    pub pan_valid: bool,
+    pub entity_type_code: Option<char>,
+    pub entity_type: Option<&'static str>,
+    pub char14: Option<char>,
+    pub errors: Vec<GstinIssue>,
+    pub warnings: Vec<GstinIssue>,
+}
+
+pub fn inspect_gstin(input: &str) -> GstinInspection {
+    let normalised = input.trim().to_ascii_uppercase();
+    let bytes = normalised.as_bytes();
+    let mut errors: Vec<GstinIssue> = Vec::new();
+    let mut warnings: Vec<GstinIssue> = Vec::new();
+
+    let format_valid = bytes.len() == 15
+        && bytes
+            .iter()
+            .all(|b| b.is_ascii_digit() || b.is_ascii_uppercase());
+    if bytes.len() != 15 {
+        errors.push(issue(
+            "invalid_length",
+            format!("GSTIN must be 15 characters (found {}).", bytes.len()),
+        ));
+    } else if !format_valid {
+        errors.push(issue(
+            "invalid_characters",
+            "GSTIN may contain only digits and uppercase letters.",
+        ));
+    }
+
+    let ascii = normalised.is_ascii();
+    let state_code = if bytes.len() >= 2 && bytes[0].is_ascii_digit() && bytes[1].is_ascii_digit() {
+        Some(normalised[0..2].to_owned())
+    } else {
+        None
+    };
+    let state_name = state_code.as_deref().and_then(gst_state_name);
+    let state_code_known = state_name.is_some();
+    if let Some(ref code) = state_code {
+        if state_code_known {
+            if let Some(name) = state_name {
+                let _ = name;
+            }
+        } else {
+            errors.push(issue(
+                "unknown_state_code",
+                format!("State code '{code}' is not in the GST state code table."),
+            ));
+        }
+    } else if bytes.len() >= 2 {
+        errors.push(issue(
+            "invalid_state_code",
+            "GSTIN state code (characters 1–2) must be two digits.",
+        ));
+    }
+
+    let pan = if ascii && bytes.len() >= 12 {
+        Some(normalised[2..12].to_owned())
+    } else {
+        None
+    };
+    let pan_valid = pan
+        .as_deref()
+        .map(|p| validate_pan(p).is_ok())
+        .unwrap_or(false);
+    if let Some(ref p) = pan
+        && !pan_valid
+    {
+        errors.push(issue(
+            "invalid_pan",
+            format!("Characters 3–12 ('{p}') must match the PAN pattern AAAAA9999A."),
+        ));
+    }
+    let entity_info = pan.as_deref().and_then(pan_entity_type);
+    let (entity_type_code, entity_type) = match entity_info {
+        Some((code, label)) => (Some(code), Some(label)),
+        None => (None, None),
+    };
+
+    if bytes.len() >= 13 && bytes[12] == b'0' {
+        errors.push(issue(
+            "invalid_entity_number",
+            "The 13th character (entity number) cannot be '0'.",
+        ));
+    }
+
+    let char14 = if bytes.len() >= 14 && ascii {
+        Some(bytes[13] as char)
+    } else {
+        None
+    };
+    if let Some(c) = char14
+        && c != 'Z'
+    {
+        warnings.push(issue(
+            "fourteenth_character",
+            format!("The 14th character is '{c}', normally 'Z'; verify with the GST portal."),
+        ));
+    }
+
+    let mut checksum_valid = false;
+    if format_valid {
+        match compute_gstin_checksum(&normalised[0..14]) {
+            Ok(expected) => {
+                checksum_valid = bytes[14] == expected as u8;
+                if !checksum_valid {
+                    errors.push(issue(
+                        "invalid_checksum",
+                        format!(
+                            "GSTIN checksum mismatch: the 15th character should be '{expected}'."
+                        ),
+                    ));
+                }
+            }
+            Err(_) => {
+                errors.push(issue(
+                    "invalid_checksum",
+                    "GSTIN checksum could not be computed.",
+                ));
+            }
+        }
+    }
+
+    let valid = format_valid && state_code_known && pan_valid && errors.is_empty();
+    GstinInspection {
+        input: input.to_owned(),
+        normalised,
+        valid,
+        format_valid,
+        checksum_valid,
+        place_of_supply_state_code: state_code.clone(),
+        state_code,
+        state_name: state_name.map(str::to_owned),
+        state_code_known,
+        pan,
+        pan_valid,
+        entity_type_code,
+        entity_type,
+        char14,
+        errors,
+        warnings,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -246,6 +490,72 @@ mod tests {
             validate_gstin("27AAPFU0939F1Z"),
             Err(IdentityError::InvalidGstinLength)
         );
+    }
+
+    #[test]
+    fn inspection_reports_format_state_pan_warnings_and_checksum() {
+        let gstin = make_gstin("27AAPPA0939F1Z");
+        let ok = inspect_gstin(&format!("  {}  ", gstin.to_lowercase()));
+        assert!(
+            ok.valid,
+            "lowercase/trimmed valid GSTIN should pass: {:?}",
+            ok.errors
+        );
+        assert_eq!(ok.normalised, gstin);
+        assert_eq!(ok.state_code.as_deref(), Some("27"));
+        assert_eq!(ok.state_name.as_deref(), Some("Maharashtra"));
+        assert_eq!(ok.place_of_supply_state_code.as_deref(), Some("27"));
+        assert_eq!(ok.pan.as_deref(), Some("AAPPA0939F"));
+        assert_eq!(ok.entity_type_code, Some('P'));
+        assert_eq!(ok.entity_type, Some("Individual / Proprietor"));
+        assert!(ok.warnings.is_empty());
+
+        // Unknown state code (28 is not in the current table) is flagged.
+        let unknown = inspect_gstin(&make_gstin("28AAPFU0939F1Z"));
+        assert!(!unknown.valid);
+        assert!(!unknown.state_code_known);
+        assert!(
+            unknown
+                .errors
+                .iter()
+                .any(|e| e.code == "unknown_state_code")
+        );
+
+        // PAN pattern in characters 3–12.
+        let bad_pan = inspect_gstin(&make_gstin("27123450939F1Z"));
+        assert!(!bad_pan.valid);
+        assert!(bad_pan.errors.iter().any(|e| e.code == "invalid_pan"));
+
+        // 14th character is a warning only (checksum still computed over the 14 chars).
+        let prefix = "27AAPFU0939F1A";
+        let cs = compute_gstin_checksum(prefix).unwrap();
+        let warn = inspect_gstin(&format!("{prefix}{cs}"));
+        assert!(
+            warn.valid,
+            "14th char must be warning only: {:?}",
+            warn.errors
+        );
+        assert!(
+            warn.warnings
+                .iter()
+                .any(|e| e.code == "fourteenth_character")
+        );
+
+        // Checksum mismatch is an error.
+        let bad_cs = inspect_gstin(&make_gstin("27AAPFU0939F1Z").replace("Z", "A"));
+        let _ = bad_cs;
+        let mut bad = make_gstin("27AAPFU0939F1Z").into_bytes();
+        bad[14] = if bad[14] == b'0' { b'1' } else { b'0' };
+        let bad_cs = inspect_gstin(&String::from_utf8(bad).unwrap());
+        assert!(!bad_cs.valid);
+        assert!(bad_cs.errors.iter().any(|e| e.code == "invalid_checksum"));
+
+        // Entity types from the PAN's 4th letter.
+        assert_eq!(pan_entity_type("AAPCXXXXXX").map(|(c, _)| c), Some('C'));
+        assert_eq!(pan_entity_type("AAPFXXXXXX").map(|(c, _)| c), Some('F'));
+        assert_eq!(pan_entity_type("AAPXXXXXXX").map(|(c, _)| c), None);
+        assert_eq!(gst_state_name("36"), Some("Telangana"));
+        assert_eq!(gst_state_name("28"), None);
     }
 
     #[test]

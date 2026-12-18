@@ -1,0 +1,82 @@
+{
+  "_synthetic": true,
+  "_note": "Synthetic fixture for the verified IMS Offline Utility V2.0 download JSON structure. Not real taxpayer data.",
+  "rtin": "27AAPFU0939F1ZV",
+  "imsDetails": {
+    "b2b": [
+      {
+        "stin": "29AASFK2271P1ZG",
+        "tradenm": "Synthetic Supplier A",
+        "inum": "SYN-IMS-001",
+        "inv_typ": "R",
+        "idt": "10-05-2026",
+        "val": 118.00,
+        "action": "N",
+        "pos": "27",
+        "txval": 100.00,
+        "iamt": 0.00,
+        "camt": 9.00,
+        "samt": 9.00,
+        "cess": 0.00,
+        "remarks": "",
+        "srcform": "R1",
+        "rtnprd": "052026",
+        "srcfilstatus": "Y",
+        "ispendactblocked": "N",
+        "isRemarksBlocked": "N",
+        "isEdit": "N"
+      },
+      {
+        "stin": "24AAQFS4408K1ZV",
+        "tradenm": "Synthetic Supplier B",
+        "inum": "SYN-IMS-002",
+        "inv_typ": "R",
+        "idt": "11-05-2026",
+        "val": 236.00,
+        "action": "A",
+        "pos": "27",
+        "txval": 200.00,
+        "iamt": 36.00,
+        "camt": 0.00,
+        "samt": 0.00,
+        "cess": 0.00,
+        "remarks": "",
+        "srcform": "R1",
+        "rtnprd": "052026",
+        "srcfilstatus": "Y",
+        "ispendactblocked": "N",
+        "isRemarksBlocked": "N",
+        "isEdit": "N"
+      }
+    ],
+    "b2bcn": [
+      {
+        "stin": "29AASFK2271P1ZG",
+        "tradenm": "Synthetic Supplier A",
+        "nt_num": "SYN-IMS-CN-001",
+        "inv_typ": "R",
+        "nt_dt": "12-05-2026",
+        "val": 59.00,
+        "action": "P",
+        "pos": "27",
+        "txval": 50.00,
+        "iamt": 0.00,
+        "camt": 4.50,
+        "samt": 4.50,
+        "cess": 0.00,
+        "remarks": "Check with supplier",
+        "srcform": "R1",
+        "rtnprd": "052026",
+        "srcfilstatus": "Y",
+        "ispendactblocked": "N",
+        "isRemarksBlocked": "N",
+        "isEdit": "N"
+      }
+    ],
+    "b2bdn": [],
+    "eco": [],
+    "futureSection": [
+      { "ignored": true }
+    ]
+  }
+}

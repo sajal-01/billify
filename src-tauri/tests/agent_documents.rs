@@ -117,6 +117,8 @@ fn fixture() -> Fixture {
             opening_balance_type: "dr".into(),
             is_prospect: None,
             price_list_id: None,
+            msme_type: None,
+            udyam_number: None,
         },
     )
     .unwrap()
@@ -301,6 +303,8 @@ fn input_from_dto(dto: &SalesInvoiceDto) -> SalesInvoiceInput {
         notes: dto.notes.clone(),
         idempotency_key: None,
         client_expected_grand_total: None,
+        salesman_id: None,
+        cost_centre_id: None,
         lines: dto
             .lines
             .iter()
@@ -989,6 +993,8 @@ fn a_prompt_injection_party_name_does_not_change_any_draft() {
             opening_balance_type: "dr".into(),
             is_prospect: None,
             price_list_id: None,
+            msme_type: None,
+            udyam_number: None,
         },
     )
     .unwrap();

@@ -143,6 +143,12 @@ pub struct SalesInvoiceInput {
     pub idempotency_key: Option<String>,
     /// Optional client preview grand total; ignored for calculation, triggers safe warn log on drift.
     pub client_expected_grand_total: Option<String>,
+    /// Optional salesman/broker (B14 ORD-02). Stored on the document; commission is report-only.
+    #[serde(default)]
+    pub salesman_id: Option<String>,
+    /// Optional cost centre / project tag (B14 ORD-03). Reporting only.
+    #[serde(default)]
+    pub cost_centre_id: Option<String>,
     pub lines: Vec<SalesInvoiceLineInput>,
 }
 
@@ -288,6 +294,10 @@ pub struct SalesInvoiceDto {
     /// True for a draft created by the in-app assistant and not yet edited by
     /// the user. Drives the "Created by assistant" badge.
     pub created_by_agent: bool,
+    pub salesman_id: Option<String>,
+    pub salesman_name: Option<String>,
+    pub cost_centre_id: Option<String>,
+    pub cost_centre_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Type)]
@@ -917,8 +927,37 @@ fn compute_authoritative_invoice(
             | "proforma_invoice"
             | "quotation"
             | "delivery_challan"
+            | "sales_order"
     ) {
         return Err(field_err("doc_type", "Invalid sales document type."));
+    }
+
+    if let Some(salesman_id) = opt_trimmed(input.salesman_id.clone()) {
+        let ok: bool = conn
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM salesmen WHERE id = ?1 AND is_active = 1)",
+                [&salesman_id],
+                |r| r.get(0),
+            )
+            .map_err(|_| AppError::internal("salesman_check"))?;
+        if !ok {
+            return Err(field_err(
+                "salesman_id",
+                "Select an active salesman or broker.",
+            ));
+        }
+    }
+    if let Some(cc_id) = opt_trimmed(input.cost_centre_id.clone()) {
+        let ok: bool = conn
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM cost_centres WHERE id = ?1 AND is_active = 1)",
+                [&cc_id],
+                |r| r.get(0),
+            )
+            .map_err(|_| AppError::internal("cost_centre_check"))?;
+        if !ok {
+            return Err(field_err("cost_centre_id", "Select an active cost centre."));
+        }
     }
 
     if !is_valid_date(&input.doc_date) {
@@ -1780,6 +1819,14 @@ fn insert_lines_tx(
     Ok(line_ids)
 }
 
+/// Template helper for B14 recurring invoices: query an invoice on a caller's connection.
+pub(crate) fn get_invoice_for_template(
+    conn: &Connection,
+    id: &str,
+) -> Result<SalesInvoiceDto, AppError> {
+    query_invoice_by_id(conn, id)
+}
+
 pub(super) fn query_invoice_by_id(
     conn: &Connection,
     id: &str,
@@ -1819,10 +1866,12 @@ pub(super) fn query_invoice_by_id(
                                          AND a.action IN ('create', 'update')
                                          AND (a.actor IS NULL OR a.actor NOT LIKE 'agent:%'))
                     ),
-                    si.warehouse_id, w.name
+                    si.warehouse_id, w.name, si.salesman_id, sm.name, si.cost_centre_id, cc.name
              FROM sales_invoices si
              LEFT JOIN sales_invoices linked ON linked.id = si.linked_invoice_id
              LEFT JOIN warehouses w ON w.id = si.warehouse_id
+             LEFT JOIN salesmen sm ON sm.id = si.salesman_id
+             LEFT JOIN cost_centres cc ON cc.id = si.cost_centre_id
              WHERE si.id = ?1",
             [id],
             |r| {
@@ -1899,6 +1948,10 @@ pub(super) fn query_invoice_by_id(
                     has_successor: false,
                     commercial: None,
                     created_by_agent: r.get::<_, i64>(57)? != 0,
+                    salesman_id: r.get(60)?,
+                    salesman_name: r.get(61)?,
+                    cost_centre_id: r.get(62)?,
+                    cost_centre_name: r.get(63)?,
                 })
             },
         )
@@ -2162,7 +2215,7 @@ pub(crate) fn create_sales_draft_tx_as(
             challan_ref, payment_mode, declaration_text, jurisdiction_text, cheque_note,
             received_now_paise,
             notes, status, idempotency_key, device_id, created_at, updated_at,
-            warehouse_id
+            warehouse_id, salesman_id, cost_centre_id
         ) VALUES (
             ?1, ?2, ?3, ?4, ?5, NULL,
             ?6, ?7, ?8, ?9, ?10, ?11,
@@ -2178,7 +2231,7 @@ pub(crate) fn create_sales_draft_tx_as(
             ?37, ?38, ?39, ?40,
             ?41, ?42, ?43, ?44, ?45,
             ?46,
-            ?47, 'draft', ?48, ?49, ?50, ?50, ?51
+            ?47, 'draft', ?48, ?49, ?50, ?50, ?51, ?52, ?53
         )",
         params![
             id,
@@ -2232,6 +2285,8 @@ pub(crate) fn create_sales_draft_tx_as(
             dev_id,
             now,
             warehouse_id,
+            opt_trimmed(input.salesman_id.clone()),
+            opt_trimmed(input.cost_centre_id.clone()),
         ],
     )
     .map_err(|_| AppError::internal("insert_sales_draft"))?;
@@ -2354,7 +2409,8 @@ pub(crate) fn update_sales_draft_as(
             declaration_text = ?42, jurisdiction_text = ?43, cheque_note = ?44,
             received_now_paise = ?45,
             notes = ?46, updated_at = ?47,
-            warehouse_id = ?49
+            warehouse_id = ?49,
+            salesman_id = ?50, cost_centre_id = ?51
          WHERE id = ?48",
         params![
             computed.doc_type,
@@ -2406,6 +2462,8 @@ pub(crate) fn update_sales_draft_as(
             now,
             id,
             warehouse_id,
+            opt_trimmed(input.salesman_id.clone()),
+            opt_trimmed(input.cost_centre_id.clone()),
         ],
     )
     .map_err(|_| AppError::internal("update_sales_draft"))?;
@@ -2546,6 +2604,8 @@ pub(crate) fn issue_sales_invoice_tx(
         notes: existing.notes.clone(),
         idempotency_key: None,
         client_expected_grand_total: None,
+        salesman_id: existing.salesman_id.clone(),
+        cost_centre_id: existing.cost_centre_id.clone(),
         lines: existing
             .lines
             .iter()
@@ -2774,8 +2834,12 @@ pub(crate) fn issue_sales_invoice_tx(
     .map_err(|_| AppError::internal("issue_invoice_update"))?;
 
     // A challan's commercial lifecycle starts at issued; unlike a quotation or
-    // proforma, "issued" is its first post-draft state.
-    if computed.doc_type == "delivery_challan" {
+    // proforma, "issued" is its first post-draft state. Sales orders also start
+    // their fulfilment lifecycle at issued and never post to the books.
+    if matches!(
+        computed.doc_type.as_str(),
+        "delivery_challan" | "sales_order"
+    ) {
         tx.execute(
             "UPDATE sales_invoices SET workflow_status = 'issued', updated_at = ?1 WHERE id = ?2",
             params![now, id],
@@ -2806,7 +2870,7 @@ pub(crate) fn issue_sales_invoice_tx(
         crate::services::accounting::post_sales_journal_tx(tx, id, &dev_id, &now, false)?;
     }
 
-    if computed.received_now_paise > 0 {
+    if computed.received_now_paise > 0 && computed.doc_type != "sales_order" {
         let payment_mode = computed.payment_mode.as_deref().ok_or_else(|| {
             field_err(
                 "payment_mode",
@@ -3006,6 +3070,8 @@ pub fn duplicate_sales_document_as_type(
         notes: source.notes,
         idempotency_key: None,
         client_expected_grand_total: None,
+        salesman_id: source.salesman_id,
+        cost_centre_id: source.cost_centre_id,
         lines: source
             .lines
             .into_iter()
@@ -3133,7 +3199,7 @@ pub fn list_sales_invoices(
     match input.doc_type.as_deref().unwrap_or("all") {
         "all" => {}
         t @ ("sales_invoice" | "credit_note" | "debit_note" | "proforma_invoice" | "quotation"
-        | "delivery_challan") => {
+        | "delivery_challan" | "sales_order") => {
             where_clauses.push("doc_type = ?");
             sql_params.push(Value::Text(t.to_owned()));
         }
@@ -3156,9 +3222,25 @@ pub fn list_sales_invoices(
         .unwrap_or("all")
     {
         "all" => {}
-        status @ ("draft" | "issued" | "sent" | "accepted" | "rejected" | "expired" | "paid"
-        | "converted" | "delivered" | "returned" | "partially_billed" | "billed"
-        | "superseded" | "cancelled" | "approved" | "closed" | "partially_received") => {
+        status @ ("draft"
+        | "issued"
+        | "sent"
+        | "accepted"
+        | "rejected"
+        | "expired"
+        | "paid"
+        | "converted"
+        | "delivered"
+        | "returned"
+        | "partially_billed"
+        | "billed"
+        | "superseded"
+        | "cancelled"
+        | "approved"
+        | "closed"
+        | "partially_received"
+        | "partially_fulfilled"
+        | "fulfilled") => {
             where_clauses.push("workflow_status = ?");
             sql_params.push(Value::Text(status.to_owned()));
         }

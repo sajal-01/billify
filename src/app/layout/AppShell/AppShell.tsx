@@ -75,6 +75,7 @@ import {
 import { WallyLauncher } from "@/features/wally/WallyLauncher";
 import { NotificationButton } from "@/features/notifications/NotificationButton";
 import { useDueBillNotificationsOnOpen } from "@/features/notifications/useDueBillNotificationsOnOpen";
+import { useRecurringInvoicesOnOpen } from "@/features/operations/useRecurringInvoicesOnOpen";
 import { Button } from "@/components/ui/button";
 import { hint } from "@/lib/common/hint";
 import { formatDate } from "@/lib/format";
@@ -111,6 +112,7 @@ const sectionDestinations: Record<AppSection, SectionDestination[]> = {
     { label: "Proforma invoice", to: "/sales/new?docType=proforma_invoice" },
     { label: "Quotations", to: "/sales/new?docType=quotation" },
     { label: "Delivery challans", to: "/sales/new?docType=delivery_challan" },
+    { label: "Sales orders", to: "/sales/new?docType=sales_order" },
   ],
   purchases: [
     { label: "Purchase register", to: "/purchases" },
@@ -139,6 +141,7 @@ const sectionDestinations: Record<AppSection, SectionDestination[]> = {
     { label: "Payments", to: "/payments" },
     { label: "Payment reminders", to: "/reminders" },
     { label: "Bank & reconciliation", to: "/banking" },
+    { label: "Expenses", to: "/expenses" },
   ],
   reports: [{ label: "Reports", to: "/reports" }],
   settings: [
@@ -179,7 +182,7 @@ const sectionPathPrefixes: Record<AppSection, readonly string[]> = {
   items: ["/items", "/pricing"],
   inventory: ["/inventory"],
   production: ["/production"],
-  payments: ["/payments", "/reminders", "/banking"],
+  payments: ["/payments", "/reminders", "/banking", "/expenses"],
   reports: ["/reports"],
   settings: ["/settings"],
 };
@@ -658,7 +661,7 @@ function NewChatButton({ onDestination }: { onDestination?: () => void }) {
     <Button
       type="button"
       variant="ghost"
-      className="h-8 shrink-0 gap-1.5 rounded-full border-0 bg-[color-mix(in_srgb,var(--palette-rose)_16%,transparent)] px-3 text-xs font-semibold text-[var(--chrome-fg)] hover:bg-[color-mix(in_srgb,var(--palette-rose)_26%,transparent)]"
+      className="h-8 shrink-0 gap-1.5 rounded-full border-0 bg-[color-mix(in_srgb,var(--primary)_16%,transparent)] px-3 text-xs font-semibold text-[var(--chrome-fg)] hover:bg-[color-mix(in_srgb,var(--primary)_26%,transparent)]"
       aria-label="New chat"
       title="New chat"
       disabled={createConversation.isPending}
@@ -986,6 +989,7 @@ export function AppShell() {
       ? { businessId: activeBusinessId, financialYearId: activeFinancialYearId }
       : null;
   useDueBillNotificationsOnOpen();
+  useRecurringInvoicesOnOpen();
   const closePalette = useCallback(
     (restoreFocus = false) => {
       if (restoreFocus) searchRef.current?.focus();

@@ -15,6 +15,11 @@ import { StatementsTab } from "@/features/reports/components/StatementsTab";
 import { ReconciliationTab } from "@/features/reports/components/ReconciliationTab";
 import { ChartOfAccountsTab } from "@/features/reports/components/ChartOfAccountsTab";
 import { OperationalReportsTab } from "@/features/reports/components/OperationalReportsTab";
+import { Gstr2bImsTab } from "@/features/reports/components/Gstr2bImsTab";
+import { Gstr1Gstr3bTab } from "@/features/reports/components/Gstr1Gstr3bTab";
+import { ProfitabilityMsmeTab } from "@/features/reports/components/ProfitabilityMsmeTab";
+import { OperationsReportsPanel } from "@/features/operations/pages/ExpensesPage";
+import { useBusinessSettings } from "@/features/setup/api/setup-api";
 
 type ReportsTabValue =
   | "trial-balance"
@@ -23,7 +28,11 @@ type ReportsTabValue =
   | "statements"
   | "reconciliation"
   | "coa"
-  | "operational";
+  | "operational"
+  | "gstr2b"
+  | "gstr13b"
+  | "profitability"
+  | "operations";
 
 export function ReportsPage() {
   const { t } = useTranslation();
@@ -34,6 +43,8 @@ export function ReportsPage() {
   const financialYearId = useUIStore((s) => s.activeFinancialYearId);
   const scope =
     businessId && financialYearId ? { businessId, financialYearId } : null;
+  const settingsQuery = useBusinessSettings(scope);
+  const businessGstin = settingsQuery.data?.profile.gstin ?? null;
 
   const [tab, setTab] = useState<ReportsTabValue>("trial-balance");
   const [dateFrom, setDateFrom] = useState("");
@@ -99,6 +110,18 @@ export function ReportsPage() {
           <TabsTrigger value="operational">
             {t("reports.operational.tab")}
           </TabsTrigger>
+          <TabsTrigger value="gstr2b">
+            {t("reports.gstr2b.tab")}
+          </TabsTrigger>
+          <TabsTrigger value="gstr13b">
+            {t("reports.gstr13b.tab")}
+          </TabsTrigger>
+          <TabsTrigger value="profitability">
+            {t("reports.profitability.tab")}
+          </TabsTrigger>
+          <TabsTrigger value="operations">
+            {t("operations.tab")}
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="trial-balance" className="mt-3">
@@ -121,6 +144,28 @@ export function ReportsPage() {
         </TabsContent>
         <TabsContent value="operational" className="mt-3">
           <OperationalReportsTab {...periodProps} />
+        </TabsContent>
+        <TabsContent value="gstr2b" className="mt-3">
+          <Gstr2bImsTab
+            businessGstin={businessGstin}
+            financialYearId={financialYearId ?? null}
+          />
+        </TabsContent>
+        <TabsContent value="gstr13b" className="mt-3">
+          <Gstr1Gstr3bTab
+            businessId={businessId ?? null}
+            financialYearId={financialYearId ?? null}
+          />
+        </TabsContent>
+        <TabsContent value="profitability" className="mt-3">
+          <ProfitabilityMsmeTab
+            financialYearId={financialYearId ?? null}
+            dateFrom={dateFrom}
+            dateTo={dateTo}
+          />
+        </TabsContent>
+        <TabsContent value="operations" className="mt-3">
+          <OperationsReportsPanel />
         </TabsContent>
       </Tabs>
     </section>

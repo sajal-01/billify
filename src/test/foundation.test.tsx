@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { AppProviders, createQueryClient } from "@/app/providers/AppProviders";
+import { appThemes, defaultAppTheme } from "@/lib/app-themes";
 import { cn } from "@/lib/utils";
 import { salesKeys } from "@/features/sales/api/query-keys";
 import { partiesKeys } from "@/features/parties/api/query-keys";
@@ -46,7 +47,7 @@ describe("UI persistence", () => {
       theme: "dark",
       language: "hi",
       sidebarOpen: false,
-      colorPalette: "ocean",
+      colorPalette: appThemes[1]!.id,
     });
     useUIStore.getState().setPaletteOpen(true);
     useUIStore.getState().setActiveContext("secret-business", "secret-fy");
@@ -57,7 +58,7 @@ describe("UI persistence", () => {
       theme: "dark",
       language: "hi",
       sidebarOpen: false,
-      colorPalette: "ocean",
+      colorPalette: appThemes[1]!.id,
     });
     useUIStore.getState().setActiveContext(null, null);
     useUIStore.getState().setPaletteOpen(false);
@@ -81,7 +82,7 @@ describe("UI persistence", () => {
       theme: "system",
       language: "en",
       sidebarOpen: true,
-      colorPalette: "rose",
+      colorPalette: defaultAppTheme.id,
     });
   });
 });
@@ -102,11 +103,26 @@ it("provides stable query client defaults and follows store language", async () 
   act(() =>
     useUIStore
       .getState()
-      .setPreferences({ language: "hi", colorPalette: "ocean" }),
+      .setPreferences({ language: "hi", colorPalette: appThemes[1]!.id }),
   );
-  await waitFor(() => expect(screen.getByText("बिक्री चालान")).toBeInTheDocument());
   await waitFor(() =>
-    expect(document.documentElement.dataset.appPalette).toBe("ocean"),
+    expect(screen.getByText("बिक्री चालान")).toBeInTheDocument(),
+  );
+  await waitFor(() =>
+    expect(document.documentElement.dataset.appPalette).toBe(appThemes[1]!.id),
+  );
+  expect(document.documentElement.style.getPropertyValue("--primary")).toBe(
+    appThemes[1]!.light.primary,
+  );
+  act(() => useUIStore.getState().setPreferences({ theme: "dark" }));
+  expect(document.documentElement.style.getPropertyValue("--primary")).toBe(
+    appThemes[1]!.dark.primary,
+  );
+  expect(
+    document.documentElement.style.getPropertyValue("--app-font-sans"),
+  ).toContain("Geist Variable");
+  expect(document.documentElement.style.getPropertyValue("--radius")).toBe(
+    appThemes[1]!.dark.radius,
   );
   view.rerender(
     <AppProviders>
@@ -117,7 +133,11 @@ it("provides stable query client defaults and follows store language", async () 
   act(() =>
     useUIStore
       .getState()
-      .setPreferences({ language: "en", colorPalette: "rose" }),
+      .setPreferences({
+        language: "en",
+        theme: "system",
+        colorPalette: defaultAppTheme.id,
+      }),
   );
   view.unmount();
   const client = createQueryClient();

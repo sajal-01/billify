@@ -804,6 +804,8 @@ fn build_sales_input(
         notes,
         idempotency_key: None,
         client_expected_grand_total: None,
+        salesman_id: None,
+        cost_centre_id: None,
         lines,
     })
 }

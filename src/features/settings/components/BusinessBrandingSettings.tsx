@@ -19,28 +19,6 @@ import {
   useBusinessBrandingStore,
 } from "@/stores/business-branding-store";
 import { BusinessAvatar } from "./BusinessAvatar";
-import { useUIStore } from "@/stores/ui-store";
-
-const APP_THEME_PALETTES = [
-  { value: "rose", name: "Rose", colors: ["#ff5c83", "#b269fa", "#7059fa"] },
-  { value: "ocean", name: "Ocean", colors: ["#1d385f", "#0863a0", "#61c0de"] },
-  { value: "ember", name: "Ember", colors: ["#111111", "#8b0000", "#ff0000"] },
-  {
-    value: "forest",
-    name: "Forest",
-    colors: ["#08271d", "#a65300", "#f2d1b0", "#f8e9dc"],
-  },
-  {
-    value: "lavender",
-    name: "Lavender",
-    colors: ["#06145d", "#625fb4", "#c9b6df", "#faf8ea"],
-  },
-  {
-    value: "sunset",
-    name: "Sunset",
-    colors: ["#1c155f", "#3932aa", "#ff6341", "#ffc95c"],
-  },
-] as const;
 
 interface Props {
   businessId: string;
@@ -70,8 +48,6 @@ export function BusinessBrandingSettings({
   const branding = useBusinessBranding(businessId);
   const update = useBusinessBrandingStore((state) => state.update);
   const randomize = useBusinessBrandingStore((state) => state.randomizeAvatar);
-  const colorPalette = useUIStore((state) => state.colorPalette);
-  const setPreferences = useUIStore((state) => state.setPreferences);
   const logoInput = useRef<HTMLInputElement>(null);
   const signatureInput = useRef<HTMLInputElement>(null);
   const logoSwitch = useId();
@@ -117,7 +93,7 @@ export function BusinessBrandingSettings({
     >
       <section
         className="min-w-0 space-y-4"
-        aria-label="Business logo and app theme"
+        aria-label="Business logo"
       >
         <div className="space-y-1">
           <h2 className="m-0">Business logo</h2>
@@ -143,7 +119,7 @@ export function BusinessBrandingSettings({
             />
             <button
               type="button"
-              className="absolute -right-2 bottom-0 z-20 flex items-center justify-center rounded-full border-none bg-rose-vibe! p-2! text-white hover:bg-rose-vibe/80!"
+              className="absolute -right-2 bottom-0 z-20 flex items-center justify-center rounded-full border-none bg-primary! p-2! text-primary-foreground hover:bg-primary/80!"
               disabled={logoBusy}
               onClick={() => logoInput.current?.click()}
               aria-label={
@@ -212,34 +188,6 @@ export function BusinessBrandingSettings({
             )}
           </div>
         </div>
-        <div className="space-y-3 border-t pt-4">
-          <div>
-            <h3 className="m-0 text-sm font-semibold">App Theme</h3>
-            <p className="m-0 mt-1 text-xs text-muted-foreground">
-              Choose a palette for the app.
-            </p>
-          </div>
-          <div
-            role="group"
-            aria-label="App theme palettes"
-            className="flex flex-wrap gap-3"
-          >
-            {APP_THEME_PALETTES.map((palette) => (
-              <button
-                key={palette.value}
-                type="button"
-                aria-label={`${palette.name} app theme`}
-                aria-pressed={colorPalette === palette.value}
-                title={`${palette.name} app theme`}
-                onClick={() => setPreferences({ colorPalette: palette.value })}
-                className={`size-10 shrink-0 rounded-full border border-card shadow-sm transition outline-none hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${colorPalette === palette.value ? "ring-2 ring-primary ring-offset-2 ring-offset-card" : ""}`}
-                style={{
-                  background: `conic-gradient(${palette.colors.map((color, index) => `${color} ${index * (360 / palette.colors.length)}deg ${(index + 1) * (360 / palette.colors.length)}deg`).join(", ")})`,
-                }}
-              />
-            ))}
-          </div>
-        </div>
       </section>
       <section
         className="@container/signature min-w-0 space-y-4 border-t pt-6 md:border-s md:border-t-0 md:ps-8 md:pt-0"
@@ -259,9 +207,9 @@ export function BusinessBrandingSettings({
             style={
               mode === "text"
                 ? {
-                    borderColor: "var(--rose-vibe)",
+                    borderColor: "var(--primary)",
                     backgroundColor:
-                      "color-mix(in srgb, var(--rose-vibe) 7%, var(--card))",
+                      "color-mix(in srgb, var(--primary) 7%, var(--card))",
                   }
                 : undefined
             }
@@ -366,9 +314,9 @@ export function BusinessBrandingSettings({
             style={
               mode === "image"
                 ? {
-                    borderColor: "var(--rose-vibe)",
+                    borderColor: "var(--primary)",
                     backgroundColor:
-                      "color-mix(in srgb, var(--rose-vibe) 7%, var(--card))",
+                      "color-mix(in srgb, var(--primary) 7%, var(--card))",
                   }
                 : undefined
             }

@@ -164,6 +164,8 @@ fn party(s: &Seed, name: &str, phone: Option<&str>, email: Option<&str>) -> Stri
             price_list_id: None,
             opening_balance: "0.00".into(),
             opening_balance_type: "dr".into(),
+            msme_type: None,
+            udyam_number: None,
         },
     )
     .unwrap()
@@ -200,6 +202,8 @@ fn issue_bill(s: &Seed, party_id: &str, doc_date: &str, due_date: &str, key: &st
         notes: None,
         idempotency_key: Some(key.into()),
         client_expected_grand_total: None,
+        salesman_id: None,
+        cost_centre_id: None,
         lines: vec![SalesInvoiceLineInput {
             item_id: s.item_id.clone(),
             quantity: "1".into(),

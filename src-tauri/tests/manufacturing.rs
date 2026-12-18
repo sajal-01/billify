@@ -115,6 +115,8 @@ fn seed_mfg(db: &Database) -> MfgSeed {
             opening_balance: "0.00".into(),
             opening_balance_type: "dr".into(),
             price_list_id: None,
+            msme_type: None,
+            udyam_number: None,
         },
     )
     .unwrap()
@@ -145,6 +147,8 @@ fn seed_mfg(db: &Database) -> MfgSeed {
             opening_balance: "0.00".into(),
             opening_balance_type: "cr".into(),
             price_list_id: None,
+            msme_type: None,
+            udyam_number: None,
         },
     )
     .unwrap()
@@ -936,6 +940,8 @@ fn negative_stock_policy_start_complete_cancel_and_fy_lock() {
             notes: None,
             idempotency_key: None,
             client_expected_grand_total: None,
+            salesman_id: None,
+            cost_centre_id: None,
             lines: vec![SalesInvoiceLineInput {
                 is_optional: None,
                 packages: None,
@@ -1252,6 +1258,8 @@ proptest! {
                             notes: None,
                             idempotency_key: None,
                             client_expected_grand_total: None,
+                            salesman_id: None,
+                            cost_centre_id: None,
                             lines: vec![SalesInvoiceLineInput {
                                 is_optional: None,
                                 packages: None,

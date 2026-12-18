@@ -369,6 +369,8 @@ fn setup_test_env(
             opening_balance: "200.00".into(),
             opening_balance_type: "dr".into(),
             price_list_id: None,
+            msme_type: None,
+            udyam_number: None,
         },
     )
     .unwrap()
@@ -399,6 +401,8 @@ fn setup_test_env(
             opening_balance: "150.00".into(),
             opening_balance_type: "cr".into(),
             price_list_id: None,
+            msme_type: None,
+            udyam_number: None,
         },
     )
     .unwrap()
@@ -429,6 +433,8 @@ fn setup_test_env(
             opening_balance: "0.00".into(),
             opening_balance_type: "cr".into(),
             price_list_id: None,
+            msme_type: None,
+            udyam_number: None,
         },
     )
     .unwrap()
@@ -937,6 +943,8 @@ fn custom_accounts_immutability_reversals_and_reconciliations_hold() {
             notes: None,
             idempotency_key: None,
             client_expected_grand_total: None,
+            salesman_id: None,
+            cost_centre_id: None,
             lines: vec![SalesInvoiceLineInput {
                 is_optional: None,
                 packages: None,
@@ -990,6 +998,8 @@ fn custom_accounts_immutability_reversals_and_reconciliations_hold() {
             notes: None,
             idempotency_key: None,
             client_expected_grand_total: None,
+            salesman_id: None,
+            cost_centre_id: None,
             lines: vec![SalesInvoiceLineInput {
                 is_optional: None,
                 packages: None,
@@ -1043,6 +1053,8 @@ fn custom_accounts_immutability_reversals_and_reconciliations_hold() {
             notes: None,
             idempotency_key: None,
             client_expected_grand_total: None,
+            salesman_id: None,
+            cost_centre_id: None,
             lines: vec![SalesInvoiceLineInput {
                 is_optional: None,
                 packages: None,
@@ -1475,6 +1487,8 @@ proptest::proptest! {
                             notes: None,
                             idempotency_key: None,
                             client_expected_grand_total: None,
+                            salesman_id: None,
+                            cost_centre_id: None,
                             lines: vec![SalesInvoiceLineInput {
                                 is_optional: None,
                                 packages: None,

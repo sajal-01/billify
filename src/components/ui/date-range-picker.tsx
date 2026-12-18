@@ -1,25 +1,46 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-import { Popover } from "@base-ui/react/popover";
 import { format, isValid, parseISO } from "date-fns";
 import { CalendarDays } from "lucide-react";
-import { useId, useState } from "react";
-import { DatePickerInput } from "@/components/ui/date-picker-input";
+import { useId, useState, useSyncExternalStore } from "react";
+import type { DateRange } from "react-day-picker";
+import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
-function displayDate(value: string) {
-  if (!value) return "Pick a date";
-  const parsed = parseISO(value);
-  return isValid(parsed) ? format(parsed, "dd/MM/yyyy") : "Pick a date";
+const twoMonthsQuery = "(min-width: 42rem)";
+
+function subscribeToWidth(onChange: () => void) {
+  const media = window.matchMedia(twoMonthsQuery);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+
+function readWideViewport() {
+  return window.matchMedia(twoMonthsQuery).matches;
+}
+
+function parseDate(value: string) {
+  const date = parseISO(value);
+  return isValid(date) ? date : undefined;
+}
+
+function isoDate(date?: Date) {
+  return date ? format(date, "yyyy-MM-dd") : "";
 }
 
 export function DateRangePicker({
   from,
   to,
   onChange,
-  fromLabel = "Date from",
-  toLabel = "Date to",
+  fromLabel = "Start date",
+  toLabel = "End date",
   label = "Date range",
   className,
 }: {
@@ -32,77 +53,99 @@ export function DateRangePicker({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const fromId = useId();
-  const toId = useId();
-  const rangeText = from || to
-    ? `${from ? displayDate(from) : "Start date"} – ${to ? displayDate(to) : "End date"}`
-    : label;
+  const [draft, setDraft] = useState<DateRange>();
+  const [initialMonth, setInitialMonth] = useState<Date>();
+  const descriptionId = useId();
+  const wide = useSyncExternalStore(subscribeToWidth, readWideViewport);
+  const start = parseDate(from);
+  const end = parseDate(to);
+  const rangeText =
+    start || end
+      ? `${start ? format(start, "MMM dd, yyyy") : fromLabel} – ${end ? format(end, "MMM dd, yyyy") : toLabel}`
+      : label;
+
+  function apply(range?: DateRange) {
+    onChange(isoDate(range?.from), isoDate(range?.to));
+    setOpen(false);
+  }
 
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger
-        type="button"
+    <Popover
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (nextOpen) {
+          setDraft(start || end ? { from: start, to: end } : undefined);
+          setInitialMonth(start ?? end);
+        }
+        setOpen(nextOpen);
+      }}
+    >
+      <PopoverTrigger
         aria-label={label}
-        className={cn(
-          "inline-flex min-h-11 min-w-0 max-w-full items-center justify-start gap-2 rounded-md border border-input bg-background px-3 py-2 text-left text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
-          className,
-        )}
+        aria-describedby={start || end ? descriptionId : undefined}
+        render={
+          <Button
+            variant="outline"
+            className={cn(
+              "max-w-full min-w-0 justify-start font-normal",
+              className,
+            )}
+          />
+        }
       >
-        <CalendarDays aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-        <span className="truncate">{rangeText}</span>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Positioner align="start" sideOffset={4} collisionPadding={8} className="z-50">
-          <Popover.Popup
-            aria-label={label}
-            className="max-h-(--available-height) max-w-[calc(100vw-1rem)] overflow-auto rounded-lg border bg-popover p-3 text-popover-foreground shadow-md outline-none"
+        <CalendarDays data-icon="inline-start" aria-hidden="true" />
+        <span id={descriptionId} className="truncate">
+          {rangeText}
+        </span>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        aria-label={label}
+        className="max-h-(--available-height) w-auto max-w-[calc(100vw-1rem)] gap-0 overflow-auto p-0"
+      >
+        <Calendar
+          mode="range"
+          required
+          resetOnSelect
+
+          defaultMonth={initialMonth}
+          numberOfMonths={wide ? 2 : 1}
+          selected={draft}
+          onSelect={setDraft}
+          className="p-3 [--cell-size:clamp(1.75rem,10vw,2.5rem)]"
+          classNames={{ months: "relative flex gap-4" }}
+        />
+        <div className="flex flex-wrap items-center justify-between gap-x-2 border-t px-3 py-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => apply()}
           >
-            <Popover.Title className="mb-3 text-sm font-semibold">{label}</Popover.Title>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="min-w-0 space-y-1">
-                <label htmlFor={fromId} className="text-xs font-medium">{fromLabel}</label>
-                <DatePickerInput
-                  id={fromId}
-                  aria-label={fromLabel}
-                  value={from}
-                  onValueChange={(value) => onChange(value, to)}
-                  max={to || undefined}
-                  clearable={false}
-                  className="w-full"
-                />
-              </div>
-              <div className="min-w-0 space-y-1">
-                <label htmlFor={toId} className="text-xs font-medium">{toLabel}</label>
-                <DatePickerInput
-                  id={toId}
-                  aria-label={toLabel}
-                  value={to}
-                  onValueChange={(value) => onChange(from, value)}
-                  min={from || undefined}
-                  clearable={false}
-                  className="w-full"
-                />
-              </div>
-            </div>
-            <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
-              <button
+            Clear
+          </Button>
+          <div className="flex items-center gap-1">
+            {draft?.from && !draft.to && (
+              <Button
                 type="button"
-                className="min-h-9 rounded-md px-3 text-sm text-muted-foreground hover:bg-accent hover:text-foreground"
-                onClick={() => onChange("", "")}
+                variant="ghost"
+                size="sm"
+                onClick={() => apply({ from: undefined, to: draft.from })}
               >
-                Clear
-              </button>
-              <button
-                type="button"
-                className="min-h-9 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-                onClick={() => setOpen(false)}
-              >
-                Done
-              </button>
-            </div>
-          </Popover.Popup>
-        </Popover.Positioner>
-      </Popover.Portal>
-    </Popover.Root>
+                Use as end date
+              </Button>
+            )}
+            <Button
+              type="button"
+              size="sm"
+              disabled={!draft?.from && !draft?.to}
+              onClick={() => apply(draft)}
+            >
+              Apply
+            </Button>
+          </div>
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }

@@ -95,6 +95,7 @@ export const salesDocTypes = [
   "proforma_invoice",
   "quotation",
   "delivery_challan",
+  "sales_order",
   "credit_note",
   "debit_note",
 ] as const;
@@ -466,6 +467,8 @@ export const constructionFormSchema = z
 export const salesInvoiceFormSchema = z
   .object({
     doc_type: z.enum(salesDocTypes),
+    salesman_id: z.string().trim().optional().or(z.literal("")),
+    cost_centre_id: z.string().trim().optional().or(z.literal("")),
     linked_invoice_id: z.string().trim().optional().or(z.literal("")),
     note_reason: z.string().trim().optional().or(z.literal("")),
     doc_date: z

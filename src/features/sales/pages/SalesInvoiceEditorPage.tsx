@@ -424,6 +424,14 @@ export function SalesInvoiceEditorPage() {
   const queryTemplate = searchParams.get("template");
 
   const settingsQuery = useBusinessSettings(scope);
+  const salesmenQuery = useQuery({
+    queryKey: ["salesmen", "active"],
+    queryFn: () => unwrapCommand(commands.listSalesmen(true)),
+  });
+  const costCentresQuery = useQuery({
+    queryKey: ["cost-centres", "active"],
+    queryFn: () => unwrapCommand(commands.listCostCentres(true)),
+  });
   const templatePrefQuery = useInvoiceTemplatePreference(scope);
   const templateDesignQuery = useTemplateDesignSettings(scope);
   const docConfigQuery = useDocumentTemplateConfig(scope, "sales", invoiceId);
@@ -486,7 +494,8 @@ export function SalesInvoiceEditorPage() {
     queryDocType === "debit_note" ||
     queryDocType === "proforma_invoice" ||
     queryDocType === "quotation" ||
-    queryDocType === "delivery_challan"
+    queryDocType === "delivery_challan" ||
+    queryDocType === "sales_order"
       ? queryDocType
       : "sales_invoice";
 
@@ -507,6 +516,8 @@ export function SalesInvoiceEditorPage() {
     resolver: zodResolver(salesInvoiceFormSchema),
     defaultValues: {
       doc_type: initialDocType,
+      salesman_id: "",
+      cost_centre_id: "",
       linked_invoice_id: queryLinkedId,
       note_reason: "",
       doc_date: todayISO(),
@@ -555,9 +566,12 @@ export function SalesInvoiceEditorPage() {
           d.doc_type === "debit_note" ||
           d.doc_type === "proforma_invoice" ||
           d.doc_type === "quotation" ||
-          d.doc_type === "delivery_challan"
+          d.doc_type === "delivery_challan" ||
+          d.doc_type === "sales_order"
             ? d.doc_type
             : "sales_invoice",
+        salesman_id: d.salesman_id ?? "",
+        cost_centre_id: d.cost_centre_id ?? "",
         linked_invoice_id: d.linked_invoice_id ?? "",
         note_reason: d.note_reason ?? "",
         doc_date: d.doc_date,
@@ -1025,6 +1039,11 @@ export function SalesInvoiceEditorPage() {
     return [...base, ...extraParties.filter((p) => !seen.has(p.id))];
   }, [partiesQuery.data?.items, extraParties]);
 
+  const selectedPartyForWarning = useMemo(
+    () => parties.find((p) => p.id === watched.party_id),
+    [parties, watched.party_id],
+  );
+
   // Debounced live preview input for Rust calc_invoice_preview
   const [debouncedPreviewInput, setDebouncedPreviewInput] =
     useState<InvoicePreviewInput | null>(null);
@@ -1158,6 +1177,8 @@ export function SalesInvoiceEditorPage() {
     if (!financialYearId) return null;
     return {
       doc_type: data.doc_type,
+      salesman_id: data.salesman_id?.trim() || null,
+      cost_centre_id: data.cost_centre_id?.trim() || null,
       linked_invoice_id: data.linked_invoice_id?.trim() || null,
       note_reason: data.note_reason?.trim() || null,
       series_id: null,
@@ -1868,6 +1889,15 @@ export function SalesInvoiceEditorPage() {
         noValidate
         className="space-y-5"
       >
+        {selectedPartyForWarning?.gstin_status === "cancelled" && (
+          <p
+            role="alert"
+            className="m-0 rounded-md border border-destructive p-3 text-sm text-destructive"
+          >
+            The party&apos;s GSTIN is marked cancelled. Verify it on the GST
+            portal before issuing documents.
+          </p>
+        )}
         <div className="diagnostic grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <label htmlFor="doc_type" className="block text-sm font-medium">
@@ -1882,6 +1912,7 @@ export function SalesInvoiceEditorPage() {
               <option value="proforma_invoice">Proforma Invoice</option>
               <option value="quotation">Quotation / Estimate</option>
               <option value="delivery_challan">E-Way Bill</option>
+              <option value="sales_order">Sales Order</option>
               <option value="credit_note">Credit Note</option>
               <option value="debit_note">Debit Note</option>
             </select>
@@ -2166,6 +2197,40 @@ export function SalesInvoiceEditorPage() {
                 {errors.payment_mode.message}
               </p>
             )}
+          </div>
+          <div>
+            <label htmlFor="salesman_id" className="block text-sm font-medium">
+              Salesman / broker (commission report only)
+            </label>
+            <select
+              id="salesman_id"
+              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+              {...register("salesman_id")}
+            >
+              <option value="">None</option>
+              {(Array.isArray(salesmenQuery.data) ? salesmenQuery.data : []).map((sm) => (
+                <option key={sm.id} value={sm.id}>
+                  {sm.name} ({(sm.commission_rate_bps / 100).toFixed(2)}%)
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="cost_centre_id" className="block text-sm font-medium">
+              Cost centre / project
+            </label>
+            <select
+              id="cost_centre_id"
+              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+              {...register("cost_centre_id")}
+            >
+              <option value="">None</option>
+              {(Array.isArray(costCentresQuery.data) ? costCentresQuery.data : []).map((cc) => (
+                <option key={cc.id} value={cc.id}>
+                  {cc.name}
+                </option>
+              ))}
+            </select>
           </div>
           <div>
             <label htmlFor="received_now" className="block text-sm font-medium">

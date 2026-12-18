@@ -656,11 +656,15 @@ pub fn complete_setup(db: &Database, input: CompleteSetupInput) -> Result<SetupS
         ("journal", "JV"),
         ("production", "PROD"),
         ("rcm_self_invoice", "RCM"),
+        ("expense_voucher", "EXP"),
     ] {
         if doc_type == "proforma_invoice" && user_version < 11 {
             continue;
         }
         if doc_type == "rcm_self_invoice" && user_version < 25 {
+            continue;
+        }
+        if doc_type == "expense_voucher" && user_version < 37 {
             continue;
         }
         tx.execute(
@@ -1497,7 +1501,7 @@ mod tests {
 
         let settings = get_business_settings(&db, dir.path()).unwrap();
         assert_eq!(settings.profile.legal_name, "Tectune Industries Pvt Ltd");
-        assert_eq!(settings.document_series.len(), 14);
+        assert_eq!(settings.document_series.len(), 15);
         assert_eq!(
             settings.active_financial_year.as_ref().unwrap().label,
             "2026-27"

@@ -122,6 +122,8 @@ impl Fixture {
                 opening_balance: "0.00".into(),
                 opening_balance_type: "dr".into(),
                 price_list_id: None,
+                msme_type: None,
+                udyam_number: None,
             },
         )
         .unwrap()
@@ -205,6 +207,8 @@ impl Fixture {
                 notes: None,
                 idempotency_key: None,
                 client_expected_grand_total: None,
+                salesman_id: None,
+                cost_centre_id: None,
                 lines: vec![SalesInvoiceLineInput {
                     is_optional: None,
                     packages: None,
@@ -263,6 +267,8 @@ impl Fixture {
                 opening_balance: "0.00".into(),
                 opening_balance_type: "cr".into(),
                 price_list_id: None,
+                msme_type: None,
+                udyam_number: None,
             },
         )
         .unwrap()

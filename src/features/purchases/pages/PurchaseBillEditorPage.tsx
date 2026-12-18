@@ -1092,6 +1092,15 @@ export function PurchaseBillEditorPage() {
         noValidate
         className="space-y-5"
       >
+        {selectedVendor?.gstin_status === "cancelled" && (
+          <p
+            role="alert"
+            className="m-0 rounded-md border border-destructive p-3 text-sm text-destructive"
+          >
+            The supplier&apos;s GSTIN is marked cancelled. Verify it on the GST
+            portal before posting this bill.
+          </p>
+        )}
         <div className="diagnostic grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <label htmlFor="doc_type" className="block text-sm font-medium">

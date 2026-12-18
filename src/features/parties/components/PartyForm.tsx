@@ -2,16 +2,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { PhoneInput } from "@/components";
-import { useQuery } from "@tanstack/react-query";
+import { isValidGstin } from "@/features/setup/schemas/setup-schema";
+import { Button } from "@/components/ui/button";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { unwrapCommand } from "@/lib/ipc";
 import { commands } from "@/types/generated/bindings";
 import { IpcError } from "@/lib/ipc";
+import { partiesKeys } from "@/features/parties/api/query-keys";
 import { useUIStore } from "@/stores/ui-store";
 import { useStates } from "@/features/setup/api/setup-api";
-import { isValidGstin } from "@/features/setup/schemas/setup-schema";
 import {
   useCreateParty,
   usePartyDuplicateCheck,
@@ -25,7 +28,11 @@ import {
   partyFormSchema,
   type PartyFormValues,
 } from "@/features/parties/schemas/party-schema";
-import type { PartyDto, PartyInput } from "@/types/generated/bindings";
+import type {
+  GstinLookupPreviewDto,
+  PartyDto,
+  PartyInput,
+} from "@/types/generated/bindings";
 
 function optNull(v: string | undefined): string | null {
   const t = (v ?? "").trim();
@@ -55,8 +62,12 @@ function toPartyInput(data: PartyFormValues): PartyInput {
     price_list_id: data.price_list_id?.trim() || null,
     opening_balance: data.opening_balance.trim() || "0.00",
     opening_balance_type: data.opening_balance_type,
+    msme_type: data.msme_type ? data.msme_type : null,
+    udyam_number: optNull(data.udyam_number)?.toUpperCase() ?? null,
   };
 }
+
+const GST_PORTAL_SEARCH_URL = "https://services.gst.gov.in/services/searchtp";
 
 export type PartyFormProps = {
   initialParty?: PartyDto;
@@ -88,6 +99,22 @@ export function PartyForm({
   const updateParty = useUpdateParty(scope);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const [gstinNotice, setGstinNotice] = useState<string | null>(null);
+  const [gstinError, setGstinError] = useState<string | null>(null);
+  const [verifiedStatus, setVerifiedStatus] = useState(
+    initialParty?.gstin_status === "active" ||
+      initialParty?.gstin_status === "cancelled" ||
+      initialParty?.gstin_status === "suspended" ||
+      initialParty?.gstin_status === "inactive" ||
+      initialParty?.gstin_status === "unknown"
+      ? initialParty.gstin_status
+      : "active",
+  );
+  const [providerPreview, setProviderPreview] =
+    useState<GstinLookupPreviewDto | null>(null);
+
   const {
     register,
     handleSubmit,
@@ -95,7 +122,7 @@ export function PartyForm({
     getValues,
     setValue,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, dirtyFields },
   } = useForm<PartyFormValues>({
     resolver: zodResolver(partyFormSchema),
     defaultValues: initialParty
@@ -126,6 +153,10 @@ export function PartyForm({
           opening_balance: initialParty.opening_balance,
           opening_balance_type:
             initialParty.opening_balance_type === "cr" ? "cr" : "dr",
+          msme_type:
+            (initialParty.msme_type as "micro" | "small" | "medium" | null) ??
+            "",
+          udyam_number: initialParty.udyam_number ?? "",
         }
       : {
           name: "",
@@ -149,6 +180,8 @@ export function PartyForm({
           price_list_id: "",
           opening_balance: "",
           opening_balance_type: defaultType === "vendor" ? "cr" : "dr",
+          msme_type: "",
+          udyam_number: "",
         },
   });
 
@@ -156,20 +189,160 @@ export function PartyForm({
   const watchedGstin = useWatch({ control, name: "gstin" }) ?? "";
   const watchedPhone = useWatch({ control, name: "phone" }) ?? "";
 
-  // Auto-fill billing_state_code & PAN when a valid 15-char GSTIN is entered
+  const cleanedGstin = watchedGstin.trim().toUpperCase();
+  // G01: offline validation runs in Rust and derives state, place of supply,
+  // PAN and entity type from the GSTIN / PAN's 4th letter.
+  const gstinCheck = useQuery({
+    queryKey: ["gstin-validation", cleanedGstin],
+    queryFn: () => unwrapCommand(commands.validateGstinDetailed(cleanedGstin)),
+    enabled: cleanedGstin.length === 15,
+  });
+  const validation = gstinCheck.data;
+
+  const validationReady =
+    validation !== undefined &&
+    validation !== null &&
+    typeof validation.valid === "boolean" &&
+    Array.isArray(validation.errors) &&
+    Array.isArray(validation.warnings);
+
+  // Auto-fill billing state & PAN from a valid GSTIN. Uses the Rust validation
+  // result when available and falls back to the local checksum/pattern check
+  // when the backend result is unavailable. Fields the user edited (dirty) are
+  // never overwritten, and an empty field is filled.
   useEffect(() => {
-    const g = watchedGstin.trim().toUpperCase();
-    if (g.length === 15 && isValidGstin(g)) {
-      const currentState = getValues("billing_state_code") ?? "";
-      if (!currentState) {
-        setValue("billing_state_code", g.slice(0, 2), { shouldValidate: true });
-      }
-      const currentPan = getValues("pan") ?? "";
-      if (!currentPan) {
-        setValue("pan", g.slice(2, 12), { shouldValidate: true });
+    const localValid =
+      cleanedGstin.length === 15 && isValidGstin(cleanedGstin);
+    const backendValid = validationReady ? validation.valid : undefined;
+    const isValid = backendValid ?? localValid;
+    if (!isValid) return;
+    const derivedState = validationReady
+      ? validation.place_of_supply_state_code
+      : cleanedGstin.slice(0, 2);
+    const derivedPan = validationReady
+      ? validation.pan
+      : cleanedGstin.slice(2, 12);
+    if (!dirtyFields.billing_state_code) {
+      const currentState = (getValues("billing_state_code") ?? "").trim();
+      if (currentState === "" && derivedState) {
+        setValue("billing_state_code", derivedState, {
+          shouldValidate: true,
+          shouldDirty: false,
+        });
       }
     }
-  }, [watchedGstin, getValues, setValue]);
+    if (!dirtyFields.pan && derivedPan) {
+      const currentPan = (getValues("pan") ?? "").trim().toUpperCase();
+      if (currentPan === "") {
+        setValue("pan", derivedPan, {
+          shouldValidate: true,
+          shouldDirty: false,
+        });
+      }
+    }
+  }, [
+    validationReady,
+    validation,
+    cleanedGstin,
+    dirtyFields.billing_state_code,
+    dirtyFields.pan,
+    getValues,
+    setValue,
+  ]);
+
+  const providerSettings = useQuery({
+    queryKey: ["gstin-provider-settings"],
+    queryFn: () => unwrapCommand(commands.getGstinProviderSettings()),
+  });
+
+  async function onVerifyOnPortal() {
+    const g = (getValues("gstin") ?? "").trim().toUpperCase();
+    if (!g) return;
+    setGstinError(null);
+    setGstinNotice(null);
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(g);
+      }
+      await unwrapCommand(commands.openExternalUrl(GST_PORTAL_SEARCH_URL, "user"));
+      setGstinNotice(
+        t("parties.gstinPortalOpened", {
+          defaultValue:
+            "The GSTIN was copied. Search for it on the GST portal page that opened, then record the status here.",
+        }),
+      );
+    } catch (err: unknown) {
+      setGstinError(
+        err instanceof IpcError
+          ? err.message
+          : t("parties.gstinPortalError", {
+              defaultValue: "Unable to open the GST portal search page.",
+            }),
+      );
+    }
+  }
+
+  async function onRecordGstinStatus() {
+    if (!initialParty) return;
+    setGstinError(null);
+    setGstinNotice(null);
+    try {
+      await unwrapCommand(
+        commands.recordPartyGstinStatus(
+          { party_id: initialParty.id, status: verifiedStatus },
+          "user",
+        ),
+      );
+      await queryClient.invalidateQueries({ queryKey: partiesKeys.all });
+      setGstinNotice(
+        t("parties.gstinStatusSaved", {
+          defaultValue: "GSTIN status and verified date recorded.",
+        }),
+      );
+    } catch (err: unknown) {
+      setGstinError(err instanceof IpcError ? err.message : "Unable to record GSTIN status.");
+    }
+  }
+
+  async function onProviderLookup() {
+    const g = (getValues("gstin") ?? "").trim().toUpperCase();
+    if (!g) return;
+    setGstinError(null);
+    setGstinNotice(null);
+    try {
+      const preview = await unwrapCommand(
+        commands.lookupGstinWithProvider({ gstin: g, refresh: false }, "user"),
+      );
+      setProviderPreview(preview);
+    } catch (err: unknown) {
+      setGstinError(
+        err instanceof IpcError
+          ? err.message
+          : t("parties.providerLookupError", {
+              defaultValue: "Provider lookup failed.",
+            }),
+      );
+    }
+  }
+
+  async function onApplyProviderLookup() {
+    if (!initialParty || !providerPreview) return;
+    setGstinError(null);
+    setGstinNotice(null);
+    try {
+      const updated = await unwrapCommand(
+        commands.applyGstinProviderResult(
+          { party_id: initialParty.id, gstin: providerPreview.gstin },
+          "user",
+        ),
+      );
+      await queryClient.invalidateQueries({ queryKey: partiesKeys.all });
+      setProviderPreview(null);
+      onSuccess(updated, []);
+    } catch (err: unknown) {
+      setGstinError(err instanceof IpcError ? err.message : "Unable to apply the lookup.");
+    }
+  }
 
   const dupQuery = usePartyDuplicateCheck(
     watchedName,
@@ -309,6 +482,144 @@ export function PartyForm({
               {errors.gstin.message}
             </p>
           )}
+          {validationReady && (
+            <div role={validation.valid ? "status" : "alert"} className="mt-1 space-y-1 text-xs">
+              {validation.valid ? (
+                <p className="m-0">
+                  {validation.state_name} ({validation.state_code}) ·{" "}
+                  {validation.entity_type ?? "Unknown entity type"} · PAN{" "}
+                  {validation.pan}
+                </p>
+              ) : (
+                validation.errors.map((e) => (
+                  <p key={e.code} className="m-0 text-destructive">
+                    {e.message}
+                  </p>
+                ))
+              )}
+              {validation.warnings.map((w) => (
+                <p key={w.code} className="m-0">
+                  {w.message}
+                </p>
+              ))}
+            </div>
+          )}
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={cleanedGstin.length !== 15}
+              onClick={() => void onVerifyOnPortal()}
+            >
+              {t("parties.verifyOnGstPortal", {
+                defaultValue: "Verify on GST portal",
+              })}
+            </Button>
+            {providerSettings.data?.enabled && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!validation?.valid}
+                onClick={() => void onProviderLookup()}
+              >
+                {t("parties.providerLookup", {
+                  defaultValue: "Look up with provider",
+                })}
+              </Button>
+            )}
+          </div>
+          {gstinError && (
+            <p role="alert" className="mt-1 text-sm text-destructive">
+              {gstinError}
+            </p>
+          )}
+          {gstinNotice && (
+            <p role="status" className="mt-1 text-xs">
+              {gstinNotice}
+            </p>
+          )}
+          {providerPreview && (
+            <div className="mt-2 space-y-1 rounded border p-2 text-xs" role="status">
+              <p className="m-0">
+                {t("parties.providerPreview", {
+                  defaultValue: "Provider preview ({{source}}, verified {{on}}): {{status}}",
+                  source: providerPreview.source,
+                  on: providerPreview.verified_on,
+                  status: providerPreview.status,
+                })}
+              </p>
+              {providerPreview.legal_name && (
+                <p className="m-0">{providerPreview.legal_name}</p>
+              )}
+              {providerPreview.trade_name && (
+                <p className="m-0">{providerPreview.trade_name}</p>
+              )}
+              {initialParty ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => void onApplyProviderLookup()}
+                >
+                  {t("parties.applyProviderLookup", {
+                    defaultValue: "Confirm and fill empty fields",
+                  })}
+                </Button>
+              ) : (
+                <p className="m-0">
+                  {t("parties.providerApplyAfterSave", {
+                    defaultValue: "Save the party first to apply the preview.",
+                  })}
+                </p>
+              )}
+            </div>
+          )}
+          {initialParty && initialParty.gstin && (
+            <div className="mt-2 space-y-1 rounded border p-2 text-xs">
+              <p className="m-0">
+                {t("parties.gstinVerificationLine", {
+                  defaultValue: "Status: {{status}} · Last verified: {{on}} · Source: {{source}}",
+                  status: initialParty.gstin_status ?? "unverified",
+                  on: initialParty.gstin_verified_on ?? "—",
+                  source: initialParty.gstin_verification_source ?? "—",
+                })}
+                {initialParty.gstin_verification_stale
+                  ? ` · ${t("parties.gstinStale", { defaultValue: "Stale (over 90 days)" })}`
+                  : ""}
+              </p>
+              <div className="flex flex-wrap items-end gap-2">
+                <label
+                  htmlFor="party_gstin_status"
+                  className="flex flex-col text-xs font-medium"
+                >
+                  {t("parties.gstinStatus", { defaultValue: "Record portal status" })}
+                  <select
+                    id="party_gstin_status"
+                    value={verifiedStatus}
+                    onChange={(e) => setVerifiedStatus(e.target.value)}
+                    className="mt-1 min-h-11 rounded-md border border-input bg-background px-2"
+                  >
+                    <option value="active">Active</option>
+                    <option value="cancelled">Cancelled</option>
+                    <option value="suspended">Suspended</option>
+                    <option value="inactive">Inactive</option>
+                    <option value="unknown">Unknown</option>
+                  </select>
+                </label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void onRecordGstinStatus()}
+                >
+                  {t("parties.recordGstinStatus", {
+                    defaultValue: "Save verification",
+                  })}
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
 
         <div>
@@ -354,6 +665,40 @@ export function PartyForm({
           {errors.email && (
             <p role="alert" className="mt-1 text-sm text-destructive">
               {errors.email.message}
+            </p>
+          )}
+        </div>
+
+        <div>
+          <label htmlFor="party_msme_type" className="block text-sm font-medium">
+            MSME type
+          </label>
+          <select
+            id="party_msme_type"
+            className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+            {...register("msme_type")}
+          >
+            <option value="">Not an MSME</option>
+            <option value="micro">Micro</option>
+            <option value="small">Small</option>
+            <option value="medium">Medium</option>
+          </select>
+        </div>
+
+        <div>
+          <label htmlFor="party_udyam" className="block text-sm font-medium">
+            Udyam number
+          </label>
+          <input
+            id="party_udyam"
+            type="text"
+            maxLength={40}
+            className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 uppercase"
+            {...register("udyam_number")}
+          />
+          {errors.udyam_number && (
+            <p role="alert" className="mt-1 text-sm text-destructive">
+              {errors.udyam_number.message}
             </p>
           )}
         </div>

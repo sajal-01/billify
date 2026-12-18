@@ -136,9 +136,14 @@ pub fn build_mailto_url(email: &str, subject: &str, body: &str) -> Result<String
     }
 }
 
+/// The GST portal taxpayer search page opened by the G01 "Verify on GST
+/// portal" action (the GSTIN is copied to the clipboard separately).
+pub const GST_PORTAL_SEARCH_URL: &str = "https://services.gst.gov.in/services/searchtp";
+
 /// Final allowlist gate for any URL the OS handler will open. Only an exact
-/// `wa.me` host over HTTPS with a digits-only leading path, or a `mailto:`
-/// address, is accepted. Lookalike hosts and every other scheme are refused.
+/// `wa.me` host over HTTPS with a digits-only leading path, a `mailto:`
+/// address, or the exact GST portal search page URL is accepted. Lookalike
+/// hosts and every other scheme are refused.
 pub fn validate_external_url(url: &str) -> Result<(), AppError> {
     if url.is_empty() || url.len() > 4096 {
         return Err(field_err("url", "The share link is not valid."));
@@ -166,6 +171,9 @@ pub fn validate_external_url(url: &str) -> Result<(), AppError> {
         } else {
             Err(field_err("url", "The share link is not valid."))
         };
+    }
+    if url == GST_PORTAL_SEARCH_URL {
+        return Ok(());
     }
     Err(field_err("url", "The share link is not valid."))
 }
@@ -265,10 +273,19 @@ mod tests {
             "mailto:a@b.co?body=x<script>",
             "mailto:not-an-email",
             "ftp://example.com/file",
+            "http://services.gst.gov.in/services/searchtp",
+            "https://services.gst.gov.in/services/searchtp?gstin=27AAPFU0939F1ZV",
+            "https://services.gst.gov.in/services/searchtp/",
+            "https://services.gst.gov.in/services/searchtp/../x",
+            "https://services.gst.gov.in.evil.com/services/searchtp",
+            "https://services.gst.gov.in@evil.com/services/searchtp",
+            "https://evil.com/services.gst.gov.in/services/searchtp",
+            " https://services.gst.gov.in/services/searchtp",
         ] {
             assert!(validate_external_url(bad).is_err(), "must reject {bad:?}");
         }
         assert!(validate_external_url("https://wa.me/919876543210?text=hello%20world").is_ok());
         assert!(validate_external_url("mailto:a@b.co?subject=Hi&body=There").is_ok());
+        assert!(validate_external_url(GST_PORTAL_SEARCH_URL).is_ok());
     }
 }

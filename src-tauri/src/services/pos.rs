@@ -240,6 +240,8 @@ pub fn checkout(db: &Database, input: PosCheckoutInput) -> Result<PosCheckoutRes
             notes: input.notes.clone(),
             idempotency_key: Some(format!("{key}:draft")),
             client_expected_grand_total: None,
+            salesman_id: None,
+            cost_centre_id: None,
             lines: input.lines,
         },
     )?;

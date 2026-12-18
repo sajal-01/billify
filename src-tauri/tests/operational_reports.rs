@@ -223,6 +223,8 @@ fn trade_reports_and_dashboard_reconcile_to_booked_activity() {
         notes: None,
         idempotency_key: None,
         client_expected_grand_total: None,
+        salesman_id: None,
+        cost_centre_id: None,
         lines: vec![SalesInvoiceLineInput {
             is_optional: None,
             packages: None,
@@ -784,6 +786,8 @@ fn stock_and_production_separate_ledger_value_estimates_and_rounding() {
             notes: None,
             idempotency_key: None,
             client_expected_grand_total: None,
+            salesman_id: None,
+            cost_centre_id: None,
             lines: vec![SalesInvoiceLineInput {
                 is_optional: None,
                 packages: None,
@@ -874,6 +878,8 @@ fn gstr1_b2cl_uses_strict_tax_inclusive_cutoff_and_interstate_supply() {
                 notes: None,
                 idempotency_key: None,
                 client_expected_grand_total: None,
+                salesman_id: None,
+                cost_centre_id: None,
                 lines: vec![SalesInvoiceLineInput {
                     is_optional: None,
                     packages: None,

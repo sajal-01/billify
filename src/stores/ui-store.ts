@@ -4,14 +4,14 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
+import { defaultAppTheme, findAppTheme } from "@/lib/app-themes";
+
 export type Language = "en" | "hi";
-export type AppColorPalette =
-  "rose" | "ocean" | "ember" | "forest" | "lavender" | "sunset";
 type Preferences = {
   sidebarOpen: boolean;
   theme: "system" | "light" | "dark";
   language: Language;
-  colorPalette: AppColorPalette;
+  colorPalette: string;
 };
 type Session = {
   paletteOpen: boolean;
@@ -34,7 +34,7 @@ export const useUIStore = create<UIState>()(
       sidebarOpen: true,
       theme: "light",
       language: "en",
-      colorPalette: "rose",
+      colorPalette: defaultAppTheme.id,
       paletteOpen: false,
       activeBusinessId: null,
       activeFinancialYearId: null,
@@ -72,14 +72,7 @@ export const useUIStore = create<UIState>()(
               ? preferences.language
               : current.language,
           colorPalette:
-            preferences?.colorPalette === "rose" ||
-            preferences?.colorPalette === "ocean" ||
-            preferences?.colorPalette === "ember" ||
-            preferences?.colorPalette === "forest" ||
-            preferences?.colorPalette === "lavender" ||
-            preferences?.colorPalette === "sunset"
-              ? preferences.colorPalette
-              : current.colorPalette,
+            findAppTheme(preferences?.colorPalette)?.id ?? defaultAppTheme.id,
         };
       },
     },

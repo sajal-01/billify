@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "@/components/common/PageHeader";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { Button } from "@/components/ui/button";
 import { useUIStore } from "@/stores/ui-store";
 import { formatDate } from "@/lib/format";
@@ -411,34 +412,16 @@ export function BatchExpiryPage() {
             Warranty for {warrantyTarget.serial_no}
           </h3>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="warranty_start"
-                className="block text-xs font-medium"
-              >
-                Start date
-              </label>
-              <input
-                id="warranty_start"
-                type="date"
-                value={warrantyStart}
-                onChange={(e) => setWarrantyStart(e.target.value)}
-                className="mt-1 min-h-11 w-full rounded border border-input bg-background px-2 text-sm"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="warranty_end"
-                className="block text-xs font-medium"
-              >
-                End date
-              </label>
-              <input
-                id="warranty_end"
-                type="date"
-                value={warrantyEnd}
-                onChange={(e) => setWarrantyEnd(e.target.value)}
-                className="mt-1 min-h-11 w-full rounded border border-input bg-background px-2 text-sm"
+            <div className="min-w-0 sm:col-span-2">
+              <DateRangePicker
+                label="Warranty period"
+                from={warrantyStart}
+                to={warrantyEnd}
+                onChange={(from, to) => {
+                  setWarrantyStart(from);
+                  setWarrantyEnd(to);
+                }}
+                className="w-full"
               />
             </div>
             <div className="sm:col-span-2">

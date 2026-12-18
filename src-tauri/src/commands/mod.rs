@@ -58,7 +58,21 @@ use crate::{
             EinvoiceRegistrationDto, ImportEinvoiceResponseInput, ListPendingIrnInput,
             PendingIrnInvoiceDto, PortalCancellationDto, RecordPortalCancellationInput,
         },
+        expenses::{
+            CostCentreSummaryInput, CostCentreSummaryRowDto, ExpensePreviewDto, ExpenseVoucherDto,
+            ExpenseVoucherInput, ListExpenseVouchersInput,
+        },
         gst_preview::{InvoicePreviewInput, InvoicePreviewResult},
+        gstin_lookup::{
+            ApplyGstinLookupInput, ApplyImportedPartyInput, GstinLookupPreviewDto,
+            GstinProviderSettingsDto, ImportedPartyCandidateDto, LookupGstinInput,
+            RecordPartyGstinStatusInput, SetGstinProviderSettingsInput,
+        },
+        gstin_validation::{GstinValidationDto, validate_gstin_offline},
+        gstr_preparation::{
+            GstfilingInput, Gstr1ExportStatusDto, Gstr1PreflightDto, Gstr1SectionDto,
+            Gstr1SectionExportDto, Gstr3bSummaryDto, Gstr3bTablesDto,
+        },
         inventory::{
             ItemStockLedgerInput, ItemStockLedgerResult, ListStockSummaryInput,
             ListStockSummaryResult, ListStockTransfersInput, ListStockTransfersResult,
@@ -77,6 +91,10 @@ use crate::{
             ListBomsInput, ListBomsResult, ListProductionOrdersInput, ListProductionOrdersResult,
             ProductionFeasibilityDto, ProductionOrderDto, ProductionOrderInput,
             StartProductionOrderInput,
+        },
+        orders::{
+            CommissionReportInput, CostCentreDto, CostCentreInput, PendingOrderDto,
+            PendingOrdersInput, SalesmanCommissionReportDto, SalesmanDto, SalesmanInput,
         },
         parties::{
             ListPartiesInput, ListPartiesResult, PartyCsvCommitResult, PartyCsvPreviewResult,
@@ -98,6 +116,11 @@ use crate::{
             PriceListSlabDto, ResolvePricesInput, ResolvePricesResult, SchemeDto, SchemeInput,
             SetPartyItemPriceInput, SetPriceListSlabsInput, UpdateCreditActionsInput,
         },
+        profitability::{
+            CashCreditSummaryDto, MsmeAgeingInput, MsmePayablesAgeingDto, MsmeSettingsDto,
+            PaymentModeSummaryDto, ProfitabilityInput, ProfitabilityReportDto, SalesSummaryInput,
+            SetMsmeSettingsInput, TopSlowInput, TopSlowSellersDto,
+        },
         purchases::{
             LastPoRateDto, ListPurchaseBillsInput, ListPurchaseBillsResult, PurchaseBillDto,
             PurchaseBillInput,
@@ -105,6 +128,17 @@ use crate::{
         rcm_self_invoice::{
             GenerateRcmSelfInvoiceInput, RcmSelfInvoiceDto, RcmSelfInvoiceExportInput,
         },
+        received_invoices::{
+            CommitReceivedInvoiceInput, CommitReceivedInvoiceResult, ConfirmPossibleMatchInput,
+            ExportPurchaseRegisterInput, FollowupMessageDto, FollowupMessageInput, Gstr2bReportDto,
+            Gstr2bToleranceDto, ImsDecisionExportDto, ImsExportStatusDto, ImsPreviewDto,
+            ItcSummaryDto, ListReceivedInvoicesInput, PeriodInput, PreviewImsJsonInput,
+            PreviewReceivedInvoiceInput, ReceivedInvoiceDto, ReceivedInvoicePreviewResult,
+            ReconciliationInput, ReconciliationRowDto, SaveReceivedInvoiceMappingInput,
+            SavedReceivedInvoiceMappingDto, SetGstr2bToleranceInput, SetImsDecisionInput,
+            SupplierFollowupDto,
+        },
+        recurring::{CreateRecurringInvoiceInput, RecurringInvoiceDto, RecurringRunResultDto},
         reminders::{
             DueBillNotificationDto, DueBillNotificationsInput, DueSoonSettingDto,
             MarkRemindedInput, PartyReminderSettingsDto, PaymentReminderDto, PaymentRemindersInput,
@@ -3276,6 +3310,25 @@ pub async fn open_share_url(
     .map_err(|_| AppError::internal("database_worker"))?
 }
 
+/// Opens an allowlisted external URL with the user's default browser or mail
+/// client. Only `https://wa.me/<digits>`, `mailto:` and the exact GST portal
+/// search page URL are accepted.
+#[tauri::command]
+#[specta::specta]
+pub async fn open_external_url(url: String, caller: Option<String>) -> Result<(), AppError> {
+    require_user_caller(caller.as_deref())?;
+    services::sharing::validate_external_url(&url)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        #[cfg(desktop)]
+        {
+            open_via_os_handler(&url).map_err(|_| AppError::internal("open_external_url"))?;
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
 /// Reveals a saved PDF in the OS file manager. Validates that the path is an
 /// absolute, existing `.pdf` file before calling the file manager.
 #[tauri::command]
@@ -3806,4 +3859,1120 @@ pub async fn export_audit_log(
     tauri::async_runtime::spawn_blocking(move || services::audit::export_audit_log(&db, input))
         .await
         .map_err(|_| AppError::internal("database_worker"))?
+}
+
+// ---------------------------------------------------------------------------
+// B12a: GSTR-2B reconciliation and offline IMS (normalised generic import).
+// Nothing here posts to journals, stock or purchase bills.
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+#[specta::specta]
+pub async fn preview_received_invoice_import(
+    db: tauri::State<'_, Arc<Database>>,
+    input: PreviewReceivedInvoiceInput,
+) -> Result<ReceivedInvoicePreviewResult, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::gstr2b_adapter::detect_source_format(input.file_name.as_deref(), &input.bytes)?;
+        services::received_invoices::preview_received_invoice_import(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn save_received_invoice_mapping(
+    db: tauri::State<'_, Arc<Database>>,
+    input: SaveReceivedInvoiceMappingInput,
+    caller: Option<String>,
+) -> Result<SavedReceivedInvoiceMappingDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::received_invoices::save_received_invoice_mapping(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn commit_received_invoice_import(
+    db: tauri::State<'_, Arc<Database>>,
+    input: CommitReceivedInvoiceInput,
+    caller: Option<String>,
+) -> Result<CommitReceivedInvoiceResult, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::gstr2b_adapter::detect_source_format(input.file_name.as_deref(), &input.bytes)?;
+        services::received_invoices::commit_received_invoice_import(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_received_invoices(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ListReceivedInvoicesInput,
+) -> Result<Vec<ReceivedInvoiceDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::received_invoices::list_received_invoices(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_gstr2b_reconciliation(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ReconciliationInput,
+) -> Result<Vec<ReconciliationRowDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::received_invoices::get_gstr2b_reconciliation(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_gstr2b_tolerance_settings(
+    db: tauri::State<'_, Arc<Database>>,
+) -> Result<Gstr2bToleranceDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::received_invoices::get_gstr2b_tolerance_settings(&db)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_gstr2b_tolerance_settings(
+    db: tauri::State<'_, Arc<Database>>,
+    input: SetGstr2bToleranceInput,
+    caller: Option<String>,
+) -> Result<Gstr2bToleranceDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::received_invoices::set_gstr2b_tolerance_settings(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_ims_decision(
+    db: tauri::State<'_, Arc<Database>>,
+    input: SetImsDecisionInput,
+    caller: Option<String>,
+) -> Result<ReceivedInvoiceDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::received_invoices::set_ims_decision(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_itc_summary(
+    db: tauri::State<'_, Arc<Database>>,
+    input: PeriodInput,
+) -> Result<ItcSummaryDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::received_invoices::get_itc_summary(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_supplier_followups(
+    db: tauri::State<'_, Arc<Database>>,
+    input: PeriodInput,
+) -> Result<Vec<SupplierFollowupDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::received_invoices::list_supplier_followups(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn build_supplier_followup_message(
+    db: tauri::State<'_, Arc<Database>>,
+    input: FollowupMessageInput,
+) -> Result<FollowupMessageDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::received_invoices::build_supplier_followup_message(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn get_ims_export_status() -> ImsExportStatusDto {
+    services::received_invoices::get_ims_export_status()
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_gstr2b_report(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ReconciliationInput,
+) -> Result<Gstr2bReportDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::received_invoices::get_gstr2b_report(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn confirm_gstr2b_possible_match(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ConfirmPossibleMatchInput,
+    caller: Option<String>,
+) -> Result<Gstr2bReportDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::received_invoices::confirm_gstr2b_possible_match(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn preview_ims_json_import(
+    db: tauri::State<'_, Arc<Database>>,
+    input: PreviewImsJsonInput,
+) -> Result<ImsPreviewDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::received_invoices::preview_ims_json_import(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn commit_ims_json_import(
+    db: tauri::State<'_, Arc<Database>>,
+    input: PreviewImsJsonInput,
+    caller: Option<String>,
+) -> Result<CommitReceivedInvoiceResult, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::received_invoices::commit_ims_json_import(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn build_ims_decision_export(
+    db: tauri::State<'_, Arc<Database>>,
+    input: PeriodInput,
+) -> Result<ImsDecisionExportDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::received_invoices::build_ims_decision_export(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn export_ims_decisions(
+    app: tauri::AppHandle,
+    db: tauri::State<'_, Arc<Database>>,
+    input: PeriodInput,
+    caller: Option<String>,
+) -> Result<String, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    let data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|_| AppError::internal("app_data_dir"))?;
+    tauri::async_runtime::spawn_blocking(move || {
+        services::received_invoices::export_ims_decisions(&db, &data_dir, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn export_gstr2b_report(
+    app: tauri::AppHandle,
+    db: tauri::State<'_, Arc<Database>>,
+    input: ReconciliationInput,
+) -> Result<String, AppError> {
+    let db = Arc::clone(&db);
+    let data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|_| AppError::internal("app_data_dir"))?;
+    tauri::async_runtime::spawn_blocking(move || {
+        services::received_invoices::export_gstr2b_report(&db, &data_dir, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn export_purchase_register_template(
+    app: tauri::AppHandle,
+    db: tauri::State<'_, Arc<Database>>,
+    input: ExportPurchaseRegisterInput,
+) -> Result<String, AppError> {
+    let db = Arc::clone(&db);
+    let data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|_| AppError::internal("app_data_dir"))?;
+    tauri::async_runtime::spawn_blocking(move || {
+        services::received_invoices::export_purchase_register_template(&db, &data_dir, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+// ---------------------------------------------------------------------------
+// B13: GSTR-1 pre-filing checks and GSTR-3B preparation (read-only).
+// The GSTR-1 export is refused: no official export format is verified.
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_gstr1_preflight(
+    db: tauri::State<'_, Arc<Database>>,
+    input: GstfilingInput,
+) -> Result<Gstr1PreflightDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::gstr_preparation::get_gstr1_preflight(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_gstr1_export_status(
+    db: tauri::State<'_, Arc<Database>>,
+    input: GstfilingInput,
+) -> Result<Gstr1ExportStatusDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::gstr_preparation::get_gstr1_export_status(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn request_gstr1_export(
+    db: tauri::State<'_, Arc<Database>>,
+    input: GstfilingInput,
+    caller: Option<String>,
+) -> Result<(), AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::gstr_preparation::request_gstr1_export(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_gstr1_prepared_sections(
+    db: tauri::State<'_, Arc<Database>>,
+    input: GstfilingInput,
+) -> Result<Vec<Gstr1SectionDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::gstr_preparation::get_gstr1_prepared_sections(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_gstr3b_summary(
+    db: tauri::State<'_, Arc<Database>>,
+    input: GstfilingInput,
+) -> Result<Gstr3bSummaryDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::gstr_preparation::get_gstr3b_summary(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_gstr3b_tables(
+    db: tauri::State<'_, Arc<Database>>,
+    input: GstfilingInput,
+) -> Result<Gstr3bTablesDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::gstr_preparation::get_gstr3b_tables(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn export_gstr3b_csv(
+    app: tauri::AppHandle,
+    db: tauri::State<'_, Arc<Database>>,
+    input: GstfilingInput,
+    caller: Option<String>,
+) -> Result<String, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    let data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|_| AppError::internal("app_data_dir"))?;
+    tauri::async_runtime::spawn_blocking(move || {
+        services::gstr_preparation::export_gstr3b_csv(&db, &data_dir, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn export_gstr1_section_csvs(
+    app: tauri::AppHandle,
+    db: tauri::State<'_, Arc<Database>>,
+    input: GstfilingInput,
+    caller: Option<String>,
+) -> Result<Gstr1SectionExportDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    let data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|_| AppError::internal("app_data_dir"))?;
+    tauri::async_runtime::spawn_blocking(move || {
+        services::gstr_preparation::export_gstr1_section_csvs(&db, &data_dir, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+// ---------------------------------------------------------------------------
+// B14: sales orders, salesman/broker, cost centres, expense vouchers and
+// recurring invoice drafts.
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_pending_sales_orders(
+    db: tauri::State<'_, Arc<Database>>,
+    input: PendingOrdersInput,
+) -> Result<Vec<PendingOrderDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::orders::list_pending_sales_orders(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_salesmen(
+    db: tauri::State<'_, Arc<Database>>,
+    active_only: Option<bool>,
+) -> Result<Vec<SalesmanDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::orders::list_salesmen(&db, active_only.unwrap_or(false))
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_salesman(
+    db: tauri::State<'_, Arc<Database>>,
+    input: SalesmanInput,
+    caller: Option<String>,
+) -> Result<SalesmanDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::orders::create_salesman(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn update_salesman(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+    input: SalesmanInput,
+    caller: Option<String>,
+) -> Result<SalesmanDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::orders::update_salesman(&db, id, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_salesman_active(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+    is_active: bool,
+    caller: Option<String>,
+) -> Result<SalesmanDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::orders::set_salesman_active(&db, id, is_active)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_salesman_commission_report(
+    db: tauri::State<'_, Arc<Database>>,
+    input: CommissionReportInput,
+) -> Result<SalesmanCommissionReportDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::orders::get_salesman_commission_report(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_cost_centres(
+    db: tauri::State<'_, Arc<Database>>,
+    active_only: Option<bool>,
+) -> Result<Vec<CostCentreDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::orders::list_cost_centres(&db, active_only.unwrap_or(false))
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_cost_centre(
+    db: tauri::State<'_, Arc<Database>>,
+    input: CostCentreInput,
+    caller: Option<String>,
+) -> Result<CostCentreDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::orders::create_cost_centre(&db, input))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_cost_centre_active(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+    is_active: bool,
+    caller: Option<String>,
+) -> Result<CostCentreDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::orders::set_cost_centre_active(&db, id, is_active)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_cost_centre_summary(
+    db: tauri::State<'_, Arc<Database>>,
+    input: CostCentreSummaryInput,
+) -> Result<Vec<CostCentreSummaryRowDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::expenses::get_cost_centre_summary(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn preview_expense_voucher(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ExpenseVoucherInput,
+) -> Result<ExpensePreviewDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::expenses::preview_expense_voucher(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_expense_voucher_draft(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ExpenseVoucherInput,
+    caller: Option<String>,
+) -> Result<ExpenseVoucherDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::expenses::create_expense_voucher_draft(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn update_expense_voucher_draft(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+    input: ExpenseVoucherInput,
+    caller: Option<String>,
+) -> Result<ExpenseVoucherDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::expenses::update_expense_voucher_draft(&db, id, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn post_expense_voucher(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+    caller: Option<String>,
+) -> Result<ExpenseVoucherDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::expenses::post_expense_voucher(&db, id))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn cancel_expense_voucher(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+    reason: String,
+    caller: Option<String>,
+) -> Result<ExpenseVoucherDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::expenses::cancel_expense_voucher(&db, id, reason)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_expense_voucher(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+) -> Result<ExpenseVoucherDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::expenses::get_expense_voucher_by_id(&db, id)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_expense_vouchers(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ListExpenseVouchersInput,
+) -> Result<Vec<ExpenseVoucherDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::expenses::list_expense_vouchers(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_recurring_invoices(
+    db: tauri::State<'_, Arc<Database>>,
+) -> Result<Vec<RecurringInvoiceDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::recurring::list_recurring_invoices(&db))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_recurring_invoice(
+    db: tauri::State<'_, Arc<Database>>,
+    input: CreateRecurringInvoiceInput,
+    caller: Option<String>,
+) -> Result<RecurringInvoiceDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::recurring::create_recurring_invoice(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_recurring_invoice_active(
+    db: tauri::State<'_, Arc<Database>>,
+    id: String,
+    is_active: bool,
+    caller: Option<String>,
+) -> Result<RecurringInvoiceDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::recurring::set_recurring_invoice_active(&db, id, is_active)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn generate_due_recurring_invoices(
+    db: tauri::State<'_, Arc<Database>>,
+    today: String,
+    caller: Option<String>,
+) -> Result<RecurringRunResultDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::recurring::generate_due_recurring_invoices(&db, &today)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+// ---------------------------------------------------------------------------
+// B15: profitability, top/slow sellers, payment-mode summary and MSME ageing.
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_profitability_report(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ProfitabilityInput,
+) -> Result<ProfitabilityReportDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::profitability::get_profitability_report(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_top_slow_sellers(
+    db: tauri::State<'_, Arc<Database>>,
+    input: TopSlowInput,
+) -> Result<TopSlowSellersDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::profitability::get_top_slow_sellers(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_cash_credit_sales_summary(
+    db: tauri::State<'_, Arc<Database>>,
+    input: SalesSummaryInput,
+) -> Result<CashCreditSummaryDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::profitability::get_cash_credit_sales_summary(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_payment_mode_summary(
+    db: tauri::State<'_, Arc<Database>>,
+    input: SalesSummaryInput,
+) -> Result<PaymentModeSummaryDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::profitability::get_payment_mode_summary(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_msme_payables_ageing(
+    db: tauri::State<'_, Arc<Database>>,
+    input: MsmeAgeingInput,
+) -> Result<MsmePayablesAgeingDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::profitability::get_msme_payables_ageing(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_msme_settings(
+    db: tauri::State<'_, Arc<Database>>,
+) -> Result<MsmeSettingsDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || services::profitability::get_msme_settings(&db))
+        .await
+        .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_msme_settings(
+    db: tauri::State<'_, Arc<Database>>,
+    input: SetMsmeSettingsInput,
+    caller: Option<String>,
+) -> Result<MsmeSettingsDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::profitability::set_msme_settings(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn export_profitability_report(
+    app: tauri::AppHandle,
+    db: tauri::State<'_, Arc<Database>>,
+    input: ProfitabilityInput,
+    excel: bool,
+    caller: Option<String>,
+) -> Result<String, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    let data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|_| AppError::internal("app_data_dir"))?;
+    tauri::async_runtime::spawn_blocking(move || {
+        services::profitability::export_profitability_report(&db, &data_dir, input, excel)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn export_top_slow_sellers(
+    app: tauri::AppHandle,
+    db: tauri::State<'_, Arc<Database>>,
+    input: TopSlowInput,
+    excel: bool,
+    caller: Option<String>,
+) -> Result<String, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    let data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|_| AppError::internal("app_data_dir"))?;
+    tauri::async_runtime::spawn_blocking(move || {
+        services::profitability::export_top_slow_sellers(&db, &data_dir, input, excel)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn export_cash_credit_summary(
+    app: tauri::AppHandle,
+    db: tauri::State<'_, Arc<Database>>,
+    input: SalesSummaryInput,
+    excel: bool,
+    caller: Option<String>,
+) -> Result<String, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    let data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|_| AppError::internal("app_data_dir"))?;
+    tauri::async_runtime::spawn_blocking(move || {
+        services::profitability::export_cash_credit_summary(&db, &data_dir, input, excel)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn export_payment_mode_summary(
+    app: tauri::AppHandle,
+    db: tauri::State<'_, Arc<Database>>,
+    input: SalesSummaryInput,
+    excel: bool,
+    caller: Option<String>,
+) -> Result<String, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    let data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|_| AppError::internal("app_data_dir"))?;
+    tauri::async_runtime::spawn_blocking(move || {
+        services::profitability::export_payment_mode_summary(&db, &data_dir, input, excel)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn export_msme_payables_report(
+    app: tauri::AppHandle,
+    db: tauri::State<'_, Arc<Database>>,
+    input: MsmeAgeingInput,
+    excel: bool,
+    caller: Option<String>,
+) -> Result<String, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    let data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|_| AppError::internal("app_data_dir"))?;
+    tauri::async_runtime::spawn_blocking(move || {
+        services::profitability::export_msme_payables_report(&db, &data_dir, input, excel)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+// ---------------------------------------------------------------------------
+// G01: offline GSTIN validation, party GSTIN verification, optional provider
+// lookup and creating/updating parties from imported files.
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+#[specta::specta]
+pub async fn validate_gstin_detailed(gstin: String) -> Result<GstinValidationDto, AppError> {
+    Ok(validate_gstin_offline(gstin))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_gstin_provider_settings(
+    db: tauri::State<'_, Arc<Database>>,
+) -> Result<GstinProviderSettingsDto, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::gstin_lookup::get_gstin_provider_settings(&db)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_gstin_provider_settings(
+    db: tauri::State<'_, Arc<Database>>,
+    input: SetGstinProviderSettingsInput,
+    caller: Option<String>,
+) -> Result<GstinProviderSettingsDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::gstin_lookup::set_gstin_provider_settings(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn lookup_gstin_with_provider(
+    db: tauri::State<'_, Arc<Database>>,
+    input: LookupGstinInput,
+    caller: Option<String>,
+) -> Result<GstinLookupPreviewDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::gstin_lookup::lookup_gstin_with_provider(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn apply_gstin_provider_result(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ApplyGstinLookupInput,
+    caller: Option<String>,
+) -> Result<services::parties::PartyDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::gstin_lookup::apply_gstin_provider_result(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn record_party_gstin_status(
+    db: tauri::State<'_, Arc<Database>>,
+    input: RecordPartyGstinStatusInput,
+    caller: Option<String>,
+) -> Result<services::parties::PartyDto, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::gstin_lookup::record_party_gstin_status(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_party_gstin_warning(
+    db: tauri::State<'_, Arc<Database>>,
+    party_id: String,
+) -> Result<Option<String>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::gstin_lookup::get_party_gstin_warning(&db, party_id)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn preview_received_invoice_party_candidates(
+    db: tauri::State<'_, Arc<Database>>,
+    gstin: String,
+    tax_period: String,
+) -> Result<Vec<ImportedPartyCandidateDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::gstin_lookup::preview_received_invoice_party_candidates(&db, &gstin, &tax_period)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn preview_irn_response_party_candidates(
+    db: tauri::State<'_, Arc<Database>>,
+    response_json: String,
+) -> Result<Vec<ImportedPartyCandidateDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::gstin_lookup::preview_irn_response_party_candidates(&db, &response_json)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn apply_imported_party_candidate(
+    db: tauri::State<'_, Arc<Database>>,
+    input: ApplyImportedPartyInput,
+    caller: Option<String>,
+) -> Result<services::parties::PartyMutationResult, AppError> {
+    require_user_caller(caller.as_deref())?;
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::gstin_lookup::apply_imported_party_candidate(&db, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
 }

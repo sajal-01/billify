@@ -1,0 +1,925 @@
+{
+  "source_file": "GSTR1_Excel_Workbook_Template_V2.2.xlsx",
+  "title": "GSTR1 Excel Workbook Template",
+  "version_from_file_name": "V2.2",
+  "version_visible_in_workbook": "GSTR1 Excel Workbook Template (Help Instruction: Excel based template for data upload in Java offline tool)",
+  "last_modified_utc": "2025-10-07T07:51:58Z",
+  "sheet_names": [
+    "Help Instruction",
+    "b2b,sez,de",
+    "b2ba",
+    "b2cl",
+    "b2cla",
+    "b2cs",
+    "b2csa",
+    "cdnr",
+    "cdnra",
+    "cdnur",
+    "cdnura",
+    "exp",
+    "expa",
+    "at",
+    "ata",
+    "atadj",
+    "atadja",
+    "exemp",
+    "hsn(b2b)",
+    "hsn(b2c)",
+    "docs",
+    "eco",
+    "ecoa",
+    "ecob2b",
+    "ecourp2b",
+    "ecob2c",
+    "ecourp2c",
+    "ecoab2b",
+    "ecoab2c",
+    "ecoaurp2b",
+    "ecoaurp2c",
+    "master"
+  ],
+  "help_instruction_rows": {
+    "1": [
+      "",
+      "Invoice & other data upload for creation of GSTR 1"
+    ],
+    "2": [
+      "",
+      "Introduction to Excel based template for data upload in Java offline  tool"
+    ]
+  },
+  "sections": {
+    "b2b,sez,de": {
+      "worksheet_header_row": 4,
+      "headers": [
+        "GSTIN/UIN of Recipient",
+        "Receiver Name",
+        "Invoice Number",
+        "Invoice date",
+        "Invoice Value",
+        "Place Of Supply",
+        "Reverse Charge",
+        "Applicable % of Tax Rate",
+        "Invoice Type",
+        "E-Commerce GSTIN",
+        "Rate",
+        "Taxable Value",
+        "Cess Amount"
+      ],
+      "csv_file": "b2b,sez,de.csv",
+      "csv_headers": [
+        "GSTIN/UIN of Recipient",
+        "Receiver Name",
+        "Invoice Number",
+        "Invoice date",
+        "Invoice Value",
+        "Place Of Supply",
+        "Reverse Charge",
+        "Applicable % of Tax Rate",
+        "Invoice Type",
+        "E-Commerce GSTIN",
+        "Rate",
+        "Taxable Value",
+        "Cess Amount"
+      ],
+      "validations": [
+        {
+          "sqref": "E5:E20003 L5:M20003",
+          "type": "decimal",
+          "formula1": "0",
+          "error": "Negative value not allowed. Please enter positive value."
+        },
+        {
+          "sqref": "C5:C1048576",
+          "type": "textLength",
+          "formula1": "1",
+          "formula2": "16",
+          "error": "Invoice number should not exceed 16 characters."
+        },
+        {
+          "sqref": "J5:J1048576 A5:A1048576",
+          "type": "textLength",
+          "formula1": "15",
+          "error": "GSTIN should be 15 characters. Please Enter valid GSTIN."
+        },
+        {
+          "sqref": "H2003:H1048576 G6:G20003",
+          "type": "list",
+          "formula1": "RCHARGE"
+        },
+        {
+          "sqref": "I5:I20003",
+          "type": "list",
+          "formula1": "INVTYPE"
+        },
+        {
+          "sqref": "K5:K1048576",
+          "type": "list",
+          "formula1": "RATE"
+        },
+        {
+          "sqref": "G5",
+          "type": "list",
+          "formula1": "\"N,Y\""
+        },
+        {
+          "sqref": "H5:H2002",
+          "type": "list",
+          "formula1": "DIFF"
+        },
+        {
+          "sqref": "F5:F20003",
+          "type": "list",
+          "formula1": "POS"
+        }
+      ]
+    },
+    "b2cl": {
+      "worksheet_header_row": 4,
+      "headers": [
+        "Invoice Number",
+        "Invoice date",
+        "Invoice Value",
+        "Place Of Supply",
+        "Applicable % of Tax Rate",
+        "Rate",
+        "Taxable Value",
+        "Cess Amount",
+        "E-Commerce GSTIN"
+      ],
+      "csv_file": "b2cl.csv",
+      "csv_headers": [
+        "Invoice Number",
+        "Invoice date",
+        "Invoice Value",
+        "Place Of Supply",
+        "Applicable % of Tax Rate",
+        "Rate",
+        "Taxable Value",
+        "Cess Amount",
+        "E-Commerce GSTIN"
+      ],
+      "validations": [
+        {
+          "sqref": "G5:H1048576",
+          "type": "decimal",
+          "formula1": "0",
+          "error": "Negative value not allowed. Please enter positive value."
+        },
+        {
+          "sqref": "A5:A1048576",
+          "type": "textLength",
+          "formula1": "1",
+          "formula2": "16",
+          "error": "Invoice number should not exceed 16 characters."
+        },
+        {
+          "sqref": "I5:I1048576",
+          "type": "textLength",
+          "formula1": "15",
+          "error": "GSTIN should be 15 characters. Please Enter valid GSTIN."
+        },
+        {
+          "sqref": "D5:D1048576",
+          "type": "list",
+          "formula1": "POS"
+        },
+        {
+          "sqref": "F5:F1048576",
+          "type": "list",
+          "formula1": "RATE"
+        },
+        {
+          "sqref": "E5:E1048576",
+          "type": "list",
+          "formula1": "DIFF"
+        },
+        {
+          "sqref": "C5:C1048576",
+          "type": "decimal",
+          "formula1": "100000",
+          "error": "Invoice value should be more than INR100000. _x000a_Note : Value should be more than INR 100000 from August 2024 return period onwards. _x000a_           Value should be more than INR 250000 upto July 2024 return period._x000a_"
+        }
+      ]
+    },
+    "b2cs": {
+      "worksheet_header_row": 4,
+      "headers": [
+        "Type",
+        "Place Of Supply",
+        "Applicable % of Tax Rate",
+        "Rate",
+        "Taxable Value",
+        "Cess Amount",
+        "E-Commerce GSTIN"
+      ],
+      "csv_file": "b2cs.csv",
+      "csv_headers": [
+        "Type",
+        "Place Of Supply",
+        "Rate",
+        "Applicable % of Tax Rate",
+        "Taxable Value",
+        "Cess Amount",
+        "E-Commerce GSTIN"
+      ],
+      "validations": [
+        {
+          "sqref": "G5:G20003",
+          "type": "textLength",
+          "formula1": "15",
+          "error": "GSTIN should be 15 characters. Please Enter valid GSTIN."
+        },
+        {
+          "sqref": "A5:A20003",
+          "type": "list",
+          "formula1": "TYPE"
+        },
+        {
+          "sqref": "B5:B20003",
+          "type": "list",
+          "formula1": "POS"
+        },
+        {
+          "sqref": "D5:D20003",
+          "type": "list",
+          "formula1": "RATE"
+        },
+        {
+          "sqref": "C2003:C20003",
+          "type": "list",
+          "formula1": "RCHARGE"
+        },
+        {
+          "sqref": "C5:C2002",
+          "type": "list",
+          "formula1": "DIFF"
+        }
+      ]
+    },
+    "cdnr": {
+      "worksheet_header_row": 4,
+      "headers": [
+        "GSTIN/UIN of Recipient",
+        "Receiver Name",
+        "Note Number",
+        "Note Date",
+        "Note Type",
+        "Place Of Supply",
+        "Reverse Charge",
+        "Note Supply Type",
+        "Note Value",
+        "Applicable % of Tax Rate",
+        "Rate",
+        "Taxable Value",
+        "Cess Amount"
+      ],
+      "csv_file": "cdnr.csv",
+      "csv_headers": [
+        "GSTIN/UIN of Recipient",
+        "Receiver Name",
+        "Note Number",
+        "Note Date",
+        "Note Type",
+        "Place Of Supply",
+        "Reverse Charge",
+        "Note Supply Type",
+        "Note Value",
+        "Applicable % of Tax Rate",
+        "Rate",
+        "Taxable Value",
+        "Cess Amount"
+      ],
+      "validations": [
+        {
+          "sqref": "I5:I1048576 L5:M1048576",
+          "type": "decimal",
+          "formula1": "0",
+          "error": "Negative value not allowed. Please enter positive value."
+        },
+        {
+          "sqref": "C5:C20003",
+          "type": "textLength",
+          "formula1": "1",
+          "formula2": "16",
+          "error": "Invoice number should not exceed 16 characters."
+        },
+        {
+          "sqref": "B19:B20003 B13:B14 A5:A20003",
+          "type": "textLength",
+          "formula1": "15",
+          "error": "GSTIN should be 15 characters. Please Enter valid GSTIN."
+        },
+        {
+          "sqref": "E5:E1048576",
+          "type": "list",
+          "formula1": "CDRNOTE"
+        },
+        {
+          "sqref": "K5:K10000",
+          "type": "list",
+          "formula1": "RATE"
+        },
+        {
+          "sqref": "J2003:J20003 G6:G19994",
+          "type": "list",
+          "formula1": "RCHARGE"
+        },
+        {
+          "sqref": "J5:J2002",
+          "type": "list",
+          "formula1": "DIFF"
+        },
+        {
+          "sqref": "G5",
+          "type": "list",
+          "formula1": "\"N,Y\""
+        },
+        {
+          "sqref": "H5:H19994",
+          "type": "list",
+          "formula1": "INVTYPE"
+        },
+        {
+          "sqref": "F5:F1048576",
+          "type": "list",
+          "formula1": "POS"
+        }
+      ]
+    },
+    "cdnur": {
+      "worksheet_header_row": 4,
+      "headers": [
+        "UR Type",
+        "Note Number",
+        "Note Date",
+        "Note Type",
+        "Place Of Supply",
+        "Note Value",
+        "Applicable % of Tax Rate",
+        "Rate",
+        "Taxable Value",
+        "Cess Amount"
+      ],
+      "csv_file": "cdnur.csv",
+      "csv_headers": [
+        "UR Type",
+        "Note Number",
+        "Note Date",
+        "Note Type",
+        "Place Of Supply",
+        "Note Value",
+        "Applicable % of Tax Rate",
+        "Rate",
+        "Taxable Value",
+        "Cess Amount"
+      ],
+      "validations": [
+        {
+          "sqref": "F5:F10000 I5:J10000",
+          "type": "decimal",
+          "formula1": "0",
+          "error": "Negative value not allowed. Please enter positive value."
+        },
+        {
+          "sqref": "B5:B1048576",
+          "type": "textLength",
+          "formula1": "1",
+          "formula2": "16",
+          "error": "Invoice number should not exceed 16 characters."
+        },
+        {
+          "sqref": "A5:A10000",
+          "type": "list",
+          "formula1": "URTYPE"
+        },
+        {
+          "sqref": "D5:D10000",
+          "type": "list",
+          "formula1": "CDRNOTE"
+        },
+        {
+          "sqref": "E5:E10000",
+          "type": "list",
+          "formula1": "POS"
+        },
+        {
+          "sqref": "H5:H10000",
+          "type": "list",
+          "formula1": "RATE"
+        },
+        {
+          "sqref": "G2003:G20003",
+          "type": "list",
+          "formula1": "RCHARGE"
+        },
+        {
+          "sqref": "G5:G2002",
+          "type": "list",
+          "formula1": "DIFF"
+        }
+      ]
+    },
+    "exp": {
+      "worksheet_header_row": 4,
+      "headers": [
+        "Export Type",
+        "Invoice Number",
+        "Invoice date",
+        "Invoice Value",
+        "Port Code",
+        "Shipping Bill Number",
+        "Shipping Bill Date",
+        "Rate",
+        "Taxable Value",
+        "Cess Amount"
+      ],
+      "csv_file": "exp.csv",
+      "csv_headers": [
+        "Export Type",
+        "Invoice Number",
+        "Invoice date",
+        "Invoice Value",
+        "Port Code",
+        "Shipping Bill Number",
+        "Shipping Bill Date",
+        "Rate",
+        "Taxable Value",
+        "Cess Amount"
+      ],
+      "validations": [
+        {
+          "sqref": "I5:I20003 D5:D20003",
+          "type": "decimal",
+          "formula1": "0",
+          "error": "Negative value not allowed. Please enter positive value."
+        },
+        {
+          "sqref": "B5:B20003",
+          "type": "textLength",
+          "formula1": "1",
+          "formula2": "16",
+          "error": "Invoice number should not exceed 16 characters."
+        },
+        {
+          "sqref": "E5:E20003",
+          "type": "textLength",
+          "formula1": "1",
+          "formula2": "6",
+          "error": "Port code should exceed 6 characters."
+        },
+        {
+          "sqref": "F5:F20003",
+          "type": "textLength",
+          "formula1": "1",
+          "formula2": "7",
+          "error": "Shipping Bill number should not exceed 7 characters."
+        },
+        {
+          "sqref": "A5:A20003",
+          "type": "list",
+          "formula1": "EXP"
+        },
+        {
+          "sqref": "H5:H20003",
+          "type": "list",
+          "formula1": "RATE"
+        }
+      ]
+    },
+    "exemp": {
+      "worksheet_header_row": 4,
+      "headers": [
+        "Description",
+        "Nil Rated Supplies",
+        "Exempted(other than nil rated/non GST supply)",
+        "Non-GST Supplies"
+      ],
+      "csv_file": "exemp.csv",
+      "csv_headers": [
+        "Description",
+        "Nil Rated Supplies",
+        "Exempted(other than nil rated/non GST supply)",
+        "Non-GST Supplies"
+      ],
+      "validations": [
+        {
+          "sqref": "B5:D1048576",
+          "type": "decimal",
+          "formula1": "0",
+          "error": "Negative value not allowed. Please enter positive value."
+        }
+      ]
+    },
+    "hsn(b2b)": {
+      "worksheet_header_row": 4,
+      "headers": [
+        "HSN",
+        "Description",
+        "UQC",
+        "Total Quantity",
+        "Total Value",
+        "Rate",
+        "Taxable Value",
+        "Integrated Tax Amount",
+        "Central Tax Amount",
+        "State/UT Tax Amount",
+        "Cess Amount"
+      ],
+      "csv_file": "hsn(b2b).csv",
+      "csv_headers": [
+        "HSN",
+        "Description",
+        "UQC",
+        "Total Quantity",
+        "Total Value",
+        "Taxable Value",
+        "Integrated Tax Amount",
+        "Central Tax Amount",
+        "State/UT Tax Amount",
+        "Cess Amount",
+        "Rate"
+      ],
+      "validations": [
+        {
+          "sqref": "C5:C1999",
+          "type": "list",
+          "formula1": "NUQC"
+        },
+        {
+          "sqref": "F5:F1586",
+          "type": "list",
+          "formula1": "RATE"
+        }
+      ]
+    },
+    "hsn(b2c)": {
+      "worksheet_header_row": 4,
+      "headers": [
+        "HSN",
+        "Description",
+        "UQC",
+        "Total Quantity",
+        "Total Value",
+        "Rate",
+        "Taxable Value",
+        "Integrated Tax Amount",
+        "Central Tax Amount",
+        "State/UT Tax Amount",
+        "Cess Amount"
+      ],
+      "csv_file": "hsn(b2c).csv",
+      "csv_headers": [
+        "HSN",
+        "Description",
+        "UQC",
+        "Total Quantity",
+        "Total Value",
+        "Taxable Value",
+        "Integrated Tax Amount",
+        "Central Tax Amount",
+        "State/UT Tax Amount",
+        "Cess Amount",
+        "Rate"
+      ],
+      "validations": [
+        {
+          "sqref": "F5:F1586",
+          "type": "list",
+          "formula1": "RATE"
+        },
+        {
+          "sqref": "C5:C1999",
+          "type": "list",
+          "formula1": "NUQC"
+        }
+      ]
+    },
+    "docs": {
+      "worksheet_header_row": 4,
+      "headers": [
+        "Nature of Document",
+        "Sr. No. From",
+        "Sr. No. To",
+        "Total Number",
+        "Cancelled"
+      ],
+      "csv_file": "docs.csv",
+      "csv_headers": [
+        "Nature of Document",
+        "Sr. No. From",
+        "Sr. No. To",
+        "Total Number",
+        "Cancelled"
+      ],
+      "validations": [
+        {
+          "sqref": "D15:E1003 D5:E12",
+          "type": "decimal",
+          "formula1": "0",
+          "error": "Negative value not allowed. Please enter positive value."
+        },
+        {
+          "sqref": "B15:C5000 B5:C12",
+          "type": "textLength",
+          "formula1": "1",
+          "formula2": "16",
+          "error": "Invoice number should not exceed 16 characters."
+        },
+        {
+          "sqref": "A5:A5000",
+          "type": "list",
+          "formula1": "DOCUMENT"
+        }
+      ]
+    },
+    "at": {
+      "worksheet_header_row": 4,
+      "headers": [
+        "Place Of Supply",
+        "Applicable % of Tax Rate",
+        "Rate",
+        "Gross Advance Received",
+        "Cess Amount"
+      ],
+      "csv_file": "at.csv",
+      "csv_headers": [
+        "Place Of Supply",
+        "Applicable % of Tax Rate",
+        "Rate",
+        "Gross Advance Received",
+        "Cess Amount"
+      ],
+      "validations": [
+        {
+          "sqref": "A5:A4003",
+          "type": "list",
+          "formula1": "POS"
+        },
+        {
+          "sqref": "C5:C4003",
+          "type": "list",
+          "formula1": "RATE"
+        },
+        {
+          "sqref": "B2003:B20003",
+          "type": "list",
+          "formula1": "RCHARGE"
+        },
+        {
+          "sqref": "B5:B2002",
+          "type": "list",
+          "formula1": "DIFF"
+        },
+        {
+          "sqref": "D5:E1048576",
+          "type": "decimal",
+          "formula1": "-99999999999.99",
+          "formula2": "99999999999.99"
+        }
+      ]
+    },
+    "atadj": {
+      "worksheet_header_row": 4,
+      "headers": [
+        "Place Of Supply",
+        "Applicable % of Tax Rate",
+        "Rate",
+        "Gross Advance Adjusted",
+        "Cess Amount"
+      ],
+      "csv_file": "atadj.csv",
+      "csv_headers": [
+        "Place Of Supply",
+        "Rate",
+        "Applicable % of Tax Rate",
+        "Gross Advance Adjusted",
+        "Cess Amount"
+      ],
+      "validations": [
+        {
+          "sqref": "D5:E4003",
+          "type": "decimal",
+          "formula1": "0",
+          "error": "Negative value not allowed. Please enter positive value."
+        },
+        {
+          "sqref": "A5:A4003",
+          "type": "list",
+          "formula1": "POS"
+        },
+        {
+          "sqref": "C5:C4003",
+          "type": "list",
+          "formula1": "RATE"
+        },
+        {
+          "sqref": "B2003:B20003",
+          "type": "list",
+          "formula1": "RCHARGE"
+        },
+        {
+          "sqref": "B5:B2002",
+          "type": "list",
+          "formula1": "DIFF"
+        }
+      ]
+    }
+  },
+  "master_lists": {
+    "UQC": [
+      "UQC",
+      "BAG-BAGS",
+      "BAL-BALE",
+      "BDL-BUNDLES",
+      "BKL-BUCKLES",
+      "BOU-BILLION OF UNITS",
+      "BOX-BOX",
+      "BTL-BOTTLES",
+      "BUN-BUNCHES",
+      "CAN-CANS",
+      "CBM-CUBIC METERS",
+      "CCM-CUBIC CENTIMETERS",
+      "CMS-CENTIMETERS",
+      "CTN-CARTONS",
+      "DOZ-DOZENS",
+      "DRM-DRUMS",
+      "GGK-GREAT GROSS",
+      "GMS-GRAMMES",
+      "GRS-GROSS",
+      "GYD-GROSS YARDS",
+      "KGS-KILOGRAMS",
+      "KLR-KILOLITRE",
+      "KME-KILOMETRE",
+      "LTR-LITRES",
+      "MLT-MILILITRE",
+      "MTR-METERS",
+      "MTS-METRIC TON",
+      "NOS-NUMBERS",
+      "PAC-PACKS",
+      "PCS-PIECES",
+      "PRS-PAIRS",
+      "QTL-QUINTAL",
+      "ROL-ROLLS",
+      "SET-SETS",
+      "SQF-SQUARE FEET",
+      "SQM-SQUARE METERS",
+      "SQY-SQUARE YARDS",
+      "TBS-TABLETS",
+      "TGM-TEN GROSS",
+      "THD-THOUSANDS",
+      "TON-TONNES",
+      "TUB-TUBES",
+      "UGS-US GALLONS",
+      "UNT-UNITS",
+      "YDS-YARDS",
+      "OTH-OTHERS"
+    ],
+    "Export Type": [
+      "Export Type",
+      "WOPAY",
+      "WPAY"
+    ],
+    "Reverse Charge": [
+      "Reverse Charge/Provisional Assessment",
+      "N",
+      "Y"
+    ],
+    "Note Type": [
+      "Note Type",
+      "C",
+      "D"
+    ],
+    "B2CS Type": [
+      "Type",
+      "OE",
+      "E"
+    ],
+    "Rate": [
+      "Tax Rate",
+      "0",
+      "0.1",
+      "0.25",
+      "1",
+      "1.5",
+      "3",
+      "5",
+      "6",
+      "7.5",
+      "12",
+      "18",
+      "28",
+      "40"
+    ],
+    "Place Of Supply": [
+      "POS",
+      "01-Jammu & Kashmir",
+      "02-Himachal Pradesh",
+      "03-Punjab",
+      "04-Chandigarh",
+      "05-Uttarakhand",
+      "06-Haryana",
+      "07-Delhi",
+      "08-Rajasthan",
+      "09-Uttar Pradesh",
+      "10-Bihar",
+      "11-Sikkim",
+      "12-Arunachal Pradesh",
+      "13-Nagaland",
+      "14-Manipur",
+      "15-Mizoram",
+      "16-Tripura",
+      "17-Meghalaya",
+      "18-Assam",
+      "19-West Bengal",
+      "20-Jharkhand",
+      "21-Odisha",
+      "22-Chhattisgarh",
+      "23-Madhya Pradesh",
+      "24-Gujarat",
+      "25-Daman & Diu",
+      "26-Dadra & Nagar Haveli & Daman & Diu",
+      "27-Maharashtra",
+      "29-Karnataka",
+      "30-Goa",
+      "31-Lakshdweep",
+      "32-Kerala",
+      "33-Tamil Nadu",
+      "34-Puducherry",
+      "35-Andaman & Nicobar Islands",
+      "36-Telangana",
+      "37-Andhra Pradesh",
+      "38-Ladakh",
+      "97-Other Territory"
+    ],
+    "Invoice Type": [
+      "Invoice Type",
+      "Regular B2B",
+      "SEZ supplies with payment",
+      "SEZ supplies without payment",
+      "Deemed Exp",
+      "Intra-State supplies attracting IGST",
+      "Regular",
+      "Deemed Exp",
+      "SEZ supplies with payment",
+      "SEZ supplies without payment"
+    ],
+    "Nature of Document": [
+      "Nature  of Document",
+      "Invoices for outward supply",
+      "Invoices for inward supply from unregistered person",
+      "Revised Invoice",
+      "Debit Note",
+      "Credit Note",
+      "Receipt Voucher",
+      "Payment Voucher",
+      "Refund Voucher",
+      "Delivery Challan for job work",
+      "Delivery Challan for supply on approval",
+      "Delivery Challan in case of liquid gas",
+      "Delivery Challan in case other than by way of supply (excluding at S no. 9 to 11)"
+    ],
+    "UR Type": [
+      "UR Type",
+      "B2CL",
+      "EXPWP",
+      "EXPWOP"
+    ],
+    "Supply Type": [
+      "Supply Type ",
+      "Inter State",
+      "Intra State"
+    ],
+    "Month": [
+      "Month",
+      "JANUARY",
+      "FEBRUARY",
+      "MARCH",
+      "APRIL",
+      "MAY",
+      "JUNE",
+      "JULY",
+      "AUGUST",
+      "SEPTEMBER",
+      "OCTOBER",
+      "NOVEMBER",
+      "DECEMBER"
+    ],
+    "Financial Year": [
+      "Financial Year",
+      "2017-18",
+      "2018-19",
+      "2019-20",
+      "2020-21",
+      "2021-22",
+      "2022-23",
+      "2023-24",
+      "2024-25",
+      "2025-26"
+    ],
+    "Differential % of Tax Rate": [
+      "Differential Percentage",
+      "65.00"
+    ]
+  }
+}

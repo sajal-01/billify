@@ -5,7 +5,6 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { useBusinessBrandingStore } from "@/stores/business-branding-store";
-import { useUIStore } from "@/stores/ui-store";
 import { businessInitials } from "./BusinessAvatar";
 import { BusinessBrandingSettings } from "./BusinessBrandingSettings";
 
@@ -22,7 +21,6 @@ const props = {
 
 beforeEach(() => {
   useBusinessBrandingStore.setState({ businesses: {} });
-  useUIStore.setState({ colorPalette: "rose" });
 });
 
 it("shows initials and persists a new avatar color when refreshed", async () => {
@@ -113,25 +111,6 @@ it("opens the signature image picker from the dropzone and supports dropped file
   expect(clickInput).toHaveBeenCalled();
   fireEvent.drop(dropzone, { dataTransfer: { files: [file] } });
   expect(props.onSignatureUpload).toHaveBeenCalledWith(file);
-});
-
-it("applies and persists the selected app theme palette", async () => {
-  const user = userEvent.setup();
-  render(<BusinessBrandingSettings {...props} />);
-
-  for (const [name, value] of [
-    ["Ocean", "ocean"],
-    ["Forest", "forest"],
-    ["Lavender", "lavender"],
-    ["Sunset", "sunset"],
-  ] as const) {
-    const theme = screen.getByRole("button", { name: `${name} app theme` });
-    await user.click(theme);
-
-    expect(theme).toHaveAttribute("aria-pressed", "true");
-    expect(useUIStore.getState().colorPalette).toBe(value);
-    expect(localStorage.getItem("billing-ui-preferences")).toContain(value);
-  }
 });
 
 it("shows the logo switch only for an uploaded image and preserves image signature mode", async () => {

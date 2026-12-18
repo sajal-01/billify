@@ -1,0 +1,747 @@
+{
+  "source_file": "IMS_Offline_Utility_V2.0.xlsm",
+  "title": "Goods and Services Tax - IMS Offline Tool v2.0",
+  "version_from_file_name": "V2.0",
+  "version_visible_in_workbook": "IMS Offline Tool v2.0",
+  "last_modified_utc": "2026-07-10T07:06:50Z",
+  "sheet_names": [
+    "Read Me",
+    "Home",
+    "B2B",
+    "B2BA",
+    "B2B-DN",
+    "B2B-DNA",
+    "B2B-CN",
+    "B2B-CNA",
+    "ECO",
+    "ECOA",
+    "Master"
+  ],
+  "sections": {
+    "B2B": {
+      "header_rows": {
+        "4": {
+          "0": "Taxable inward supplies received from registered persons"
+        },
+        "5": {
+          "0": "GSTIN of supplier",
+          "1": "Trade/Legal name",
+          "2": "Invoice Details",
+          "6": "Status*",
+          "7": "Place of supply",
+          "8": "Taxable Value (₹)",
+          "9": "Tax Amount",
+          "13": "Remarks",
+          "14": "Source",
+          "15": "Source Return Period",
+          "16": "Source Filing Status",
+          "17": "Source Return Filing Date",
+          "18": "Filing Frequency of Supplier",
+          "19": "Sheet validation errors",
+          "20": "GST portal validation errors",
+          "21": "Previous Status",
+          "22": "Remarks",
+          "23": "IsPendingBlocked",
+          "24": "IsRemarkBlocked",
+          "25": "IsEdit"
+        },
+        "6": {
+          "2": "Invoice number",
+          "3": "Invoice type",
+          "4": "Invoice Date",
+          "5": "Invoice Value(₹)",
+          "9": "Integrated Tax(₹)",
+          "10": "Central Tax(₹)",
+          "11": "State/UT Tax(₹)",
+          "12": "Cess(₹)"
+        }
+      },
+      "validations": [
+        {
+          "sqref": "E13 E7:E8",
+          "type": "custom",
+          "formula1": "SUBSTITUTE(E7, \"-\", \"/\")"
+        },
+        {
+          "sqref": "G7:G1048576",
+          "type": "list",
+          "formula1": "IF($X7=\"Y\",Without_pending,With_pending)"
+        }
+      ]
+    },
+    "B2BA": {
+      "header_rows": {
+        "4": {
+          "0": "Amendments to previously filed Invoices by supplier"
+        },
+        "5": {
+          "0": "Original Details",
+          "2": "Revised Details"
+        },
+        "6": {
+          "0": "Invoice number",
+          "1": "Invoice Date",
+          "2": "GSTIN of supplier",
+          "3": "Trade/Legal name",
+          "4": "Invoice Details",
+          "8": "Status*",
+          "9": "Place of supply",
+          "10": "Taxable Value (₹)",
+          "11": "Tax Amount",
+          "15": "Whether ITC to be reduced (Taxpayer's Input)",
+          "16": "Amount declared by taxpayer for ITC reduction",
+          "20": "Remarks",
+          "21": "Source",
+          "22": "Source Return Period",
+          "23": "Source Filing Status",
+          "24": "Source Return Filing Date",
+          "25": "Filing Frequency of Supplier",
+          "26": "Sheet validation errors",
+          "27": "GST portal validation errors",
+          "28": "Previous Status",
+          "29": "Whether ITC to be reduced (Taxpayer's Input)",
+          "30": "Amount declared by taxpayer for ITC reduction",
+          "34": "Remarks",
+          "35": "IsPendingBlocked",
+          "36": "IsRemarkBlocked",
+          "37": "IsITCBlocked",
+          "38": "ItcAvailabilityCheck",
+          "39": "isEdit"
+        },
+        "7": {
+          "4": "Invoice number",
+          "5": "Invoice type",
+          "6": "Invoice Date",
+          "7": "Invoice Value(₹)",
+          "11": "Integrated Tax(₹)",
+          "12": "Central Tax(₹)",
+          "13": "State/UT Tax(₹)",
+          "14": "Cess(₹)",
+          "16": "Integrated Tax(₹)",
+          "17": "Central Tax(₹)",
+          "18": "State/UT Tax(₹)",
+          "19": "Cess(₹)",
+          "30": "Integrated Tax(₹)",
+          "31": "Central Tax(₹)",
+          "32": "State/UT Tax(₹)",
+          "33": "Cess(₹)"
+        }
+      },
+      "validations": [
+        {
+          "sqref": "I8:I1048576",
+          "type": "list",
+          "formula1": "IF($AJ8=\"Y\",Without_pending,With_pending)"
+        },
+        {
+          "sqref": "P8:P1048576",
+          "type": "list",
+          "formula1": "IF($AM8=\"T\",ITC_Available,ITC_Blocked)"
+        }
+      ]
+    },
+    "B2B-DN": {
+      "header_rows": {
+        "4": {
+          "0": "Debit notes (Original)"
+        },
+        "5": {
+          "0": "GSTIN of supplier",
+          "1": "Trade/Legal name",
+          "2": "Debit Note Details",
+          "6": "Status*",
+          "7": "Place of supply",
+          "8": "Taxable Value (₹)",
+          "9": "Tax Amount",
+          "13": "Remarks",
+          "14": "Source",
+          "15": "Source Return Period",
+          "16": "Source Filing Status",
+          "17": "Source Return Filing Date",
+          "18": "Filing Frequency of Supplier",
+          "19": "Sheet validation errors",
+          "20": "GST portal validation errors",
+          "21": "Previous Status",
+          "22": "Remarks",
+          "23": "IsPendingBlocked",
+          "24": "IsRemarkBlocked",
+          "25": "IsEdit"
+        },
+        "6": {
+          "2": "Debit Note number",
+          "3": "Debit note supply type",
+          "4": "Debit Note Date",
+          "5": "Debit Note Value(₹)",
+          "9": "Integrated Tax(₹)",
+          "10": "Central Tax(₹)",
+          "11": "State/UT Tax(₹)",
+          "12": "Cess(₹)"
+        }
+      },
+      "validations": [
+        {
+          "sqref": "G7:G1048576",
+          "type": "list",
+          "formula1": "IF($X7=\"Y\",Without_pending,With_pending)"
+        }
+      ]
+    },
+    "B2B-DNA": {
+      "header_rows": {
+        "4": {
+          "0": "Amendments to previously filed Debit notes by supplier"
+        },
+        "5": {
+          "0": "Original Details",
+          "2": "Revised Details"
+        },
+        "6": {
+          "0": "Debit Note number",
+          "1": "Debit Note date",
+          "2": "GSTIN of supplier",
+          "3": "Trade/Legal name",
+          "4": "Debit Note Details",
+          "8": "Status*",
+          "9": "Place of supply",
+          "10": "Taxable Value (₹)",
+          "11": "Tax Amount",
+          "15": "Whether ITC to be reduced (Taxpayer's Input)",
+          "16": "Amount declared by taxpayer for ITC reduction",
+          "20": "Remarks",
+          "21": "Source",
+          "22": "Source Return Period",
+          "23": "Source Filing Status",
+          "24": "Source Return Filing Date",
+          "25": "Filing Frequency of Supplier",
+          "26": "Sheet validation errors",
+          "27": "GST portal validation errors",
+          "28": "Previous Status",
+          "29": "Whether ITC to be reduced (Taxpayer's Input)",
+          "30": "Amount declared by taxpayer for ITC reduction",
+          "34": "Remarks",
+          "35": "IsPendingBlocked",
+          "36": "IsRemarkBlocked",
+          "37": "IsITCBlocked",
+          "38": "ItcAvailabilityCheck",
+          "39": "isEdit"
+        },
+        "7": {
+          "4": "Debit Note number",
+          "5": "Debit note supply type",
+          "6": "Debit Note Date",
+          "7": "Debit Note Value(₹)",
+          "11": "Integrated Tax(₹)",
+          "12": "Central Tax(₹)",
+          "13": "State/UT Tax(₹)",
+          "14": "Cess(₹)",
+          "16": "Integrated Tax(₹)",
+          "17": "Central Tax(₹)",
+          "18": "State/UT Tax(₹)",
+          "19": "Cess(₹)",
+          "30": "Integrated Tax(₹)",
+          "31": "Central Tax(₹)",
+          "32": "State/UT Tax(₹)",
+          "33": "Cess(₹)"
+        }
+      },
+      "validations": [
+        {
+          "sqref": "I8:I1048576",
+          "type": "list",
+          "formula1": "IF($AJ8=\"Y\",Without_pending,With_pending)"
+        },
+        {
+          "sqref": "P8:P1048576",
+          "type": "list",
+          "formula1": "IF($AM8=\"T\",ITC_Available,ITC_Blocked)"
+        }
+      ]
+    },
+    "B2B-CN": {
+      "header_rows": {
+        "4": {
+          "0": "Credit notes (Original)"
+        },
+        "5": {
+          "0": "GSTIN of supplier",
+          "1": "Trade/Legal name",
+          "2": "Credit Note Details",
+          "6": "Status*",
+          "7": "Place of supply",
+          "8": "Taxable Value (₹)",
+          "9": "Tax Amount",
+          "13": "Whether ITC to be reduced (Taxpayer's Input)",
+          "14": "Amount declared by taxpayer for ITC reduction",
+          "18": "Remarks",
+          "19": "Source",
+          "20": "Source Return Period",
+          "21": "Source Filing Status",
+          "22": "Source Return Filing Date",
+          "23": "Filing Frequency of Supplier",
+          "24": "Sheet validation errors",
+          "25": "GST portal validation errors",
+          "26": "Previous Status",
+          "27": "Whether ITC to be reduced (Taxpayer's Input)",
+          "28": "Amount declared by taxpayer for ITC reduction",
+          "36": "ItcAvailabilityCheck",
+          "37": "isEdit"
+        },
+        "6": {
+          "2": "Credit Note number",
+          "3": "Credit note supply type",
+          "4": "Credit Note Date",
+          "5": "Credit Note Value(₹)",
+          "9": "Integrated Tax(₹)",
+          "10": "Central Tax(₹)",
+          "11": "State/UT Tax(₹)",
+          "12": "Cess(₹)",
+          "14": "Integrated Tax(₹)",
+          "15": "Central Tax(₹)",
+          "16": "State/UT Tax(₹)",
+          "17": "Cess(₹)",
+          "28": "Integrated Tax(₹)",
+          "29": "Central Tax(₹)",
+          "30": "State/UT Tax(₹)",
+          "31": "Cess(₹)",
+          "32": "Remarks",
+          "33": "IsPendingBlocked",
+          "34": "IsRemarkBlocked",
+          "35": "IsITCBlocked"
+        }
+      },
+      "validations": [
+        {
+          "sqref": "N7:N1048576",
+          "type": "list",
+          "formula1": "IF($AK7=\"T\",ITC_Available,ITC_Blocked)"
+        },
+        {
+          "sqref": "G7:G1048576",
+          "type": "list",
+          "formula1": "IF($AH7=\"Y\",Without_pending,With_pending)"
+        }
+      ]
+    },
+    "B2B-CNA": {
+      "header_rows": {
+        "4": {
+          "0": "Amendments to previously filed Credit notes by supplier"
+        },
+        "5": {
+          "0": "Original Details",
+          "2": "Revised Details"
+        },
+        "6": {
+          "0": "Credit Note number",
+          "1": "Credit Note date",
+          "2": "GSTIN of supplier",
+          "3": "Trade/Legal name",
+          "4": "Credit Note Details",
+          "8": "Status*",
+          "9": "Place of supply",
+          "10": "Taxable Value (₹)",
+          "11": "Tax Amount",
+          "15": "Whether ITC to be reduced (Taxpayer's Input)",
+          "16": "Amount declared by taxpayer for ITC reduction",
+          "20": "Remarks",
+          "21": "Source",
+          "22": "Source Return Period",
+          "23": "Source Filing Status",
+          "24": "Source Return Filing Date",
+          "25": "Filing Frequency of Supplier",
+          "26": "Sheet validation errors",
+          "27": "GST portal validation errors",
+          "28": "Previous Status",
+          "29": "Whether ITC to be reduced (Taxpayer's Input)",
+          "30": "Amount declared by taxpayer for ITC reduction",
+          "38": "ItcAvailabilityCheck",
+          "39": "isEdit"
+        },
+        "7": {
+          "4": "Credit Note number",
+          "5": "Credit note supply type",
+          "6": "Credit Note Date",
+          "7": "Credit Note Value(₹)",
+          "11": "Integrated Tax(₹)",
+          "12": "Central Tax(₹)",
+          "13": "State/UT Tax(₹)",
+          "14": "Cess(₹)",
+          "16": "Integrated Tax(₹)",
+          "17": "Central Tax(₹)",
+          "18": "State/UT Tax(₹)",
+          "19": "Cess(₹)",
+          "30": "Integrated Tax(₹)",
+          "31": "Central Tax(₹)",
+          "32": "State/UT Tax(₹)",
+          "33": "Cess(₹)",
+          "34": "Remarks",
+          "35": "IspendingBlocked",
+          "36": "IsRemarkBlocked",
+          "37": "IsITCBlocked"
+        }
+      },
+      "validations": [
+        {
+          "sqref": "I8:I1048576",
+          "type": "list",
+          "formula1": "IF($AJ8=\"Y\",Without_pending,With_pending)"
+        },
+        {
+          "sqref": "P8:P1048576",
+          "type": "list",
+          "formula1": "IF($AM8=\"T\",ITC_Available,ITC_Blocked)"
+        }
+      ]
+    },
+    "ECO": {
+      "header_rows": {
+        "4": {
+          "0": "Documents reported by ECO on which ECO is liable to pay tax u/s 9(5)"
+        },
+        "5": {
+          "0": "GSTIN of ECO",
+          "1": "Trade/Legal name",
+          "2": "Document Details",
+          "5": "Status*",
+          "6": "Place of supply",
+          "7": "Taxable Value (₹)",
+          "8": "Tax Amount",
+          "12": "Remarks",
+          "13": "Source",
+          "14": "Source Return Period",
+          "15": "Source Filing Status",
+          "16": "Source Return Filing Date",
+          "17": "Filing Frequency of Supplier",
+          "18": "Sheet validation errors",
+          "19": "GST portal validation errors",
+          "20": "Previous Status",
+          "21": "Remarks",
+          "22": "IsPendingBlocked",
+          "23": "IsRemarkBlocked",
+          "24": "isEdit"
+        },
+        "6": {
+          "2": "Document number",
+          "3": "Document Date",
+          "4": "Document Value(₹)",
+          "8": "Integrated Tax(₹)",
+          "9": "Central Tax(₹)",
+          "10": "State/UT Tax(₹)",
+          "11": "Cess(₹)"
+        }
+      },
+      "validations": [
+        {
+          "sqref": "F7:F1048576",
+          "type": "list",
+          "formula1": "IF($W7=\"Y\",Without_pending,With_pending)"
+        }
+      ]
+    },
+    "ECOA": {
+      "header_rows": {
+        "4": {
+          "0": "Amendments to documents reported by ECO on which ECO is liable to pay tax u/s 9(5)"
+        },
+        "5": {
+          "0": "Original Details",
+          "2": "Revised Details"
+        },
+        "6": {
+          "0": "Document Number",
+          "1": "Document Date",
+          "2": "GSTIN of ECO",
+          "3": "Trade/Legal name",
+          "4": "Document Details",
+          "7": "Status*",
+          "8": "Place of supply",
+          "9": "Taxable Value (₹)",
+          "10": "Tax Amount",
+          "14": "Whether ITC to be reduced (Taxpayer's Input)",
+          "15": "Amount declared by taxpayer for ITC reduction",
+          "19": "Remarks",
+          "20": "Source",
+          "21": "Source Return Period",
+          "22": "Source Filing Status",
+          "23": "Source Return Filing Date",
+          "24": "Filing Frequency of Supplier",
+          "25": "Sheet validation errors",
+          "26": "GST portal validation errors",
+          "27": "Previous Status",
+          "28": "Whether ITC to be reduced (Taxpayer's Input)",
+          "29": "Amount declared by taxpayer for ITC reduction",
+          "33": "Remarks",
+          "34": "IsPendingBlocked",
+          "35": "IsRemarkBlocked",
+          "36": "IsITCBlocked",
+          "37": "ItcAvailabilityCheck",
+          "38": "isEdit"
+        },
+        "7": {
+          "4": "Document number",
+          "5": "Document Date",
+          "6": "Document Value(₹)",
+          "10": "Integrated Tax(₹)",
+          "11": "Central Tax(₹)",
+          "12": "State/UT Tax(₹)",
+          "13": "Cess(₹)",
+          "15": "Integrated Tax(₹)",
+          "16": "Central Tax(₹)",
+          "17": "State/UT Tax(₹)",
+          "18": "Cess(₹)",
+          "29": "Integrated Tax(₹)",
+          "30": "Central Tax(₹)",
+          "31": "State/UT Tax(₹)",
+          "32": "Cess(₹)"
+        }
+      },
+      "validations": [
+        {
+          "sqref": "O8:O1048576",
+          "type": "list",
+          "formula1": "IF($AL8=\"T\",ITC_Available,ITC_Blocked)"
+        },
+        {
+          "sqref": "H8:H1048576",
+          "type": "list",
+          "formula1": "IF($AI8=\"Y\",Without_pending,With_pending)"
+        }
+      ]
+    }
+  },
+  "allowed_actions": [
+    {
+      "status_label": "No Action",
+      "code": "N"
+    },
+    {
+      "status_label": "Accepted",
+      "code": "A"
+    },
+    {
+      "status_label": "Rejected",
+      "code": "R"
+    },
+    {
+      "status_label": "Pending",
+      "code": "P"
+    }
+  ],
+  "status_codes": {
+    "No Action": "N",
+    "Accepted": "A",
+    "Rejected": "R",
+    "Pending": "P"
+  },
+  "allowed_itc_reduction": [
+    "Yes",
+    "No"
+  ],
+  "invoice_types": [
+    {
+      "label": "Regular",
+      "code": "R"
+    },
+    {
+      "label": "Deemed Export",
+      "code": "DE"
+    },
+    {
+      "label": "SEZWP",
+      "code": "SEWP"
+    },
+    {
+      "label": "SEZWOP",
+      "code": "SEWOP"
+    }
+  ],
+  "sources": [
+    {
+      "label": "GSTR-1/IFF",
+      "code": "R1"
+    },
+    {
+      "label": "GSTR-5",
+      "code": "R5"
+    },
+    {
+      "label": "GSTR-1A",
+      "code": "R1A"
+    }
+  ],
+  "months": [
+    {
+      "label": "January",
+      "code": "01"
+    },
+    {
+      "label": "February",
+      "code": "02"
+    },
+    {
+      "label": "March",
+      "code": "03"
+    },
+    {
+      "label": "April",
+      "code": "04"
+    },
+    {
+      "label": "May",
+      "code": "05"
+    },
+    {
+      "label": "June",
+      "code": "06"
+    },
+    {
+      "label": "July",
+      "code": "07"
+    },
+    {
+      "label": "August",
+      "code": "08"
+    },
+    {
+      "label": "September",
+      "code": "09"
+    },
+    {
+      "label": "October",
+      "code": "10"
+    },
+    {
+      "label": "November",
+      "code": "11"
+    },
+    {
+      "label": "December",
+      "code": "12"
+    }
+  ],
+  "upload_json_structure": {
+    "verified_from": "VBA module ExportMod.createJsonFile in xl/vbaProject.bin (static inspection, macros not run)",
+    "root": [
+      "rtin",
+      "reqtyp"
+    ],
+    "reqtyp_value": "SAVE",
+    "invdata_sections": [
+      "b2b",
+      "b2ba",
+      "b2bdn",
+      "b2bdna",
+      "b2bcn",
+      "b2bcna",
+      "ecom",
+      "ecoma"
+    ],
+    "b2b_fields": [
+      "stin",
+      "inum",
+      "inv_typ",
+      "idt",
+      "val",
+      "action",
+      "pos",
+      "txval",
+      "iamt",
+      "camt",
+      "samt",
+      "cess",
+      "remarks(optional)",
+      "srcform",
+      "rtnprd",
+      "srcfilstatus",
+      "ispendactblocked",
+      "isRemarksBlocked",
+      "isEdit"
+    ],
+    "action_codes": {
+      "No Action": "N",
+      "Accepted": "A",
+      "Rejected": "R",
+      "Pending": "P"
+    },
+    "date_format": "dd-mm-yyyy",
+    "return_period_format": "MMYYYY (e.g. 042025 for April 2025)"
+  },
+  "download_json_structure": {
+    "verified_from": "VBA module ImportMod.importJsontoB2B/B2BDN/B2BCN in xl/vbaProject.bin (static inspection, macros not run)",
+    "root_fields": [
+      "rtin",
+      "imsDetails"
+    ],
+    "sections": [
+      "b2b",
+      "b2ba",
+      "b2bdn",
+      "b2bdna",
+      "b2bcn",
+      "b2bcna",
+      "ecom",
+      "ecoma"
+    ],
+    "b2b_fields": [
+      "stin",
+      "tradenm",
+      "inum",
+      "inv_typ",
+      "idt",
+      "val",
+      "action",
+      "pos",
+      "txval",
+      "iamt",
+      "camt",
+      "samt",
+      "cess",
+      "remarks",
+      "srcform",
+      "rtnprd",
+      "srcfilstatus",
+      "supFilingDt",
+      "supFilingPref",
+      "ispendactblocked",
+      "isRemarksBlocked",
+      "isEdit"
+    ],
+    "b2bcn_fields": [
+      "stin",
+      "tradenm",
+      "nt_num",
+      "inv_typ",
+      "nt_dt",
+      "val",
+      "action",
+      "pos",
+      "txval",
+      "iamt",
+      "camt",
+      "samt",
+      "cess",
+      "itc_red_req",
+      "decl_igst",
+      "decl_cgst",
+      "decl_sgst",
+      "decl_cess",
+      "remarks"
+    ],
+    "b2bdn_fields": [
+      "stin",
+      "tradenm",
+      "nt_num",
+      "inv_typ",
+      "nt_dt",
+      "val",
+      "action",
+      "pos",
+      "txval",
+      "iamt",
+      "camt",
+      "samt",
+      "cess",
+      "remarks"
+    ]
+  }
+}

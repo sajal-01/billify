@@ -1,0 +1,551 @@
+{
+  "source_file": "GSTR3B_Excel_Utility_V5.8.xlsm",
+  "title": "Goods and Services Tax - GSTR-3B Offline Utility \n",
+  "version_from_file_name": "V5.8",
+  "version_visible_in_workbook": "GSTR-3B Offline Utility (see Help Instructions)",
+  "last_modified_utc": "2026-04-13T10:41:29Z",
+  "sheet_names": [
+    "Help Instructions ",
+    "GSTR-3B",
+    "Sheet1",
+    "Master"
+  ],
+  "header_rows": {
+    "sheet_rows_5_to_6": {
+      "row5": [
+        "",
+        "GSTIN",
+        "",
+        "",
+        "Year",
+        "",
+        "",
+        "Sheet Status:"
+      ],
+      "row6": [
+        "",
+        "Legal name of the registered person",
+        "",
+        "",
+        "Month"
+      ]
+    }
+  },
+  "tables": {
+    "3.1": {
+      "sheet_title_row": 8,
+      "title": "3.1 Details of Outward Supplies and inward supplies liable to reverse charge",
+      "rows": [
+        {
+          "sheet_row": 9,
+          "label": "Nature of Supplies"
+        },
+        {
+          "sheet_row": 10,
+          "label": "1"
+        },
+        {
+          "sheet_row": 11,
+          "label": "(a) Outward Taxable  supplies  (other than zero rated, nil rated and exempted)"
+        },
+        {
+          "sheet_row": 12,
+          "label": "(b) Outward Taxable  supplies  (zero rated )"
+        },
+        {
+          "sheet_row": 13,
+          "label": "(c) Other Outward Taxable  supplies (Nil rated, exempted)"
+        },
+        {
+          "sheet_row": 14,
+          "label": "(d) Inward supplies (liable to reverse charge) "
+        },
+        {
+          "sheet_row": 15,
+          "label": "(e) Non-GST Outward supplies"
+        },
+        {
+          "sheet_row": 16,
+          "label": "Total"
+        }
+      ]
+    },
+    "3.1.1": {
+      "sheet_title_row": 19,
+      "title": "3.1.1 Details of supplies notified under section 9(5) of the CGST Act, 2017 and corresponding provision in IGST/UTGST/SGST Acts",
+      "rows": [
+        {
+          "sheet_row": 20,
+          "label": "Nature of Supplies"
+        },
+        {
+          "sheet_row": 21,
+          "label": "1"
+        },
+        {
+          "sheet_row": 22,
+          "label": "(i) Taxable supplies on which electronic commerce operator pays tax u/s 9(5)\n[to be furnished by electronic commerce operator]"
+        },
+        {
+          "sheet_row": 23,
+          "label": "(ii) Taxable supplies made by registered person through electronic commerce operator, on which electronic commerce operator is required to pay tax u/s 9(5)\n[to be furnished by registered person making supplies through electronic commerce operator]"
+        },
+        {
+          "sheet_row": 24,
+          "label": "Total"
+        }
+      ]
+    },
+    "4": {
+      "sheet_title_row": 27,
+      "title": "4. Eligible ITC",
+      "rows": [
+        {
+          "sheet_row": 28,
+          "label": "(1) As per Rule 42 & 43 of SGST/CGST rules"
+        },
+        {
+          "sheet_row": 29,
+          "label": "1"
+        },
+        {
+          "sheet_row": 30,
+          "label": "(A) ITC Available (Whether in full or part)"
+        },
+        {
+          "sheet_row": 31,
+          "label": "(1)   Import of goods "
+        },
+        {
+          "sheet_row": 32,
+          "label": "(2)   Import of services"
+        },
+        {
+          "sheet_row": 33,
+          "label": "(3)   Inward supplies liable to reverse charge\n        (other than 1 &2 above)"
+        },
+        {
+          "sheet_row": 34,
+          "label": "(4)   Inward supplies from ISD"
+        },
+        {
+          "sheet_row": 35,
+          "label": "(5)   All other ITC"
+        },
+        {
+          "sheet_row": 36,
+          "label": " (B) ITC Reversed"
+        },
+        {
+          "sheet_row": 37,
+          "label": "(1) As per rules 38,42 & 43 of CGST Rules and section 17(5)"
+        },
+        {
+          "sheet_row": 38,
+          "label": "(2)   Others"
+        },
+        {
+          "sheet_row": 39,
+          "label": " (C) Net ITC Available (A)-(B)"
+        },
+        {
+          "sheet_row": 40,
+          "label": "(D) Other Details"
+        },
+        {
+          "sheet_row": 41,
+          "label": "(1) ITC reclaimed which was reversed under Table 4(B)(2) in earlier tax period"
+        },
+        {
+          "sheet_row": 42,
+          "label": "(2) Ineligible ITC under section 16(4) & ITC restricted due to PoS rules"
+        }
+      ]
+    },
+    "5": {
+      "sheet_title_row": 45,
+      "title": "5. Values of exempt, Nil-rated and non-GST inward supplies",
+      "rows": [
+        {
+          "sheet_row": 46,
+          "label": "Nature of supplies"
+        },
+        {
+          "sheet_row": 47,
+          "label": "1"
+        },
+        {
+          "sheet_row": 48,
+          "label": "From a supplier under composition scheme, Exempt  and Nil rated supply"
+        },
+        {
+          "sheet_row": 49,
+          "label": "Non GST supply"
+        },
+        {
+          "sheet_row": 50,
+          "label": "Total"
+        }
+      ]
+    },
+    "5.1": {
+      "sheet_title_row": 62,
+      "title": "5.1 Interest & late fee payable",
+      "rows": [
+        {
+          "sheet_row": 63,
+          "label": "Description"
+        },
+        {
+          "sheet_row": 64,
+          "label": "1"
+        },
+        {
+          "sheet_row": 65,
+          "label": "Interest"
+        },
+        {
+          "sheet_row": 66,
+          "label": "Late fee"
+        }
+      ]
+    },
+    "6": {
+      "sheet_title_row": 69,
+      "title": "6. Payment of Tax",
+      "rows": [
+        {
+          "sheet_row": 70,
+          "label": "Description"
+        },
+        {
+          "sheet_row": 72,
+          "label": "1"
+        },
+        {
+          "sheet_row": 73,
+          "label": "Non reverse charge"
+        },
+        {
+          "sheet_row": 74,
+          "label": "Integrated Tax"
+        },
+        {
+          "sheet_row": 75,
+          "label": "Central Tax"
+        },
+        {
+          "sheet_row": 76,
+          "label": "State/UT Tax"
+        },
+        {
+          "sheet_row": 77,
+          "label": "Cess"
+        },
+        {
+          "sheet_row": 78,
+          "label": "Reverse charge"
+        },
+        {
+          "sheet_row": 79,
+          "label": "Integrated Tax"
+        },
+        {
+          "sheet_row": 80,
+          "label": "Central Tax"
+        },
+        {
+          "sheet_row": 81,
+          "label": "State/UT Tax"
+        },
+        {
+          "sheet_row": 82,
+          "label": "Cess"
+        }
+      ]
+    }
+  },
+  "table_3_2": {
+    "sheet_title_row": 84,
+    "title": "3.2  Of the supplies shown in 3.1 (a), details of inter-state supplies made to unregistered persons, composition taxable person and UIN holders",
+    "column_rows": {
+      "85": [
+        "",
+        "Place of Supply(State/UT)",
+        "Supplies made to Unregistered Persons",
+        "",
+        "Supplies made to Composition Taxable Persons",
+        "",
+        "Supplies made to UIN holders"
+      ],
+      "86": [
+        "",
+        "",
+        "Total Taxable value",
+        "Amount of Integrated Tax",
+        "Total Taxable value",
+        "Amount of Integrated Tax",
+        "Total Taxable value",
+        "Amount of Integrated Tax"
+      ],
+      "87": [
+        "",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7"
+      ]
+    },
+    "total_row": [
+      "",
+      "Total",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+    ]
+  },
+  "allowed_values": {
+    "month_dropdown": [],
+    "months_from_validation": [
+      "April",
+      "May",
+      "June",
+      "July",
+      "August",
+      "September",
+      "October",
+      "November",
+      "December",
+      "January",
+      "February",
+      "March"
+    ],
+    "financial_years": [
+      "2017-18",
+      "2018-19",
+      "2019-20",
+      "2020-21",
+      "2021-22",
+      "2022-23",
+      "2023-24",
+      "2024-25",
+      "2025-26",
+      "2026-27"
+    ],
+    "states_and_uts": [
+      [
+        "01",
+        "01-Jammu & Kashmir"
+      ],
+      [
+        "02",
+        "02-Himachal Pradesh"
+      ],
+      [
+        "03",
+        "03-Punjab"
+      ],
+      [
+        "04",
+        "04-Chandigarh"
+      ],
+      [
+        "05",
+        "05-Uttarakhand"
+      ],
+      [
+        "06",
+        "06-Haryana"
+      ],
+      [
+        "07",
+        "07-Delhi"
+      ],
+      [
+        "08",
+        "08-Rajasthan"
+      ],
+      [
+        "09",
+        "09-Uttar Pradesh"
+      ],
+      [
+        "10",
+        "10-Bihar"
+      ],
+      [
+        "11",
+        "11-Sikkim"
+      ],
+      [
+        "12",
+        "12-Arunachal Pradesh"
+      ],
+      [
+        "13",
+        "13-Nagaland"
+      ],
+      [
+        "14",
+        "14-Manipur"
+      ],
+      [
+        "15",
+        "15-Mizoram"
+      ],
+      [
+        "16",
+        "16-Tripura"
+      ],
+      [
+        "17",
+        "17-Meghalaya"
+      ],
+      [
+        "18",
+        "18-Assam"
+      ],
+      [
+        "19",
+        "19-West Bengal"
+      ],
+      [
+        "20",
+        "20-Jharkhand"
+      ],
+      [
+        "21",
+        "21-Odisha"
+      ],
+      [
+        "22",
+        "22-Chhattisgarh"
+      ],
+      [
+        "23",
+        "23-Madhya Pradesh"
+      ],
+      [
+        "24",
+        "24-Gujarat"
+      ],
+      [
+        "25",
+        "25-Daman & Diu"
+      ],
+      [
+        "26",
+        "26-Dadra and Nagar Haveli and Daman and Diu"
+      ],
+      [
+        "27",
+        "27-Maharashtra"
+      ],
+      [
+        "29",
+        "29-Karnataka"
+      ],
+      [
+        "30",
+        "30-Goa"
+      ],
+      [
+        "31",
+        "31-Lakshdweep"
+      ],
+      [
+        "32",
+        "32-Kerala"
+      ],
+      [
+        "33",
+        "33-Tamil Nadu"
+      ],
+      [
+        "34",
+        "34-Puducherry"
+      ],
+      [
+        "35",
+        "35-Andaman & Nicobar Islands"
+      ],
+      [
+        "36",
+        "36-Telengana"
+      ],
+      [
+        "37",
+        "37-Andhra Pradesh"
+      ],
+      [
+        "38",
+        "38-Ladakh"
+      ],
+      [
+        "97",
+        "97-Other Territory"
+      ]
+    ]
+  },
+  "validations": [
+    {
+      "sqref": "G6",
+      "type": "list",
+      "formula1": "\"April, May, June, July, August, September, October, November, December, January, February, March\""
+    },
+    {
+      "sqref": "C74:K77 C79:K82 D15 D66:E66 E12 D23",
+      "type": "decimal",
+      "formula1": "0",
+      "formula2": "9999999999999.99"
+    },
+    {
+      "sqref": "B88:B124",
+      "type": "list",
+      "formula1": "StatesAndUT"
+    },
+    {
+      "sqref": "F37 C65:F65 D38:F38 D48:E49 C41:D41 D37 F41 C37:C38",
+      "type": "decimal",
+      "formula1": "0",
+      "formula2": "9999999999999.99",
+      "error": "Field accepts only numeric value. Maximum: 13 digits with two decimal places."
+    },
+    {
+      "sqref": "E41",
+      "type": "decimal",
+      "formula1": "0",
+      "formula2": "9999999999999.99",
+      "error": "Field accepts only numeric value. Maximum: 13 digits with two decimal places.",
+      "prompt": "State/UT Tax should be same as Central Tax. Value in Central Tax cell will reflect in this field as well"
+    },
+    {
+      "sqref": "F31:F34 D33:D35 C42:D42 C32:C35 F42 C22:G22 C23 E11:F11 G11:G12 D11:D12 C11:C13 C15 C14:G14 C88:H124",
+      "type": "decimal",
+      "formula1": "-9999999999999.99",
+      "formula2": "9999999999999.99",
+      "error": "Field accepts only numeric value. Maximum: 13 digits with two decimal places."
+    },
+    {
+      "sqref": "E33:E35 E37",
+      "type": "decimal",
+      "formula1": "-9999999999999.99",
+      "error": "Field accepts only numeric value. Maximum: 13 digits with two decimal places.",
+      "prompt": "State/UT Tax should be same as Central Tax. Value in Central Tax cell will reflect in this field as well"
+    },
+    {
+      "sqref": "E42",
+      "type": "decimal",
+      "formula1": "-9999999999999.99",
+      "formula2": "9999999999999.99",
+      "error": "Field accepts only numeric value. Maximum: 13 digits with two decimal places.",
+      "prompt": "State/UT Tax should be same as Central Tax. Value in Central Tax cell will reflect in this field as well"
+    }
+  ]
+}

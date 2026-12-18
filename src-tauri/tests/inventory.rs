@@ -113,6 +113,8 @@ fn seed_all(db: &Database) -> Seeded {
             opening_balance: "0.00".into(),
             opening_balance_type: "dr".into(),
             price_list_id: None,
+            msme_type: None,
+            udyam_number: None,
         },
     )
     .unwrap()
@@ -143,6 +145,8 @@ fn seed_all(db: &Database) -> Seeded {
             opening_balance: "0.00".into(),
             opening_balance_type: "cr".into(),
             price_list_id: None,
+            msme_type: None,
+            udyam_number: None,
         },
     )
     .unwrap()
@@ -409,6 +413,8 @@ fn ledger_reconciliation_sales_purchases_returns_and_cancel_flows() {
             notes: None,
             idempotency_key: None,
             client_expected_grand_total: None,
+            salesman_id: None,
+            cost_centre_id: None,
             lines: vec![
                 SalesInvoiceLineInput {
                     is_optional: None,
@@ -631,6 +637,8 @@ fn ledger_reconciliation_sales_purchases_returns_and_cancel_flows() {
             notes: None,
             idempotency_key: None,
             client_expected_grand_total: None,
+            salesman_id: None,
+            cost_centre_id: None,
             lines: vec![SalesInvoiceLineInput {
                 is_optional: None,
                 packages: None,
@@ -684,6 +692,8 @@ fn ledger_reconciliation_sales_purchases_returns_and_cancel_flows() {
             notes: None,
             idempotency_key: None,
             client_expected_grand_total: None,
+            salesman_id: None,
+            cost_centre_id: None,
             lines: vec![SalesInvoiceLineInput {
                 is_optional: None,
                 packages: None,
@@ -853,6 +863,8 @@ fn negative_stock_policy_block_warn_and_allow() {
             notes: None,
             idempotency_key: None,
             client_expected_grand_total: None,
+            salesman_id: None,
+            cost_centre_id: None,
             lines: vec![SalesInvoiceLineInput {
                 is_optional: None,
                 packages: None,
@@ -1156,6 +1168,8 @@ fn transactional_helpers_unit_costs_fy_lock_and_audit_log() {
             notes: None,
             idempotency_key: None,
             client_expected_grand_total: None,
+            salesman_id: None,
+            cost_centre_id: None,
             lines: vec![SalesInvoiceLineInput {
                 is_optional: None,
                 packages: None,
@@ -1402,6 +1416,8 @@ fn carton_to_piece_issue_reconciles_in_base_units_and_keeps_old_rate() {
             notes: None,
             idempotency_key: None,
             client_expected_grand_total: None,
+            salesman_id: None,
+            cost_centre_id: None,
             lines: vec![line("2", "CTN"), line("7", "PCS")],
         },
     )

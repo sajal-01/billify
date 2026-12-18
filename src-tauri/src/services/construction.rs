@@ -1883,6 +1883,8 @@ mod tests {
                 opening_balance: "0.00".into(),
                 opening_balance_type: "dr".into(),
                 price_list_id: None,
+                msme_type: None,
+                udyam_number: None,
             },
         )
         .unwrap()
@@ -1996,6 +1998,8 @@ mod tests {
             notes: None,
             idempotency_key: None,
             client_expected_grand_total: None,
+            salesman_id: None,
+            cost_centre_id: None,
             lines: vec![SalesInvoiceLineInput {
                 item_id: item_id.into(),
                 quantity: "1".into(),

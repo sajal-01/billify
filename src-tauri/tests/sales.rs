@@ -103,6 +103,8 @@ fn seed_master_data(database: &Database) -> (String, String, String, String) {
                 opening_balance: "0.00".into(),
                 opening_balance_type: "dr".into(),
                 price_list_id: None,
+                msme_type: None,
+                udyam_number: None,
             },
         )
         .unwrap()
@@ -234,6 +236,8 @@ fn draft_input(fy_id: &str, party_id: &str, item_id: &str) -> SalesInvoiceInput 
         notes: Some("Deliver at gate 2".into()),
         idempotency_key: None,
         client_expected_grand_total: Some("999.99".into()), // Must be ignored
+        salesman_id: None,
+        cost_centre_id: None,
         lines: vec![SalesInvoiceLineInput {
             is_optional: None,
             packages: None,
@@ -382,7 +386,7 @@ fn upgrade_from_v9_preserves_issued_sales_and_freezes_new_addresses() {
 
     {
         let conn = upgraded.0.lock().unwrap();
-        assert_eq!(schema(&conn), 35);
+        assert_eq!(schema(&conn), 42);
         assert_eq!(legacy_state(&conn), legacy_state(&backup));
         assert_eq!(
             conn.query_row("SELECT count(*) FROM einvoice_address_snapshots", [], |r| r
@@ -574,6 +578,8 @@ fn server_recomputes_totals_snapshots_and_enforces_immutability_triggers() {
             opening_balance: "0.00".into(),
             opening_balance_type: "dr".into(),
             price_list_id: None,
+            msme_type: None,
+            udyam_number: None,
         },
     )
     .unwrap();
@@ -839,7 +845,7 @@ fn upgrade_from_schema_v3_with_data_preserves_master_data_and_takes_backup() {
         let ver: u32 = conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(ver, 35);
+        assert_eq!(ver, 42);
         let dev: String = conn
             .query_row(
                 "SELECT device_id FROM device_info WHERE singleton=1",
@@ -1088,6 +1094,8 @@ fn p03_supply_type_validation_threshold_and_pos_reason() {
             opening_balance: "0.00".into(),
             opening_balance_type: "dr".into(),
             price_list_id: None,
+            msme_type: None,
+            udyam_number: None,
         },
     )
     .unwrap()
@@ -1118,6 +1126,8 @@ fn p03_supply_type_validation_threshold_and_pos_reason() {
             opening_balance: "0.00".into(),
             opening_balance_type: "dr".into(),
             price_list_id: None,
+            msme_type: None,
+            udyam_number: None,
         },
     )
     .unwrap()

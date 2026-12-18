@@ -1586,15 +1586,9 @@ describe("SalesPage, SalesInvoiceEditorPage, and SalesInvoiceDetailPage", () => 
     const picker = within(
       await screen.findByRole("dialog", { name: "Date range" }),
     );
-    await user.click(picker.getByRole("button", { name: "Date from" }));
-    await user.click(
-      await screen.findByRole("button", { name: /April 2nd, 2026/ }),
-    );
-    await user.click(picker.getByRole("button", { name: "Date to" }));
-    expect(
-      await screen.findByRole("button", { name: /April 1st, 2026/ }),
-    ).toHaveAttribute("aria-disabled", "true");
-    await user.click(screen.getByRole("button", { name: /April 30th, 2026/ }));
+    await user.click(picker.getByRole("button", { name: /April 2nd, 2026/ }));
+    await user.click(picker.getByRole("button", { name: /April 30th, 2026/ }));
+    await user.click(picker.getByRole("button", { name: "Apply" }));
     const expectDates = (date_from: string | null, date_to: string | null) =>
       expect(invoke).toHaveBeenCalledWith(
         "list_sales_invoices",
@@ -1605,19 +1599,14 @@ describe("SalesPage, SalesInvoiceEditorPage, and SalesInvoiceDetailPage", () => 
       );
     await waitFor(() => expectDates("2026-04-02", "2026-04-30"));
 
+    const range = screen.getByRole("button", { name: "Date range" });
+    expect(range).toHaveTextContent("Apr 02, 2026 – Apr 30, 2026");
     vi.mocked(invoke).mockClear();
-    await user.click(picker.getByRole("button", { name: "Clear" }));
-    expect(picker.getByRole("button", { name: "Date from" })).toHaveTextContent(
-      "Pick a date",
-    );
-    expect(picker.getByRole("button", { name: "Date to" })).toHaveTextContent(
-      "Pick a date",
-    );
+    await user.click(range);
+    await user.click(within(screen.getByRole("dialog", { name: "Date range" })).getByRole("button", { name: "Clear" }));
     await waitFor(() => expectDates(null, null));
-    await user.click(picker.getByRole("button", { name: "Done" }));
-    expect(
-      screen.queryByRole("dialog", { name: "Date range" }),
-    ).not.toBeInTheDocument();
+    expect(range).toHaveTextContent("Date range");
+    expect(screen.queryByRole("dialog", { name: "Date range" })).not.toBeInTheDocument();
   });
 
   it("validates editor, adds/deletes lines, previews via Rust, and issues with confirmation", async () => {

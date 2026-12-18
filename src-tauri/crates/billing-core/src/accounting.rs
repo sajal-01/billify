@@ -111,6 +111,9 @@ pub struct JournalLineSpec {
     pub credit_paise: i64,
     pub party_id: Option<String>,
     pub description: Option<String>,
+    /// Optional cost-centre / project tag (B14). Reporting only; never
+    /// changes amounts.
+    pub cost_centre_id: Option<String>,
 }
 
 impl JournalLineSpec {
@@ -126,6 +129,7 @@ impl JournalLineSpec {
             credit_paise: 0,
             party_id,
             description: Some(description.into()),
+            cost_centre_id: None,
         }
     }
 
@@ -141,6 +145,7 @@ impl JournalLineSpec {
             credit_paise: amount_paise,
             party_id,
             description: Some(description.into()),
+            cost_centre_id: None,
         }
     }
 }
@@ -148,7 +153,10 @@ impl JournalLineSpec {
 /// Validates that lines are non-empty, every line has strictly `debit > 0 XOR credit > 0`,
 /// and `sum(debits) == sum(credits)`. Returns `(total_debit_paise, total_credit_paise)`.
 pub fn validate_balanced_lines(lines: &[JournalLineSpec]) -> Result<(i64, i64), AccountingError> {
-    if lines.len() < 2 {
+    let has_nonzero = lines
+        .iter()
+        .any(|l| l.debit_paise > 0 || l.credit_paise > 0);
+    if lines.len() < 2 || !has_nonzero {
         return Err(AccountingError::EmptyLines);
     }
     let mut sum_dr: i128 = 0;
@@ -187,6 +195,7 @@ pub fn invert_journal_lines(lines: &[JournalLineSpec]) -> Vec<JournalLineSpec> {
             credit_paise: l.debit_paise,
             party_id: l.party_id.clone(),
             description: l.description.clone(),
+            cost_centre_id: l.cost_centre_id.clone(),
         })
         .collect()
 }
@@ -821,6 +830,7 @@ mod tests {
                 credit_paise: 50,
                 party_id: None,
                 description: None,
+                cost_centre_id: None,
             },
             JournalLineSpec::credit(system_accounts::SALES_REVENUE, 50, None, "cr"),
         ]);
