@@ -2551,7 +2551,26 @@ pub fn commit_items_csv_import(
         .map_err(|_| AppError::internal("items_csv_tx"))?;
     let now = chrono::Utc::now().to_rfc3339();
     for v in &validated_rows {
+        // insert_item_tx records the per-item audit entry inside this transaction.
         insert_item_tx(&tx, v, &dev_id, &now)?;
+    }
+    if !validated_rows.is_empty() {
+        let import_id = uuid::Uuid::now_v7().to_string();
+        let after_json = serde_json::json!({
+            "imported_count": validated_rows.len(),
+        })
+        .to_string();
+        record_audit(
+            &tx,
+            "csv_import",
+            &import_id,
+            "create",
+            Some(&dev_id),
+            None,
+            Some(&after_json),
+            &dev_id,
+        )
+        .map_err(|_| AppError::internal("items_csv_audit"))?;
     }
     tx.commit()
         .map_err(|_| AppError::internal("items_csv_commit"))?;
@@ -2768,6 +2787,29 @@ mod tests {
         let good_csv = "name,sku,hsn_sac,unit_code,tax_rate_bps,sale_price,purchase_price,is_service,track_stock,reorder_level,tax_inclusive\nLaptop,LTP-1,8471,NOS,1800,55000.00,45000.00,false,true,3,false\nConsulting,SVC-1,9983,NOS,1800,2000.00,0.00,true,false,0,false\n";
         let committed = commit_items_csv_import(&db, good_csv.as_bytes().to_vec()).unwrap();
         assert_eq!(committed.imported_count, 2);
+        {
+            let conn = db.0.lock().unwrap();
+            // Each imported row gets its own items audit entry inside the
+            // import transaction, plus one csv_import summary entry.
+            let item_audit: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM audit_log WHERE entity = 'items' AND action = 'create'",
+                    [],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            assert_eq!(item_audit, 2);
+            let (import_count, after_json): (i64, String) = conn
+                .query_row(
+                    "SELECT COUNT(*), MAX(after_json) FROM audit_log WHERE entity = 'csv_import' AND action = 'create'",
+                    [],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .unwrap();
+            assert_eq!(import_count, 1);
+            let after: serde_json::Value = serde_json::from_str(&after_json).unwrap();
+            assert_eq!(after["imported_count"], 2);
+        }
 
         let exported = export_items_csv(
             &db,

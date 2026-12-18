@@ -10,6 +10,11 @@ import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import { BusinessBrandingSettings } from "@/features/settings/components/BusinessBrandingSettings";
 import { DataBackupSection } from "./DataBackupPage";
+import {
+  ApprovalsSection,
+  AuditLogSection,
+  UsersSection,
+} from "@/features/settings/components/B11Sections";
 import { useBusinessBrandingStore } from "@/stores/business-branding-store";
 import { ColorWheelPicker, PhoneInput } from "@/components";
 import { normalizeHexColor } from "@/components/common/ColorWheelPicker";
@@ -66,7 +71,14 @@ export function SettingsPage() {
   const section = searchParams.get("section");
   const profileReady = settingsQuery.isSuccess;
   useEffect(() => {
-    if (section !== "business-profile" && section !== "data-backup") return;
+    if (
+      section !== "business-profile" &&
+      section !== "data-backup" &&
+      section !== "users" &&
+      section !== "approvals" &&
+      section !== "audit-log"
+    )
+      return;
     if (section === "business-profile" && !profileReady) return;
     const frame = requestAnimationFrame(() => {
       document.getElementById(section)?.scrollIntoView?.({ block: "start" });
@@ -1244,6 +1256,9 @@ export function SettingsPage() {
       <div id="data-backup">
         <DataBackupSection />
       </div>
+      <UsersSection />
+      <ApprovalsSection />
+      <AuditLogSection />
     </section>
   );
 }

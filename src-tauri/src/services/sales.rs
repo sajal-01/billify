@@ -2433,6 +2433,36 @@ pub(crate) fn update_sales_draft_as(
 }
 
 pub fn issue_sales_invoice(db: &Database, id: String) -> Result<SalesInvoiceDto, AppError> {
+    // B11: a non-owner issuing an invoice whose total discount exceeds the
+    // configured limit needs an owner-approved request first.
+    let discount_paise: Option<i64> = {
+        let conn =
+            db.0.lock()
+                .map_err(|_| AppError::internal("database_lock"))?;
+        conn.query_row(
+            "SELECT total_discount_paise FROM sales_invoices WHERE id = ?1",
+            [&id],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(|_| AppError::internal("issue_discount_lookup"))?
+    };
+    if let Some(discount_paise) = discount_paise
+        && discount_paise > 0
+    {
+        let summary = format!(
+            "Issue invoice with discount {}",
+            money_string(discount_paise)
+        );
+        crate::services::approvals::require_approval_or_trigger(
+            db,
+            "discount_above_limit",
+            &id,
+            &crate::services::approvals::payload_hash(&["issue", &id, &discount_paise.to_string()]),
+            &summary,
+            Some(discount_paise),
+        )?;
+    }
     let mut conn =
         db.0.lock()
             .map_err(|_| AppError::internal("database_lock"))?;
@@ -2830,6 +2860,14 @@ pub fn cancel_sales_invoice(
         return Err(field_err("reason", "Cancellation reason is required."));
     }
 
+    crate::services::approvals::require_approval_or_trigger(
+        db,
+        "cancel_sales_invoice",
+        &id,
+        &crate::services::approvals::payload_hash(&["cancel_sales_invoice", &id, &clean_reason]),
+        &format!("Cancel invoice {id}: {clean_reason}"),
+        None,
+    )?;
     let mut conn =
         db.0.lock()
             .map_err(|_| AppError::internal("database_lock"))?;

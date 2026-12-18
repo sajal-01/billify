@@ -12,7 +12,10 @@
 //! contract-value summary semantics are marked at the calculation site. They
 //! must be confirmed by the owner's CA before being treated as legal rules.
 
-use crate::{db::Database, services::AppError};
+use crate::{
+    db::Database,
+    services::{AppError, audit::record_audit},
+};
 use billing_core::{amount_in_words_inr, money_string, parse_money};
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
@@ -494,11 +497,15 @@ pub fn create_project(db: &Database, input: ProjectInput) -> Result<ProjectDto, 
     if name.is_empty() {
         return Err(field_error("name", "Project name is required."));
     }
-    let conn = db.0.lock().map_err(|_| internal("database_lock"))?;
+    let is_active = input.is_active.unwrap_or(true);
+    let mut conn = db.0.lock().map_err(|_| internal("database_lock"))?;
     let dev_id = device_id(&conn)?;
     let id = uuid::Uuid::now_v7().to_string();
     let now = chrono::Utc::now().to_rfc3339();
-    conn.execute(
+    let tx = conn
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(|_| internal("create_project_tx"))?;
+    tx.execute(
         "INSERT INTO projects (id, name, party_id, site_address, default_sac, is_active,
                                device_id, created_at, updated_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)",
@@ -508,12 +515,31 @@ pub fn create_project(db: &Database, input: ProjectInput) -> Result<ProjectDto, 
             input.party_id,
             opt_trimmed(input.site_address),
             opt_trimmed(input.default_sac),
-            i64::from(input.is_active.unwrap_or(true)),
+            i64::from(is_active),
             dev_id,
             now,
         ],
     )
     .map_err(|_| field_error("party_id", "Select a valid client party."))?;
+    let after_json = serde_json::json!({
+        "id": &id,
+        "name": &name,
+        "party_id": &input.party_id,
+        "is_active": is_active,
+    })
+    .to_string();
+    record_audit(
+        &tx,
+        "projects",
+        &id,
+        "create",
+        Some(&dev_id),
+        None,
+        Some(&after_json),
+        &dev_id,
+    )
+    .map_err(|_| internal("create_project_audit"))?;
+    tx.commit().map_err(|_| internal("create_project_commit"))?;
     drop(conn);
     get_project(db, id)
 }
@@ -527,9 +553,29 @@ pub fn update_project(
     if name.is_empty() {
         return Err(field_error("name", "Project name is required."));
     }
-    let conn = db.0.lock().map_err(|_| internal("database_lock"))?;
+    let is_active = input.is_active.unwrap_or(true);
+    let mut conn = db.0.lock().map_err(|_| internal("database_lock"))?;
+    let dev_id = device_id(&conn)?;
     let now = chrono::Utc::now().to_rfc3339();
-    let changed = conn
+    let tx = conn
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(|_| internal("update_project_tx"))?;
+    let before: Option<(String, String, i64)> = tx
+        .query_row(
+            "SELECT name, party_id, is_active FROM projects WHERE id = ?1",
+            [&id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .optional()
+        .map_err(|_| internal("update_project_lookup"))?;
+    let Some((before_name, before_party_id, before_is_active)) = before else {
+        return Err(AppError {
+            code: "NOT_FOUND".into(),
+            message: "Project not found.".into(),
+            fields: None,
+        });
+    };
+    let changed = tx
         .execute(
             "UPDATE projects
              SET name = ?1, party_id = ?2, site_address = ?3, default_sac = ?4,
@@ -540,7 +586,7 @@ pub fn update_project(
                 input.party_id,
                 opt_trimmed(input.site_address),
                 opt_trimmed(input.default_sac),
-                i64::from(input.is_active.unwrap_or(true)),
+                i64::from(is_active),
                 now,
                 id,
             ],
@@ -553,6 +599,30 @@ pub fn update_project(
             fields: None,
         });
     }
+    let before_json = serde_json::json!({
+        "name": before_name,
+        "party_id": before_party_id,
+        "is_active": before_is_active != 0,
+    })
+    .to_string();
+    let after_json = serde_json::json!({
+        "name": &name,
+        "party_id": &input.party_id,
+        "is_active": is_active,
+    })
+    .to_string();
+    record_audit(
+        &tx,
+        "projects",
+        &id,
+        "update",
+        Some(&dev_id),
+        Some(&before_json),
+        Some(&after_json),
+        &dev_id,
+    )
+    .map_err(|_| internal("update_project_audit"))?;
+    tx.commit().map_err(|_| internal("update_project_commit"))?;
     drop(conn);
     get_project(db, id)
 }
@@ -628,11 +698,14 @@ pub fn create_work_order(db: &Database, input: WorkOrderInput) -> Result<WorkOrd
     }
     let contract = parse_amount(input.contract_value, "contract_value")?;
     let variations = parse_signed_amount(input.approved_variations, "approved_variations")?;
-    let conn = db.0.lock().map_err(|_| internal("database_lock"))?;
+    let mut conn = db.0.lock().map_err(|_| internal("database_lock"))?;
     let dev_id = device_id(&conn)?;
     let id = uuid::Uuid::now_v7().to_string();
     let now = chrono::Utc::now().to_rfc3339();
-    conn.execute(
+    let tx = conn
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(|_| internal("create_work_order_tx"))?;
+    tx.execute(
         "INSERT INTO work_orders (id, project_id, wo_no, wo_date, contract_value_paise,
                                   approved_variations_paise, notes, device_id, created_at, updated_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)",
@@ -654,6 +727,28 @@ pub fn create_work_order(db: &Database, input: WorkOrderInput) -> Result<WorkOrd
             "A work order with this number already exists for the project.",
         )
     })?;
+    let after_json = serde_json::json!({
+        "id": &id,
+        "project_id": &input.project_id,
+        "wo_no": &wo_no,
+        "wo_date": &wo_date,
+        "contract_value_paise": contract,
+        "approved_variations_paise": variations,
+    })
+    .to_string();
+    record_audit(
+        &tx,
+        "work_orders",
+        &id,
+        "create",
+        Some(&dev_id),
+        None,
+        Some(&after_json),
+        &dev_id,
+    )
+    .map_err(|_| internal("create_work_order_audit"))?;
+    tx.commit()
+        .map_err(|_| internal("create_work_order_commit"))?;
     drop(conn);
     get_work_order(db, id)
 }
@@ -673,9 +768,48 @@ pub fn update_work_order(
     }
     let contract = parse_amount(input.contract_value, "contract_value")?;
     let variations = parse_signed_amount(input.approved_variations, "approved_variations")?;
-    let conn = db.0.lock().map_err(|_| internal("database_lock"))?;
+    let mut conn = db.0.lock().map_err(|_| internal("database_lock"))?;
+    let dev_id = device_id(&conn)?;
     let now = chrono::Utc::now().to_rfc3339();
-    let changed = conn
+    let tx = conn
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(|_| internal("update_work_order_tx"))?;
+    let before: Option<(String, String, String, i64, i64, Option<String>)> = tx
+        .query_row(
+            "SELECT project_id, wo_no, wo_date, contract_value_paise,
+                    approved_variations_paise, notes
+             FROM work_orders WHERE id = ?1",
+            [&id],
+            |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                ))
+            },
+        )
+        .optional()
+        .map_err(|_| internal("update_work_order_lookup"))?;
+    let Some((
+        before_project_id,
+        before_wo_no,
+        before_wo_date,
+        before_contract,
+        before_variations,
+        before_notes,
+    )) = before
+    else {
+        return Err(AppError {
+            code: "NOT_FOUND".into(),
+            message: "Work order not found.".into(),
+            fields: None,
+        });
+    };
+    let notes = opt_trimmed(input.notes);
+    let changed = tx
         .execute(
             "UPDATE work_orders
              SET project_id = ?1, wo_no = ?2, wo_date = ?3, contract_value_paise = ?4,
@@ -687,7 +821,7 @@ pub fn update_work_order(
                 wo_date,
                 contract,
                 variations,
-                opt_trimmed(input.notes),
+                notes,
                 now,
                 id,
             ],
@@ -705,6 +839,37 @@ pub fn update_work_order(
             fields: None,
         });
     }
+    let before_json = serde_json::json!({
+        "project_id": before_project_id,
+        "wo_no": before_wo_no,
+        "wo_date": before_wo_date,
+        "contract_value_paise": before_contract,
+        "approved_variations_paise": before_variations,
+        "notes": before_notes,
+    })
+    .to_string();
+    let after_json = serde_json::json!({
+        "project_id": &input.project_id,
+        "wo_no": &wo_no,
+        "wo_date": &wo_date,
+        "contract_value_paise": contract,
+        "approved_variations_paise": variations,
+        "notes": notes,
+    })
+    .to_string();
+    record_audit(
+        &tx,
+        "work_orders",
+        &id,
+        "update",
+        Some(&dev_id),
+        Some(&before_json),
+        Some(&after_json),
+        &dev_id,
+    )
+    .map_err(|_| internal("update_work_order_audit"))?;
+    tx.commit()
+        .map_err(|_| internal("update_work_order_commit"))?;
     drop(conn);
     get_work_order(db, id)
 }
@@ -860,6 +1025,24 @@ pub fn save_construction_tx(
     now: &str,
 ) -> Result<(), AppError> {
     validate_invoice_draft(tx, invoice_id)?;
+
+    let previous: Option<(String, String)> = tx
+        .query_row(
+            "SELECT project_id, bill_type FROM construction_invoice_details WHERE invoice_id = ?1",
+            [invoice_id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .map_err(|_| internal("construction_before_lookup"))?;
+    let before_json = match previous {
+        Some((project_id, bill_type)) => serde_json::json!({
+            "present": true,
+            "project_id": project_id,
+            "bill_type": bill_type,
+        })
+        .to_string(),
+        None => serde_json::json!({ "present": false }).to_string(),
+    };
 
     let project_id = input.project_id.trim();
     let work_order_id = input.work_order_id.trim();
@@ -1106,6 +1289,26 @@ pub fn save_construction_tx(
         )
         .map_err(|_| internal("construction_insert_line"))?;
     }
+
+    let after_json = serde_json::json!({
+        "project_id": project_id,
+        "work_order_id": work_order_id,
+        "bill_type": bill_type,
+        "groups": input.groups.len(),
+        "lines": sales_lines.len(),
+    })
+    .to_string();
+    record_audit(
+        tx,
+        "construction_invoice_details",
+        invoice_id,
+        "update",
+        Some(dev_id),
+        Some(&before_json),
+        Some(&after_json),
+        dev_id,
+    )
+    .map_err(|_| internal("construction_save_audit"))?;
 
     Ok(())
 }
@@ -1591,4 +1794,382 @@ pub fn get_construction_context(
         issued_bills: bills,
         previous_by_boq,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::services::{
+        catalog::{ItemInput, create_item, search_hsn_sac},
+        gst_preview::PreviewDiscount,
+        parties::{PartyInput, create_party},
+        sales::{SalesInvoiceInput, SalesInvoiceLineInput, create_sales_draft},
+        setup::{CompleteSetupInput, complete_setup},
+    };
+    use billing_core::gstin::compute_gstin_checksum;
+
+    fn valid_gstin(state: &str, pan: &str) -> String {
+        let prefix = format!("{state}{pan}1Z");
+        let cs = compute_gstin_checksum(&prefix).unwrap();
+        format!("{prefix}{cs}")
+    }
+
+    fn test_db() -> (tempfile::TempDir, Database) {
+        let dir = tempfile::tempdir().unwrap();
+        let db = crate::db::open(&dir.path().join("billing.sqlite")).unwrap();
+        (dir, db)
+    }
+
+    fn seed_master_data(db: &Database) -> (String, String, String) {
+        let biz_pan = "AAPFU0939F";
+        let setup = complete_setup(
+            db,
+            CompleteSetupInput {
+                legal_name: "Tectune Enterprises".into(),
+                trade_name: None,
+                registration_type: "regular".into(),
+                gstin: Some(valid_gstin("27", biz_pan)),
+                pan: Some(biz_pan.into()),
+                address_line1: Some("MIDC".into()),
+                address_line2: None,
+                city: Some("Pune".into()),
+                state_code: "27".into(),
+                pincode: Some("411001".into()),
+                phone: None,
+                email: None,
+                bank_name: None,
+                bank_account_no: None,
+                bank_ifsc: None,
+                bank_branch: None,
+                bank_upi_id: None,
+                invoice_terms: None,
+                invoice_footer: None,
+                fy_label: "2026-27".into(),
+                fy_start_date: "2026-04-01".into(),
+                fy_end_date: "2027-03-31".into(),
+                sales_invoice_prefix: "INV".into(),
+                credit_note_prefix: "CN".into(),
+                debit_note_prefix: "DN".into(),
+                quotation_prefix: "QT".into(),
+                purchase_invoice_prefix: "PINV".into(),
+                receipt_prefix: "RCPT".into(),
+                payment_prefix: "PAY".into(),
+            },
+        )
+        .unwrap();
+        let fy_id = setup.financial_year_id.unwrap();
+        let party = create_party(
+            db,
+            PartyInput {
+                is_prospect: None,
+                name: "Buyer Corp".into(),
+                party_type: "customer".into(),
+                gstin: Some(valid_gstin("27", "BBPFU0939F")),
+                pan: None,
+                billing_address_line1: Some("10 FC Road".into()),
+                billing_address_line2: None,
+                billing_city: Some("Pune".into()),
+                billing_state_code: Some("27".into()),
+                billing_pincode: Some("411004".into()),
+                shipping_address_line1: None,
+                shipping_address_line2: None,
+                shipping_city: None,
+                shipping_state_code: None,
+                shipping_pincode: None,
+                phone: None,
+                email: None,
+                credit_days: 30,
+                credit_limit: "0.00".into(),
+                opening_balance: "0.00".into(),
+                opening_balance_type: "dr".into(),
+                price_list_id: None,
+            },
+        )
+        .unwrap()
+        .party;
+        let hsn_id = search_hsn_sac(db, Some("8471".into()), None).unwrap()[0]
+            .id
+            .clone();
+        let item = create_item(
+            db,
+            ItemInput {
+                name: "Router X".into(),
+                sku: Some("RTR-X".into()),
+                hsn_sac_id: Some(hsn_id),
+                unit_code: "NOS".into(),
+                tax_rate_id: Some("tr-18".into()),
+                sale_price: "100.00".into(),
+                purchase_price: "70.00".into(),
+                is_service: false,
+                track_stock: true,
+                reorder_level: 2,
+                tax_inclusive: false,
+                category: None,
+                brand: None,
+                mrp: None,
+                mrp_inclusive: None,
+                alternate_units: None,
+                barcodes: None,
+                parent_item_id: None,
+                variant_attributes: None,
+            },
+        )
+        .unwrap();
+        (fy_id, party.id, item.id)
+    }
+
+    fn audit_count(db: &Database, entity: &str, entity_id: &str, action: &str) -> i64 {
+        let conn = db.0.lock().unwrap();
+        conn.query_row(
+            "SELECT COUNT(*) FROM audit_log
+             WHERE entity = ?1 AND entity_id = ?2 AND action = ?3",
+            rusqlite::params![entity, entity_id, action],
+            |r| r.get(0),
+        )
+        .unwrap()
+    }
+
+    fn audit_json(
+        db: &Database,
+        entity: &str,
+        entity_id: &str,
+        action: &str,
+    ) -> (Option<String>, Option<String>) {
+        let conn = db.0.lock().unwrap();
+        conn.query_row(
+            "SELECT before_json, after_json FROM audit_log
+             WHERE entity = ?1 AND entity_id = ?2 AND action = ?3
+             ORDER BY at DESC, id DESC LIMIT 1",
+            rusqlite::params![entity, entity_id, action],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap()
+    }
+
+    fn project_input(party_id: &str, name: &str) -> ProjectInput {
+        ProjectInput {
+            name: name.into(),
+            party_id: party_id.into(),
+            site_address: Some("Plot 7, Hinjawadi".into()),
+            default_sac: Some("9954".into()),
+            is_active: Some(true),
+        }
+    }
+
+    fn work_order_input(project_id: &str, wo_no: &str) -> WorkOrderInput {
+        WorkOrderInput {
+            project_id: project_id.into(),
+            wo_no: wo_no.into(),
+            wo_date: "2026-05-01".into(),
+            contract_value: Some("1000.00".into()),
+            approved_variations: Some("0.00".into()),
+            notes: None,
+        }
+    }
+
+    fn draft_input(fy_id: &str, party_id: &str, item_id: &str) -> SalesInvoiceInput {
+        SalesInvoiceInput {
+            doc_type: "sales_invoice".into(),
+            linked_invoice_id: None,
+            note_reason: None,
+            series_id: None,
+            doc_date: "2026-06-15".into(),
+            due_date: Some("2026-07-15".into()),
+            financial_year_id: fy_id.into(),
+            warehouse_id: None,
+            party_id: party_id.into(),
+            buyer_type: None,
+            supply_type: None,
+            place_of_supply_state_code: None,
+            place_of_supply_reason: None,
+            customer_po_no: None,
+            customer_po_date: None,
+            challan_ref: None,
+            payment_mode: None,
+            declaration_text: None,
+            jurisdiction_text: None,
+            cheque_note: None,
+            received_now: None,
+            transport: None,
+            is_reverse_charge: false,
+            round_off_enabled: true,
+            notes: None,
+            idempotency_key: None,
+            client_expected_grand_total: None,
+            lines: vec![SalesInvoiceLineInput {
+                item_id: item_id.into(),
+                quantity: "1".into(),
+                unit_code: None,
+                unit_price: Some("100.00".into()),
+                discount: PreviewDiscount::None,
+                tax_inclusive: Some(false),
+                treatment: Some("taxable".into()),
+                is_optional: Some(false),
+                packages: None,
+                gross_weight: None,
+                net_weight: None,
+                batch_no: None,
+                serial_no: None,
+                expiry_date: None,
+                condition_note: None,
+                scheme_discount_steps: None,
+            }],
+        }
+    }
+
+    fn construction_input(project_id: &str, work_order_id: &str) -> ConstructionInvoiceInput {
+        ConstructionInvoiceInput {
+            project_id: project_id.into(),
+            work_order_id: work_order_id.into(),
+            bill_type: "running".into(),
+            bill_period_from: Some("2026-06-01".into()),
+            bill_period_to: Some("2026-06-30".into()),
+            role_preset: Some("contractor".into()),
+            retention_percent: Some("10".into()),
+            advance_recovery_amount: Some("0.00".into()),
+            other_deduction_amount: Some("0.00".into()),
+            other_deduction_label: None,
+            labour_cess_percent: Some("0".into()),
+            tds_info_amount: Some("0.00".into()),
+            groups: vec![],
+            lines: vec![ConstructionLineInput {
+                line_no: 1,
+                group_id: None,
+                boq_item_no: Some("BOQ-1".into()),
+                contract_qty: Some("10".into()),
+                this_bill_qty: Some("1".into()),
+                is_variation: false,
+            }],
+        }
+    }
+
+    #[test]
+    fn project_and_work_order_writes_record_audit_entries() {
+        let (_dir, db) = test_db();
+        let (_fy, party_id, _item) = seed_master_data(&db);
+
+        let project = create_project(&db, project_input(&party_id, "Site A")).unwrap();
+        assert_eq!(audit_count(&db, "projects", &project.id, "create"), 1);
+        let (_, after) = audit_json(&db, "projects", &project.id, "create");
+        let after: serde_json::Value = serde_json::from_str(&after.unwrap()).unwrap();
+        assert_eq!(after["id"], project.id.as_str());
+        assert_eq!(after["name"], "Site A");
+        assert_eq!(after["party_id"], party_id.as_str());
+        assert_eq!(after["is_active"], true);
+
+        let updated = update_project(
+            &db,
+            project.id.clone(),
+            project_input(&party_id, "Site A renamed"),
+        )
+        .unwrap();
+        assert_eq!(updated.name, "Site A renamed");
+        assert_eq!(audit_count(&db, "projects", &project.id, "update"), 1);
+        let (before, after) = audit_json(&db, "projects", &project.id, "update");
+        let before: serde_json::Value = serde_json::from_str(&before.unwrap()).unwrap();
+        let after: serde_json::Value = serde_json::from_str(&after.unwrap()).unwrap();
+        assert_eq!(before["name"], "Site A");
+        assert_eq!(after["name"], "Site A renamed");
+        assert_eq!(after["is_active"], true);
+
+        let work_order = create_work_order(&db, work_order_input(&project.id, "WO-001")).unwrap();
+        assert_eq!(audit_count(&db, "work_orders", &work_order.id, "create"), 1);
+        let (_, after) = audit_json(&db, "work_orders", &work_order.id, "create");
+        let after: serde_json::Value = serde_json::from_str(&after.unwrap()).unwrap();
+        assert_eq!(after["id"], work_order.id.as_str());
+        assert_eq!(after["project_id"], project.id.as_str());
+        assert_eq!(after["wo_no"], "WO-001");
+        assert_eq!(after["contract_value_paise"], 100_000);
+
+        update_work_order(
+            &db,
+            work_order.id.clone(),
+            work_order_input(&project.id, "WO-002"),
+        )
+        .unwrap();
+        assert_eq!(audit_count(&db, "work_orders", &work_order.id, "update"), 1);
+        let (before, after) = audit_json(&db, "work_orders", &work_order.id, "update");
+        let before: serde_json::Value = serde_json::from_str(&before.unwrap()).unwrap();
+        let after: serde_json::Value = serde_json::from_str(&after.unwrap()).unwrap();
+        assert_eq!(before["wo_no"], "WO-001");
+        assert_eq!(after["wo_no"], "WO-002");
+    }
+
+    #[test]
+    fn failed_project_create_leaves_no_audit_entry() {
+        let (_dir, db) = test_db();
+        let (_fy, _party_id, _item) = seed_master_data(&db);
+        assert!(create_project(&db, project_input("missing-party", "Orphan")).is_err());
+        let conn = db.0.lock().unwrap();
+        let count: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM audit_log WHERE entity = 'projects'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(count, 0);
+    }
+
+    #[test]
+    fn save_construction_details_records_one_audit_entry_per_save() {
+        let (_dir, db) = test_db();
+        let (fy_id, party_id, item_id) = seed_master_data(&db);
+        let project = create_project(&db, project_input(&party_id, "Site A")).unwrap();
+        let work_order = create_work_order(&db, work_order_input(&project.id, "WO-001")).unwrap();
+
+        let draft = create_sales_draft(&db, draft_input(&fy_id, &party_id, &item_id)).unwrap();
+        save_construction_details(
+            &db,
+            draft.id.clone(),
+            construction_input(&project.id, &work_order.id),
+        )
+        .unwrap();
+        assert_eq!(
+            audit_count(&db, "construction_invoice_details", &draft.id, "update"),
+            1
+        );
+        let (before, after) = audit_json(&db, "construction_invoice_details", &draft.id, "update");
+        let before: serde_json::Value = serde_json::from_str(&before.unwrap()).unwrap();
+        let after: serde_json::Value = serde_json::from_str(&after.unwrap()).unwrap();
+        assert_eq!(before["present"], false);
+        assert_eq!(after["project_id"], project.id.as_str());
+        assert_eq!(after["work_order_id"], work_order.id.as_str());
+        assert_eq!(after["bill_type"], "running");
+        assert_eq!(after["groups"], 0);
+        assert_eq!(after["lines"], 1);
+
+        // A second save replaces the rows and records one more entry whose
+        // before snapshot reflects the previous details.
+        save_construction_details(
+            &db,
+            draft.id.clone(),
+            construction_input(&project.id, &work_order.id),
+        )
+        .unwrap();
+        assert_eq!(
+            audit_count(&db, "construction_invoice_details", &draft.id, "update"),
+            2
+        );
+        let (before, _) = audit_json(&db, "construction_invoice_details", &draft.id, "update");
+        let before: serde_json::Value = serde_json::from_str(&before.unwrap()).unwrap();
+        assert_eq!(before["present"], true);
+        assert_eq!(before["project_id"], project.id.as_str());
+
+        // A rejected save (invalid bill type) must not leave an audit row.
+        let other_draft =
+            create_sales_draft(&db, draft_input(&fy_id, &party_id, &item_id)).unwrap();
+        let mut bad = construction_input(&project.id, &work_order.id);
+        bad.bill_type = "bogus".into();
+        assert!(save_construction_details(&db, other_draft.id.clone(), bad).is_err());
+        assert_eq!(
+            audit_count(
+                &db,
+                "construction_invoice_details",
+                &other_draft.id,
+                "update"
+            ),
+            0
+        );
+    }
 }
