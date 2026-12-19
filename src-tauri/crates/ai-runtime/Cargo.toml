@@ -11,4 +11,6 @@ serde_json = { version = "1.0.154", features = ["arbitrary_precision"] }
 specta = { version = "=2.0.0-rc.28", features = ["derive"] }
 tracing = "=0.1.44"
 
-[dev-dependencies]
+[target.'cfg(all(windows, target_arch = "x86_64"))'.dependencies]
+libloading = "=0.9.1"
+chrono = "=0.4.45"

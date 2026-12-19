@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
 pub(crate) mod auth;
+pub(crate) mod edition;
+pub(crate) mod notifications;
+pub(crate) mod update;
 pub(crate) mod wally;
 
 use crate::services::reports::{Dashboard, ReportInput, ReportPage};
@@ -2992,10 +2995,13 @@ pub async fn export_gst_portal_json(
 pub async fn create_manual_backup(
     app: tauri::AppHandle,
     db: tauri::State<'_, Arc<Database>>,
+    runtime: tauri::State<'_, Arc<services::update::UpdateRuntime>>,
     password: Option<String>,
     caller: Option<String>,
 ) -> Result<Option<BackupAction>, AppError> {
     require_user_caller(caller.as_deref())?;
+    let runtime = Arc::clone(&runtime);
+    let _guard = services::update::WorkGuardToken::acquire(&runtime, "backup")?;
     let password = password.map(SecretString::from);
     let db = Arc::clone(&db);
     let data_dir = backup_data_dir(&app)?;
@@ -3047,10 +3053,13 @@ pub async fn create_manual_backup(
 pub async fn restore_backup(
     app: tauri::AppHandle,
     db: tauri::State<'_, Arc<Database>>,
+    runtime: tauri::State<'_, Arc<services::update::UpdateRuntime>>,
     password: Option<String>,
     caller: Option<String>,
 ) -> Result<Option<BackupAction>, AppError> {
     require_user_caller(caller.as_deref())?;
+    let runtime = Arc::clone(&runtime);
+    let _guard = services::update::WorkGuardToken::acquire(&runtime, "backup")?;
     let password = password.map(SecretString::from);
     let db = Arc::clone(&db);
     let data_dir = backup_data_dir(&app)?;
@@ -3121,7 +3130,10 @@ pub async fn restore_backup(
 pub async fn export_all_data(
     app: tauri::AppHandle,
     db: tauri::State<'_, Arc<Database>>,
+    runtime: tauri::State<'_, Arc<services::update::UpdateRuntime>>,
 ) -> Result<Option<BackupAction>, AppError> {
+    let runtime = Arc::clone(&runtime);
+    let _guard = services::update::WorkGuardToken::acquire(&runtime, "export")?;
     let db = Arc::clone(&db);
     tauri::async_runtime::spawn_blocking(move || {
         let Some(target) = app
@@ -3238,7 +3250,7 @@ pub async fn pos_upi_qr(
 // ---------------------------------------------------------------------------
 
 #[cfg(desktop)]
-fn open_via_os_handler(target: &str) -> std::io::Result<()> {
+pub(crate) fn open_via_os_handler(target: &str) -> std::io::Result<()> {
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;
@@ -3264,6 +3276,13 @@ fn open_via_os_handler(target: &str) -> std::io::Result<()> {
             .arg(target)
             .spawn()
             .map(|_| ())
+    }
+    #[cfg(target_os = "android")]
+    {
+        // Android URLs are opened by the update installer plugin; the generic
+        // sharing handler has no Android intent bridge of its own.
+        let _ = target;
+        Ok(())
     }
 }
 
@@ -3336,6 +3355,8 @@ pub async fn open_external_url(url: String, caller: Option<String>) -> Result<()
 pub async fn reveal_exported_file(path: String, caller: Option<String>) -> Result<(), AppError> {
     require_user_caller(caller.as_deref())?;
     let canonical = services::sharing::validate_export_path(&path)?;
+    #[cfg(target_os = "android")]
+    let _ = &canonical;
     tauri::async_runtime::spawn_blocking(move || {
         #[cfg(desktop)]
         {

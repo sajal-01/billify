@@ -7,6 +7,11 @@ const host = process.env.TAURI_DEV_HOST;
 
 // https://vite.dev/config/
 export default defineConfig(() => ({
+  define: {
+    __BILLIFY_DEV__: JSON.stringify(
+      process.env.BILLIFY_BUILD_CHANNEL === "dev",
+    ),
+  },
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },

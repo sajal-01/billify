@@ -51,6 +51,7 @@ import { exportHints } from "@/features/sales/lib/export-hints";
 import { IpcError, unwrapCommand } from "@/lib/ipc";
 import { commands } from "@/types/generated/bindings";
 import { useQuery } from "@tanstack/react-query";
+import { useWorkGuard } from "@/features/updates/api/updates-api";
 import { useUIStore } from "@/stores/ui-store";
 import {
   resolveDocumentMedia,
@@ -553,6 +554,7 @@ export function SalesInvoiceEditorPage() {
     control,
     name: "lines",
   });
+  useWorkGuard("dirty_form", isDirty);
 
   // Hydrate when editing an existing draft or creating a linked note
   useEffect(() => {

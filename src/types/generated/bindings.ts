@@ -353,6 +353,11 @@ export const commands = {
 	wallyRecentActivity: (limit: number, options?: InvokeOptions) => typedError<WallyActivity[], AppError_Serialize>(__TAURI_INVOKE("wally_recent_activity", { limit }, options)),
 	/**  Persist the user turn and start a streaming run. */
 	wallyChatSend: (conversationId: string, text: string, options?: InvokeOptions) => typedError<ChatStart_Serialize, AppError_Serialize>(__TAURI_INVOKE("wally_chat_send", { conversationId, text }, options)),
+	wallyInvoiceExtract: (conversationId: string, fileName: string, contentsBase64: string, options?: InvokeOptions) => typedError<InvoiceReviewRef, AppError_Serialize>(__TAURI_INVOKE("wally_invoice_extract", { conversationId, fileName, contentsBase64 }, options)),
+	wallyInvoiceReview: (id: string, options?: InvokeOptions) => typedError<InvoiceReview_Serialize, AppError_Serialize>(__TAURI_INVOKE("wally_invoice_review", { id }, options)),
+	wallyInvoiceDiscard: (id: string, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("wally_invoice_discard", { id }, options)),
+	wallyPreferencesGet: (options?: InvokeOptions) => typedError<WallyPreferences_Serialize, AppError_Serialize>(__TAURI_INVOKE("wally_preferences_get", undefined, options)),
+	wallyPreferencesSet: (input: WallyPreferences_Deserialize, options?: InvokeOptions) => typedError<WallyPreferences_Serialize, AppError_Serialize>(__TAURI_INVOKE("wally_preferences_set", { input }, options)),
 	/**  Stop a run. Late cancels are a no-op. */
 	wallyChatCancel: (runId: string, options?: InvokeOptions) => typedError<boolean, AppError_Serialize>(__TAURI_INVOKE("wally_chat_cancel", { runId }, options)),
 	/**
@@ -391,8 +396,6 @@ export const commands = {
 	 *  user commits to a multi-gigabyte transfer.
 	 */
 	wallyModelRequirement: (tier: ModelTier, options?: InvokeOptions) => typedError<Requirement_Serialize, AppError_Serialize>(__TAURI_INVOKE("wally_model_requirement", { tier }, options)),
-	/**  Turn the development override on or off. Release builds refuse it. */
-	wallySetDeveloperMode: (enabled: boolean, options?: InvokeOptions) => typedError<boolean, AppError_Serialize>(__TAURI_INVOKE("wally_set_developer_mode", { enabled }, options)),
 	wallyConversationModeGet: (conversationId: string, options?: InvokeOptions) => typedError<ConversationMode, AppError_Serialize>(__TAURI_INVOKE("wally_conversation_mode_get", { conversationId }, options)),
 	wallyConversationModeSet: (conversationId: string, mode: string, caller: string | null, options?: InvokeOptions) => typedError<ConversationMode, AppError_Serialize>(__TAURI_INVOKE("wally_conversation_mode_set", { conversationId, mode, caller }, options)),
 	agentActionList: (options?: InvokeOptions) => typedError<ActionSummary[], AppError_Serialize>(__TAURI_INVOKE("agent_action_list", undefined, options)),
@@ -414,6 +417,25 @@ export const commands = {
 	 *  and run updates from the append-only audit log, newest first.
 	 */
 	agentActivityList: (limit: number | null, options?: InvokeOptions) => typedError<AgentActivityItem[], AppError_Serialize>(__TAURI_INVOKE("agent_activity_list", { limit }, options)),
+	editionGet: (options?: InvokeOptions) => typedError<EditionInfo, AppError_Serialize>(__TAURI_INVOKE("edition_get", undefined, options)),
+	notificationsList: (includeDismissed: boolean, options?: InvokeOptions) => typedError<NotificationDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("notifications_list", { includeDismissed }, options)),
+	notificationsPush: (input: NotificationInput_Deserialize, caller: string | null, options?: InvokeOptions) => typedError<NotificationDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("notifications_push", { input, caller }, options)),
+	notificationsMarkRead: (id: string, caller: string | null, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("notifications_mark_read", { id, caller }, options)),
+	notificationsMarkAllRead: (caller: string | null, options?: InvokeOptions) => typedError<number, AppError_Serialize>(__TAURI_INVOKE("notifications_mark_all_read", { caller }, options)),
+	notificationsDismiss: (id: string, caller: string | null, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("notifications_dismiss", { id, caller }, options)),
+	notificationsClear: (caller: string | null, options?: InvokeOptions) => typedError<number, AppError_Serialize>(__TAURI_INVOKE("notifications_clear", { caller }, options)),
+	notificationSettingsGet: (options?: InvokeOptions) => typedError<NotificationSettings, AppError_Serialize>(__TAURI_INVOKE("notification_settings_get", undefined, options)),
+	notificationSettingsSet: (settings: NotificationSettings, caller: string | null, options?: InvokeOptions) => typedError<NotificationSettings, AppError_Serialize>(__TAURI_INVOKE("notification_settings_set", { settings, caller }, options)),
+	updateCheck: (options?: InvokeOptions) => typedError<UpdateStatusDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_check", undefined, options)),
+	/**
+	 *  Cloud-only automatic check entry point. Free edition receives a clear
+	 *  `CLOUD_EDITION_REQUIRED` error and makes no network call.
+	 */
+	updateAutoCheck: (caller: string | null, options?: InvokeOptions) => typedError<UpdateStatusDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_auto_check", { caller }, options)),
+	updateStatus: (options?: InvokeOptions) => typedError<UpdateStatusDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_status", undefined, options)),
+	updateInstall: (caller: string | null, options?: InvokeOptions) => typedError<UpdateStatusDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_install", { caller }, options)),
+	updateCancelAutoInstall: (caller: string | null, options?: InvokeOptions) => typedError<UpdateStatusDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_cancel_auto_install", { caller }, options)),
+	updateSetWorkGuard: (kind: string, active: boolean, caller: string | null, options?: InvokeOptions) => typedError<UpdateStatusDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_set_work_guard", { kind, active, caller }, options)),
 };
 
 /* Types */
@@ -2978,6 +3000,15 @@ export type DuplicateWatchDto = {
 	count: number,
 };
 
+export type Edition = "free" | "cloud";
+
+export type EditionInfo = {
+	edition: Edition,
+	plan_name: string,
+	status: string,
+	source: string,
+};
+
 /**  Money and posting effects of an action, for the approval dialog. */
 export type Effect = {
 	/**  Ungrouped decimal string, for example `11800.00`. */
@@ -3969,6 +4000,56 @@ export type InvoicePreviewResult = {
 	balance_due: string,
 	reverse_charge_tax: string,
 	amount_in_words: string,
+};
+
+export type InvoiceReview = InvoiceReview_Serialize | InvoiceReview_Deserialize;
+
+export type InvoiceReviewLine = InvoiceReviewLine_Serialize | InvoiceReviewLine_Deserialize;
+
+export type InvoiceReviewLine_Deserialize = {
+	item_name: string,
+	item_id?: string | null,
+	quantity: string,
+	unit_price?: string | null,
+};
+
+export type InvoiceReviewLine_Serialize = {
+	item_name: string,
+	item_id: string | null,
+	quantity: string,
+	unit_price: string | null,
+};
+
+export type InvoiceReviewRef = {
+	id: string,
+};
+
+export type InvoiceReview_Deserialize = {
+	id: string,
+	conversation_id: string,
+	file_name: string,
+	expires_at: number,
+	supplier_name?: string | null,
+	supplier_gstin?: string | null,
+	invoice_number?: string | null,
+	invoice_date?: string | null,
+	vendor_id?: string | null,
+	lines: InvoiceReviewLine_Deserialize[],
+	warnings: string[],
+};
+
+export type InvoiceReview_Serialize = {
+	id: string,
+	conversation_id: string,
+	file_name: string,
+	expires_at: number,
+	supplier_name: string | null,
+	supplier_gstin: string | null,
+	invoice_number: string | null,
+	invoice_date: string | null,
+	vendor_id: string | null,
+	lines: InvoiceReviewLine_Serialize[],
+	warnings: string[],
 };
 
 export type InvoiceTemplatePreferenceDto = {
@@ -5266,6 +5347,61 @@ export type NegativeStockPolicyDto = {
 
 /**  What the caller should do next. The UI maps this to a single control. */
 export type NextAction = "none" | "request_approval" | "resolve_in_ui" | "ask_user";
+
+export type NotificationDto = NotificationDto_Serialize | NotificationDto_Deserialize;
+
+export type NotificationDto_Deserialize = {
+	id: string,
+	kind: string,
+	severity: NotificationSeverity,
+	title: string,
+	body: string,
+	created: string,
+	read: boolean,
+	dismissed: boolean,
+	dedupe_key?: string | null,
+	action?: string | null,
+};
+
+export type NotificationDto_Serialize = {
+	id: string,
+	kind: string,
+	severity: NotificationSeverity,
+	title: string,
+	body: string,
+	created: string,
+	read: boolean,
+	dismissed: boolean,
+	dedupe_key: string | null,
+	action: string | null,
+};
+
+export type NotificationInput = NotificationInput_Serialize | NotificationInput_Deserialize;
+
+export type NotificationInput_Deserialize = {
+	kind: string,
+	severity: NotificationSeverity,
+	title: string,
+	body: string,
+	dedupe_key?: string | null,
+	action?: string | null,
+};
+
+export type NotificationInput_Serialize = {
+	kind: string,
+	severity: NotificationSeverity,
+	title: string,
+	body: string,
+	dedupe_key: string | null,
+	action: string | null,
+};
+
+export type NotificationSettings = {
+	toast_enabled: boolean,
+	toast_position: string,
+};
+
+export type NotificationSeverity = "info" | "success" | "warning" | "error";
 
 export type OpenInvoiceDto = OpenInvoiceDto_Serialize | OpenInvoiceDto_Deserialize;
 
@@ -9992,6 +10128,40 @@ export type UpdateCreditActionsInput = {
 	overdue_invoice_action: string,
 };
 
+export type UpdateFlag = "essential" | "auto" | "bugfix" | "feature";
+
+export type UpdateInfoDto = UpdateInfoDto_Serialize | UpdateInfoDto_Deserialize;
+
+export type UpdateInfoDto_Deserialize = {
+	version: string,
+	flag: UpdateFlag,
+	title: string,
+	description: string,
+	notes: string,
+	pub_date?: string | null,
+	/**  Decimal byte count as a string (IPC-safe; no BigInt-style numbers). */
+	size_bytes?: string | null,
+	min_supported_version?: string | null,
+	kind: string,
+	i18n_hi_title?: string | null,
+	i18n_hi_description?: string | null,
+};
+
+export type UpdateInfoDto_Serialize = {
+	version: string,
+	flag: UpdateFlag,
+	title: string,
+	description: string,
+	notes: string,
+	pub_date: string | null,
+	/**  Decimal byte count as a string (IPC-safe; no BigInt-style numbers). */
+	size_bytes: string | null,
+	min_supported_version: string | null,
+	kind: string,
+	i18n_hi_title: string | null,
+	i18n_hi_description: string | null,
+};
+
 export type UpdateItemTrackingFlagsInput = {
 	item_id: string,
 	track_batch: boolean,
@@ -9999,9 +10169,41 @@ export type UpdateItemTrackingFlagsInput = {
 	has_expiry: boolean,
 };
 
+export type UpdatePhase = UpdatePhase_Serialize | UpdatePhase_Deserialize;
+
+export type UpdatePhase_Deserialize = { state: "idle" } | { state: "checking" } | { state: "available" } | { state: "downloading"; bytes: string; total_bytes?: string | null; percent?: number | null } | { state: "verifying" } | { state: "ready" } | { state: "installing" } | { state: "restarting" } | { state: "error"; message: string; retry: boolean } | { state: "up_to_date"; last_checked: string };
+
+export type UpdatePhase_Serialize = { state: "idle" } | { state: "checking" } | { state: "available" } | { state: "downloading"; bytes: string; total_bytes: string | null; percent: number | null } | { state: "verifying" } | { state: "ready" } | { state: "installing" } | { state: "restarting" } | { state: "error"; message: string; retry: boolean } | { state: "up_to_date"; last_checked: string };
+
 export type UpdateSeriesPrefixInput = {
 	id: string,
 	prefix: string,
+};
+
+export type UpdateStatusDto = UpdateStatusDto_Serialize | UpdateStatusDto_Deserialize;
+
+export type UpdateStatusDto_Deserialize = {
+	state: UpdatePhase_Deserialize,
+	current_version: string,
+	last_checked?: string | null,
+	update?: UpdateInfoDto_Deserialize | null,
+	update_required: boolean,
+	auto_install: boolean,
+	auto_install_at?: string | null,
+	channel: string,
+	edition: Edition,
+};
+
+export type UpdateStatusDto_Serialize = {
+	state: UpdatePhase_Serialize,
+	current_version: string,
+	last_checked: string | null,
+	update: UpdateInfoDto_Serialize | null,
+	update_required: boolean,
+	auto_install: boolean,
+	auto_install_at: string | null,
+	channel: string,
+	edition: Edition,
 };
 
 /**  One account in the local user list (owner-only management view). */
@@ -10113,6 +10315,18 @@ export type WallyConversation_Serialize = {
 	created_at: string,
 	updated_at: string,
 	messages: Message_Serialize[],
+};
+
+export type WallyPreferences = WallyPreferences_Serialize | WallyPreferences_Deserialize;
+
+export type WallyPreferences_Deserialize = {
+	reply_style?: string | null,
+	reuse_chat_context?: boolean | null,
+};
+
+export type WallyPreferences_Serialize = {
+	reply_style: string | null,
+	reuse_chat_context: boolean | null,
 };
 
 export type WallySettings = {

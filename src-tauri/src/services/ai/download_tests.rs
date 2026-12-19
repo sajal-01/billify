@@ -8,6 +8,8 @@
 //! multi-gigabyte dependency. The artifact is redirected through the
 //! development override, which a release build ignores by construction.
 
+#![cfg_attr(not(billify_dev), allow(dead_code, unused_imports))]
+
 use crate::db::Database;
 use crate::services::ai::download::{self, DownloadCancel};
 use crate::services::ai::{accept_terms, developer_mode, record_engine_state};
@@ -118,6 +120,7 @@ fn set_override(url: &str, sha256: &str, size: usize) {
     }
 }
 
+#[cfg(billify_dev)]
 #[test]
 fn full_download_verifies_renames_and_records() {
     let _serial = env_lock();
@@ -176,6 +179,7 @@ fn full_download_verifies_renames_and_records() {
     }
 }
 
+#[cfg(billify_dev)]
 #[test]
 fn a_corrupt_body_is_rejected_and_removed() {
     let _serial = env_lock();
@@ -220,6 +224,7 @@ fn a_corrupt_body_is_rejected_and_removed() {
     }
 }
 
+#[cfg(billify_dev)]
 #[test]
 fn the_terms_gate_blocks_the_worker_itself() {
     let _serial = env_lock();
@@ -257,6 +262,7 @@ fn the_terms_gate_blocks_the_worker_itself() {
     let _ = developer_mode(&db).unwrap();
 }
 
+#[cfg(billify_dev)]
 #[test]
 fn developer_mode_permits_the_download_without_terms() {
     let _serial = env_lock();
@@ -286,6 +292,7 @@ fn developer_mode_permits_the_download_without_terms() {
     }
 }
 
+#[cfg(billify_dev)]
 #[test]
 fn a_cancelled_download_keeps_the_part_file_for_resume() {
     let _serial = env_lock();
@@ -314,7 +321,16 @@ fn a_cancelled_download_keeps_the_part_file_for_resume() {
 #[test]
 fn override_is_development_only() {
     let allowed = crate::services::ai::catalogue::OverrideOptions::development().allowed;
-    assert_eq!(allowed, cfg!(debug_assertions));
+    assert_eq!(allowed, cfg!(billify_dev));
+}
+
+#[cfg(not(billify_dev))]
+#[test]
+fn production_build_disables_developer_mode() {
+    let db = test_db();
+    record_engine_state(&db, true).unwrap();
+    assert!(!developer_mode(&db).unwrap());
+    assert!(crate::services::ai::set_developer_mode(&db, true).is_err());
 }
 
 #[allow(dead_code)]

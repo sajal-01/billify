@@ -364,7 +364,7 @@ pub fn execute(db: &Database, proposal: &ToolCallProposal, session_id: &str) -> 
     }
 }
 
-fn failure_observation(name: &str, message: &str) -> ToolObservation {
+pub(super) fn failure_observation(name: &str, message: &str) -> ToolObservation {
     ToolObservation {
         name: name.to_string(),
         body: json!({ "error": message }).to_string(),
@@ -421,10 +421,26 @@ pub fn execute_authorized(
     session_id: &str,
     conversation_id: Option<&str>,
 ) -> ToolObservation {
-    let arguments = match parse_and_validate_arguments(&proposal.action_key, &proposal.arguments) {
-        Ok(arguments) => arguments,
-        Err(error) => return failure_observation(&proposal.action_key, &error.message),
-    };
+    execute_authorized_for_turn(db, proposal, session_id, conversation_id, None)
+}
+
+pub(super) fn execute_authorized_for_turn(
+    db: &Database,
+    proposal: &ToolCallProposal,
+    session_id: &str,
+    conversation_id: Option<&str>,
+    operation_key: Option<&str>,
+) -> ToolObservation {
+    let mut arguments =
+        match parse_and_validate_arguments(&proposal.action_key, &proposal.arguments) {
+            Ok(arguments) => arguments,
+            Err(error) => return failure_observation(&proposal.action_key, &error.message),
+        };
+    if let (Some(key), Some(object)) = (operation_key, arguments.as_object_mut()) {
+        if crate::services::agent_tools_ext::is_write_tool(&proposal.action_key) {
+            object.insert("operation_key".into(), Value::String(key.into()));
+        }
+    }
     // The legacy issue request only records a pending confirmation; it never
     // changes document state and stays available in every mode.
     if proposal.action_key == "documents.issue.request" {

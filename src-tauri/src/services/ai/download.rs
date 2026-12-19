@@ -472,6 +472,7 @@ mod tests {
         assert_eq!(error.code, "TERMS_REQUIRED");
     }
 
+    #[cfg(billify_dev)]
     #[test]
     fn developer_mode_bypasses_the_gate_but_is_recorded() {
         let db = db();

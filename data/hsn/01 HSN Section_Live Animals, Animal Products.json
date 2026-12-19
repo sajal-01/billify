@@ -1,0 +1,266 @@
+[
+  {
+    "HSN": 101,
+    "New GST Rate": "0% or 5% — 5% for live horses; live asses, mules and hinnies are exempt.",
+    "Old GST Rate": "0% or 12%",
+    "Description": "Live horses, asses, mules and hinnies"
+  },
+  {
+    "HSN": 102,
+    "New GST Rate": "0%",
+    "Old GST Rate": "0%",
+    "Description": "Live bovine animals"
+  },
+  {
+    "HSN": 103,
+    "New GST Rate": "0%",
+    "Old GST Rate": "0%",
+    "Description": "Live swine"
+  },
+  {
+    "HSN": 104,
+    "New GST Rate": "0%",
+    "Old GST Rate": "0%",
+    "Description": "Live sheep and goats"
+  },
+  {
+    "HSN": 105,
+    "New GST Rate": "0%",
+    "Old GST Rate": "0%",
+    "Description": "Live Poultry, that is to say, Fowls of the species Gallus Domesticus, Ducks, Geese, Turkeys and Guinea Fowls"
+  },
+  {
+    "HSN": 106,
+    "New GST Rate": "0%",
+    "Old GST Rate": "0%",
+    "Description": "Other live animals"
+  },
+  {
+    "HSN": 201,
+    "New GST Rate": "0%",
+    "Old GST Rate": "0%",
+    "Description": "Meat of bovine animals, fresh and chilled"
+  },
+  {
+    "HSN": 202,
+    "New GST Rate": "0% or 5% — Exempt when not pre-packaged and labelled; 5% when pre-packaged and labelled.",
+    "Old GST Rate": "0% or 5%",
+    "Description": "Meat of bovine animals, frozen"
+  },
+  {
+    "HSN": 203,
+    "New GST Rate": "0% or 5% — Exempt when fresh or chilled, or when not pre-packaged and labelled; 5% when not fresh or chilled and pre-packaged and labelled.",
+    "Old GST Rate": "0% or 5%",
+    "Description": "Meat of swine, fresh, chilled or frozen"
+  },
+  {
+    "HSN": 204,
+    "New GST Rate": "0% or 5% — Exempt when fresh or chilled, or when not pre-packaged and labelled; 5% when not fresh or chilled and pre-packaged and labelled.",
+    "Old GST Rate": "0% or 5%",
+    "Description": "Meat of sheep or goats, fresh, chilled or frozen"
+  },
+  {
+    "HSN": 205,
+    "New GST Rate": "0% or 5% — Exempt when fresh or chilled, or when not pre-packaged and labelled; 5% when not fresh or chilled and pre-packaged and labelled.",
+    "Old GST Rate": "0% or 5%",
+    "Description": "Meat of horses, asses, mules or hinnies, fresh, chilled or frozen ."
+  },
+  {
+    "HSN": 206,
+    "New GST Rate": "0% or 5% — Exempt when fresh or chilled, or when not pre-packaged and labelled; 5% when not fresh or chilled and pre-packaged and labelled.",
+    "Old GST Rate": "0% or 5%",
+    "Description": "Edible offal of bovine animals, swine,sheep, goats, horses, asses, mules or hinnies, fresh, chilled or frozen"
+  },
+  {
+    "HSN": 207,
+    "New GST Rate": "0% or 5% — Exempt when fresh or chilled, or when not pre-packaged and labelled; 5% when not fresh or chilled and pre-packaged and labelled.",
+    "Old GST Rate": "0% or 5%",
+    "Description": "Meat, and edible offal, of the poultry of heading 0105, fresh, chilled or frozen"
+  },
+  {
+    "HSN": 208,
+    "New GST Rate": "0% or 5% — Exempt when fresh or chilled, or when not pre-packaged and labelled; 5% when not fresh or chilled and pre-packaged and labelled.",
+    "Old GST Rate": "0% or 5%",
+    "Description": "Other meat and edible meat offal, fresh, chilled or frozen"
+  },
+  {
+    "HSN": 209,
+    "New GST Rate": "0% or 5% — Exempt when fresh or chilled, or when not pre-packaged and labelled; 5% when not fresh or chilled and pre-packaged and labelled.",
+    "Old GST Rate": "0% or 5%",
+    "Description": "Pig fat, free of lean meat and poutry fat, not rendered or otherwise extracted, fresh, chilled, frozen, salted, in brine, dried or smoked"
+  },
+  {
+    "HSN": 210,
+    "New GST Rate": "0% or 5% — Exempt when not pre-packaged and labelled; 5% when pre-packaged and labelled.",
+    "Old GST Rate": "0% or 5%",
+    "Description": "Meat and edible meat offal, salted, in brine, dried or smoked; edible flours and meals of meat or meat offal"
+  },
+  {
+    "HSN": 301,
+    "New GST Rate": "0%",
+    "Old GST Rate": "0%",
+    "Description": "Live fish"
+  },
+  {
+    "HSN": 302,
+    "New GST Rate": "0%",
+    "Old GST Rate": "0%",
+    "Description": "Fish, fresh or chilled, excluding fish fillets and other fish meat of heading 0304"
+  },
+  {
+    "HSN": 303,
+    "New GST Rate": "0% or 5% — Exempt when not pre-packaged and labelled; 5% when pre-packaged and labelled.",
+    "Old GST Rate": "0% or 5%",
+    "Description": "Fish, frozen, excluding fish fillets and other fish meat of heading 0304"
+  },
+  {
+    "HSN": 304,
+    "New GST Rate": "0% or 5% — Exempt when fresh or chilled or not pre-packaged and labelled; 5% otherwise.",
+    "Old GST Rate": "0% or 5%",
+    "Description": "Fish fillets and other fish meat (whether or not minced), fresh, chilled or frozen"
+  },
+  {
+    "HSN": 305,
+    "New GST Rate": "0% or 5% — Exempt when not pre-packaged and labelled; 5% when pre-packaged and labelled.",
+    "Old GST Rate": "0% or 5%",
+    "Description": "Fish, dried, salted or in brine; smoked fish, whether or not cooked before or during the smoking process; flours, meals and pellets, of fish fit for human consumption"
+  },
+  {
+    "HSN": 306,
+    "New GST Rate": "0% or 5% — Exempt when fresh or chilled or not pre-packaged and labelled; 5% otherwise.",
+    "Old GST Rate": "0% or 5%",
+    "Description": "Crustaceans, whether in shell or not, live, fresh, chilled, frozen, dried, salted or in brine; smoked crustaceans, whether in shell or not, whether or not cooked before or during the smoking process; crustaceans, in shell, cooked by steaming or by boiling in water, whether or not chilled, frozen, dried, salted or in brine; flours, meals and pellets of crustaceans, fit for human consumption"
+  },
+  {
+    "HSN": 307,
+    "New GST Rate": "0% or 5% — Exempt when fresh or chilled or not pre-packaged and labelled; 5% otherwise.",
+    "Old GST Rate": "0% or 5%",
+    "Description": "Molluscs, whether in shell or not, live,fresh, chilled, frozen, dried, salted or inbrine; smoked molluscs,whether in shell ornot,whetheror not cooked before or duringthe smoking process; flours, meals andpellets of molluscs, fit for human consumption"
+  },
+  {
+    "HSN": 308,
+    "New GST Rate": "0% or 5% — Exempt when fresh or chilled or not pre-packaged and labelled; 5% otherwise.",
+    "Old GST Rate": "0% or 5%",
+    "Description": "Aquatic invertebrates other than crustaceans and molluscs, live,fresh, chilled, dried, salted or inbrine; smoked aquatic invertebrates other than crustaceans andmolluscs, whether or not cooked before or during the smoking process;flours, meals and pellets of aquatic invertebrates other than crustaceans and molluscs, fit for human consumption"
+  },
+  {
+    "HSN": 309,
+    "New GST Rate": "0% or 5% — Exempt when fresh or chilled or not pre-packaged and labelled; 5% otherwise.",
+    "Old GST Rate": "0% or 5%",
+    "Description": "Flours, Meals And Pellets Of Fish, Crustaceans, Molluscs And Other Aquatic Invertebrates, Fit For Human Consumption"
+  },
+  {
+    "HSN": 401,
+    "New GST Rate": "0%",
+    "Old GST Rate": "0%",
+    "Description": "Milk and cream, not concentrated nor containing added sugar or other sweetening matter"
+  },
+  {
+    "HSN": 402,
+    "New GST Rate": "5%",
+    "Old GST Rate": "5% or 12%",
+    "Description": "Milk and cream, concentrated or containing added sugar or other sweetening matter"
+  },
+  {
+    "HSN": 403,
+    "New GST Rate": "0% or 5% — Yogurt and other fermented milk 5%; curd, lassi and buttermilk exempt unless pre-packaged and labelled (then 5%).",
+    "Old GST Rate": "0% or 5%",
+    "Description": "Buttermilk, curdled milk and cream, yogurt, kephir and other fermented or acidified milk and cream, whether or not concentrated or containing added sugar or other sweetening matter or flavoured or containing added fruit, nuts or cocoa, Curd, Lassi, Buttermilk, Pre-packaged and labelled"
+  },
+  {
+    "HSN": 404,
+    "New GST Rate": "5%",
+    "Old GST Rate": "5%",
+    "Description": "Whey, whether or not concentrated or containing added sugar or other sweetening matter; products consisting of natural milk constituents, whether or not containing added sugar or other sweetening matter, not elsewhere specified or included"
+  },
+  {
+    "HSN": 405,
+    "New GST Rate": "5%",
+    "Old GST Rate": "12%",
+    "Description": "Butter and other fats and oils derived from milk; dairy spreads"
+  },
+  {
+    "HSN": 406,
+    "New GST Rate": "0% or 5% — Chena and paneer exempt (packaged or not); all other cheese 5%.",
+    "Old GST Rate": "0% or 5% or 12%",
+    "Description": "Cheese and curd"
+  },
+  {
+    "HSN": 407,
+    "New GST Rate": "0%",
+    "Old GST Rate": "0%",
+    "Description": "Birds' eggs, in shell, fresh, preserved or cooked"
+  },
+  {
+    "HSN": 408,
+    "New GST Rate": "5%",
+    "Old GST Rate": "5%",
+    "Description": "Birds' eggs, not in shell, and egg yolks, fresh, dried, cooked by steaming or by boiling in water, moulded, frozen or otherwise preserved, whether or not containing added sugar or other sweetening matter"
+  },
+  {
+    "HSN": 409,
+    "New GST Rate": "0% or 5% — Natural honey exempt when not pre-packaged and labelled, 5% when pre-packaged and labelled; unbranded honey as puja samagri is exempt.",
+    "Old GST Rate": "0% or 5%",
+    "Description": "Natural honey"
+  },
+  {
+    "HSN": 410,
+    "New GST Rate": "5%",
+    "Old GST Rate": "5%",
+    "Description": "Insects and other edible products of animal origin, not elsewhere specified or included"
+  },
+  {
+    "HSN": 501,
+    "New GST Rate": "0%",
+    "Old GST Rate": "0%",
+    "Description": "Human hair, unworked, whether or not washed or scoured; waste of human hair"
+  },
+  {
+    "HSN": 502,
+    "New GST Rate": "5%",
+    "Old GST Rate": "5%",
+    "Description": "Pigs', hogs' or boars' bristles and hair; badger hair and other brush making hair; waste of such bristles or hair"
+  },
+  {
+    "HSN": 504,
+    "New GST Rate": "0% or 5% — Exempt when fresh or chilled or not pre-packaged and labelled; 5% otherwise.",
+    "Old GST Rate": "0% or 5%",
+    "Description": "Guts, bladders and stomachs of animals (other than fish), whole and pieces thereof, fresh, chilled, frozen, salted, in brine, dried or smoked"
+  },
+  {
+    "HSN": 505,
+    "New GST Rate": "5%",
+    "Old GST Rate": "5%",
+    "Description": "Skins and other parts of birds, with their feathers or down, feathers and parts of feathers (whether or not with trimmed edges) and down, not further worked than cleaned, disinfected or treated for preservation; powder and waste of feathers or parts of feathers"
+  },
+  {
+    "HSN": 506,
+    "New GST Rate": "0%",
+    "Old GST Rate": "0%",
+    "Description": "Bones and horn-cores, unworked, defatted, simply prepared (but not cut to shape), treated with acid or degelatinised powder and waste of these products"
+  },
+  {
+    "HSN": 507,
+    "New GST Rate": "0% or 5% — 5% for ivory; exempt for hoof and horn meal, hooves, claws, antlers, horns and tortoise-shell of 0507 90.",
+    "Old GST Rate": "0% or 5%",
+    "Description": "Ivory, tortoise-shell, whalebone and whalebone hair, horns, antlers, hooves, nails, claws and beaks, unworked or simply prepared but not cut to shape; powder and waste of these products"
+  },
+  {
+    "HSN": 508,
+    "New GST Rate": "5%",
+    "Old GST Rate": "5%",
+    "Description": "Coral and similar materials, unworked or simply prepared but not otherwise worked; shells of molluscs, crustaceans or echinoderms and cuttle-bone, unworked or simply prepared but not cut to shape, powder and waste thereof"
+  },
+  {
+    "HSN": 510,
+    "New GST Rate": "5%",
+    "Old GST Rate": "5%",
+    "Description": "Ambergris, castoreum, civet and musk; cantharides; bile, whether or not dried; glands and other animal products used in the preparation of pharmaceutical products, fresh, chilled, frozen or otherwise provisionally preserved"
+  },
+  {
+    "HSN": 511,
+    "New GST Rate": "0% or 5% — Exempt for semen, including frozen semen; 5% for other animal products of this heading.",
+    "Old GST Rate": "0% or 5%",
+    "Description": "Animal products not elsewhere specified or included; dead animals of chapter 1 or 3, unfit for human consumption"
+  }
+]

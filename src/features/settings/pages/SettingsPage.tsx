@@ -9,10 +9,14 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import { AppThemeSettings } from "@/features/settings/components/AppThemeSettings";
+import { AboutSection } from "@/features/settings/components/AboutSection";
 import { BusinessBrandingSettings } from "@/features/settings/components/BusinessBrandingSettings";
 import { DataBackupSection } from "./DataBackupPage";
 import { AgentPolicySection } from "@/features/settings/components/AgentPolicySection";
 import { GstinProviderSection } from "@/features/settings/components/GstinProviderSection";
+import { DeveloperSection } from "@/features/edition/DeveloperSection";
+import { NotificationSettingsSection } from "@/features/notifications/NotificationSettingsSection";
+import { UpdatesSection } from "@/features/updates/components/UpdatesSection";
 import {
   ApprovalsSection,
   AuditLogSection,
@@ -57,6 +61,18 @@ import {
 } from "@/features/setup/schemas/setup-schema";
 import type { UpdateBusinessProfileInput } from "@/types/generated/bindings";
 
+const scrollSections = new Set([
+  "business-profile",
+  "data-backup",
+  "users",
+  "approvals",
+  "audit-log",
+  "updates",
+  "notifications",
+  "developer",
+  "about",
+]);
+
 function optNull(v: string | undefined): string | null {
   const t = (v ?? "").trim();
   return t.length > 0 ? t : null;
@@ -74,14 +90,7 @@ export function SettingsPage() {
   const section = searchParams.get("section");
   const profileReady = settingsQuery.isSuccess;
   useEffect(() => {
-    if (
-      section !== "business-profile" &&
-      section !== "data-backup" &&
-      section !== "users" &&
-      section !== "approvals" &&
-      section !== "audit-log"
-    )
-      return;
+    if (!section || !scrollSections.has(section)) return;
     if (section === "business-profile" && !profileReady) return;
     const frame = requestAnimationFrame(() => {
       document.getElementById(section)?.scrollIntoView?.({ block: "start" });
@@ -445,6 +454,11 @@ export function SettingsPage() {
       )}
 
       <AppThemeSettings />
+
+      <UpdatesSection />
+      <NotificationSettingsSection />
+      {__BILLIFY_DEV__ ? <DeveloperSection /> : null}
+      <AboutSection />
 
       {!scope ? (
         <p className="text-sm text-muted-foreground">

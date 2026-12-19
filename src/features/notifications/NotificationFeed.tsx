@@ -10,18 +10,25 @@ import {
   Boxes,
   ReceiptText,
   ShieldCheck,
+  Trash2,
+  X,
 } from "lucide-react";
 import { useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
+import { i18n as appI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import {
   countUnread,
   getNotifications,
+  isNotificationRead,
   notificationCategories,
   useNotificationState,
   type NotificationCategory,
 } from "./notification-state";
+
+const i18nProps = { i18n: appI18n };
 
 const categoryIcons = {
   sales: ReceiptText,
@@ -45,16 +52,30 @@ export function NotificationFeed({
   actions?: ReactNode;
   onNavigate?: () => void;
 }) {
-  const { readIds, sentDemos, dueNotifications, markRead, markAllRead } =
-    useNotificationState();
+  const { t } = useTranslation(undefined, i18nProps);
+  const {
+    readIds,
+    sentDemos,
+    dueNotifications,
+    persisted,
+    markRead,
+    markAllRead,
+    dismiss,
+    clear,
+  } = useNotificationState();
   const notifications = useMemo(
-    () => getNotifications(sentDemos, dueNotifications),
-    [sentDemos, dueNotifications],
+    () => getNotifications(sentDemos, dueNotifications, persisted),
+    [sentDemos, dueNotifications, persisted],
   );
   const [category, setCategory] = useState("all");
   const unreadTab = useRef<HTMLButtonElement>(null);
   const feedId = useId();
-  const hasUnread = countUnread(readIds, sentDemos, dueNotifications) > 0;
+  const hasUnread =
+    countUnread(readIds, sentDemos, dueNotifications, persisted) > 0;
+  const persistedIds = useMemo(
+    () => new Set(persisted.map((item) => `persisted:${item.id}`)),
+    [persisted],
+  );
   const tabClass =
     "min-h-8 rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring data-active:text-foreground";
   const muted = "text-muted-foreground";
@@ -88,7 +109,21 @@ export function NotificationFeed({
               !compact && "bg-muted dark:bg-neutral-900",
             )}
           >
-            <CheckCheck size={15} aria-hidden="true" /> Mark all read
+            <CheckCheck size={15} aria-hidden="true" />{" "}
+            {t("notifications.markAllRead")}
+          </button>
+          <button
+            type="button"
+            disabled={persisted.length === 0}
+            onClick={() => clear()}
+            className={cn(
+              "inline-flex min-h-8 items-center gap-1.5 rounded-lg border-0 px-2 py-1 text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 disabled:cursor-default disabled:no-underline disabled:opacity-50",
+              "text-foreground focus-visible:outline-ring",
+              !compact && "bg-muted dark:bg-neutral-900",
+            )}
+          >
+            <Trash2 size={15} aria-hidden="true" />{" "}
+            {t("notifications.clearAll")}
           </button>
           {actions}
         </div>
@@ -119,13 +154,17 @@ export function NotificationFeed({
           >
             <Tabs.Tab
               value="all"
-              aria-label={compact ? undefined : `All (${notifications.length})`}
+              aria-label={
+                compact
+                  ? undefined
+                  : `${t("notifications.all")} (${notifications.length})`
+              }
               className={cn(
                 tabClass,
                 !compact && "flex justify-between text-start",
               )}
             >
-              All
+              {t("notifications.all")}
               {!compact && (
                 <span className="font-mono text-xs text-muted-foreground">
                   {notifications.length}
@@ -137,20 +176,20 @@ export function NotificationFeed({
               ref={unreadTab}
               className={cn(tabClass, !compact && "text-start")}
             >
-              Unread
+              {t("notifications.unreadTab")}
             </Tabs.Tab>
           </Tabs.List>
           {compact && (
             <select
-              aria-label="Notification category"
+              aria-label={t("notifications.categoryLabel")}
               value={category}
               onChange={(event) => setCategory(event.currentTarget.value)}
               className="max-w-full rounded-lg border border-border bg-muted px-2 py-1.5 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring"
             >
-              <option value="all">All categories</option>
-              {Object.entries(notificationCategories).map(([value, label]) => (
+              <option value="all">{t("notifications.allCategories")}</option>
+              {Object.keys(notificationCategories).map((value) => (
                 <option value={value} key={value}>
-                  {label}
+                  {t(`notifications.categories.${value}`)}
                 </option>
               ))}
             </select>
@@ -160,7 +199,8 @@ export function NotificationFeed({
           const items = notifications.filter(
             (item) =>
               (category === "all" || item.category === category) &&
-              (filter === "all" || !readIds.includes(item.id)),
+              (filter === "all" ||
+                !isNotificationRead(item, readIds, persisted)),
           );
 
           return (
@@ -177,8 +217,8 @@ export function NotificationFeed({
               {items.length === 0 ? (
                 <p className={cn("px-2 py-6 text-center text-sm", muted)}>
                   {filter === "unread"
-                    ? "No unread notifications."
-                    : "No notifications in this category."}
+                    ? t("notifications.noUnread")
+                    : t("notifications.noItems")}
                 </p>
               ) : (
                 <div
@@ -212,8 +252,13 @@ export function NotificationFeed({
                         >
                           {group.map((item) => {
                             const Icon = categoryIcons[item.category];
-                            const read = readIds.includes(item.id);
+                            const read = isNotificationRead(
+                              item,
+                              readIds,
+                              persisted,
+                            );
                             const rowId = `${feedId}-${filter}-${item.id}`;
+                            const isPersisted = persistedIds.has(item.id);
                             const rowProps = {
                               "aria-label": read
                                 ? `${item.title}, read`
@@ -227,6 +272,7 @@ export function NotificationFeed({
                                 item.route || !read
                                   ? "hover:bg-muted"
                                   : "cursor-default",
+                                isPersisted && "flex-1",
                               ),
                             };
                             const content = (
@@ -288,7 +334,12 @@ export function NotificationFeed({
                               </>
                             );
                             return (
-                              <li key={item.id}>
+                              <li
+                                key={item.id}
+                                className={cn(
+                                  isPersisted && "flex items-start gap-1",
+                                )}
+                              >
                                 {item.route ? (
                                   <Link
                                     {...rowProps}
@@ -322,6 +373,25 @@ export function NotificationFeed({
                                     }}
                                   >
                                     {content}
+                                  </button>
+                                )}
+                                {isPersisted && (
+                                  <button
+                                    type="button"
+                                    aria-label={t("notifications.dismissItem", {
+                                      title: item.title,
+                                    })}
+                                    title={t("notifications.dismissItem", {
+                                      title: item.title,
+                                    })}
+                                    className="me-1 mt-3 inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                                    onClick={(event) => {
+                                      event.preventDefault();
+                                      event.stopPropagation();
+                                      dismiss(item.id);
+                                    }}
+                                  >
+                                    <X size={15} aria-hidden="true" />
                                   </button>
                                 )}
                               </li>

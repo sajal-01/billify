@@ -175,6 +175,9 @@ pub fn validate_external_url(url: &str) -> Result<(), AppError> {
     if url == GST_PORTAL_SEARCH_URL {
         return Ok(());
     }
+    if crate::services::update::is_allowed_release_url(url) {
+        return Ok(());
+    }
     Err(field_err("url", "The share link is not valid."))
 }
 
@@ -287,5 +290,22 @@ mod tests {
         assert!(validate_external_url("https://wa.me/919876543210?text=hello%20world").is_ok());
         assert!(validate_external_url("mailto:a@b.co?subject=Hi&body=There").is_ok());
         assert!(validate_external_url(GST_PORTAL_SEARCH_URL).is_ok());
+    }
+
+    #[test]
+    fn allows_only_the_configured_release_host_for_update_fallback() {
+        let good = format!(
+            "{}v1.2.4/billify-1.2.4-android.apk",
+            crate::services::update::RELEASE_HOST_PREFIX
+        );
+        assert!(validate_external_url(&good).is_ok());
+        for bad in [
+            "https://github.com/OTHER/billify-releases/releases/download/v1/app.apk",
+            "https://evil.example/OWNER/billify-releases/releases/download/v1/app.apk",
+            "https://github.com/OWNER/billify-releases/releases/download/v1/../app.apk",
+            "https://github.com/OWNER/billify-releases/releases/download/v1/app.apk?x=1",
+        ] {
+            assert!(validate_external_url(bad).is_err(), "accepted {bad}");
+        }
     }
 }

@@ -12,6 +12,7 @@ import { IpcError } from "@/lib/ipc";
 import { useItemsList } from "@/features/catalog/api/catalog-api";
 import { usePartiesList } from "@/features/parties/api/parties-api";
 import { useBusinessSettings } from "@/features/setup/api/setup-api";
+import { useWorkGuard } from "@/features/updates/api/updates-api";
 import { InvoicePrintPreviewDialog } from "@/features/sales/components/InvoicePrintPreviewDialog";
 import {
   buildUpiPaymentUri,
@@ -186,6 +187,7 @@ export function PosPage() {
     businessId && financialYearId ? { businessId, financialYearId } : null;
 
   const [cart, dispatch] = useReducer(cartReducer, { lines: [] });
+  useWorkGuard("pos_cart", cart.lines.length > 0);
   const [search, setSearch] = useState("");
   const [partyId, setPartyId] = useState<string>(WALKIN_PARTY_ID);
   const [tenders, setTenders] = useState<TenderRow[]>([

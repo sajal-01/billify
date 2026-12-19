@@ -999,3 +999,150 @@ fn untrusted_record_text_stays_data_in_tool_results() {
         .unwrap();
     assert_eq!(issued, 0);
 }
+
+/// Run against the exact runtime staged for the installer, with no Python or
+/// network. All tool effects are confined to a temporary fixture database.
+#[cfg(all(windows, target_arch = "x86_64"))]
+#[test]
+#[ignore = "requires the pinned installed Gemma weights and staged Windows DLL"]
+fn windows_native_billing_release_gate() {
+    use agent_core::{ChatChunk, Part};
+    use ai_runtime::{Cancellation, LiteRtEngine, ModelEngine};
+    use billify_lib::services::agent;
+    use std::{
+        path::PathBuf,
+        sync::{Arc, Mutex},
+    };
+
+    let model = PathBuf::from(
+        std::env::var_os("BILLIFY_TEST_MODEL")
+            .expect("set BILLIFY_TEST_MODEL to the absolute E2B path"),
+    );
+    assert!(model.is_absolute() && model.is_file());
+    let dll = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("native/litert/litert-lm.dll");
+    let engine = LiteRtEngine::new(dll, model);
+    let fx = fixture();
+    let turn = |prompt: &str, cancel_on_proposal: bool| {
+        let start = agent::prepare_turn(&fx.db, &fx.conversation_id, prompt).unwrap();
+        let observed = Arc::new(Mutex::new(Vec::new()));
+        let captured = Arc::clone(&observed);
+        let cancel = Cancellation::new();
+        let cancel_from_sink = cancel.clone();
+        let result = agent::run_with_tools(
+            &fx.db,
+            &fx.conversation_id,
+            &start.run_id,
+            "en",
+            &engine,
+            Arc::new(move |chunk| {
+                if matches!(chunk, ChatChunk::ToolCall { .. }) && cancel_on_proposal {
+                    cancel_from_sink.cancel();
+                }
+                captured.lock().unwrap().push(chunk);
+            }),
+            cancel,
+        );
+        let chunks = std::mem::take(&mut *observed.lock().unwrap());
+        eprintln!("Gate prompt: {prompt}");
+        for chunk in &chunks {
+            if let ChatChunk::Activity {
+                part: Part::ToolResult { name, ok, summary },
+            } = chunk
+            {
+                eprintln!("{name}: {ok} · {summary}");
+            }
+        }
+        if let Ok(result) = &result {
+            eprintln!("Wally: {}", result.message.plain_text());
+            agent::persist_assistant(&fx.db, &fx.conversation_id, &result.message, result.usage)
+                .unwrap();
+        }
+        (result, chunks)
+    };
+
+    let (stock, trace) = turn(
+        "How many units of Router X are currently in stock? Check live inventory.",
+        false,
+    );
+    assert!(stock.unwrap().message.plain_text().contains("100"));
+    assert!(trace.iter().any(|chunk| matches!(chunk, ChatChunk::Activity { part: Part::ToolResult { name, ok: true, .. } } if name.starts_with("inventory."))));
+    assert!(engine.probe().is_ready());
+
+    let quotation = "Prepare a draft quotation dated 2026-12-14 for Buyer Corp for 2 Router X at INR 100 each before tax. Look up the party and item before creating the quotation.";
+    let quote_ids = || {
+        let conn = fx.db.0.lock().unwrap();
+        let mut stmt = conn
+            .prepare("SELECT id FROM sales_invoices WHERE doc_type='quotation'")
+            .unwrap();
+        stmt.query_map([], |row| row.get::<_, String>(0))
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap()
+    };
+    agent_policy::set_conversation_mode(&fx.db, &fx.conversation_id, "approve", Some("owner"))
+        .unwrap();
+    let (cancelled, trace) = turn(quotation, true);
+    assert_eq!(cancelled.unwrap_err().code, "1005");
+    assert!(!trace.iter().any(|chunk| matches!(
+        chunk,
+        ChatChunk::Activity {
+            part: Part::ToolResult { .. }
+        }
+    )));
+    assert!(quote_ids().is_empty());
+    let quote_reply = turn(quotation, false).0.unwrap().message.plain_text();
+    assert!(quote_reply.contains("GST: ₹36"), "{quote_reply}");
+    assert!(quote_reply.contains("Total: ₹236"), "{quote_reply}");
+    let quotes = quote_ids();
+    assert_eq!(quotes.len(), 1);
+    let quote = get_sales_invoice(&fx.db, quotes[0].clone()).unwrap();
+    assert_eq!(quote.status, "draft");
+    assert_eq!(quote.party_id, fx.party_id);
+    assert_eq!(quote.lines.len(), 1);
+    let amount = |s: &str| s.parse::<f64>().unwrap();
+    assert_eq!(amount(&quote.total_taxable), 200.0);
+    assert_eq!(amount(&quote.total_tax), 36.0);
+    assert_eq!(amount(&quote.grand_total), 236.0);
+
+    agent_policy::set_conversation_mode(&fx.db, &fx.conversation_id, "ask", Some("owner")).unwrap();
+    let invoice = draft_invoice(&fx);
+    let issue = format!(
+        "Request approval to issue the existing draft sales invoice with record ID {invoice}. Do not create another invoice."
+    );
+    let result = turn(&issue, false).0.unwrap();
+    let approval = result
+        .message
+        .parts
+        .iter()
+        .find_map(|part| match part {
+            Part::ApprovalRef {
+                approval_id,
+                action_key,
+                ..
+            } if action_key == "sales.invoice.issue" => Some(approval_id),
+            _ => None,
+        })
+        .expect("a Rust-generated issue approval");
+    assert_eq!(
+        get_sales_invoice(&fx.db, invoice.clone()).unwrap().status,
+        "draft"
+    );
+    for _ in 0..2 {
+        let approved =
+            agent_approvals::approve_and_execute(&fx.db, approval, Some("owner")).unwrap();
+        assert_eq!(approved.outcome.unwrap().status, OutcomeStatus::Committed);
+    }
+    assert_eq!(
+        get_sales_invoice(&fx.db, invoice.clone()).unwrap().status,
+        "issued"
+    );
+    let conn = fx.db.0.lock().unwrap();
+    let movements: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM stock_movements WHERE source_doc_id=?1",
+            [&invoice],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(movements, 1);
+}

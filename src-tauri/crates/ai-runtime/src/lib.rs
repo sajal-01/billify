@@ -9,6 +9,11 @@
 pub mod engine;
 pub mod stub;
 
+#[cfg(all(windows, target_arch = "x86_64"))]
+mod litert;
+#[cfg(all(windows, target_arch = "x86_64"))]
+pub use litert::LiteRtEngine;
+
 pub use engine::{Cancellation, ChunkSink, ModelEngine};
 pub use stub::StubEngine;
 

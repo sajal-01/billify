@@ -134,7 +134,8 @@ pub fn artifact_for(tier: ModelTier, override_options: OverrideOptions) -> Model
     }
 }
 
-/// Whether environment overrides may apply. False in a release build.
+/// Whether environment overrides may apply. Only dev-channel builds allow it;
+/// production-channel binaries ignore the variables entirely.
 #[derive(Debug, Clone, Copy)]
 pub struct OverrideOptions {
     pub allowed: bool,
@@ -143,7 +144,7 @@ pub struct OverrideOptions {
 impl OverrideOptions {
     pub const fn development() -> Self {
         Self {
-            allowed: cfg!(debug_assertions),
+            allowed: cfg!(billify_dev),
         }
     }
 }

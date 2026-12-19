@@ -3,6 +3,11 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+  define: {
+    __BILLIFY_DEV__: JSON.stringify(
+      process.env.BILLIFY_BUILD_CHANNEL === "dev",
+    ),
+  },
   plugins: [react()],
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },

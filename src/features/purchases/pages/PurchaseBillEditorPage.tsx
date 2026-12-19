@@ -8,8 +8,9 @@ import {
 import { Save, Send } from "lucide-react";
 import { PageActions } from "@/components/common/PageActions";
 import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { FormDatePickerInput } from "@/components/ui/date-picker-input";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -32,6 +33,7 @@ import { normalizeHexColor } from "@/components/common/ColorWheelPicker";
 import { BatchTrackingFields } from "@/components/common/BatchTrackingFields";
 import { VariantGridDialog } from "@/components/common/VariantGridDialog";
 import { useItemsList } from "@/features/catalog/api/catalog-api";
+import { useWorkGuard } from "@/features/updates/api/updates-api";
 import {
   emptyTemplateMeta,
   normalizeInvoiceDesignTemplate,
@@ -40,7 +42,13 @@ import {
   resolveDefaultTemplateForDocType,
 } from "@/features/sales/pdf/template-model";
 import { formatINR } from "@/lib/format";
-import { IpcError } from "@/lib/ipc";
+import { IpcError, unwrapCommand } from "@/lib/ipc";
+import {
+  discardWallyInvoice,
+  getWallyInvoiceReview,
+  type InvoiceReview,
+} from "@/features/wally/api/wally-api";
+import { WALLY_INVOICE_REVIEW_PARAM } from "@/features/wally/lib/invoice-review";
 import { useUIStore } from "@/stores/ui-store";
 import { useInvoiceBranding } from "@/features/sales/hooks/use-invoice-branding";
 import {
@@ -73,6 +81,7 @@ import {
   type PurchaseBillFormValues,
   type PurchaseLineFormValues,
 } from "@/features/purchases/schemas/purchase-schema";
+import { commands } from "@/types/generated/bindings";
 import type {
   InvoicePreviewInput,
   ItemDto,
@@ -113,6 +122,51 @@ function emptyPurchaseLine(): PurchaseLineFormValues {
     required_by_date: "",
   };
 }
+
+function purchaseItemFields(item: ItemDto) {
+  return {
+    item_id: item.id,
+    item_name: item.name,
+    hsn_sac: item.hsn_sac_code ?? "",
+    unit_code: item.unit_code,
+    unit_options: [
+      { unit_code: item.unit_code, conversion_ratio_thousandths: 1000 },
+      ...item.alternate_units.map((alt) => ({
+        unit_code: alt.unit_code,
+        unit_description: alt.unit_description,
+        conversion_ratio_thousandths: alt.conversion_ratio_thousandths,
+      })),
+    ],
+    gst_rate_bps: item.tax_rate_bps ?? 0,
+    cess_bps: item.cess_bps ?? 0,
+    is_service: item.is_service,
+    tax_inclusive: item.tax_inclusive,
+  };
+}
+
+async function resolveInvoiceMatches(review: InvoiceReview) {
+  const itemIds = [...new Set(review.lines.flatMap((line) => line.item_id ? [line.item_id] : []))];
+  const [vendor, items] = await Promise.all([
+    review.vendor_id
+      ? unwrapCommand(commands.getParty(review.vendor_id)).catch(() => null)
+      : null,
+    Promise.all(itemIds.map((id) => unwrapCommand(commands.getItem(id)).catch(() => null))),
+  ]);
+  return {
+    vendor: vendor?.is_active && !vendor.deleted_at &&
+      (vendor.party_type === "vendor" || vendor.party_type === "both") ? vendor : null,
+    items: new Map(items.flatMap((item) =>
+      item?.is_active && !item.deleted_at && !item.is_variant_parent ? [[item.id, item] as const] : [],
+    )),
+  };
+}
+
+type InvoiceImportStatus = {
+  key: string;
+  result: "applied" | "blocked" | "unavailable";
+  supplier?: string;
+  warnings?: string[];
+};
 
 function emptyPurchaseOrderFields() {
   return {
@@ -196,7 +250,7 @@ function toSupplierRegType(raw: string): PreviewRegistrationType {
 
 export function PurchaseBillEditorPage() {
   const { billId } = useParams();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
   const businessId = useUIStore((s) => s.activeBusinessId);
@@ -231,6 +285,12 @@ export function PurchaseBillEditorPage() {
   const queryTemplate = searchParams.get("template");
   const queryDocType = searchParams.get("docType");
   const queryLinkedId = searchParams.get("linkedBillId") ?? "";
+  const reviewId = !billId && !queryLinkedId && (!queryDocType || queryDocType === "purchase_bill")
+    ? searchParams.get(WALLY_INVOICE_REVIEW_PARAM)
+    : null;
+  const reviewKey = reviewId && businessId && financialYearId
+    ? JSON.stringify([businessId, financialYearId, reviewId])
+    : null;
   const initialDocType =
     queryDocType === "purchase_return"
       ? "purchase_return"
@@ -265,6 +325,10 @@ export function PurchaseBillEditorPage() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [extraVendors, setExtraVendors] = useState<PartyDto[]>([]);
+  const [importStatus, setImportStatus] = useState<InvoiceImportStatus | null>(null);
+  const [importedItems, setImportedItems] = useState<ItemDto[]>([]);
+  const [discardingReview, setDiscardingReview] = useState(false);
+  const [discardReviewError, setDiscardReviewError] = useState(false);
   const qtyRefs = useRef<Array<HTMLInputElement | null>>([]);
   const hydratedRef = useRef(false);
 
@@ -276,7 +340,7 @@ export function PurchaseBillEditorPage() {
     getValues,
     setError,
     reset,
-    formState: { errors, isSubmitting },
+    formState: { errors, isDirty, isSubmitting },
   } = useForm<PurchaseBillFormValues>({
     resolver: zodResolver(purchaseBillFormSchema),
     defaultValues: {
@@ -304,6 +368,78 @@ export function PurchaseBillEditorPage() {
     control,
     name: "lines",
   });
+  useWorkGuard("dirty_form", isDirty);
+
+  const importGate = useRef({ key: reviewKey, blocked: false, buyerStateCode });
+  useLayoutEffect(() => {
+    importGate.current = {
+      key: reviewKey,
+      blocked: isDirty || isSubmitting || Boolean(savedDraftId) || postConfirmOpen,
+      buyerStateCode,
+    };
+  }, [reviewKey, isDirty, isSubmitting, savedDraftId, postConfirmOpen, buyerStateCode]);
+
+  useEffect(() => {
+    if (!reviewId || !reviewKey) return;
+    let active = true;
+    const isCurrent = () => active && importGate.current.key === reviewKey;
+    const isBlocked = () => importGate.current.blocked || getValues("doc_type") !== "purchase_bill";
+    const report = (result: InvoiceImportStatus["result"]) => setImportStatus({ key: reviewKey, result });
+    void (async () => {
+      try {
+        const review = await getWallyInvoiceReview(reviewId);
+        if (!isCurrent()) return;
+        if (review.id !== reviewId || review.expires_at * 1000 <= Date.now()) {
+          report("unavailable");
+          return;
+        }
+        if (isBlocked()) {
+          report("blocked");
+          return;
+        }
+        const { vendor, items } = await resolveInvoiceMatches(review);
+        if (!isCurrent()) return;
+        if (review.expires_at * 1000 <= Date.now()) {
+          report("unavailable");
+          return;
+        }
+        if (isBlocked()) {
+          report("blocked");
+          return;
+        }
+
+        const lines = review.lines.map((line) => {
+          const item = line.item_id ? items.get(line.item_id) : undefined;
+          return {
+            ...emptyPurchaseLine(),
+            ...(item ? purchaseItemFields(item) : { item_name: line.item_name }),
+            quantity: line.quantity,
+            unit_price: line.unit_price ?? "",
+          };
+        });
+        if (vendor) setExtraVendors((current) => current.some((p) => p.id === vendor.id) ? current : [...current, vendor]);
+        setImportedItems([...items.values()]);
+        reset({
+          ...getValues(),
+          vendor_id: vendor?.id ?? "",
+          supplier_registration_type: vendor && !vendor.gstin ? "unregistered" : "regular",
+          place_of_supply_state_code: importGate.current.buyerStateCode,
+          vendor_invoice_no: review.invoice_number ?? "",
+          vendor_invoice_date: review.invoice_date ?? "",
+          lines: lines.length ? lines : [emptyPurchaseLine()],
+        }, { keepDefaultValues: true });
+        setImportStatus({
+          key: reviewKey,
+          result: "applied",
+          supplier: [review.supplier_name, review.supplier_gstin].filter(Boolean).join(" · "),
+          warnings: review.warnings,
+        });
+      } catch {
+        if (isCurrent()) report("unavailable");
+      }
+    })();
+    return () => { active = false; };
+  }, [reviewId, reviewKey, getValues, reset]);
 
   useEffect(() => {
     if (hydratedRef.current) return;
@@ -478,8 +614,15 @@ export function PurchaseBillEditorPage() {
     watched.vendor_id,
     watched.doc_type ?? initialDocType,
   );
-  const [selectedTemplate, setSelectedTemplate] =
-    useState<DocumentTemplateDraftState["templateId"] | null>(null);
+  const [templateSelection, setTemplateSelection] = useState<{
+    docType: typeof initialDocType;
+    template: DocumentTemplateDraftState["templateId"];
+  } | null>(null);
+  const selectedTemplate = templateSelection?.docType === initialDocType
+    ? templateSelection.template
+    : null;
+  const setSelectedTemplate = (template: DocumentTemplateDraftState["templateId"] | null) =>
+    setTemplateSelection(template ? { docType: initialDocType, template } : null);
 
   // The router reuses this editor when only `?docType=` changes (Record
   // purchase ↔ Purchase orders). Keep the open form in step with the URL.
@@ -487,9 +630,9 @@ export function PurchaseBillEditorPage() {
   useEffect(() => {
     if (lastQueryDocTypeRef.current === initialDocType) return;
     lastQueryDocTypeRef.current = initialDocType;
-    setSelectedTemplate(null);
+    if (reviewId && isDirty) return;
     setValue("doc_type", initialDocType, { shouldDirty: false });
-  }, [initialDocType, setValue]);
+  }, [initialDocType, isDirty, reviewId, setValue]);
   const tplDesignData = templateDesignQuery.data;
   const defaultBranding = useInvoiceBranding(
     businessId,
@@ -752,7 +895,7 @@ export function PurchaseBillEditorPage() {
       string,
       { track_batch: boolean; track_serial: boolean; has_expiry: boolean }
     >();
-    for (const item of itemsQuery.data?.items ?? []) {
+    for (const item of [...importedItems, ...(itemsQuery.data?.items ?? [])]) {
       out.set(item.id, {
         track_batch: item.track_batch,
         track_serial: item.track_serial,
@@ -760,7 +903,7 @@ export function PurchaseBillEditorPage() {
       });
     }
     return out;
-  }, [itemsQuery.data?.items]);
+  }, [importedItems, itemsQuery.data?.items]);
 
   function buildPurchaseInput(
     data: PurchaseBillFormValues,
@@ -827,46 +970,28 @@ export function PurchaseBillEditorPage() {
   }
 
   function handleItemSelected(idx: number, item: ItemDto) {
-    setValue(`lines.${idx}.item_id`, item.id, {
-      shouldDirty: true,
-      shouldValidate: true,
-    });
-    setValue(`lines.${idx}.item_name`, item.name, { shouldDirty: true });
-    setValue(`lines.${idx}.hsn_sac`, item.hsn_sac_code ?? "", {
-      shouldDirty: true,
-    });
-    setValue(`lines.${idx}.unit_code`, item.unit_code, { shouldDirty: true });
-    setValue(
-      `lines.${idx}.unit_options`,
-      [
-        { unit_code: item.unit_code, conversion_ratio_thousandths: 1000 },
-        ...item.alternate_units.map((alt) => ({
-          unit_code: alt.unit_code,
-          unit_description: alt.unit_description,
-          conversion_ratio_thousandths: alt.conversion_ratio_thousandths,
-        })),
-      ],
-      { shouldDirty: true },
-    );
-    setValue(`lines.${idx}.gst_rate_bps`, item.tax_rate_bps ?? 0, {
-      shouldDirty: true,
-    });
-    setValue(`lines.${idx}.cess_bps`, item.cess_bps ?? 0, {
-      shouldDirty: true,
-    });
-    if (!getValues(`lines.${idx}.quantity`)?.trim()) {
+    const currentLine = getValues(`lines.${idx}`);
+    // Matching a line from the invoice must not replace its quantity or price.
+    const preserveInvoiceValues = !currentLine?.item_id && Boolean(currentLine?.item_name);
+    const itemFields = purchaseItemFields(item);
+    for (const key of Object.keys(itemFields) as (keyof typeof itemFields)[]) {
+      setValue(`lines.${idx}.${key}`, itemFields[key], {
+        shouldDirty: true,
+        shouldValidate: key === "item_id",
+      });
+    }
+    if (!preserveInvoiceValues && !currentLine?.quantity?.trim()) {
       setValue(`lines.${idx}.quantity`, "1", {
         shouldDirty: true,
         shouldValidate: true,
       });
     }
-    setValue(`lines.${idx}.unit_price`, item.purchase_price, {
-      shouldDirty: true,
-      shouldValidate: true,
-    });
-    setValue(`lines.${idx}.tax_inclusive`, item.tax_inclusive, {
-      shouldDirty: true,
-    });
+    if (!preserveInvoiceValues) {
+      setValue(`lines.${idx}.unit_price`, item.purchase_price, {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
+    }
     setPickingLineIndex(null);
     setTimeout(() => {
       qtyRefs.current[idx]?.focus();
@@ -983,9 +1108,41 @@ export function PurchaseBillEditorPage() {
     }
   }
 
+  function removeReviewParam() {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      if (next.get(WALLY_INVOICE_REVIEW_PARAM) === reviewId) next.delete(WALLY_INVOICE_REVIEW_PARAM);
+      return next;
+    }, { replace: true });
+    setImportStatus((current) => current?.key === reviewKey ? null : current);
+    setDiscardReviewError(false);
+  }
+
+  async function discardReview() {
+    if (!reviewId || discardingReview) return;
+    setDiscardingReview(true);
+    setDiscardReviewError(false);
+    try {
+      await discardWallyInvoice(reviewId);
+      removeReviewParam();
+    } catch {
+      setDiscardReviewError(true);
+    } finally {
+      setDiscardingReview(false);
+    }
+  }
+
+  function releaseAppliedReview() {
+    if (reviewId && importStatus?.key === reviewKey && importStatus?.result === "applied") {
+      // Cleanup is best-effort; the backend also expires reviews.
+      void discardWallyInvoice(reviewId).catch(() => undefined);
+    }
+  }
+
   async function onSaveDraft(data: PurchaseBillFormValues) {
     const id = await saveDraftAndReturnId(data);
     if (id) {
+      releaseAppliedReview();
       void navigate(`/purchases/${id}`);
     }
   }
@@ -1000,6 +1157,7 @@ export function PurchaseBillEditorPage() {
       try {
         const posted = await postBill.mutateAsync(id);
         setPostConfirmOpen(false);
+        releaseAppliedReview();
         void navigate(`/purchases/${posted.id}`);
       } catch (err: unknown) {
         setPostConfirmOpen(false);
@@ -1026,6 +1184,7 @@ export function PurchaseBillEditorPage() {
     );
   }
 
+  const currentImport = importStatus?.key === reviewKey ? importStatus : null;
   const errorList = Object.entries(errors)
     .map(([k, v]) => `${k}: ${v?.message ?? "Invalid"}`)
     .filter(Boolean);
@@ -1067,6 +1226,56 @@ export function PurchaseBillEditorPage() {
           </span>
         )}
       </div>
+
+      {reviewId && (
+        <Alert
+          role="region"
+          aria-labelledby="supplier-invoice-review-title"
+          variant={currentImport?.result === "unavailable" ? "destructive" : "default"}
+        >
+          <AlertTitle id="supplier-invoice-review-title">Supplier invoice review</AlertTitle>
+          <AlertDescription>
+            <p role="status">
+              {currentImport?.result === "applied"
+                ? "Check the prefilled values against the invoice before saving or posting."
+                : currentImport?.result === "blocked"
+                  ? "This editor already has changes or is not a new purchase bill. No invoice values were applied."
+                  : currentImport?.result === "unavailable"
+                    ? "This review is unavailable or expired. Extract the invoice again in Wally, or continue manually."
+                    : !reviewKey ? "Select a business and financial year to load the invoice review."
+                      : "Loading the local invoice review…"}
+            </p>
+            {currentImport?.result === "applied" && (
+              <>
+                {currentImport.supplier && <p className="break-words">Supplier on invoice: {currentImport.supplier}</p>}
+                {!watched.vendor_id && <p>Select or add the supplier using the Vendor field.</p>}
+                {watched.lines?.some((line) => !line.unit_price?.trim()) && (
+                  <p>Enter any missing unit prices before saving or posting.</p>
+                )}
+                <p>Discarding the extraction keeps values already in this form.</p>
+                {!!currentImport.warnings?.length && (
+                  <ul className="list-disc pl-5">
+                    {currentImport.warnings.map((warning, idx) => <li key={idx} className="break-words">{warning}</li>)}
+                  </ul>
+                )}
+              </>
+            )}
+            <div className="flex flex-wrap gap-2">
+              {currentImport?.result !== "applied" && (
+                <Button type="button" size="sm" variant="outline" onClick={removeReviewParam} disabled={discardingReview}>
+                  Continue without review
+                </Button>
+              )}
+              {(currentImport?.result === "blocked" || currentImport?.result === "applied") && (
+                <Button type="button" size="sm" variant="outline" onClick={() => void discardReview()} disabled={discardingReview}>
+                  {discardingReview ? "Discarding…" : "Discard extraction"}
+                </Button>
+              )}
+            </div>
+            {discardReviewError && <p role="alert" className="text-destructive">Could not discard the extraction. Try again.</p>}
+          </AlertDescription>
+        </Alert>
+      )}
 
       {(submitError || errorList.length > 0) && (
         <div
@@ -1759,6 +1968,9 @@ export function PurchaseBillEditorPage() {
             );
             return (
               <>
+                {!watched.lines?.[idx]?.item_id && watched.lines?.[idx]?.item_name && (
+                  <p className="m-0 text-xs text-muted-foreground">Select a catalog item for this invoice line.</p>
+                )}
                 {watched.lines?.[idx]?.variant_label && (
                   <p className="m-0 text-xs text-muted-foreground">
                     Variant: {watched.lines[idx]?.variant_label}

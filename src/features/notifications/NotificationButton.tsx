@@ -4,14 +4,20 @@
 import { Popover } from "@base-ui/react/popover";
 import { ArrowRight, Bell } from "lucide-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
+import { i18n as appI18n } from "@/lib/i18n";
 import { NotificationFeed } from "./NotificationFeed";
 import { countUnread, useNotificationState } from "./notification-state";
 
+const i18nProps = { i18n: appI18n };
+
 export function NotificationButton() {
-  const unread = useNotificationState(({ readIds, sentDemos, dueNotifications }) =>
-    countUnread(readIds, sentDemos, dueNotifications),
+  const { t } = useTranslation(undefined, i18nProps);
+  const unread = useNotificationState(
+    ({ readIds, sentDemos, dueNotifications, persisted }) =>
+      countUnread(readIds, sentDemos, dueNotifications, persisted),
   );
   const [open, setOpen] = useState(false);
 
@@ -19,16 +25,18 @@ export function NotificationButton() {
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger
         aria-label={
-          unread ? `Notifications (${unread} unread)` : "Notifications"
+          unread
+            ? t("notifications.unreadAria", { count: unread })
+            : t("notifications.ariaLabel")
         }
-        title="Notifications"
+        title={t("notifications.ariaLabel")}
         className="relative inline-flex size-9 min-h-0 min-w-0 shrink-0 items-center justify-center rounded-xl border-0 bg-transparent p-0 text-[var(--chrome-fg)] hover:bg-[var(--chrome-hover)] focus-visible:outline-2 focus-visible:outline-[var(--chrome-fg)] aria-expanded:bg-[var(--chrome-selected)]"
       >
         <span className="relative inline-flex size-4" aria-hidden="true">
           <Bell size={16} />
           {unread > 0 && (
             <span className="pointer-events-none absolute -top-1.5 -right-2 min-w-4 rounded-full bg-red-700 px-0.5 text-center text-[9px]/3.5 font-bold text-white tabular-nums dark:bg-white dark:text-black">
-              +5
+              +{unread}
             </span>
           )}
         </span>
@@ -46,7 +54,7 @@ export function NotificationButton() {
               onNavigate={() => setOpen(false)}
               heading={
                 <Popover.Title className="font-heading text-base font-semibold">
-                  Notifications
+                  {t("notifications.heading")}
                 </Popover.Title>
               }
             />
@@ -65,7 +73,8 @@ export function NotificationButton() {
               }}
               className="flex shrink-0 items-center justify-center gap-2 border-t border-border px-4 py-3 text-sm font-medium hover:bg-muted focus-visible:-outline-offset-2 focus-visible:outline-ring"
             >
-              View all notifications <ArrowRight size={16} aria-hidden="true" />
+              {t("notifications.viewAll")}{" "}
+              <ArrowRight size={16} aria-hidden="true" />
             </Link>
           </Popover.Popup>
         </Popover.Positioner>

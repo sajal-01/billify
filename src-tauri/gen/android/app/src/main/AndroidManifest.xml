@@ -2,6 +2,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!--
+      Required for in-app OTA updates: lets the app hand a verified APK to the
+      Android package installer via UpdateInstallerPlugin.
+      NOTE: Google Play restricts REQUEST_INSTALL_PACKAGES. A Play Store build
+      must remove this permission (and the in-app APK installer flow).
+    -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <!-- AndroidTV support -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
 

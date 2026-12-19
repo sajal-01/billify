@@ -54,7 +54,11 @@ struct Bridge {
 impl Bridge {
     fn start(model_path: &PathBuf, max_tokens: u32) -> Result<Self, AgentError> {
         let script = write_script()?;
-        let python = std::env::var(PYTHON_ENV).unwrap_or_else(|_| "python".to_string());
+        let python = if cfg!(billify_dev) {
+            std::env::var(PYTHON_ENV).unwrap_or_else(|_| "python".to_string())
+        } else {
+            "python".to_string()
+        };
         let mut child = Command::new(&python)
             .arg(script)
             .arg("--model")
@@ -377,7 +381,7 @@ impl ModelEngine for SidecarEngine {
                 requires_confirmation: tier == ModelTier::E4b,
                 progress_percent: None,
                 terms_accepted: true,
-                developer_visible: true,
+                developer_visible: cfg!(billify_dev),
             })
             .collect()
     }

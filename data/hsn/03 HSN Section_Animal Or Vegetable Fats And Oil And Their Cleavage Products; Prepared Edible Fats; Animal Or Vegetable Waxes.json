@@ -1,0 +1,128 @@
+[
+  {
+    "HSN": 1501,
+    "New GST Rate": 5,
+    "Old GST Rate": 12,
+    "Description": "Pig fats (including lard) and poultry fat,other than that of heading 0209 or 1503"
+  },
+  {
+    "HSN": 1502,
+    "New GST Rate": 5,
+    "Old GST Rate": 12,
+    "Description": "Fats of bovine animals,sheep or goats,other than those of heading 1503"
+  },
+  {
+    "HSN": 1503,
+    "New GST Rate": 5,
+    "Old GST Rate": 12,
+    "Description": "Lard stearin, lard oil, oleostearin, oleo-oil and tallow oil, not emulsified or mixed or otherwise prepared"
+  },
+  {
+    "HSN": 1504,
+    "New GST Rate": 5,
+    "Old GST Rate": 12,
+    "Description": "Fats and oils and their fractions, of fish or marine mammals, whether or not refined, but not chemically modified"
+  },
+  {
+    "HSN": 1505,
+    "New GST Rate": 5,
+    "Old GST Rate": 12,
+    "Description": "wool grease and fatty substances derived"
+  },
+  {
+    "HSN": 1506,
+    "New GST Rate": 5,
+    "Old GST Rate": 12,
+    "Description": "therefrom (including lanolin)"
+  },
+  {
+    "HSN": 1507,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "Description": "therefrom (including lanolin)"
+  },
+  {
+    "HSN": 1508,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "Description": "Soya-bean oil and its fractions, whether or not refined, but not chemically modified"
+  },
+  {
+    "HSN": 1509,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "Description": "ground-nut oil and its fractions, whether or not refined, but not chemically modified"
+  },
+  {
+    "HSN": 1510,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "Description": "Other oils and their fractions, obtained solely from olives, whether or not refined, but not chemically modified, including blends of these oils or fractions with oils or fractions of heading 1509"
+  },
+  {
+    "HSN": 1511,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "Description": "Other oils and their fractions obtained solely from olives, whether or not refined, but not chemically modified, including blends of these oils or fractions with oils or fractions of heading 1509"
+  },
+  {
+    "HSN": 1512,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "Description": "Palm oil and its fractions, whether or not refined, but not chemically modified"
+  },
+  {
+    "HSN": 1513,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "Description": "Sunflower seed, safflower or cotton seed oil and their fractions thereof, whether or not refined, but not chemically modified"
+  },
+  {
+    "HSN": 1514,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "Description": "Coconut (copra), palm kernel or babassu oil and fractions thereof, whether or not refined, but not chemically modified"
+  },
+  {
+    "HSN": 1515,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "Description": "Other fixed vegetable or microbial fats and oils (including jojoba oil) and their fractions, whether or not refined, but not chemically modified"
+  },
+  {
+    "HSN": 1516,
+    "New GST Rate": 5,
+    "Old GST Rate": "5% or 12%",
+    "Description": "Animal, vegetable or microbial fats and oils and their fractions, partly or wholly hydrogenated, inter-esterified, re-esterified or elaidinised, whether or not refined, but not further prepared"
+  },
+  {
+    "HSN": 1517,
+    "New GST Rate": 5,
+    "Old GST Rate": "5% or 12% or 18%",
+    "Description": "Margarine; edible mixtures or preparations of animal, vegetable or microbial fats or oils or of fractions of different fats or oils of this chapter, other than edible fats and oils or their fractions of heading 1516"
+  },
+  {
+    "HSN": 1518,
+    "New GST Rate": 5,
+    "Old GST Rate": "5% or 12%",
+    "Description": "Animal, vegetable or microbial fats and oils and their fractions, boiled, oxidised, dehydrated, sulphurised, blown, polymerised by heat in vacuum or in inert gas or otherwise chemically modified, excluding those of heading 1516; inedible mixtures or preparations of animal, vegetable or microbial fats or oils or of fractions of different fats or oils of this chapter, not elsewhere specified or included"
+  },
+  {
+    "HSN": 1520,
+    "New GST Rate": 5,
+    "Old GST Rate": 18,
+    "Description": "Glycerol, crude; glycerol waters and glycerol lyes"
+  },
+  {
+    "HSN": 1521,
+    "New GST Rate": 5,
+    "Old GST Rate": 18,
+    "Description": "Vegetable waxes (other than triglycerides), beeswax, other insect waxes and spermaceti, whether or not refined or coloured"
+  },
+  {
+    "HSN": 1522,
+    "New GST Rate": 5,
+    "Old GST Rate": 18,
+    "Description": "Degras,residues resulting from the treatment of fatty substances or animal or vegetable waxes"
+  }
+]

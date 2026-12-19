@@ -432,6 +432,16 @@ pub fn backup_to_path(
     record_completed(&mut conn, &info, "manual")
 }
 
+/// Always takes a verified backup before an update install, even if the daily
+/// rolling backup already ran today. Returns the path of the verified bundle.
+pub fn pre_update_backup(db: &Database, dir: &Path) -> Result<std::path::PathBuf, AppError> {
+    let backup_dir = dir.join("backups").join("pre-update");
+    fs::create_dir_all(&backup_dir).map_err(internal("pre_update_dir"))?;
+    let target = backup_dir.join(format!("{}.billify", Uuid::now_v7()));
+    backup_to_path(db, dir, &target, None)?;
+    Ok(target)
+}
+
 pub fn backup_to_writer(
     db: &Database,
     dir: &Path,

@@ -54,6 +54,8 @@ const MIGRATION_SQL: &[&str] = &[
     include_str!("0041.sql"),
     include_str!("0042.sql"),
     include_str!("0043.sql"),
+    include_str!("0044.sql"),
+    include_str!("0045.sql"),
 ];
 
 fn migrations() -> Migrations<'static> {

@@ -20,8 +20,10 @@ import {
   type Requirement,
   type SetAgentActionPinInput,
   type SetAgentPolicyInput,
+  type WallyPreferences,
   type WallySettingsInput,
 } from "@/types/generated/bindings";
+import { validateWallyInvoice } from "../lib/invoice-review";
 
 export const EVENT_CHUNK = "wally:chunk";
 export const EVENT_DONE = "wally:done";
@@ -65,6 +67,38 @@ export const setWallySettings = (input: WallySettingsInput) =>
   unwrapCommand(commands.wallySettingsSet(input));
 export const sendWallyMessage = (conversationId: string, text: string) =>
   unwrapCommand(commands.wallyChatSend(conversationId, text));
+
+export type { InvoiceReview, WallyPreferences } from "@/types/generated/bindings";
+
+export type WallyPreferencesInput = WallyPreferences & {
+  reply_style: "concise" | "detailed" | null;
+};
+
+
+export async function extractWallyInvoice(conversationId: string, file: File) {
+  const error = validateWallyInvoice(file);
+  if (error) throw new Error(error);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+  }
+  // Do not return the extracted fields to the chat surface.
+  const { id } = await unwrapCommand(
+    commands.wallyInvoiceExtract(conversationId, file.name, btoa(binary)),
+  );
+  return id;
+}
+
+export const getWallyInvoiceReview = (id: string) =>
+  unwrapCommand(commands.wallyInvoiceReview(id));
+export const discardWallyInvoice = (id: string) =>
+  unwrapCommand(commands.wallyInvoiceDiscard(id));
+export const getWallyPreferences = () =>
+  unwrapCommand(commands.wallyPreferencesGet());
+export const setWallyPreferences = (input: WallyPreferencesInput) =>
+  unwrapCommand(commands.wallyPreferencesSet(input));
+
 export const cancelWallyRun = (runId: string) =>
   unwrapCommand(commands.wallyChatCancel(runId));
 export const pollWallyRun = (runId: string, cursor: number) =>
@@ -81,8 +115,6 @@ export const acceptWallyTerms = (tier: ModelTier) =>
   unwrapCommand(commands.wallyModelTermsAccept(tier));
 export const getWallyRequirement = (tier: ModelTier) =>
   unwrapCommand(commands.wallyModelRequirement(tier));
-export const setWallyDeveloperMode = (enabled: boolean) =>
-  unwrapCommand(commands.wallySetDeveloperMode(enabled));
 
 /** Model download progress, keyed by tier so both rows can stream at once. */
 export type ModelProgressMap = Partial<Record<ModelTier, DownloadProgress>>;

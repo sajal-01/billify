@@ -33,6 +33,27 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "createUpdaterArtifacts": true,
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    },
+    "android": {
+      "versionCode": 100
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDA0QjRDQTFGNDY1RUJCNzcKUldSM3UxNUdIOHEwQkhPYno4S0lEWWxzekFyNTA0WVZ2RTVxaHFEUVdYejVxUjROaUNMVGpsenkK",
+      "endpoints": [
+        "https://github.com/OWNER/billify-releases/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      },
+      "requireSignedVersion": true
+    }
   }
-}
+} 

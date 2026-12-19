@@ -26,6 +26,7 @@ import {
   X,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Attachment,
@@ -38,6 +39,7 @@ import {
 } from "@/components/ui/attachment";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DialogClose } from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -64,9 +66,12 @@ import {
   acceptWallyTerms,
   cancelWallyDownload,
   cancelWallyRun,
+  discardWallyInvoice,
   downloadWallyModel,
+  extractWallyInvoice,
+  getWallyPreferences,
   removeWallyModel,
-  setWallyDeveloperMode,
+  setWallyPreferences,
   subscribeToDownloads,
   useCreateWallyConversation,
   useRenameWallyConversation,
@@ -75,7 +80,13 @@ import {
   useWallyConversations,
   useWallyStatus,
   type ModelProgressMap,
+  type WallyPreferencesInput,
 } from "../api/wally-api";
+import {
+  validateWallyInvoice,
+  WALLY_INVOICE_ACCEPT,
+  WALLY_INVOICE_REVIEW_PARAM,
+} from "../lib/invoice-review";
 import { useVoiceInput } from "../hooks/use-voice-input";
 import { useWallyComposer } from "../hooks/use-wally-composer";
 import {
@@ -101,6 +112,7 @@ import {
   PromptInputHeader,
   PromptInputTextarea,
 } from "./PromptInput";
+import { WallyDevModeToggle } from "../DevWallyModeToggle";
 import { WallyMessage } from "./WallyMessage";
 import { WallyModelCard, WallyModelCardSkeleton } from "./WallyModelCard";
 
@@ -158,6 +170,103 @@ const AGENT_MODES = [
   },
 ] as const;
 
+function WallyPreferencesFields() {
+  const [preferences, setPreferences] = useState<WallyPreferencesInput | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const result = await getWallyPreferences();
+        if (active) setPreferences(normalize(result));
+      } catch {
+        if (active) setError("Could not load Wally preferences.");
+      }
+    })();
+    return () => { active = false; };
+  }, [attempt]);
+
+  function normalize(result: Awaited<ReturnType<typeof getWallyPreferences>>): WallyPreferencesInput {
+    return {
+      reply_style: result.reply_style === "concise" || result.reply_style === "detailed" ? result.reply_style : null,
+      reuse_chat_context: result.reuse_chat_context,
+    };
+  }
+
+  async function save() {
+    if (!preferences || saving) return;
+    setSaving(true);
+    setError(null);
+    setSaved(false);
+    try {
+      setPreferences(normalize(await setWallyPreferences(preferences)));
+      setSaved(true);
+    } catch {
+      setError("Could not save Wally preferences. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <fieldset className="mb-3 flex flex-col gap-2 rounded-md border p-3" disabled={saving}>
+      <legend className="px-1 text-sm font-medium">Chat preferences</legend>
+      {preferences ? (
+        <>
+          <label className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            Reply style
+            <select
+              className="min-h-9 rounded-md border border-input bg-background px-2"
+              value={preferences.reply_style ?? "default"}
+              onChange={({ target: { value } }) => {
+                setSaved(false);
+                setPreferences({ ...preferences, reply_style: value === "concise" || value === "detailed" ? value : null });
+              }}
+            >
+              <option value="default">Default</option>
+              <option value="concise">Concise</option>
+              <option value="detailed">Detailed</option>
+            </select>
+          </label>
+          <label className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            Reuse chat context
+            <select
+              className="min-h-9 rounded-md border border-input bg-background px-2"
+              value={preferences.reuse_chat_context === null ? "default" : String(preferences.reuse_chat_context)}
+              onChange={({ target: { value } }) => {
+                setSaved(false);
+                setPreferences({ ...preferences, reuse_chat_context: value === "default" ? null : value === "true" });
+              }}
+            >
+              <option value="default">Default</option>
+              <option value="true">Allow</option>
+              <option value="false">Do not allow</option>
+            </select>
+          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" size="sm" variant="outline" onClick={() => void save()}>
+              {saving ? "Saving preferences…" : "Save preferences"}
+            </Button>
+            {saved && <span role="status" className="text-xs">Preferences saved</span>}
+          </div>
+        </>
+      ) : error ? (
+        <Button type="button" size="sm" variant="outline" className="self-start" onClick={() => {
+          setError(null);
+          setAttempt((value) => value + 1);
+        }}>Retry loading preferences</Button>
+      ) : (
+        <p role="status" className="text-xs text-muted-foreground">Loading preferences…</p>
+      )}
+      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+    </fieldset>
+  );
+}
+
 const CLOUD_MODELS = [
   { id: "gemini", label: "Gemini", provider: "Google" },
   { id: "openai", label: "GPT", provider: "OpenAI" },
@@ -184,6 +293,7 @@ export function WallyPanel({
   enablePreviewPanel?: boolean;
 }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const status = useWallyStatus();
   const conversations = useWallyConversations();
   const create = useCreateWallyConversation();
@@ -205,7 +315,10 @@ export function WallyPanel({
   const [busyTier, setBusyTier] = useState<ModelTier | null>(null);
   const [modelError, setModelError] = useState<string | null>(null);
   const [progress, setProgress] = useState<ModelProgressMap>({});
-  const [attachments, setAttachments] = useState<File[]>([]);
+  const [attachment, setAttachment] = useState<File | null>(null);
+  const [invoiceReviewId, setInvoiceReviewId] = useState<string | null>(null);
+  const [invoiceError, setInvoiceError] = useState<string | null>(null);
+  const [invoiceBusy, setInvoiceBusy] = useState(false);
   const [cloudModel, setCloudModel] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   // Derived, not synchronised: opening Wally resumes the most recent thread
@@ -374,9 +487,11 @@ export function WallyPanel({
     [openDocument, persistPreview],
   );
 
+  const refetchStatus = status.refetch;
   const onFinished = useCallback(() => {
     void conversation.refetch();
-  }, [conversation]);
+    void refetchStatus();
+  }, [conversation, refetchStatus]);
 
   const composer = useWallyComposer({ conversationId, onFinished });
   const voice = useVoiceInput({
@@ -521,10 +636,28 @@ export function WallyPanel({
   };
 
   const submit = async () => {
+    if (invoiceBusy || create.isPending || composer.state.draft?.status === "streaming") return;
+    if (attachment) {
+      setInvoiceBusy(true);
+      setInvoiceError(null);
+      try {
+        let target = conversationId;
+        if (!target) {
+          target = (await create.mutateAsync()).id;
+          setConversationId(target);
+        }
+        setInvoiceReviewId(await extractWallyInvoice(target, attachment));
+        setAttachment(null);
+      } catch {
+        setInvoiceError("Could not extract this invoice. Try again or choose another file.");
+      } finally {
+        setInvoiceBusy(false);
+      }
+      return;
+    }
     const text = input;
     if (!text.trim()) return;
     setInput("");
-    setAttachments([]);
     // Creating the thread and sending are one action from the user's point of
     // view, so a first message must never need a second click.
     if (!conversationId) {
@@ -579,7 +712,7 @@ export function WallyPanel({
     setBusyTier(tier);
     try {
       await updateSettings.mutateAsync({
-        engine: status.data?.settings.engine ?? "stub",
+        engine: "litert",
         model_tier: tier,
         locale: status.data?.settings.locale ?? "en",
         // Selecting E4B is itself the acknowledgement; the warning is shown
@@ -644,18 +777,6 @@ export function WallyPanel({
     }
   };
 
-  const toggleDeveloperMode = async () => {
-    setModelError(null);
-    try {
-      await setWallyDeveloperMode(!developerMode);
-      await status.refetch();
-    } catch (error) {
-      setModelError(
-        error instanceof Error ? error.message : t("wally.models.termsFailed"),
-      );
-    }
-  };
-
   const developerMode = status.data?.models.some((model) => model.developer_visible) ?? false;
 
   // A download is observable through the catalogue itself. Polling it while
@@ -709,10 +830,44 @@ export function WallyPanel({
     }
   };
 
-  const addFiles = (files: FileList | null) => {
-    const next = Array.from(files ?? []);
-    if (next.length) setAttachments((current) => [...current, ...next]);
+  const selectInvoice = (files: FileList | null) => {
+    if (!files?.length || invoiceBusy || invoiceReviewId) return;
+    if (files.length !== 1) {
+      setInvoiceError("Choose one supplier invoice at a time.");
+      return;
+    }
+    const file = files[0];
+    const error = validateWallyInvoice(file);
+    setInvoiceError(error);
+    setAttachment(error ? null : file);
   };
+
+  const openInvoiceReview = () => {
+    if (!invoiceReviewId) return;
+    const query = new URLSearchParams({ [WALLY_INVOICE_REVIEW_PARAM]: invoiceReviewId });
+    setInvoiceReviewId(null);
+    void navigate(`/purchases/new?${query}`);
+  };
+
+  const discardInvoiceReview = async () => {
+    if (!invoiceReviewId || invoiceBusy) return;
+    setInvoiceBusy(true);
+    setInvoiceError(null);
+    try {
+      await discardWallyInvoice(invoiceReviewId);
+      setInvoiceReviewId(null);
+    } catch {
+      setInvoiceError("Could not discard this invoice review. Try again.");
+    } finally {
+      setInvoiceBusy(false);
+    }
+  };
+
+  const reviewButton = (
+    <Button type="button" size="sm" disabled={invoiceBusy} onClick={openInvoiceReview}>
+      Review purchase bill
+    </Button>
+  );
 
   const insertToday = () => {
     const today = new Date().toLocaleDateString();
@@ -785,6 +940,7 @@ export function WallyPanel({
           size="icon-sm"
           aria-label={t("wally.models.title")}
           title={t("wally.models.title")}
+          aria-expanded={showModels}
           onClick={() => setShowModels((value) => !value)}
         >
           <Sparkles aria-hidden="true" />
@@ -792,7 +948,8 @@ export function WallyPanel({
       </header>
 
       {showModels && (
-        <div className="shrink-0 border-b p-3">
+        <div className="max-h-[50%] shrink-0 overflow-y-auto border-b p-3">
+          <WallyPreferencesFields />
           {status.isPending ? (
             <WallyModelCardSkeleton />
           ) : status.isError ? (
@@ -818,25 +975,12 @@ export function WallyPanel({
                 onCancelDownload={(tier) => void cancelDownload(tier)}
                 onRemove={(tier) => void removeModel(tier)}
               />
-              {status.data.models.some((model) => model.developer_visible) ? (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="mt-2"
-                  onClick={() => void toggleDeveloperMode()}
-                >
-                  {t("wally.models.exitDeveloperMode")}
-                </Button>
-              ) : (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="mt-2 text-xs"
-                  onClick={() => void toggleDeveloperMode()}
-                >
-                  {t("wally.models.enterDeveloperMode")}
-                </Button>
-              )}
+              {__BILLIFY_DEV__ ? (
+                <WallyDevModeToggle
+                  developerVisible={developerMode}
+                  onChanged={() => status.refetch()}
+                />
+              ) : null}
             </>
           )}
         </div>
@@ -869,6 +1013,7 @@ export function WallyPanel({
                   key={suggestion.titleKey}
                   type="button"
                   className="flex min-w-0 flex-col gap-1 rounded-lg border bg-card p-2.5 text-left transition-colors hover:border-primary/50 hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+                  disabled={invoiceBusy || Boolean(attachment)}
                   onClick={() => void runSuggestion(t(suggestion.promptKey))}
                 >
                   <span className="flex items-center gap-1.5 text-xs font-medium text-foreground">
@@ -927,44 +1072,42 @@ export function WallyPanel({
             void submit();
           }}
         >
-          {attachments.length > 0 && (
+          {attachment && (
             <PromptInputHeader>
-              {attachments.map((file, index) => (
-                <Attachment key={`${file.name}-${index}`} size="sm">
-                  <AttachmentMedia>
-                    <FileText aria-hidden="true" />
-                  </AttachmentMedia>
-                  <AttachmentContent>
-                    <AttachmentTitle>{file.name}</AttachmentTitle>
-                    <AttachmentDescription>
-                      {formatBytes(String(file.size))}
-                    </AttachmentDescription>
-                  </AttachmentContent>
-                  <AttachmentActions>
-                    <AttachmentAction
-                      aria-label={`Remove ${file.name}`}
-                      onClick={() =>
-                        setAttachments((current) =>
-                          current.filter((_, item) => item !== index),
-                        )
-                      }
-                    >
-                      <X aria-hidden="true" />
-                    </AttachmentAction>
-                  </AttachmentActions>
-                </Attachment>
-              ))}
+              <Attachment size="sm">
+                <AttachmentMedia><FileText aria-hidden="true" /></AttachmentMedia>
+                <AttachmentContent>
+                  <AttachmentTitle>{attachment.name}</AttachmentTitle>
+                  <AttachmentDescription>
+                    {formatBytes(String(attachment.size))} · Local invoice extraction
+                  </AttachmentDescription>
+                </AttachmentContent>
+                <AttachmentActions>
+                  <AttachmentAction
+                    type="button"
+                    aria-label={`Remove ${attachment.name}`}
+                    disabled={invoiceBusy}
+                    onClick={() => {
+                      setAttachment(null);
+                      setInvoiceError(null);
+                    }}
+                  >
+                    <X aria-hidden="true" />
+                  </AttachmentAction>
+                </AttachmentActions>
+              </Attachment>
             </PromptInputHeader>
           )}
 
           <input
             ref={fileInputRef}
             type="file"
-            multiple
+            accept={WALLY_INVOICE_ACCEPT}
+            aria-label="Supplier invoice"
             className="sr-only"
             tabIndex={-1}
             onChange={(event) => {
-              addFiles(event.target.files);
+              selectInvoice(event.target.files);
               event.target.value = "";
             }}
           />
@@ -973,7 +1116,7 @@ export function WallyPanel({
             value={input}
             onChange={(event) => setInput(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey) {
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                 event.preventDefault();
                 void submit();
               }
@@ -998,18 +1141,26 @@ export function WallyPanel({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" side="top" className="w-60">
                 <DropdownMenuItem
+                  disabled={streaming || invoiceBusy || invoiceReviewId !== null}
                   onClick={() => fileInputRef.current?.click()}
                 >
-                  <FileUp aria-hidden="true" /> Attach files
+                  <FileUp aria-hidden="true" />
+                  <span className="flex flex-col">
+                    {attachment ? "Replace supplier invoice" : "Attach supplier invoice"}
+                    <span className="text-xs text-muted-foreground">
+                      CSV, XLSX, DOCX, PDF, PNG, JPEG · 5 MiB max
+                    </span>
+                  </span>
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={insertToday}>
                   <CalendarDays aria-hidden="true" /> Insert today&apos;s date
                 </DropdownMenuItem>
                 <DropdownMenuItem
-                  disabled={!input && attachments.length === 0}
+                  disabled={invoiceBusy || (!input && !attachment)}
                   onClick={() => {
                     setInput("");
-                    setAttachments([]);
+                    setAttachment(null);
+                    setInvoiceError(null);
                   }}
                 >
                   <Eraser aria-hidden="true" /> Clear input
@@ -1202,11 +1353,11 @@ export function WallyPanel({
                 size="icon-sm"
                 variant="default"
                 className="rounded-full"
-                aria-label={t("wally.send")}
-                title={t("wally.send")}
-                disabled={!input.trim() || create.isPending}
+                aria-label={attachment ? "Extract invoice locally" : t("wally.send")}
+                title={attachment ? "Extract invoice locally" : t("wally.send")}
+                disabled={(!attachment && !input.trim()) || create.isPending || invoiceBusy}
               >
-                {create.isPending ? (
+                {create.isPending || invoiceBusy ? (
                   <Loader aria-hidden="true" className="animate-spin" />
                 ) : (
                   <ArrowUp aria-hidden="true" />
@@ -1226,10 +1377,24 @@ export function WallyPanel({
         <p className="mx-auto mt-2 max-w-3xl px-1 text-[11px] text-muted-foreground">
           {t("wally.disclaimer")}
         </p>
-        {attachments.length > 0 && (
-          <p className="mx-auto mt-1 max-w-3xl px-1 text-[11px] text-warning">
-            Attachments remain on this device; this build sends text only.
+        {attachment && (
+          <p role="status" className="mx-auto mt-1 max-w-3xl px-1 text-xs text-muted-foreground">
+            {invoiceBusy
+              ? "Extracting invoice on this device…"
+              : "Extract on this device. The invoice and any typed message will not be sent to chat."}
           </p>
+        )}
+        {invoiceReviewId && (
+          <div className="mx-auto mt-2 flex max-w-3xl flex-wrap items-center gap-2 rounded-md border bg-background p-2">
+            <span role="status" className="text-xs">Invoice ready to review</span>
+            {enablePreviewPanel ? reviewButton : <DialogClose render={reviewButton} />}
+            <Button type="button" size="sm" variant="outline" disabled={invoiceBusy} onClick={() => void discardInvoiceReview()}>
+              Discard review
+            </Button>
+          </div>
+        )}
+        {invoiceError && (
+          <p role="alert" className="mx-auto mt-1 max-w-3xl px-1 text-xs text-destructive">{invoiceError}</p>
         )}
       </div>
 

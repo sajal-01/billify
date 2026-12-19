@@ -3,11 +3,16 @@
 
 import { BellPlus } from "lucide-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { i18n as appI18n } from "@/lib/i18n";
 import { NotificationFeed } from "./NotificationFeed";
 import { useNotificationState } from "./notification-state";
 
+const i18nProps = { i18n: appI18n };
+
 export function NotificationsPage() {
+  const { t } = useTranslation(undefined, i18nProps);
   const sendDemo = useNotificationState((state) => state.sendDemo);
   const [sentCount, setSentCount] = useState(0);
   return (
@@ -20,14 +25,14 @@ export function NotificationsPage() {
           id="notifications-heading"
           className="m-0 text-3xl font-semibold tracking-tight sm:text-[2.75rem]"
         >
-          Notifications
+          {t("notifications.title")}
         </h1>
         <p className="text-sm text-muted-foreground sm:text-base">
-          Everything that happened across your business, newest first.
+          {t("notifications.subtitle")}
         </p>
       </div>
       <NotificationFeed
-        heading={<h2 className="sr-only">Inbox</h2>}
+        heading={<h2 className="sr-only">{t("notifications.inbox")}</h2>}
         actions={
           <>
             <Button
@@ -38,7 +43,7 @@ export function NotificationsPage() {
                 setSentCount((count) => count + 1);
               }}
             >
-              <BellPlus aria-hidden="true" /> Send new notification
+              <BellPlus aria-hidden="true" /> {t("notifications.sendNew")}
             </Button>
             <span role="status" className="sr-only">
               {sentCount > 0

@@ -65,6 +65,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAuthSession, useLogout } from "@/features/auth/auth-api";
+import { DevBadge } from "@/features/edition/DeveloperSection";
+import { useEdition } from "@/features/edition/api/edition-api";
 import { BusinessSwitcher } from "@/features/settings/components/BusinessSwitcher";
 import {
   useArchiveWallyConversation,
@@ -74,13 +76,27 @@ import {
 } from "@/features/wally/api/wally-api";
 import { WallyLauncher } from "@/features/wally/WallyLauncher";
 import { NotificationButton } from "@/features/notifications/NotificationButton";
+import {
+  BannerArea,
+  EssentialUpdateBanner,
+} from "@/features/notifications/BannerArea";
+import { ToastViewport } from "@/features/notifications/ToastViewport";
+import { useNotificationSettingsSync } from "@/features/notifications/api/notifications-api";
+import { loadPersistedNotifications } from "@/features/notifications/notification-state";
 import { useDueBillNotificationsOnOpen } from "@/features/notifications/useDueBillNotificationsOnOpen";
 import { useRecurringInvoicesOnOpen } from "@/features/operations/useRecurringInvoicesOnOpen";
+import { UpdateHeaderButton } from "@/features/updates/components/UpdateHeaderButton";
+import { UpdateRequiredScreen } from "@/features/updates/components/UpdateRequiredScreen";
+import {
+  useUpdateStatus,
+  useUpdateStatusBridge,
+} from "@/features/updates/api/updates-api";
 import { Button } from "@/components/ui/button";
 import { hint } from "@/lib/common/hint";
 import { formatDate } from "@/lib/format";
+import { i18n as appI18n } from "@/lib/i18n";
 import { createFeatureQueryKeys } from "@/lib/ipc/query-keys";
-import { unwrapCommand } from "@/lib/ipc";
+import { unwrapCommand, useAppInfo } from "@/lib/ipc";
 import { cn } from "@/lib/utils";
 import { useUIStore } from "@/stores/ui-store";
 import { commands } from "@/types/generated/bindings";
@@ -265,8 +281,11 @@ const languages = [
   { value: "hi", label: "हिन्दी", keyword: "Hindi" },
 ] as const;
 
-function HeaderActions() {
+const i18nProps = { i18n: appI18n };
+
+export function HeaderActions() {
   const { theme, language, setPreferences } = useUIStore();
+  const appInfo = useAppInfo();
   const themeIndex = themes.findIndex(({ value }) => value === theme);
   const currentTheme = themes[themeIndex] ?? themes[0];
   const nextTheme = themes[(themeIndex + 1) % themes.length] ?? themes[0];
@@ -274,6 +293,19 @@ function HeaderActions() {
 
   return (
     <div className="topbar-actions">
+      <span
+        data-testid="app-version-chip"
+        className="mx-1 inline-flex h-6 shrink-0 items-center rounded-full border border-[var(--chrome-hover)] px-1.5 text-[11px] font-medium tabular-nums text-[var(--chrome-fg)]"
+        title={
+          appInfo.data?.version
+            ? `Billify version ${appInfo.data.version}`
+            : undefined
+        }
+      >
+        v{appInfo.data?.version ?? "—"}
+      </span>
+      {__BILLIFY_DEV__ ? <DevBadge /> : null}
+      <UpdateHeaderButton />
       <NotificationButton />
       <DropdownMenu>
         <DropdownMenuTrigger
@@ -331,16 +363,45 @@ function roleLabel(role: string | undefined): string {
   }
 }
 
-function RailAccountMenu() {
+export function RailAccountMenu() {
   const { data: session } = useAuthSession();
   const logout = useLogout();
   const navigate = useNavigate();
   const { theme, setPreferences } = useUIStore();
+  const { t } = useTranslation(undefined, i18nProps);
+  const editionQuery = useEdition();
   const username = session?.user?.username ?? "You";
   const initials = Array.from(username.trim())
     .slice(0, 2)
     .join("")
     .toUpperCase();
+  const editionInfo = editionQuery.data;
+  let planLine: string | null = null;
+  if (editionInfo) {
+    const editionLabel =
+      editionInfo.edition === "cloud"
+        ? t("edition.cloud")
+        : t("edition.free");
+    const planKey = editionInfo.plan_name.trim().toLowerCase();
+    const planLabel =
+      planKey === "offline"
+        ? t("edition.plan.offline")
+        : planKey === "active"
+          ? t("edition.plan.active")
+          : editionInfo.plan_name;
+    const statusKey = editionInfo.status.trim().toLowerCase();
+    const statusPart =
+      statusKey && statusKey !== "active"
+        ? ` · ${t(`edition.status.${statusKey}`, {
+            defaultValue: editionInfo.status,
+          })}`
+        : "";
+    const sourcePart =
+      editionInfo.edition === "cloud" && editionInfo.source === "developer"
+        ? ` (${t("edition.source.developer")})`
+        : "";
+    planLine = `${editionLabel} · ${planLabel}${statusPart}${sourcePart}`;
+  }
 
   return (
     <div className="rail-account-menu">
@@ -356,6 +417,11 @@ function RailAccountMenu() {
           <DropdownMenuGroup>
             <DropdownMenuLabel className="truncate">
               {username}
+              {planLine && (
+                <span className="block text-xs font-normal text-muted-foreground">
+                  {planLine}
+                </span>
+              )}
               <span className="block text-xs font-normal text-muted-foreground">
                 {roleLabel(session?.user?.role)}
               </span>
@@ -990,6 +1056,17 @@ export function AppShell() {
       : null;
   useDueBillNotificationsOnOpen();
   useRecurringInvoicesOnOpen();
+  useNotificationSettingsSync();
+  useUpdateStatusBridge();
+  const updateStatusQuery = useUpdateStatus();
+  useEffect(() => {
+    void loadPersistedNotifications();
+  }, []);
+  const updateRequired = updateStatusQuery.data?.update_required === true;
+  const allowBackupAccess =
+    (normalizePathname(pathname) === "/settings" &&
+      new URLSearchParams(locationSearch).get("section") === "data-backup") ||
+    normalizePathname(pathname) === "/settings/data-backup";
   const closePalette = useCallback(
     (restoreFocus = false) => {
       if (restoreFocus) searchRef.current?.focus();
@@ -1056,6 +1133,14 @@ export function AppShell() {
     if (compact) setPhoneOpen(false);
     void navigate(to);
   }
+  if (updateRequired && !allowBackupAccess) {
+    return (
+      <>
+        <UpdateRequiredScreen />
+        <ToastViewport />
+      </>
+    );
+  }
   return (
     <div className="app-shell" data-sidebar-open={open}>
       <a
@@ -1072,6 +1157,8 @@ export function AppShell() {
       <AppChromeHeader sidebarOpen={open} onToggle={() => setOpen(!open)}>
         <HeaderActions />
       </AppChromeHeader>
+      <BannerArea />
+      <EssentialUpdateBanner />
       <div className="shell-body">
         <aside className="primary-rail" aria-label="Primary navigation">
           <nav className="primary-rail-nav" aria-label="App sections">
@@ -1151,6 +1238,7 @@ export function AppShell() {
           <WallyLauncher />
         </div>
       </div>
+      <ToastViewport />
     </div>
   );
 }
