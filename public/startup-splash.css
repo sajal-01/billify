@@ -1,0 +1,196 @@
+/* Copyright (c) 2026-27 tectune.in. All rights reserved.
+   SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial */
+
+:root { --ink: #ffffff; }
+
+#startup-splash {
+  --splash-duration: 5000ms;
+  --splash-mark: clamp(2.5rem, 14vw, 3.25rem);
+  --splash-lift: 1.125rem;
+  --splash-line: 1.25rem;
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto minmax(0, 1fr);
+  justify-items: center;
+  row-gap: 0.25rem;
+  z-index: 2147483647;
+  overflow: hidden;
+  background: #090d16;
+  color: #ffffff;
+  font-family: system-ui, sans-serif;
+  user-select: none;
+}
+
+.startup-splash-lockup {
+  position: relative;
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  height: var(--splash-mark);
+  padding-left: calc(var(--splash-mark) + 0.625rem);
+  white-space: nowrap;
+}
+
+.startup-splash-wordmark {
+  font-size: calc(var(--splash-mark) * 0.95);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: var(--splash-mark);
+}
+
+.startup-splash-logo-track {
+  position: absolute;
+  inset: 0;
+}
+
+.startup-splash-logo {
+  display: block;
+  width: var(--splash-mark);
+  height: var(--splash-mark);
+}
+
+.startup-splash-tagline {
+  grid-row: 3;
+  padding-inline: 1rem;
+  color: #c7d0df;
+  font-size: 0.875rem;
+  letter-spacing: 0.04em;
+  line-height: var(--splash-line);
+  text-align: center;
+}
+
+.startup-splash-shine-clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.startup-splash-shine {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.25), transparent);
+  transform: translateX(120%) skewX(-20deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Hold the first frame until the independent controller attaches its listener. */
+  #startup-splash[data-animate] { --splash-play: running; }
+  #startup-splash:not([data-settled]) .startup-splash-logo-track {
+    animation: billify-splash-track var(--splash-duration) both;
+    animation-play-state: var(--splash-play, paused);
+  }
+  #startup-splash:not([data-settled]) .startup-splash-logo {
+    animation: billify-splash-scale var(--splash-duration) both;
+    animation-play-state: var(--splash-play, paused);
+  }
+  #startup-splash:not([data-settled]) .startup-splash-wordmark {
+    animation: billify-splash-reveal var(--splash-duration) both;
+    animation-play-state: var(--splash-play, paused);
+  }
+  #startup-splash:not([data-settled]) .startup-splash-tagline {
+    animation: billify-splash-tagline var(--splash-duration) both;
+    animation-play-state: var(--splash-play, paused);
+  }
+  #startup-splash:not([data-settled]) .startup-splash-shine {
+    animation: billify-splash-shine var(--splash-duration) linear both;
+    animation-play-state: var(--splash-play, paused);
+  }
+  #startup-splash[data-dismiss] {
+    animation: billify-splash-dismiss 120ms ease-out forwards;
+  }
+}
+
+/* Five-second intro: logo settles at 1s, wordmark at 2.4s,
+   subtitle at 3.25s, and the final shine runs from 3.75s to 5s. */
+@keyframes billify-splash-track {
+  0% {
+    transform: translate3d(calc(50% - var(--splash-mark) / 2), var(--splash-lift), 0);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  20%, 24% {
+    transform: translate3d(calc(50% - var(--splash-mark) / 2), 0, 0);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1);
+  }
+  48%, 100% { transform: translate3d(0, 0, 0); }
+}
+
+@keyframes billify-splash-scale {
+  0% {
+    transform: scale(2.45);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  20%, 100% { transform: scale(1); }
+}
+
+@keyframes billify-splash-reveal {
+  0%, 24% {
+    transform: translate3d(-0.75rem, 0, 0);
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1);
+  }
+  48%, 100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes billify-splash-tagline {
+  0%, 48% {
+    transform: translate3d(0, 0.5rem, 0);
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.2, 0.75, 0.25, 1);
+  }
+  65%, 100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes billify-splash-shine {
+  0%, 75% { transform: translateX(-120%) skewX(-20deg); }
+  100% { transform: translateX(120%) skewX(-20deg); }
+}
+
+@keyframes billify-splash-dismiss {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+.startup-splash-spinner {
+  grid-row: 1;
+  align-self: end;
+  margin-block-end: 0.75rem;
+}
+
+.ld-ticks { position: relative; width: 52px; height: 52px; }
+.ld-ticks i {
+  position: absolute;
+  top: 0; left: 50%;
+  width: 3px; height: 13px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--ink);
+  transform-origin: 1.5px 26px;
+  animation: fade12 1.2s linear infinite;
+}
+.ld-ticks i:nth-child(1)  { transform: rotate(0);      animation-delay: -1.1s; }
+.ld-ticks i:nth-child(2)  { transform: rotate(30deg);  animation-delay: -1s; }
+.ld-ticks i:nth-child(3)  { transform: rotate(60deg);  animation-delay: -.9s; }
+.ld-ticks i:nth-child(4)  { transform: rotate(90deg);  animation-delay: -.8s; }
+.ld-ticks i:nth-child(5)  { transform: rotate(120deg); animation-delay: -.7s; }
+.ld-ticks i:nth-child(6)  { transform: rotate(150deg); animation-delay: -.6s; }
+.ld-ticks i:nth-child(7)  { transform: rotate(180deg); animation-delay: -.5s; }
+.ld-ticks i:nth-child(8)  { transform: rotate(210deg); animation-delay: -.4s; }
+.ld-ticks i:nth-child(9)  { transform: rotate(240deg); animation-delay: -.3s; }
+.ld-ticks i:nth-child(10) { transform: rotate(270deg); animation-delay: -.2s; }
+.ld-ticks i:nth-child(11) { transform: rotate(300deg); animation-delay: -.1s; }
+.ld-ticks i:nth-child(12) { transform: rotate(330deg); animation-delay: 0s; }
+@keyframes fade12 {
+  0%   { opacity: 1; }
+  100% { opacity: .08; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ld-ticks i { animation: none !important; }
+}

@@ -234,11 +234,7 @@ export function UpdateDetails({
     phase.state === "restarting";
 
   const stepDownloading: StepState =
-    phase.state === "downloading"
-      ? "active"
-      : showSteps
-        ? "done"
-        : "pending";
+    phase.state === "downloading" ? "active" : showSteps ? "done" : "pending";
   const stepVerifying: StepState =
     phase.state === "verifying"
       ? "active"
@@ -325,7 +321,10 @@ export function UpdateDetails({
 
       {phase.state === "checking" && (
         <p role="status" className="m-0 flex items-center gap-2 text-sm">
-          <Loader aria-hidden="true" className="size-4 motion-safe:animate-spin" />
+          <Loader
+            aria-hidden="true"
+            className="size-4 motion-safe:animate-spin"
+          />
           {t("updates.checking")}
         </p>
       )}
@@ -403,17 +402,13 @@ export function UpdateDetails({
         </div>
       )}
 
-      {(phase.state === "available" || phase.state === "ready") &&
-        update && (
-          <Button
-            type="button"
-            size="sm"
-            disabled={busy}
-            onClick={onInstall}
-          >
-            {t("updates.installAndRestart")}
-          </Button>
-        )}
+      {(phase.state === "available" || phase.state === "ready") && update && (
+        <Button type="button" size="sm" disabled={busy} onClick={onInstall}>
+          {phase.state === "available"
+            ? t("updates.downloadAction")
+            : t("updates.header.ready")}
+        </Button>
+      )}
     </div>
   );
 }

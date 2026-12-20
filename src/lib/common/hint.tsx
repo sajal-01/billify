@@ -40,6 +40,10 @@ function detectOS(): OS {
 const OS_NAME = detectOS();
 const IS_APPLE = OS_NAME === "macos" || OS_NAME === "ios";
 
+export function isModKey(event: Pick<KeyboardEvent, "ctrlKey" | "metaKey">) {
+  return IS_APPLE ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+}
+
 /* ───────────────────────────── key formatting ───────────────────────────── */
 
 const KEY_LABELS: Record<string, string> = IS_APPLE

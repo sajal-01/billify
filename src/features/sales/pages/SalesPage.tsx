@@ -394,39 +394,37 @@ export function SalesPage() {
       <PageHeader
         title={t("navigation.sales")}
         description={t("sales.subtitle")}
-        actions={
-          <div className="flex flex-wrap gap-2 lg:flex-nowrap">
-            <Link to="/sales/new" className={buttonVariants()}>
-              <FilePlus className="size-4" aria-hidden="true" />
-              {t("sales.newInvoice")}
-            </Link>
-            <Link
-              to="/sales/new?template=construction_work"
-              className={buttonVariants({ variant: "outline" })}
-            >
-              <HardHat className="size-4" aria-hidden="true" /> Work Invoice
-            </Link>
-            <Link
-              to="/sales/new?docType=proforma_invoice"
-              className={buttonVariants({ variant: "outline" })}
-            >
-              <FileText className="size-4" aria-hidden="true" /> Proforma
-            </Link>
-            <Link
-              to="/sales/new?docType=quotation"
-              className={buttonVariants({ variant: "outline" })}
-            >
-              <ClipboardList className="size-4" aria-hidden="true" /> Quotation
-            </Link>
-            <Link
-              to="/sales/new?docType=delivery_challan"
-              className={buttonVariants({ variant: "outline" })}
-            >
-              <Truck className="size-4" aria-hidden="true" /> E-Way Bill
-            </Link>
-          </div>
-        }
       />
+      <div className="flex flex-wrap items-center gap-2 pt-2">
+        <Link to="/sales/new" className={buttonVariants()}>
+          <FilePlus className="size-4" aria-hidden="true" />
+          {t("sales.newInvoice")}
+        </Link>
+        <Link
+          to="/sales/new?template=construction_work"
+          className={buttonVariants({ variant: "outline" })}
+        >
+          <HardHat className="size-4" aria-hidden="true" /> Work Invoice
+        </Link>
+        <Link
+          to="/sales/new?docType=proforma_invoice"
+          className={buttonVariants({ variant: "outline" })}
+        >
+          <FileText className="size-4" aria-hidden="true" /> Proforma
+        </Link>
+        <Link
+          to="/sales/new?docType=quotation"
+          className={buttonVariants({ variant: "outline" })}
+        >
+          <ClipboardList className="size-4" aria-hidden="true" /> Quotation
+        </Link>
+        <Link
+          to="/sales/new?docType=delivery_challan"
+          className={buttonVariants({ variant: "outline" })}
+        >
+          <Truck className="size-4" aria-hidden="true" /> E-Way Bill
+        </Link>
+      </div>
 
       {actionError && (
         <p

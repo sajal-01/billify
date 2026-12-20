@@ -27,15 +27,19 @@ const menus = {
 export function AppChromeHeader({
   sidebarOpen,
   onToggle,
+  center,
   children,
 }: {
-  sidebarOpen: boolean;
-  onToggle: () => void;
+  sidebarOpen?: boolean;
+  onToggle?: () => void;
+  center?: ReactNode;
   children?: ReactNode;
 }) {
   const slot = useContext(AppChromeHeaderContext);
   const navigate = useNavigate();
   useEffect(() => {
+    if (!onToggle) return;
+    const toggle = onToggle;
     function onKey(e: KeyboardEvent) {
       if (
         e.defaultPrevented ||
@@ -54,7 +58,7 @@ export function AppChromeHeader({
         e.key.toLowerCase() === "b"
       ) {
         e.preventDefault();
-        onToggle();
+        toggle();
       } else if (
         e.altKey &&
         !e.ctrlKey &&
@@ -69,54 +73,63 @@ export function AppChromeHeader({
     return () => document.removeEventListener("keydown", onKey);
   }, [navigate, onToggle]);
   const ToggleIcon = sidebarOpen ? PanelLeftClose : PanelLeftOpen;
-  const toggleLabel = sidebarOpen
-    ? "Collapse submenu sidebar"
-    : "Expand submenu sidebar";
+  const toggleLabel = sidebarOpen ? "Collapse sidebar" : "Expand sidebar";
   const header = (
     <header className="app-chrome-header no-print">
-      <button
-        type="button"
-        aria-label={toggleLabel}
-        aria-expanded={sidebarOpen}
-        aria-controls="workspace-secondary-sidebar"
-        {...hint(toggleLabel, "Mod+B")}
-        onClick={onToggle}
-      >
-        <ToggleIcon size={16} />
-      </button>
-      <button
-        type="button"
-        aria-label="Back"
-        {...hint("Back", "Alt+Left")}
-        onClick={() => void navigate(-1)}
-      >
-        <ArrowLeft size={16} />
-      </button>
-      <button
-        type="button"
-        aria-label="Forward"
-        {...hint("Forward", "Alt+Right")}
-        onClick={() => void navigate(1)}
-      >
-        <ArrowRight size={16} />
-      </button>
-      <div className="app-chrome-menus">
-        {Object.entries(menus).map(([label, items]) => (
-          <DropdownMenu key={label}>
-            <DropdownMenuTrigger {...hint(`${label} menu`)}>
-              {label}
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="app-chrome-menu">
-              {items.map((item) => (
-                <DropdownMenuItem key={item} disabled>
-                  {item}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ))}
-      </div>
+      {onToggle && (
+        <>
+          <button
+            type="button"
+            className="app-chrome-sidebar-toggle"
+            aria-label={toggleLabel}
+            aria-expanded={sidebarOpen}
+            aria-controls="workspace-secondary-sidebar"
+            {...hint(toggleLabel, "Mod+B")}
+            onClick={onToggle}
+          >
+            <ToggleIcon aria-hidden="true" size={20} strokeWidth={2.5} />
+          </button>
+          <button
+            type="button"
+            aria-label="Back"
+            {...hint("Back", "Alt+Left")}
+            onClick={() => void navigate(-1)}
+          >
+            <ArrowLeft size={16} />
+          </button>
+          <button
+            type="button"
+            aria-label="Forward"
+            {...hint("Forward", "Alt+Right")}
+            onClick={() => void navigate(1)}
+          >
+            <ArrowRight size={16} />
+          </button>
+          <div className="app-chrome-menus">
+            {Object.entries(menus).map(([label, items]) => (
+              <DropdownMenu key={label}>
+                <DropdownMenuTrigger {...hint(`${label} menu`)}>
+                  {label}
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="app-chrome-menu">
+                  {items.map((item) => (
+                    <DropdownMenuItem key={item} disabled>
+                      {item}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ))}
+          </div>
+        </>
+      )}
       <div className="app-chrome-spacer" data-tauri-drag-region />
+      {center && (
+        <>
+          <div className="app-chrome-center">{center}</div>
+          <div className="app-chrome-spacer" data-tauri-drag-region />
+        </>
+      )}
       {children}
     </header>
   );

@@ -39,8 +39,13 @@ fn bindings() -> tauri_specta::Builder<tauri::Wry> {
     let all = with_dev_commands![
         commands::auth::get_auth_session,
         commands::auth::auth_login,
-        commands::auth::auth_signup,
+        commands::auth::auth_prepare_recovery,
+        commands::auth::auth_save_recovery,
+        commands::auth::auth_verify_recovery,
+        commands::auth::auth_reset_with_recovery,
         commands::auth::auth_logout,
+        commands::auth::local_workspaces,
+        commands::auth::open_local_workspace,
         commands::auth::list_users,
         commands::auth::create_user,
         commands::auth::update_user_role,
@@ -368,6 +373,9 @@ fn bindings() -> tauri_specta::Builder<tauri::Wry> {
         commands::wally::wally_invoice_extract,
         commands::wally::wally_invoice_review,
         commands::wally::wally_invoice_discard,
+        commands::wally::wally_dictation_save,
+        commands::wally::wally_dictation_discard,
+        commands::wally::wally_microphone_settings,
         commands::wally::wally_preferences_get,
         commands::wally::wally_preferences_set,
         commands::wally::wally_chat_cancel,
@@ -404,6 +412,12 @@ fn bindings() -> tauri_specta::Builder<tauri::Wry> {
         commands::notifications::notifications_clear,
         commands::notifications::notification_settings_get,
         commands::notifications::notification_settings_set,
+        commands::automation::automation_status,
+        commands::automation::automation_set_online,
+        commands::automation::automation_save_job,
+        commands::automation::automation_delete_job,
+        commands::automation::automation_activity,
+        commands::update::update_download,
         commands::update::update_check,
         commands::update::update_auto_check,
         commands::update::update_status,
@@ -431,7 +445,9 @@ pub fn run() {
     let bindings = bindings();
     #[cfg(all(desktop, debug_assertions))]
     export_bindings(&bindings).expect("Failed to export IPC bindings");
-    let builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
+    let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_os::init());
     #[cfg(target_os = "android")]
     let builder = builder
         .plugin(tauri_plugin_fs::init())
@@ -449,11 +465,11 @@ pub fn run() {
     let app = builder
         .invoke_handler(commands::auth::require_auth(bindings.invoke_handler()))
         .setup(|app| {
-            let path = app.path().app_data_dir()?;
-            let worker_path = path.clone();
-            let (database, auth, log_guard) = tauri::async_runtime::block_on(
+            let root = app.path().app_data_dir()?;
+            let (database, auth, log_guard, workspaces) = tauri::async_runtime::block_on(
                 tauri::async_runtime::spawn_blocking(move || -> db::DbResult<_> {
-                    std::fs::create_dir_all(&path)?;
+                    let workspaces = services::workspaces::Workspaces::open(&root)?;
+                    let path = &workspaces.data_dir;
                     let appender = tracing_appender::rolling::Builder::new()
                         .rotation(tracing_appender::rolling::Rotation::DAILY)
                         .filename_prefix("backend")
@@ -471,7 +487,7 @@ pub fn run() {
                             "Database initialization failed"
                         );
                     })?;
-                    let auth = services::auth::Auth::open(&path.join("auth.sqlite")).inspect_err(
+                    let auth = services::auth::Auth::open_workspace(&path.join("auth.sqlite"), workspaces.require_login).inspect_err(
                         |_| {
                             tracing::error!(
                                 operation = "auth_startup",
@@ -479,17 +495,22 @@ pub fn run() {
                             );
                         },
                     )?;
-                    if services::data_safety::apply_pending_restore(&database, &path).is_err() {
+
+                    workspaces.confirm_started()?;
+                    if services::data_safety::apply_pending_restore(&database, path).is_err() {
                         tracing::error!(
                             operation = "staged_restore",
                             "Restore failed; previous database retained"
                         );
-                        services::data_safety::discard_failed_restore(&path);
+                        services::data_safety::discard_failed_restore(path);
                     }
-                    Ok((database, auth, guard))
+                    Ok((database, auth, guard, workspaces))
                 }),
             )?
             .map_err(|_| std::io::Error::other("Database initialization failed"))?;
+            let active_slot = workspaces.active;
+            let worker_path = workspaces.data_dir.clone();
+            app.manage(workspaces);
             let database = Arc::new(database);
             app.manage(Arc::clone(&database));
             app.manage(Arc::new(auth));
@@ -502,10 +523,12 @@ pub fn run() {
             );
             app.manage(Arc::new(manager));
             let cache_dir = app.path().app_cache_dir().map_err(|_| std::io::Error::other("App cache path unavailable"))?;
+            let cache_dir = if active_slot == 1 { cache_dir } else { cache_dir.join(format!("workspace-{active_slot}")) };
             let wally_storage = Arc::new(services::wally_storage::WallyStorage::new(&worker_path, &cache_dir));
             app.manage(Arc::clone(&wally_storage));
+            let review_storage = Arc::clone(&wally_storage);
             tauri::async_runtime::spawn_blocking(move || {
-                if wally_storage.purge_expired().is_err() {
+                if review_storage.purge_expired().is_err() {
                     tracing::warn!(operation = "wally_remove_expired_reviews");
                 }
             });
@@ -513,78 +536,27 @@ pub fn run() {
             app.manage(Arc::new(commands::wally::DownloadRegistry::new()));
             // R01: install identity (UUID v4, app data, never sent in R01),
             // update state machine and pending download handles.
-            let install_id = crate::services::update::load_or_create_install_id(&worker_path)
+            let install_id = crate::services::update::load_or_create_install_id(&app.path().app_data_dir()?)
                 .map_err(|_| std::io::Error::other("Install ID initialization failed"))?;
             app.manage(crate::services::update::InstallId(install_id));
             let update_runtime = Arc::new(crate::services::update::UpdateRuntime::new());
             let pending_updates = Arc::new(commands::update::PendingUpdates::new());
             app.manage(Arc::clone(&update_runtime));
             app.manage(Arc::clone(&pending_updates));
-            let scheduler_app = app.handle().clone();
-            let scheduler_db = Arc::clone(&database);
-            let scheduler_runtime = Arc::clone(&update_runtime);
-            let scheduler_pending = Arc::clone(&pending_updates);
-            std::thread::Builder::new()
-                .name("billify-update-scheduler".into())
-                .spawn(move || {
-                    // Cloud edition: first check after 30 s, then every 6 h with
-                    // jitter and backoff. Free edition is checked locally and
-                    // never makes a background network call.
-                    std::thread::sleep(std::time::Duration::from_secs(
-                        crate::services::update::CLOUD_STARTUP_DELAY_SECS,
-                    ));
-                    let mut failures = 0u32;
-                    loop {
-                        let edition = crate::services::edition::edition(&scheduler_db)
-                            .unwrap_or(crate::services::edition::Edition::Free);
-                        if edition == crate::services::edition::Edition::Cloud {
-                            let result = tauri::async_runtime::block_on(
-                                commands::update::run_scheduled_check(
-                                    scheduler_app.clone(),
-                                    Arc::clone(&scheduler_db),
-                                    Arc::clone(&scheduler_runtime),
-                                    Arc::clone(&scheduler_pending),
-                                ),
-                            );
-                            match result {
-                                Ok(status)
-                                    if matches!(
-                                        status.state,
-                                        crate::services::update::UpdatePhase::UpToDate { .. }
-                                            | crate::services::update::UpdatePhase::Available
-                                            | crate::services::update::UpdatePhase::Downloading { .. }
-                                            | crate::services::update::UpdatePhase::Verifying
-                                            | crate::services::update::UpdatePhase::Ready
-                                    ) =>
-                                {
-                                    failures = 0;
-                                }
-                                _ => failures = failures.saturating_add(1),
-                            }
-                        } else {
-                            failures = 0;
-                        }
-                        let seed = u64::from_le_bytes(
-                            uuid::Uuid::new_v4().as_bytes()[..8]
-                                .try_into()
-                                .unwrap_or([0; 8]),
-                        );
-                        std::thread::sleep(crate::services::update::cloud_check_delay(
-                            failures, seed,
-                        ));
-                    }
-                })?;
+            let automation = Arc::new(services::automation::Automation::open(&worker_path.join("automation.sqlite"))?);
+            app.manage(Arc::clone(&automation));
+            commands::automation::launch(app.handle().clone());
             std::thread::Builder::new()
                 .name("billify-backup".into())
                 .spawn(move || {
                     loop {
-                        if services::data_safety::rolling_backup(&database, &worker_path, false)
-                            .is_err()
-                        {
-                            tracing::warn!(
-                                operation = "daily_backup",
-                                "Daily backup did not complete"
-                            );
+                        if wally_storage.purge_expired_dictation().is_err() {
+                            tracing::warn!(operation = "wally_remove_expired_dictation");
+                        }
+                        match services::data_safety::rolling_backup(&database, &worker_path, false) {
+                            Ok(true) => automation.record("scheduler", "daily_backup", "completed"),
+                            Ok(false) => {},
+                            Err(_) => automation.record("scheduler", "daily_backup", "error"),
                         }
                         std::thread::sleep(std::time::Duration::from_secs(15 * 60));
                     }
@@ -606,10 +578,9 @@ pub fn run() {
             let app = app.clone();
             let db = Arc::clone(&app.state::<Arc<db::Database>>());
             tauri::async_runtime::spawn_blocking(move || {
-                if let Ok(dir) = app.path().app_data_dir()
-                    && services::data_safety::rolling_backup(&db, &dir, true).is_err()
-                {
-                    tracing::warn!(operation = "exit_backup", "Exit backup did not complete");
+                if let Ok(dir) = services::workspaces::data_dir(&app) {
+                    let outcome = if services::data_safety::rolling_backup(&db, &dir, true).is_ok() { "completed" } else { "error" };
+                    app.state::<Arc<services::automation::Automation>>().record("app", "exit_backup", outcome);
                 }
                 app.exit(0);
             });
@@ -687,6 +658,18 @@ mod tests {
                 .any(|token| token == "any")
         );
         assert!(!generated.contains("greet"));
+        assert!(generated.contains("wallyMicrophoneSettings: (options?: InvokeOptions)"));
+        for expected in [
+            "wallyDictationSave:",
+            "wallyDictationDiscard:",
+            "export type WallyDictationInput",
+            "\"en-IN\" | \"hi-IN\"",
+        ] {
+            assert!(
+                generated.contains(expected),
+                "missing dictation binding: {expected}"
+            );
+        }
         #[cfg(not(billify_dev))]
         {
             for banned in [

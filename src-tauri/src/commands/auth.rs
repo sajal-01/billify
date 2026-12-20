@@ -4,10 +4,11 @@
 use crate::services::{
     AppError,
     auth::{
-        Auth, AuthCredentials, AuthSession, CreateUserInput, UserDto, authentication_required,
-        permission_denied,
+        Auth, AuthCredentials, AuthSession, CreateUserInput, RecoveryKit, RecoveryVerification,
+        UserDto, authentication_required, permission_denied,
     },
-    permissions::{parse_role, permission_for, role_allows},
+    automation::Automation,
+    permissions::{Permission, parse_role, permission_for, role_allows},
 };
 use std::sync::Arc;
 use tauri::{Manager, Runtime, ipc::Invoke};
@@ -15,8 +16,13 @@ use tauri::{Manager, Runtime, ipc::Invoke};
 const SIGNED_OUT_ALLOWLIST: &[&str] = &[
     "get_auth_session",
     "auth_login",
-    "auth_signup",
+    "auth_prepare_recovery",
+    "auth_save_recovery",
+    "auth_verify_recovery",
+    "auth_reset_with_recovery",
     "auth_logout",
+    "local_workspaces",
+    "open_local_workspace",
 ];
 
 /// The only application IPC handler. Newly registered commands are private unless
@@ -31,6 +37,15 @@ pub(crate) fn require_auth<R: Runtime>(
     move |invoke| {
         let command = invoke.message.command();
         if SIGNED_OUT_ALLOWLIST.contains(&command) {
+            if command != "get_auth_session"
+                && let Some(store) = invoke.message.webview_ref().try_state::<Arc<Automation>>()
+            {
+                let name = command.to_owned();
+                let store = Arc::clone(&store);
+                tauri::async_runtime::spawn_blocking(move || {
+                    store.record("user", &name, "requested")
+                });
+            }
             return handler(invoke);
         }
         let Some(auth) = invoke.message.webview_ref().try_state::<Arc<Auth>>() else {
@@ -41,23 +56,84 @@ pub(crate) fn require_auth<R: Runtime>(
             invoke.resolver.reject(authentication_required());
             return true;
         }
-        let allowed = permission_for(command).is_some_and(|permission| {
-            auth.current_user()
-                .and_then(|user| parse_role(&user.role))
-                .is_some_and(|role| role_allows(role, permission))
-        });
-        if !allowed {
+        let user = match auth.require_enrolled() {
+            Ok(user) => user,
+            Err(error) => {
+                invoke.resolver.reject(error);
+                return true;
+            }
+        };
+        let permission = permission_for(command);
+        if !permission
+            .zip(parse_role(&user.role))
+            .is_some_and(|(permission, role)| role_allows(role, permission))
+        {
             invoke.resolver.reject(permission_denied());
             return true;
+        }
+        if let Some(automation) = invoke.message.webview_ref().try_state::<Arc<Automation>>() {
+            if matches!(
+                command,
+                "wally_model_download" | "lookup_gstin_with_provider"
+            ) && let Err(error) = automation.require_online()
+            {
+                invoke.resolver.reject(error);
+                return true;
+            }
+            if permission.is_some_and(is_operation)
+                || matches!(command, "wally_chat_send" | "export_audit_log")
+            {
+                let actor = user.role.clone();
+                let name = command.to_owned();
+                let automation = Arc::clone(&automation);
+                tauri::async_runtime::spawn_blocking(move || {
+                    automation.record(&actor, &name, "accepted")
+                });
+            }
         }
         handler(invoke)
     }
 }
 
-async fn auth_worker(
+fn is_operation(permission: Permission) -> bool {
+    use Permission::*;
+    matches!(
+        permission,
+        UsersManage
+            | SettingsWrite
+            | BackupManage
+            | AuditExport
+            | ApprovalDecide
+            | SalesWrite
+            | SalesIssue
+            | SalesCancel
+            | PosUse
+            | PurchasesWrite
+            | PurchasesPost
+            | PurchasesCancel
+            | PartiesWrite
+            | CatalogWrite
+            | InventoryWrite
+            | ProductionWrite
+            | PaymentsWrite
+            | BankingWrite
+            | PricingWrite
+            | RemindersWrite
+            | DocumentsWorkflow
+            | ExportsDocument
+            | AccountingWrite
+            | WallySettings
+            | SharingUse
+            | SystemManage
+            | ImportsData
+            | AdminTools
+    )
+}
+
+async fn auth_worker<T: Send + 'static>(
     auth: tauri::State<'_, Arc<Auth>>,
-    operation: impl FnOnce(&Auth) -> Result<AuthSession, AppError> + Send + 'static,
-) -> Result<AuthSession, AppError> {
+    operation: impl FnOnce(&Auth) -> Result<T, AppError> + Send + 'static,
+) -> Result<T, AppError> {
     let auth = Arc::clone(&auth);
     tauri::async_runtime::spawn_blocking(move || operation(&auth))
         .await
@@ -85,17 +161,145 @@ pub async fn auth_login(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn auth_signup(
+pub async fn auth_prepare_recovery(
     auth: tauri::State<'_, Arc<Auth>>,
+    input: Option<AuthCredentials>,
+) -> Result<RecoveryKit, AppError> {
+    auth_worker(auth, move |auth| auth.prepare_recovery(input)).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn auth_save_recovery(
+    app: tauri::AppHandle,
+    auth: tauri::State<'_, Arc<Auth>>,
+    kit_id: String,
+) -> Result<Option<AuthSession>, AppError> {
+    auth_worker(auth, move |auth| {
+        auth.save_recovery(&kit_id, |codes| save_recovery_file(&app, codes))
+    })
+    .await
+}
+
+#[cfg(any(desktop, target_os = "android"))]
+fn save_recovery_file(app: &tauri::AppHandle, codes: &str) -> Result<bool, AppError> {
+    use std::io::Write;
+    use tauri_plugin_dialog::DialogExt;
+
+    let failed = || {
+        AppError {
+        code: "AUTH_RECOVERY_SAVE_FAILED".into(),
+        message: "Could not save the recovery file. Choose a new .txt filename in a writable location and try again.".into(),
+        fields: None,
+    }
+    };
+    let Some(target) = app
+        .dialog()
+        .file()
+        .set_title("Save Billify recovery codes")
+        .set_file_name("billify-recovery-codes.txt")
+        .add_filter("Text file", &["txt"])
+        .blocking_save_file()
+    else {
+        return Ok(false);
+    };
+    #[cfg(desktop)]
+    let mut output = {
+        let path = target.into_path().map_err(|_| failed())?;
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        options.open(path).map_err(|_| failed())?
+    };
+    #[cfg(target_os = "android")]
+    let mut output = {
+        let mut options = tauri_plugin_fs::OpenOptions::new();
+        options.read(false).write(true).truncate(true);
+        super::open_picked_document(app, target, options).map_err(|_| failed())?
+    };
+    output
+        .write_all(codes.as_bytes())
+        .and_then(|_| output.flush())
+        .map_err(|_| failed())?;
+    #[cfg(desktop)]
+    output.sync_all().map_err(|_| failed())?;
+    Ok(true)
+}
+
+#[cfg(not(any(desktop, target_os = "android")))]
+fn save_recovery_file(_: &tauri::AppHandle, _: &str) -> Result<bool, AppError> {
+    Err(AppError {
+        code: "AUTH_RECOVERY_SAVE_UNAVAILABLE".into(),
+        message: "Saving recovery codes is not supported on this platform.".into(),
+        fields: None,
+    })
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn auth_verify_recovery(
+    auth: tauri::State<'_, Arc<Auth>>,
+    codes: String,
+) -> Result<RecoveryVerification, AppError> {
+    auth_worker(auth, move |auth| auth.verify_recovery(&codes)).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn auth_reset_with_recovery(
+    auth: tauri::State<'_, Arc<Auth>>,
+    token: String,
     input: AuthCredentials,
-) -> Result<AuthSession, AppError> {
-    auth_worker(auth, move |auth| auth.signup(&input)).await
+) -> Result<(), AppError> {
+    auth_worker(auth, move |auth| auth.reset_with_recovery(&token, &input)).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn auth_logout(auth: tauri::State<'_, Arc<Auth>>) -> Result<AuthSession, AppError> {
     auth_worker(auth, Auth::logout).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn local_workspaces(
+    app: tauri::AppHandle,
+    db: tauri::State<'_, Arc<crate::db::Database>>,
+) -> Result<crate::services::workspaces::WorkspaceList, AppError> {
+    use crate::services::{edition, workspaces::Workspaces};
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        let workspaces = app.state::<Workspaces>();
+        workspaces.list(edition::edition(&db)? == edition::Edition::Free)
+    })
+    .await
+    .map_err(|_| AppError::internal("workspace_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn open_local_workspace(
+    app: tauri::AppHandle,
+    db: tauri::State<'_, Arc<crate::db::Database>>,
+    auth: tauri::State<'_, Arc<Auth>>,
+    slot: Option<u8>,
+) -> Result<(), AppError> {
+    use crate::services::{edition, workspaces::Workspaces};
+    let db = Arc::clone(&db);
+    auth_worker(auth, move |auth| {
+        let free = slot.is_none() && edition::edition(&db)? == edition::Edition::Free;
+        auth.stage_workspace_switch(|| app.state::<Workspaces>().stage(slot, free))?;
+        #[cfg(desktop)]
+        app.request_restart();
+        #[cfg(mobile)]
+        app.exit(0);
+        Ok(())
+    })
+    .await
 }
 
 async fn user_worker(
@@ -269,20 +473,22 @@ mod tests {
     fn ipc_denies_business_commands_until_signup_or_login_and_after_logout() {
         let _state = lock_test_state();
         let dir = tempfile::tempdir().unwrap();
+        let auth = Arc::new(Auth::open(&dir.path().join("auth.sqlite")).unwrap());
         let app = test::mock_builder()
-            .manage(Arc::new(
-                Auth::open(&dir.path().join("auth.sqlite")).unwrap(),
-            ))
+            .manage(Arc::clone(&auth))
             .manage(Arc::new(
                 crate::db::open(&dir.path().join("billing.sqlite")).unwrap(),
             ))
             .invoke_handler(require_auth(tauri::generate_handler![
                 get_auth_session,
                 auth_login,
-                auth_signup,
+                auth_prepare_recovery,
+                auth_verify_recovery,
+                auth_reset_with_recovery,
                 auth_logout,
                 crate::commands::get_setup_status,
                 crate::commands::complete_setup,
+                crate::commands::wally::wally_microphone_settings,
             ]))
             .build(test::mock_context(test::noop_assets()))
             .unwrap();
@@ -297,6 +503,7 @@ mod tests {
         for cmd in [
             "get_setup_status",
             "complete_setup",
+            "wally_microphone_settings",
             "auth_signup_extra",
             "future_business_command",
         ] {
@@ -310,10 +517,22 @@ mod tests {
             call("auth_login", &input).unwrap_err()["code"],
             "AUTH_INVALID_CREDENTIALS"
         );
-        let session = call("auth_signup", &input).unwrap();
+        let kit = call("auth_prepare_recovery", &input).unwrap();
+        deny("get_setup_status");
+        let session = serde_json::to_value(
+            auth.save_recovery(kit["id"].as_str().unwrap(), |_| Ok(true))
+                .unwrap()
+                .unwrap(),
+        )
+        .unwrap();
         assert_eq!(session["user"]["username"], "owner");
         assert_eq!(session["user"]["role"], "owner");
         assert_eq!(session["can_signup"], false);
+        #[cfg(not(windows))]
+        assert_eq!(
+            call("wally_microphone_settings", &no_input).unwrap_err()["code"],
+            "WALLY_MICROPHONE_SETTINGS_UNSUPPORTED"
+        );
         assert_eq!(
             call("get_setup_status", &no_input).unwrap()["is_complete"],
             false
@@ -323,8 +542,9 @@ mod tests {
         assert_eq!(call("auth_logout", &no_input).unwrap(), claimed);
         deny("get_setup_status");
         deny("complete_setup");
+        deny("wally_microphone_settings");
         assert_eq!(
-            call("auth_signup", &input).unwrap_err()["code"],
+            call("auth_prepare_recovery", &input).unwrap_err()["code"],
             "AUTH_SIGNUP_CLOSED"
         );
         assert_eq!(call("auth_login", &input).unwrap(), session);
@@ -366,7 +586,9 @@ mod tests {
             .invoke_handler(require_auth(tauri::generate_handler![
                 get_auth_session,
                 auth_login,
-                auth_signup,
+                auth_prepare_recovery,
+                auth_verify_recovery,
+                auth_reset_with_recovery,
                 auth_logout,
                 list_users,
                 create_user,
@@ -383,9 +605,13 @@ mod tests {
             .build()
             .unwrap();
         let call = |cmd, body: Value| invoke(&webview, cmd, body);
-        let signup = json!({"input": {"username": "owner", "password": "a test password"}});
-        let session = call("auth_signup", signup).unwrap();
-        assert_eq!(session["user"]["role"], "owner");
+        let session = auth
+            .signup(&AuthCredentials {
+                username: "owner".into(),
+                password: "a test password".into(),
+            })
+            .unwrap();
+        assert_eq!(session.user.unwrap().role, "owner");
         let created = call(
             "create_user",
             json!({"input": {"username": "cashier1", "password": "a test password", "role": "cashier"}}),
@@ -405,6 +631,14 @@ mod tests {
         let login = json!({"input": {"username": "cashier1", "password": "a test password"}});
         let session = call("auth_login", login).unwrap();
         assert_eq!(session["user"]["role"], "cashier");
+        assert_eq!(session["recovery_required"], true);
+        assert_eq!(
+            call("list_users", json!({})).unwrap_err()["code"],
+            "AUTH_RECOVERY_REQUIRED"
+        );
+        let kit = call("auth_prepare_recovery", json!({})).unwrap();
+        auth.save_recovery(kit["id"].as_str().unwrap(), |_| Ok(true))
+            .unwrap();
         // Cashier cannot manage users or write business settings.
         assert_eq!(
             call("list_users", json!({})).unwrap_err()["code"],

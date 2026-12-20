@@ -203,6 +203,7 @@ export function SettingsPage() {
     handleSubmit,
     reset,
     setValue,
+    trigger,
     setError,
     formState: { errors, isSubmitting },
   } = useForm<BusinessProfileValues>({
@@ -624,11 +625,9 @@ export function SettingsPage() {
                 id="settings_phone"
                 value={watchedPhone}
                 onChange={(next) =>
-                  setValue("phone", next, {
-                    shouldDirty: true,
-                    shouldValidate: true,
-                  })
+                  setValue("phone", next, { shouldDirty: true })
                 }
+                onBlur={() => void trigger("phone")}
                 error={errors.phone?.message}
               />
               <div>

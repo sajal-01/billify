@@ -30,7 +30,7 @@ use std::{
 
 /// Maximum messages kept in one prompt. The engine layer truncates further.
 const MAX_PROMPT_MESSAGES: usize = 40;
-const MAX_OUTPUT_TOKENS: u32 = 768;
+
 const TITLE_MAX_CHARS: usize = 60;
 
 fn now_rfc3339() -> String {
@@ -713,6 +713,7 @@ pub fn run_with_tools(
         sink,
         cancellation,
         None,
+        agent_core::ChatEffort::default(),
     )
 }
 
@@ -726,8 +727,16 @@ pub fn run_with_tools_and_context(
     sink: ChunkSink,
     cancellation: Cancellation,
     context: Option<&crate::services::wally_storage::TurnContext>,
+    effort: agent_core::ChatEffort,
 ) -> Result<ChatResult, AppError> {
     let (mut request, _guard) = build_request(db, conversation_id, run_id, locale)?;
+    request.effort = effort;
+    request.max_output_tokens = effort.output_tokens();
+    let original_task = request
+        .messages
+        .last()
+        .map(Message::plain_text)
+        .unwrap_or_default();
     // Keep the proven Windows workflows small enough for E2B's CPU context.
     let focused = if engine.kind() == EngineKind::Litert {
         focus_billing_tools(&mut request)
@@ -760,6 +769,7 @@ pub fn run_with_tools_and_context(
         }
     }
     let mut observations: Vec<(String, String)> = Vec::new();
+    let mut tool_results = Vec::new();
     let mut link_parts: Vec<Part> = Vec::new();
     let mut document_parts: Vec<Part> = Vec::new();
     let mut approval_parts: Vec<Part> = Vec::new();
@@ -777,12 +787,13 @@ pub fn run_with_tools_and_context(
         if round == MAX_TOOL_ROUNDS {
             request.tools.clear();
         }
+        let round_request = if engine.kind() == EngineKind::Litert {
+            request.clone()
+        } else {
+            request.truncated(6_000)
+        };
         let result = engine
-            .chat(
-                request.clone(),
-                Arc::clone(&round_sink),
-                cancellation.clone(),
-            )
+            .chat(round_request, Arc::clone(&round_sink), cancellation.clone())
             .map_err(|error| to_app_error(&error))?;
         let proposals = result.proposals.clone();
         last = Some(ChatResult {
@@ -806,6 +817,12 @@ pub fn run_with_tools_and_context(
             }
             let identity =
                 agent_core::payload_hash(&serde_json::json!([proposal.action_key, identity_args]));
+            sink(ChatChunk::Activity {
+                part: Part::ToolCall {
+                    name: proposal.action_key.clone(),
+                    summary: proposal.action_key.replace(['.', '_'], " "),
+                },
+            });
             let observation = if !request
                 .tools
                 .iter()
@@ -843,19 +860,13 @@ pub fn run_with_tools_and_context(
                     Some(operation.trim_start_matches("sha256:")),
                 )
             };
-            sink(ChatChunk::Activity {
-                part: Part::ToolCall {
-                    name: proposal.action_key.clone(),
-                    summary: observation.summary.clone(),
-                },
-            });
-            sink(ChatChunk::Activity {
-                part: Part::ToolResult {
-                    name: proposal.action_key.clone(),
-                    summary: observation.summary.clone(),
-                    ok: observation.ok,
-                },
-            });
+            let part = Part::ToolResult {
+                name: proposal.action_key.clone(),
+                summary: observation.summary.clone(),
+                ok: observation.ok,
+            };
+            sink(ChatChunk::Activity { part: part.clone() });
+            tool_results.push(part);
             // An approval card is created by Rust, bound to the exact payload.
             if let Some(approval) = &observation.approval {
                 let part = Part::ApprovalRef {
@@ -951,10 +962,11 @@ pub fn run_with_tools_and_context(
         }
         // The next round is the model's answer, given the real data.
         let mut messages = request.messages.clone();
+        messages.retain(|message| message.engine != "system");
         messages.push(Message {
             id: new_id(),
             role: Role::User,
-            parts: vec![Part::text(format!("{}\nIf the requested task is unfinished and a relevant function is still available, continue the task using these records. Otherwise report the result.", agent_core::render_observations(&observations)))],
+            parts: vec![Part::text(format!("Original request:\n{original_task}\n\n{}\nIf the requested task is unfinished and a relevant function is still available, continue the task using these records. Otherwise report the result.", agent_core::render_observations(&observations)))],
             engine: "system".into(),
             model: request.model.clone(),
             created_at: now_rfc3339(),
@@ -963,13 +975,13 @@ pub fn run_with_tools_and_context(
             messages,
             tools: request.tools.clone(),
             ..request
-        }
-        .truncated(6_000);
+        };
     }
 
     if let Some(result) = last.as_mut() {
         // Keep the document links and typed preview references with the
         // persisted assistant message so the user can reopen them after reload.
+        result.message.parts.extend(tool_results);
         result.message.parts.extend(approval_parts);
         result.message.parts.extend(document_parts);
         result.message.parts.extend(link_parts);
@@ -1118,10 +1130,11 @@ pub fn build_request(
         messages,
         model: settings.model_tier.id().to_string(),
         locale: locale.to_string(),
-        max_output_tokens: MAX_OUTPUT_TOKENS,
+        max_output_tokens: agent_core::ChatEffort::default().output_tokens(),
+        effort: agent_core::ChatEffort::default(),
         tools,
     };
-    Ok((request.truncated(6_000), ChatSinkGuard::new(run_id)))
+    Ok((request, ChatSinkGuard::new(run_id)))
 }
 
 /// One run's buffered chunks, for poll-based delivery.
@@ -1587,6 +1600,9 @@ mod tests {
         assert!(!status.probe.is_ready());
         assert!(!status.capability.tools);
         assert!(!status.models.is_empty());
-        assert!(status.note.is_none());
+        assert!(
+            status.note.is_some(),
+            "explain why the runtime is unavailable"
+        );
     }
 }

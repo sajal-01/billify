@@ -18,36 +18,23 @@ fn main() {
     // The release script sets this variable; unset means production (fail safe).
     println!("cargo:rustc-env=BILLIFY_CHANNEL={channel}");
 
-    // Release endpoints come from one checked-in config file. The placeholders
-    // fail closed until the owner replaces OWNER/billify-releases.
-    let config_path = std::path::Path::new("../releases.config.json");
-    let config: serde_json::Value = std::fs::read_to_string(config_path)
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or(serde_json::Value::Null);
-    let get = |key: &str, fallback: &str| {
-        config
-            .get(key)
-            .and_then(serde_json::Value::as_str)
-            .filter(|value| !value.is_empty())
-            .unwrap_or(fallback)
-            .to_owned()
-    };
-    let stable = get(
-        "stableManifestUrl",
-        "https://github.com/OWNER/billify-releases/releases/latest/download/latest.json",
-    );
-    let dev = get(
-        "devManifestUrl",
-        "https://github.com/OWNER/billify-releases/releases/download/dev-channel/latest.json",
-    );
-    let prefix = get(
-        "releaseHostPrefix",
-        "https://github.com/OWNER/billify-releases/releases/download/",
-    );
-    println!("cargo:rustc-env=BILLIFY_STABLE_MANIFEST_URL={stable}");
-    println!("cargo:rustc-env=BILLIFY_DEV_MANIFEST_URL={dev}");
-    println!("cargo:rustc-env=BILLIFY_RELEASE_HOST_PREFIX={prefix}");
+    let config_text =
+        std::fs::read_to_string("../releases.config.json").expect("read releases.config.json");
+    let config: serde_json::Value =
+        serde_json::from_str(&config_text).expect("parse releases.config.json");
+    for (key, env) in [
+        ("stableManifestUrl", "BILLIFY_STABLE_MANIFEST_URL"),
+        ("devManifestUrl", "BILLIFY_DEV_MANIFEST_URL"),
+        ("releaseHostPrefix", "BILLIFY_RELEASE_HOST_PREFIX"),
+    ] {
+        let value = config[key]
+            .as_str()
+            .filter(|value| {
+                value.starts_with("https://") && !value.chars().any(char::is_whitespace)
+            })
+            .unwrap_or_else(|| panic!("releases.config.json: {key} must be an HTTPS URL"));
+        println!("cargo:rustc-env={env}={value}");
+    }
 
     // The updater public key is configured once in tauri.conf.json; Android
     // minisign verification uses the same value from this build-time env.
@@ -62,7 +49,7 @@ fn main() {
                 .and_then(serde_json::Value::as_str)
                 .map(str::to_owned)
         })
-        .unwrap_or_else(|| "REPLACE_WITH_TAURI_UPDATER_PUBLIC_KEY".to_owned());
+        .unwrap_or_default();
     println!("cargo:rustc-env=BILLIFY_UPDATE_PUBLIC_KEY={pubkey}");
 
     tauri_build::build()

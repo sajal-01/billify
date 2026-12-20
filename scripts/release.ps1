@@ -2,13 +2,14 @@
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 <#
 .SYNOPSIS
-Builds and publishes a Billify release (Windows NSIS setup + optional signed
-Android APK) with the Tauri static updater manifest.
+Builds a signed Billify release (Windows x64 NSIS setup + optional Android APK)
+and publishes it to the configured GitHub repository unless -BuildOnly is set.
 
 .DESCRIPTION
 Run from inside the billify git repository on branch main or release/* with a
-clean working tree. Production releases require HEAD to be exactly on tag
-vX.Y.Z; the dev channel uses the fixed pre-release tag dev-channel.
+clean working tree with release versions already committed. HEAD must be on
+vX.Y.Z for production or dev-channel for the dev prerelease. Use -DryRun to
+validate the plan without building or publishing.
 
 Secrets are read from environment variables only and are never printed:
   TAURI_SIGNING_PRIVATE_KEY
@@ -31,6 +32,7 @@ param(
     [string]$NotesFile = "",
     [switch]$Prerelease,
     [switch]$DryRun,
+    [switch]$BuildOnly,
     [switch]$SkipAndroid,
     [ValidateSet("dev", "production")]
     [string]$Channel = "production"
@@ -39,7 +41,8 @@ param(
 $ErrorActionPreference = "Stop"
 
 $RepoRoot = Split-Path -Parent $PSScriptRoot
-$StagingDir = Join-Path $RepoRoot "src-tauri/target/release/bundle/release-staging"
+$WindowsTarget = "x86_64-pc-windows-msvc"
+$ReleaseConfig = "src-tauri/tauri.release.conf.json"
 
 function Write-Step {
     param([string]$Message)
@@ -136,6 +139,30 @@ function Write-Utf8NoBom {
     [System.IO.File]::WriteAllText($Path, $Text, $encoding)
 }
 
+function Read-UpdaterSignature {
+    param([string]$ArtifactPath)
+    $path = "$ArtifactPath.sig"
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+        throw "Missing updater signature: $path"
+    }
+    $signature = [System.IO.File]::ReadAllText($path).Trim()
+    $nativeSigPath = "$ArtifactPath.minisig"
+    try {
+        # Tauri wraps the standard minisign text format in base64.
+        [System.IO.File]::WriteAllBytes($nativeSigPath, [Convert]::FromBase64String($signature))
+        $verified = Invoke-Capture -FilePath $minisignExe -Arguments @("-V", "-Q", "-m", $ArtifactPath, "-x", $nativeSigPath, "-P", $minisignPubKey)
+        if ($verified.ExitCode -ne 0) {
+            throw "Updater signature verification failed for $ArtifactPath. Check that the signing key matches plugins.updater.pubkey."
+        }
+        if (($verified.Output -csplit "`t") -cnotcontains "version:$Version") {
+            throw "Verified updater signature for $ArtifactPath is not bound to version $Version."
+        }
+    } finally {
+        Remove-Item -LiteralPath $nativeSigPath -ErrorAction SilentlyContinue
+    }
+    return $signature
+}
+
 function Get-TrimmedEnv {
     param([string]$Name)
     $value = [Environment]::GetEnvironmentVariable($Name)
@@ -200,51 +227,54 @@ if (-not [string]::IsNullOrWhiteSpace($NotesFile)) {
     $notesText = [System.IO.File]::ReadAllText((Resolve-Path -LiteralPath $notesCandidate).Path)
 }
 
-# Release repository config and placeholder guard.
+# The URLs must address the same repository that receives the release.
 $configPath = Join-Path $RepoRoot "releases.config.json"
 $config = Read-JsonFile -Path $configPath
 $configOwner = [string]$config.owner
 $configRepo = [string]$config.repo
-if ([string]::IsNullOrWhiteSpace($configOwner) -or [string]::IsNullOrWhiteSpace($configRepo)) {
-    throw "releases.config.json must define non-empty 'owner' and 'repo'."
-}
-if ($configOwner -match 'OWNER' -or $configRepo -match 'OWNER') {
-    throw "releases.config.json still contains the OWNER placeholder (owner='$configOwner', repo='$configRepo'). Replace OWNER with your GitHub username or organisation before releasing."
-}
-$configUrls = @("stableManifestUrl", "devManifestUrl", "releaseHostPrefix")
-foreach ($field in $configUrls) {
-    $value = [string]$config.$field
-    if ([string]::IsNullOrWhiteSpace($value)) {
-        throw "releases.config.json is missing '$field'."
-    }
-    if ($value -match '/OWNER/') {
-        throw "releases.config.json '$field' still contains the /OWNER/ placeholder. Replace OWNER before releasing."
-    }
-    if ($value -notmatch '^https://') {
-        throw "releases.config.json '$field' must be an https URL."
-    }
+if ($configOwner -cnotmatch '^[A-Za-z0-9][A-Za-z0-9-]*$' -or $configOwner -ieq 'OWNER' -or
+    $configRepo -cnotmatch '^[A-Za-z0-9_-][A-Za-z0-9_.-]*$') {
+    throw "releases.config.json must define a GitHub owner and repository name."
 }
 $repoSlug = "$configOwner/$configRepo"
-$hostPrefix = [string]$config.releaseHostPrefix
-if (-not $hostPrefix.EndsWith("/")) {
-    $hostPrefix = $hostPrefix + "/"
+$releaseBase = "https://github.com/$repoSlug/releases"
+$hostPrefix = "$releaseBase/download/"
+if ($config.releaseHostPrefix -cne $hostPrefix -or
+    $config.stableManifestUrl -cne "$releaseBase/latest/download/latest.json" -or
+    $config.devManifestUrl -cne "${hostPrefix}dev-channel/latest.json") {
+    throw "The manifest URLs and releaseHostPrefix must match GitHub Releases for $repoSlug."
 }
+
+$tauri = Read-JsonFile -Path (Join-Path $RepoRoot "src-tauri/tauri.conf.json")
+$package = Read-JsonFile -Path (Join-Path $RepoRoot "package.json")
+if ($tauri.version -cne $Version -or $package.version -cne $Version) {
+    throw "Version $Version must match tauri.conf.json and package.json. Run node scripts/sync-version.mjs --version $Version before committing and tagging."
+}
+$updater = $tauri.plugins.updater
+if (@($updater.endpoints).Count -ne 1 -or $updater.endpoints[0] -cne $config.stableManifestUrl -or
+    $updater.dangerousInsecureTransportProtocol -or $updater.dangerousAcceptInvalidCerts -or
+    $updater.dangerousAcceptInvalidHostnames -or $updater.requireSignedVersion -ne $true -or
+    $updater.windows.installMode -cne 'passive') {
+    throw "tauri.conf.json must use the configured HTTPS stable feed, version-bound signatures and passive Windows updater mode."
+}
+$updaterPubKey = ([string]$updater.pubkey).Trim()
 
 # Tooling that must exist for a real release.
 $nodeExe = Get-Executable -Name "node"
 if (-not $nodeExe) {
     throw "Node.js (node) was not found in PATH."
 }
-$npmExe = Get-Executable -Name "npm" -Fallbacks @("npm.cmd")
+$npmExe = Get-Executable -Name "npm.cmd" -Fallbacks @("npm")
 if (-not $npmExe) {
     throw "npm was not found in PATH."
 }
-$npxExe = Get-Executable -Name "npx" -Fallbacks @("npx.cmd")
+
 $gitExe = Get-Executable -Name "git"
 if (-not $gitExe) {
     throw "git was not found in PATH."
 }
-$ghExe = Get-Executable -Name "gh" -Fallbacks @("gh.exe")
+$ghExe = Get-Executable -Name "gh"
+$minisignExe = Get-Executable -Name "minisign"
 
 # Git state: branch main or release/*, clean tree, HEAD exactly on the tag.
 if ($Channel -eq "dev") {
@@ -311,6 +341,9 @@ foreach ($envName in $androidEnvNames) {
 $hasAndroidEnv = ($missingAndroidEnv.Count -eq 0)
 $hasAndroidKeystoreProps = Test-Path -LiteralPath $keystorePropertiesPath -PathType Leaf
 $willBuildAndroid = (-not $SkipAndroid) -and ($hasAndroidEnv -or $hasAndroidKeystoreProps)
+if ($willBuildAndroid -and $tauri.bundle.android.versionCode -ne $versionCode) {
+    throw "Android versionCode in tauri.conf.json must be $versionCode. Sync the version before tagging."
+}
 
 # Signing env check (never prints values).
 $hasSigningKey = Test-EnvSet -Name "TAURI_SIGNING_PRIVATE_KEY"
@@ -323,16 +356,13 @@ $hasSigningPassword = Test-EnvSet -Name "TAURI_SIGNING_PRIVATE_KEY_PASSWORD"
 if ($DryRun) {
     Write-Step "Dry run: no files changed, no build, no network"
     Write-Host "Planned commands:"
-    Write-Host "  node scripts/sync-version.mjs --version $Version"
+    Write-Host "  cargo metadata --no-deps --format-version 1 --locked"
     Write-Host "  `$env:BILLIFY_BUILD_CHANNEL = '$Channel'"
-    if ($Channel -eq "dev") {
-        Write-Host "  npm run tauri build -- --bundles nsis --config src-tauri/tauri.dev.conf.json"
-    } else {
-        Write-Host "  npm run tauri build -- --bundles nsis"
-    }
+    Write-Host "  npm run tauri build -- --target $WindowsTarget --bundles nsis --config $ReleaseConfig --ci -- --locked"
+    Write-Host "  minisign: verify the installer and its signed version against plugins.updater.pubkey"
     if ($willBuildAndroid) {
         Write-Host "  npm run tauri android build -- --apk --target aarch64"
-        Write-Host "  apksigner verify --verbose <apk> (when ANDROID_HOME/build-tools is available)"
+        Write-Host "  apksigner verify --verbose <apk> (required when building Android)"
         Write-Host "  node node_modules/@tauri-apps/cli/tauri.js signer sign --app-version $Version <staging>/$androidAssetName"
     } elseif ($SkipAndroid) {
         Write-Host "  (Android build skipped: -SkipAndroid)"
@@ -340,23 +370,21 @@ if ($DryRun) {
         Write-Host "  (Android build will be skipped: no Android signing environment or keystore.properties)"
     }
     Write-Host "  node scripts/release-manifest.mjs --input <staging>/manifest-input.json --output <staging>/latest.json"
-    if ($ghExe) {
-        if ($Channel -eq "dev") {
-            Write-Host "  gh release upload dev-channel <assets> --repo $repoSlug --clobber  (or gh release create dev-channel ... --prerelease)"
-        } else {
-            Write-Host "  gh release create $tag <assets> --repo $repoSlug --title `"$Title`" --notes-file <notes>$(if ($Prerelease) { ' --prerelease' } else { ' --latest' })"
-        }
+    if ($BuildOnly) {
+        Write-Host "  (no publish: -BuildOnly)"
+    } elseif ($Channel -eq "dev") {
+        Write-Host "  gh release upload dev-channel <assets> --repo $repoSlug --clobber (or gh release create dev-channel ... --verify-tag --prerelease --latest=false)"
     } else {
-        Write-Host "  (gh not found: the script will print manual upload steps after building)"
+        Write-Host "  gh release create $tag <assets> --repo $repoSlug --verify-tag --title `"$Title`" --notes-file <notes>$(if ($Prerelease) { ' --prerelease --latest=false' } else { ' --latest' })"
     }
 
     Write-Host ""
     Write-Host "Planned manifest fields:"
     Write-Host "  version: $Version"
     Write-Host "  notes: $($notesText.Replace("`r`n", "`n").Replace("`r", "`n").Trim().Length) character(s) from $(if ([string]::IsNullOrWhiteSpace($NotesFile)) { 'empty' } else { $NotesFile })"
-    Write-Host "  pub_date: generated at publish time (UTC ISO-8601)"
+    Write-Host "  pub_date: generated during staging (UTC ISO-8601)"
     Write-Host "  platforms.windows-x86_64.url: $windowsUrl"
-    Write-Host "  platforms.windows-x86_64.signature: from src-tauri/target/release/bundle/nsis/$windowsAssetName.sig"
+    Write-Host "  platforms.windows-x86_64.signature: from bundle/nsis/$windowsAssetName.sig"
     Write-Host "  billify.channel: $Channel"
     Write-Host "  billify.kind: full"
     Write-Host "  billify.flag: $Flag"
@@ -372,7 +400,8 @@ if ($DryRun) {
     Write-Host "  billify.i18n: {}"
     Write-Host ""
     Write-Host "Signing environment: TAURI_SIGNING_PRIVATE_KEY=$(if ($hasSigningKey) { 'set' } else { 'missing' }), TAURI_SIGNING_PRIVATE_KEY_PASSWORD=$(if ($hasSigningPassword) { 'set' } else { 'missing' })"
-    Write-Host "Publish tool: gh=$(if ($ghExe) { 'available' } else { 'missing (manual steps will be printed)' })"
+    Write-Host "Updater public key: $(if ($updaterPubKey) { 'configured (not verified)' } else { 'missing; required for a signed build' })"
+    Write-Host "Tools: minisign=$(if ($minisignExe) { 'available' } else { 'missing' }), gh=$(if ($ghExe) { 'available' } else { 'missing (required to publish)' })"
     Write-Host "Target release: $repoSlug tag=$tag"
     exit 0
 }
@@ -381,6 +410,25 @@ if ($DryRun) {
 # Real release
 # ---------------------------------------------------------------------------
 
+if ([string]::IsNullOrWhiteSpace($updaterPubKey)) {
+    throw "No release public key is configured. Set plugins.updater.pubkey in src-tauri/tauri.conf.json before tagging."
+}
+try {
+    $keyLines = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($updaterPubKey)).Trim() -split '\r?\n'
+    if ($keyLines.Count -ne 2 -or $keyLines[0] -cnotlike 'untrusted comment:*' -or
+        [Convert]::FromBase64String($keyLines[1]).Length -ne 42) {
+        throw "Invalid minisign public key format."
+    }
+    $minisignPubKey = $keyLines[1]
+} catch {
+    throw "plugins.updater.pubkey must contain the public key text produced by tauri signer generate, not a path."
+}
+if (-not $minisignExe) {
+    throw "minisign is required on PATH to verify release signatures before staging or publishing."
+}
+if (-not $BuildOnly -and -not $ghExe) {
+    throw "GitHub CLI (gh) is required to publish. Use -BuildOnly to stage assets without publishing."
+}
 if (-not $hasSigningKey) {
     throw "TAURI_SIGNING_PRIVATE_KEY is not set. Export the updater private key content (or path, as supported by the Tauri CLI) before releasing."
 }
@@ -388,10 +436,30 @@ if (-not $hasSigningPassword) {
     throw "TAURI_SIGNING_PRIVATE_KEY_PASSWORD is not set. Export the updater key password before releasing."
 }
 
-Write-Step "Syncing version to $Version (Android versionCode $versionCode)"
-$syncScript = Join-Path $PSScriptRoot "sync-version.mjs"
-Invoke-Native -FilePath $nodeExe -Arguments @($syncScript, "--version", $Version) -ErrorMessage "sync-version failed"
+$cargoExe = Get-Executable -Name "cargo"
+if (-not $cargoExe) {
+    throw "Cargo is required on PATH for a release build."
+}
+$cargoManifest = Join-Path $RepoRoot "src-tauri/Cargo.toml"
+$metadataResult = Invoke-Capture -FilePath $cargoExe -WorkingDirectory (Split-Path -Parent $cargoManifest) -Arguments @("metadata", "--manifest-path", $cargoManifest, "--no-deps", "--format-version", "1", "--locked")
+if ($metadataResult.ExitCode -ne 0) {
+    throw "Could not read Cargo metadata. Check src-tauri/Cargo.toml and Cargo.lock."
+}
+$metadata = $metadataResult.Output | ConvertFrom-Json
+$cargoPackage = @($metadata.packages | Where-Object { $_.manifest_path -eq $cargoManifest })
+if ($cargoPackage.Count -ne 1 -or $cargoPackage[0].version -cne $Version) {
+    throw "Version $Version must match src-tauri/Cargo.toml. Sync the version before tagging."
+}
+if (-not $BuildOnly) {
+    $remoteTag = Invoke-Capture -FilePath $gitExe -Arguments @("ls-remote", "--exit-code", "https://github.com/$repoSlug.git", "refs/tags/$tag", "refs/tags/$tag^{}")
+    $remoteCommits = @($remoteTag.Output -split "`n" | ForEach-Object { ($_ -split "`t", 2)[0] })
+    if ($remoteTag.ExitCode -ne 0 -or $remoteCommits -notcontains $headResult.Output) {
+        throw "The remote tag '$tag' on $repoSlug does not resolve to HEAD. Push the intended tag before publishing."
+    }
+}
 
+$bundleDir = Join-Path $metadata.target_directory "$WindowsTarget/release/bundle"
+$StagingDir = Join-Path $bundleDir "release-staging"
 if (Test-Path -LiteralPath $StagingDir) {
     Remove-Item -LiteralPath $StagingDir -Recurse -Force
 }
@@ -401,43 +469,24 @@ $previousBuildChannel = $env:BILLIFY_BUILD_CHANNEL
 $env:BILLIFY_BUILD_CHANNEL = $Channel
 try {
     Write-Step "Building Windows NSIS setup and updater artifacts (channel: $Channel)"
-    $windowsBuildArgs = @("run", "tauri", "build", "--", "--bundles", "nsis")
-    if ($Channel -eq "dev") {
-        $windowsBuildArgs += @("--config", "src-tauri/tauri.dev.conf.json")
-    }
-    Invoke-Native -FilePath $npmExe -Arguments $windowsBuildArgs -ErrorMessage "Tauri Windows build failed"
-
-    $nsisDir = Join-Path $RepoRoot "src-tauri/target/release/bundle/nsis"
-    if (-not (Test-Path -LiteralPath $nsisDir -PathType Container)) {
-        throw "NSIS bundle directory not found: $nsisDir"
-    }
-    $exeCandidates = @(Get-ChildItem -LiteralPath $nsisDir -Filter "*.exe" -File | Where-Object { $_.Name -like "*setup*" } | Sort-Object LastWriteTime -Descending)
-    if ($exeCandidates.Count -eq 0) {
-        $exeCandidates = @(Get-ChildItem -LiteralPath $nsisDir -Filter "*.exe" -File | Sort-Object LastWriteTime -Descending)
-    }
-    if ($exeCandidates.Count -eq 0) {
-        throw "No NSIS setup .exe found under $nsisDir."
-    }
-    $setupExe = $exeCandidates[0]
-    $setupSigPath = $setupExe.FullName + ".sig"
-    if (-not (Test-Path -LiteralPath $setupSigPath -PathType Leaf)) {
-        $sigCandidates = @(Get-ChildItem -LiteralPath $nsisDir -Filter "*.sig" -File | Sort-Object LastWriteTime -Descending)
-        if ($sigCandidates.Count -gt 0) {
-            $setupSigPath = $sigCandidates[0].FullName
-        } else {
-            throw "Updater signature not found for $($setupExe.Name) in $nsisDir. Enable updater artifacts in tauri.conf.json and ensure TAURI_SIGNING_PRIVATE_KEY is set for the build."
+    $setupPath = Join-Path $bundleDir "nsis/$windowsAssetName"
+    $setupSigPath = "$setupPath.sig"
+    foreach ($path in @($setupPath, $setupSigPath)) {
+        if (Test-Path -LiteralPath $path -PathType Leaf) {
+            Remove-Item -LiteralPath $path -Force
         }
     }
-    $windowsSignature = ([System.IO.File]::ReadAllText($setupSigPath)).Trim()
-    if ([string]::IsNullOrWhiteSpace($windowsSignature)) {
-        throw "Updater signature file is empty: $setupSigPath"
-    }
-    $windowsSize = [int64]((Get-Item -LiteralPath $setupExe.FullName).Length)
-    $windowsSha256 = (Get-FileHash -LiteralPath $setupExe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-    $windowsAssetName = $setupExe.Name
-    $windowsUrl = $hostPrefix + $tag + "/" + $windowsAssetName
+    $windowsBuildArgs = @("run", "tauri", "build", "--", "--target", $WindowsTarget, "--bundles", "nsis", "--config", $ReleaseConfig, "--ci", "--", "--locked")
+    Invoke-Native -FilePath $npmExe -Arguments $windowsBuildArgs -ErrorMessage "Tauri Windows build failed"
 
-    Write-Info "Windows setup: $($setupExe.Name)"
+    if (-not (Test-Path -LiteralPath $setupPath -PathType Leaf)) {
+        throw "NSIS build did not produce the expected installer: $setupPath"
+    }
+    $windowsSignature = Read-UpdaterSignature -ArtifactPath $setupPath
+    $windowsSize = [int64]((Get-Item -LiteralPath $setupPath).Length)
+    $windowsSha256 = (Get-FileHash -LiteralPath $setupPath -Algorithm SHA256).Hash.ToLowerInvariant()
+
+    Write-Info "Windows setup: $windowsAssetName"
     Write-Info "size: $windowsSize bytes"
     Write-Info "sha256: $windowsSha256"
 
@@ -490,19 +539,22 @@ try {
             Write-Info "Verifying APK signature with $apksigner"
             Invoke-Native -FilePath $apksigner -Arguments @("verify", "--verbose", $stagingApk) -ErrorMessage "apksigner verification failed for $androidAssetName"
         } else {
-            Write-Warn "apksigner was not found under ANDROID_HOME/build-tools; skipping APK signature verification."
+            throw "apksigner was not found under Android SDK build-tools. Install it or pass -SkipAndroid."
         }
 
         Write-Step "Signing Android APK with tauri signer sign"
-        Invoke-Native -FilePath $nodeExe -Arguments @((Join-Path $RepoRoot "node_modules/@tauri-apps/cli/tauri.js"), "signer", "sign", "--app-version", $Version, $stagingApk) -ErrorMessage "tauri signer sign failed for the Android APK"
+        $tauriKey = $env:TAURI_SIGNING_PRIVATE_KEY
+        try {
+            # `build` accepts key paths in this variable; `signer sign` expects key contents.
+            if ([System.IO.File]::Exists($tauriKey)) {
+                $env:TAURI_SIGNING_PRIVATE_KEY = [System.IO.File]::ReadAllText($tauriKey).Trim()
+            }
+            Invoke-Native -FilePath $nodeExe -Arguments @((Join-Path $RepoRoot "node_modules/@tauri-apps/cli/tauri.js"), "signer", "sign", "--app-version", $Version, $stagingApk) -ErrorMessage "tauri signer sign failed for the Android APK"
+        } finally {
+            $env:TAURI_SIGNING_PRIVATE_KEY = $tauriKey
+        }
         $stagingApkSig = $stagingApk + ".sig"
-        if (-not (Test-Path -LiteralPath $stagingApkSig -PathType Leaf)) {
-            throw "APK signature file not found after signing: $stagingApkSig"
-        }
-        $apkSignature = ([System.IO.File]::ReadAllText($stagingApkSig)).Trim()
-        if ([string]::IsNullOrWhiteSpace($apkSignature)) {
-            throw "APK signature file is empty: $stagingApkSig"
-        }
+        $apkSignature = Read-UpdaterSignature -ArtifactPath $stagingApk
         $apkSha256 = (Get-FileHash -LiteralPath $stagingApk -Algorithm SHA256).Hash.ToLowerInvariant()
         $apkSize = [int64]((Get-Item -LiteralPath $stagingApk).Length)
         $androidInfo = @{
@@ -556,11 +608,13 @@ try {
     Write-Utf8NoBom -Path $releaseNotesPath -Text ($releaseNotesText + "`n")
 
     # Assets to upload.
-    $uploadAssets = @($setupExe.FullName, $setupSigPath, $manifestOutputPath)
+    Copy-Item -LiteralPath $setupPath, $setupSigPath -Destination $StagingDir
+    $uploadAssets = @((Join-Path $StagingDir $windowsAssetName), (Join-Path $StagingDir "$windowsAssetName.sig"))
     if ($null -ne $androidInfo) {
         $uploadAssets += $androidInfo.Path
         $uploadAssets += $androidInfo.SigPath
     }
+    $uploadAssets += $manifestOutputPath
 
     # Local release report with package sizes (recorded for future delta decisions).
     $reportLines = @(
@@ -587,80 +641,36 @@ try {
     $reportPath = Join-Path $StagingDir "release-report.txt"
     Write-Utf8NoBom -Path $reportPath -Text (($reportLines -join "`n") + "`n")
 
-    Write-Step "Publishing release $tag to $repoSlug"
-    if (-not $ghExe) {
-        Write-Warn "GitHub CLI (gh) was not found. No release was published. Upload these files manually."
-        Write-Host ""
-        Write-Host "Manual publish steps for repository $repoSlug (tag $tag):"
-        if ($Channel -eq "dev") {
-            Write-Host "  1. Ensure tag 'dev-channel' is pushed: git push --force origin dev-channel"
-            Write-Host "  2. Open https://github.com/$repoSlug/releases and edit the existing 'Dev channel' pre-release (tag dev-channel)."
-            Write-Host "     If it does not exist, create a pre-release with tag dev-channel and title 'Dev channel'."
-            Write-Host "  3. Replace/upload these assets:"
-        } else {
-            Write-Host "  1. Ensure tag '$tag' is pushed: git push origin $tag"
-            Write-Host "  2. Open https://github.com/$repoSlug/releases/new?tag=$tag"
-            Write-Host "     Title: $Title"
-            if ($Prerelease) {
-                Write-Host "     Mark as: pre-release"
-            } else {
-                Write-Host "     Mark as: latest release"
-            }
-            Write-Host "     Release notes: $releaseNotesPath"
-            Write-Host "  3. Upload these assets:"
-        }
-        foreach ($asset in $uploadAssets) {
-            Write-Host "     - $(Split-Path -Leaf $asset)  ($asset)"
-        }
-        Write-Host ""
-        Write-Host "Manifest URL (must be uploaded as latest.json):"
-        if ($Channel -eq "dev") {
-            Write-Host "  $($config.devManifestUrl)"
-        } else {
-            Write-Host "  $($config.stableManifestUrl)"
-        }
-        Write-Host ""
-        Write-Host "Release report: $reportPath"
-        exit 0
-    }
-
-    if ($Channel -eq "dev") {
-        $viewResult = Invoke-Capture -FilePath $ghExe -Arguments @("release", "view", "dev-channel", "--repo", $repoSlug)
-        if ($viewResult.ExitCode -eq 0) {
-            Write-Info "Updating existing dev-channel release assets (--clobber)."
-            $uploadArgs = @("release", "upload", "dev-channel") + $uploadAssets + @("--repo", $repoSlug, "--clobber")
-            Invoke-Native -FilePath $ghExe -Arguments $uploadArgs -ErrorMessage "gh release upload failed for dev-channel"
-        } else {
-            Write-Info "Creating dev-channel pre-release."
-            $createArgs = @("release", "create", "dev-channel") + $uploadAssets + @("--repo", $repoSlug, "--title", "Dev channel", "--prerelease", "--notes-file", $releaseNotesPath)
-            Invoke-Native -FilePath $ghExe -Arguments $createArgs -ErrorMessage "gh release create failed for dev-channel"
-        }
+    if ($BuildOnly) {
+        Write-Step "Signed assets staged in $StagingDir; nothing published"
     } else {
-        $viewResult = Invoke-Capture -FilePath $ghExe -Arguments @("release", "view", $tag, "--repo", $repoSlug)
-        if ($viewResult.ExitCode -eq 0) {
-            Write-Info "Release $tag already exists; uploading assets with --clobber and updating metadata."
-            $uploadArgs = @("release", "upload", $tag) + $uploadAssets + @("--repo", $repoSlug, "--clobber")
-            Invoke-Native -FilePath $ghExe -Arguments $uploadArgs -ErrorMessage "gh release upload failed for $tag"
-            $editArgs = @("release", "edit", $tag, "--repo", $repoSlug, "--title", $Title, "--notes-file", $releaseNotesPath)
-            if ($Prerelease) {
-                $editArgs += "--prerelease"
+        Write-Step "Publishing release $tag to $repoSlug"
+        $createArgs = @("release", "create", $tag) + $uploadAssets + @("--repo", $repoSlug, "--verify-tag", "--notes-file", $releaseNotesPath)
+        if ($Channel -eq "dev") {
+            $viewResult = Invoke-Capture -FilePath $ghExe -Arguments @("release", "view", $tag, "--repo", $repoSlug, "--json", "isDraft,isPrerelease")
+            if ($viewResult.ExitCode -eq 0) {
+                $existing = $viewResult.Output | ConvertFrom-Json
+                if ($existing.isDraft -or -not $existing.isPrerelease) {
+                    throw "The existing dev-channel release must be a published prerelease."
+                }
+                # Keep the old manifest live until the new installer and signatures are uploaded.
+                $packages = @($uploadAssets | Where-Object { $_ -ne $manifestOutputPath })
+                Invoke-Native -FilePath $ghExe -Arguments (@("release", "upload", $tag) + $packages + @("--repo", $repoSlug, "--clobber")) -ErrorMessage "gh release upload failed for dev-channel packages"
+                Invoke-Native -FilePath $ghExe -Arguments @("release", "upload", $tag, $manifestOutputPath, "--repo", $repoSlug, "--clobber") -ErrorMessage "gh release upload failed for dev-channel manifest"
             } else {
-                $editArgs += "--latest"
+                Invoke-Native -FilePath $ghExe -Arguments ($createArgs + @("--title", "Dev channel", "--prerelease", "--latest=false")) -ErrorMessage "gh release create failed for dev-channel"
             }
-            Invoke-Native -FilePath $ghExe -Arguments $editArgs -ErrorMessage "gh release edit failed for $tag"
         } else {
-            Write-Info "Creating release $tag."
-            $createArgs = @("release", "create", $tag) + $uploadAssets + @("--repo", $repoSlug, "--title", $Title, "--notes-file", $releaseNotesPath)
+            $createArgs += @("--title", $Title)
             if ($Prerelease) {
-                $createArgs += "--prerelease"
+                $createArgs += @("--prerelease", "--latest=false")
             } else {
                 $createArgs += "--latest"
             }
-            Invoke-Native -FilePath $ghExe -Arguments $createArgs -ErrorMessage "gh release create failed for $tag"
+            Invoke-Native -FilePath $ghExe -Arguments $createArgs -ErrorMessage "gh release create failed for $tag (existing versioned releases are not replaced)"
         }
+        Write-Step "Release published"
     }
-
-    Write-Step "Release complete"
     Write-Host "  version: $Version (channel $Channel, flag $Flag)"
     Write-Host "  tag: $tag"
     Write-Host "  windows: $windowsAssetName ($windowsSize bytes, sha256 $windowsSha256)"
@@ -671,10 +681,14 @@ try {
     }
     Write-Host "  manifest: $manifestOutputPath"
     Write-Host "  report: $reportPath"
-    if ($Channel -eq "dev") {
-        Write-Host "  manifest URL: $($config.devManifestUrl)"
-    } else {
-        Write-Host "  manifest URL: $($config.stableManifestUrl)"
+    if (-not $BuildOnly) {
+        if ($Channel -eq "dev") {
+            Write-Host "  manifest URL: $($config.devManifestUrl)"
+        } elseif (-not $Prerelease) {
+            Write-Host "  manifest URL: $($config.stableManifestUrl)"
+        } else {
+            Write-Host "  manifest URL: ${hostPrefix}$tag/latest.json (not on stable feed)"
+        }
     }
 } finally {
     if ($null -eq $previousBuildChannel) {

@@ -19,7 +19,12 @@ use serde_json::Value;
 use specta::Type;
 
 const KEYCHAIN_SERVICE: &str = "gstin-lookup-provider";
-const KEYCHAIN_ACCOUNT: &str = "api_key";
+fn keychain_account() -> String {
+    match super::workspaces::active_slot() {
+        1 => "api_key".into(),
+        slot => format!("api_key_workspace_{slot}"),
+    }
+}
 const PROVIDER_HTTP_TIMEOUT_SECS: u64 = 10;
 const PROVIDER_MAX_BYTES: usize = 262_144;
 
@@ -334,7 +339,7 @@ fn read_provider_settings_conn(conn: &Connection) -> Result<GstinProviderSetting
             },
         )
         .map_err(|_| AppError::internal("gstin_provider_settings_load"))?;
-    let has_api_key = os_keychain::read_secret(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT)
+    let has_api_key = os_keychain::read_secret(KEYCHAIN_SERVICE, &keychain_account())
         .ok()
         .flatten()
         .is_some();
@@ -437,12 +442,12 @@ pub fn set_gstin_provider_settings(
         .map(str::trim)
         .filter(|k| !k.is_empty())
     {
-        os_keychain::store_secret(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT, key)?;
+        os_keychain::store_secret(KEYCHAIN_SERVICE, &keychain_account(), key)?;
     }
     if input.clear_api_key.unwrap_or(false) {
-        os_keychain::delete_secret(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT)?;
+        os_keychain::delete_secret(KEYCHAIN_SERVICE, &keychain_account())?;
     }
-    let has_key = os_keychain::read_secret(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT)
+    let has_key = os_keychain::read_secret(KEYCHAIN_SERVICE, &keychain_account())
         .ok()
         .flatten()
         .is_some();
@@ -656,7 +661,7 @@ pub fn lookup_gstin_with_provider_using_key(
     })?;
     let api_key = match api_key_override {
         Some(key) => key.to_owned(),
-        None => os_keychain::read_secret(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT)
+        None => os_keychain::read_secret(KEYCHAIN_SERVICE, &keychain_account())
             .ok()
             .flatten()
             .ok_or_else(|| field_err("api_key", "Enter the provider API key in Settings."))?,

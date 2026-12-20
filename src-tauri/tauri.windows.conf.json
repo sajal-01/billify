@@ -5,6 +5,7 @@
       {
         "label": "main",
         "title": "Billify",
+        "backgroundColor": "#090d16",
         "width": 1280,
         "height": 800,
         "minWidth": 320,

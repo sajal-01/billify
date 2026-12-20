@@ -207,7 +207,7 @@ describe("PreviewPanelLayout", () => {
 });
 
 describe("WallyMessage cards", () => {
-  it("opens a document card, shows the stale approval banner and approves", async () => {
+  it("opens a document card while blocking approval of an outdated version", async () => {
     const user = userEvent.setup();
     const onOpen = vi.fn();
     const onApprove = vi.fn();
@@ -269,7 +269,7 @@ describe("WallyMessage cards", () => {
     expect(
       screen.getByText(/Changed since proposed/),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /Approve/ }));
-    expect(onApprove).toHaveBeenCalledWith("ap-1");
+    expect(screen.getByRole("button", { name: /Approve/ })).toBeDisabled();
+    expect(onApprove).not.toHaveBeenCalled();
   });
 });

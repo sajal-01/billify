@@ -31,8 +31,8 @@ pub use envelope::{
 };
 pub use error::{AgentError, AgentErrorCode};
 pub use message::{
-    ChatChunk, ChatRequest, ChatResult, Message, Part, Role, TokenUsage, ToolCallProposal,
-    ToolSchema,
+    ChatChunk, ChatEffort, ChatRequest, ChatResult, Message, Part, Role, TokenUsage,
+    ToolCallProposal, ToolSchema,
 };
 pub use model::{EngineCapability, EngineKind, EngineProbe, ModelInfo, ModelState, ModelTier};
 pub use operation::{OperationKey, OperationKeyError, ReplayDecision};

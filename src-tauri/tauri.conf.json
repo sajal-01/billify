@@ -13,6 +13,7 @@
     "windows": [
       {
         "title": "Billify",
+        "backgroundColor": "#090d16",
         "width": 1280,
         "height": 800,
         "minWidth": 320,
@@ -34,7 +35,7 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "createUpdaterArtifacts": true,
+    "createUpdaterArtifacts": false,
     "windows": {
       "nsis": {
         "installMode": "currentUser"
@@ -46,9 +47,9 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDA0QjRDQTFGNDY1RUJCNzcKUldSM3UxNUdIOHEwQkhPYno4S0lEWWxzekFyNTA0WVZ2RTVxaHFEUVdYejVxUjROaUNMVGpsenkK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEZERjc3NUE2RDk0NzY4OUEKUldTYWFFZlpwblgzL2YwakZoZ1NRQU5NaXVTYXpCZ0kvb3loczdYRDFpMURDT0pSajhmNVhOZkoK",
       "endpoints": [
-        "https://github.com/OWNER/billify-releases/releases/latest/download/latest.json"
+        "https://github.com/sajal-01/billify/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "passive"

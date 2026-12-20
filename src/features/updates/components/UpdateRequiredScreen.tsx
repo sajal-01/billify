@@ -17,6 +17,7 @@ import {
   localizedUpdateDescription,
   localizedUpdateTitle,
 } from "./UpdateDetails";
+import { ConnectivityButton } from "./ConnectivityButton";
 
 const i18nProps = { i18n: appI18n };
 
@@ -39,7 +40,9 @@ export function UpdateRequiredScreen() {
     setBusy(true);
     setError(null);
     try {
-      await actions.install();
+      if (phase?.state === "ready") await actions.install();
+      else if (phase?.state === "available") await actions.download();
+      else await actions.check();
     } catch (err) {
       setError(
         err instanceof Error && err.message
@@ -115,8 +118,17 @@ export function UpdateRequiredScreen() {
           </p>
         )}
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" disabled={busy} onClick={() => void install()}>
-            {t("updates.updateRequired.installNow")}
+          <ConnectivityButton />
+          <Button
+            type="button"
+            disabled={busy || Boolean(progressText)}
+            onClick={() => void install()}
+          >
+            {phase?.state === "ready"
+              ? t("updates.header.ready")
+              : phase?.state === "available"
+                ? t("updates.downloadAction")
+                : t("updates.check")}
           </Button>
           <Link
             to="/settings?section=data-backup"

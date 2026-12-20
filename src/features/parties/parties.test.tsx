@@ -394,10 +394,8 @@ describe("PartiesPage, QuickAddPartyDialog, and CSV Import", () => {
     );
 
     await user.type(await screen.findByLabelText("Party name *"), "Quick Co");
-    await user.selectOptions(
-      screen.getByLabelText("Phone country code"),
-      "GB",
-    );
+    await user.click(screen.getByRole("combobox", { name: "Phone country code" }));
+    await user.click(await screen.findByRole("option", { name: "United Kingdom (+44)" }));
     await user.type(screen.getByLabelText("Phone"), "7700900123");
     await user.click(screen.getByRole("button", { name: "Save party" }));
 

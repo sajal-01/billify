@@ -1,252 +1,242 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-import { useCallback, useEffect, useReducer, useRef } from "react";
-import type {
-  ChatChunk,
-  ChatFailure,
-  ChatStart,
-  Part,
-} from "@/types/generated/bindings";
+import { createContext, useContext, useSyncExternalStore } from "react";
+import { EventType } from "@tanstack/ai";
+import { ChatClient, type ConnectConnectionAdapter } from "@tanstack/ai-react";
+import type { ChatEffort, ChatFailure, Part } from "@/types/generated/bindings";
 import {
+  cancelWallyRun,
   closeWallyRun,
   pollWallyRun,
   sendWallyMessage,
 } from "../api/wally-api";
 
-/** Poll cadence while a reply is streaming. */
 const POLL_MS = 120;
 
-/** In-flight assistant turn, shaped like a persisted message. */
-export type DraftTurn = {
-  parts: Part[];
-  status: "streaming" | "done" | "error";
-  error: ChatFailure | null;
-};
-
-type Action =
-  | { type: "start"; userText: string }
-  | { type: "run"; runId: string }
-  | { type: "chunk"; chunk: ChatChunk }
-  | { type: "done" }
-  | { type: "error"; failure: ChatFailure }
-  | { type: "reset" };
-
 export type ComposerState = {
-  draft: DraftTurn | null;
+  draft: {
+    parts: Part[];
+    status: "streaming" | "done" | "error";
+    error: ChatFailure | null;
+  } | null;
   pendingUserText: string | null;
-  /** Active run id, for a user-initiated stop. */
+  userMessageId: string | null;
   runId: string | null;
 };
 
-const INITIAL: ComposerState = {
+const IDLE: ComposerState = {
   draft: null,
   pendingUserText: null,
+  userMessageId: null,
   runId: null,
 };
 
-function appendToParts(parts: Part[], chunk: ChatChunk): Part[] {
-  switch (chunk.type) {
-    case "text":
-    case "reasoning": {
-      const kind = chunk.type;
-      const last = parts[parts.length - 1];
-      // Coalesce consecutive deltas of the same kind so the DOM stays small.
-      if (last && last.type === kind) {
-        return [
-          ...parts.slice(0, -1),
-          { type: kind, text: last.text + chunk.delta },
-        ];
+/** Session-owned; neither a route change nor closing the quick view owns a run. */
+export function createWallySession(
+  onFinished: (conversationId: string) => void,
+  onStarted?: (conversationId: string) => void,
+) {
+  const turns = new Map<string, ComposerState>();
+  const clients = new Map<string, ChatClient>();
+  const listeners = new Set<() => void>();
+  const publish = (id: string, state: ComposerState) => {
+    turns.set(id, state);
+    for (const listener of listeners) listener();
+  };
+
+  async function sendTo(id: string, input: string, effort: ChatEffort) {
+    const text = input.trim();
+    if (!text || clients.has(id)) return;
+    let state: ComposerState = {
+      ...IDLE,
+      pendingUserText: text,
+      draft: { parts: [], status: "streaming", error: null },
+    };
+    const outcome: { failure: ChatFailure | null } = { failure: null };
+    let answer: Part[] = [];
+    let activity: Part[] = [];
+    const update = (patch: Partial<ComposerState>) => {
+      if (clients.get(id) !== client) return;
+      state = { ...state, ...patch };
+      publish(id, state);
+    };
+    const updateParts = () => {
+      if (state.draft)
+        update({ draft: { ...state.draft, parts: [...answer, ...activity] } });
+    };
+    const connection: ConnectConnectionAdapter = {
+      async *connect(_messages, _data, signal, run) {
+        const start = await sendWallyMessage(id, text, effort);
+        const nativeId = start.run_id;
+        update({ runId: nativeId, userMessageId: start.user_message.id });
+        let finished = false;
+        let cursor = 0;
+        let textStarted = false;
+        const messageId = `${nativeId}:assistant`;
+        try {
+          if (signal?.aborted) return;
+          onStarted?.(id);
+          yield {
+            type: EventType.RUN_STARTED,
+            threadId: run.threadId,
+            runId: run.runId,
+          };
+          while (!signal?.aborted) {
+            const poll = await pollWallyRun(nativeId, cursor);
+            if (signal?.aborted) return;
+            cursor = poll.next_cursor;
+            let delta = "";
+            const nextActivity: Part[] = [];
+            for (const chunk of poll.chunks) {
+              if (chunk.type === "text") delta += chunk.delta;
+              if (
+                chunk.type === "activity" &&
+                chunk.part.type !== "reasoning"
+              ) {
+                nextActivity.push(chunk.part);
+              }
+            }
+            if (nextActivity.length) {
+              activity = [...activity, ...nextActivity];
+              updateParts();
+            }
+            if (delta) {
+              if (!textStarted) {
+                textStarted = true;
+                yield {
+                  type: EventType.TEXT_MESSAGE_START,
+                  messageId,
+                  role: "assistant",
+                };
+              }
+              yield { type: EventType.TEXT_MESSAGE_CONTENT, messageId, delta };
+            }
+            if (poll.finished || poll.failure) {
+              finished = true;
+              outcome.failure = poll.failure;
+              if (textStarted)
+                yield { type: EventType.TEXT_MESSAGE_END, messageId };
+              if (poll.failure && poll.failure.code !== "AI_CANCELLED") {
+                yield {
+                  type: EventType.RUN_ERROR,
+                  message: poll.failure.message,
+                  runId: run.runId,
+                };
+              } else {
+                yield {
+                  type: EventType.RUN_FINISHED,
+                  threadId: run.threadId,
+                  runId: run.runId,
+                };
+              }
+              return;
+            }
+            await new Promise<void>((resolve) => setTimeout(resolve, POLL_MS));
+          }
+        } finally {
+          if (!finished) await cancelWallyRun(nativeId).catch(() => undefined);
+          await closeWallyRun(nativeId).catch(() => undefined);
+        }
+      },
+    };
+    let error: Error | undefined;
+    const client = new ChatClient({
+      threadId: id,
+      connection,
+      onMessagesChange(messages) {
+        const last = messages[messages.length - 1];
+        answer = (last?.role === "assistant" ? last.parts : []).flatMap(
+          (part): Part[] =>
+            part.type === "text" ? [{ type: "text", text: part.content }] : [],
+        );
+        updateParts();
+      },
+      onError(failure) {
+        error = failure;
+      },
+    });
+    clients.set(id, client);
+    publish(id, state);
+    try {
+      await client.sendMessage(text);
+    } catch (failure) {
+      error =
+        failure instanceof Error
+          ? failure
+          : new Error("Wally could not complete the reply.");
+    } finally {
+      if (clients.get(id) === client) {
+        const failure =
+          outcome.failure && outcome.failure.code !== "AI_CANCELLED"
+            ? outcome.failure
+            : error
+              ? {
+                  run_id: state.runId ?? "",
+                  conversation_id: id,
+                  code: "INTERNAL" as const,
+                  message: error.message,
+                  hint: null,
+                }
+              : null;
+        const parts = state.draft?.parts ?? [];
+        const draft =
+          failure || parts.length
+            ? {
+                parts,
+                status: failure ? ("error" as const) : ("done" as const),
+                error: failure,
+              }
+            : null;
+        clients.delete(id);
+        publish(id, { ...state, draft, runId: null });
+        onFinished(id);
       }
-      return [...parts, { type: kind, text: chunk.delta }];
     }
-    case "activity":
-      return [...parts, chunk.part];
-    case "tool_call":
-      // Tool calls are surfaced through the activity trace produced server-side;
-      // the raw proposal is not a transcript part.
-      return parts;
-    case "done":
-      return parts;
   }
+
+  return {
+    snapshot: (id: string | null) => (id ? turns.get(id) : undefined) ?? IDLE,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    sendTo,
+    stop(id: string | null) {
+      const runId = id ? turns.get(id)?.runId : null;
+      if (runId) void cancelWallyRun(runId).catch(() => undefined);
+      else if (id) clients.get(id)?.stop();
+    },
+    dispose() {
+      const active = [...clients.values()];
+      clients.clear();
+      turns.clear();
+      for (const client of active) client.stop();
+    },
+  };
 }
 
-function reducer(state: ComposerState, action: Action): ComposerState {
-  switch (action.type) {
-    case "start":
-      return {
-        draft: { parts: [], status: "streaming", error: null },
-        pendingUserText: action.userText,
-        runId: null,
-      };
-    case "run":
-      return { ...state, runId: action.runId };
-    case "chunk": {
-      if (!state.draft) return state;
-      return {
-        ...state,
-        draft: {
-          ...state.draft,
-          parts: appendToParts(state.draft.parts, action.chunk),
-        },
-      };
-    }
-    case "done":
-      if (!state.draft) return state;
-      return {
-        draft: { ...state.draft, status: "done" },
-        pendingUserText: null,
-        runId: null,
-      };
-    case "error":
-      return {
-        draft: { parts: state.draft?.parts ?? [], status: "error", error: action.failure },
-        pendingUserText: null,
-        runId: null,
-      };
-    case "reset":
-      return INITIAL;
-  }
-}
+export const WallySessionContext = createContext<ReturnType<
+  typeof createWallySession
+> | null>(null);
 
-/**
- * Owns one streaming turn.
- *
- * Delivery is poll-only. Tauri events used to run alongside the poller, which
- * appended every delta twice; one delivery path is both simpler and correct.
- * Polling also guarantees the reply arrives without the event capability.
- */
-export function useWallyComposer(options: {
+export function useWallyComposer({
+  conversationId,
+}: {
   conversationId: string | null;
-  onFinished: () => void;
 }) {
-  const { conversationId, onFinished } = options;
-  const [state, dispatch] = useReducer(reducer, INITIAL);
-  const pollRef = useRef<number | null>(null);
-  const cursorRef = useRef(0);
-  const finishedRef = useRef(false);
-
-  const stop = useCallback(() => {
-    if (pollRef.current !== null) {
-      window.clearTimeout(pollRef.current);
-      pollRef.current = null;
-    }
-  }, []);
-
-  useEffect(() => stop, [stop]);
-
-  const finish = useCallback(
-    (runId: string, failure?: ChatFailure) => {
-      if (finishedRef.current) return;
-      finishedRef.current = true;
-      stop();
-      if (failure) dispatch({ type: "error", failure });
-      else dispatch({ type: "done" });
-      void closeWallyRun(runId).catch(() => undefined);
-      onFinished();
-    },
-    [onFinished, stop],
+  const session = useContext(WallySessionContext);
+  if (!session) throw new Error("Wally requires a session provider");
+  const state = useSyncExternalStore(session.subscribe, () =>
+    session.snapshot(conversationId),
   );
-
-  /** Read everything the run has produced so far. Returns true when done. */
-  const drainOnce = useCallback(
-    async (runId: string): Promise<boolean> => {
-      const poll = await pollWallyRun(runId, cursorRef.current);
-      for (const chunk of poll.chunks) {
-        dispatch({ type: "chunk", chunk });
-      }
-      cursorRef.current = poll.next_cursor;
-      if (poll.failure) {
-        finish(runId, poll.failure);
-        return true;
-      }
-      if (poll.finished) {
-        finish(runId);
-        return true;
-      }
-      return false;
-    },
-    [finish],
-  );
-
-  const startPolling = useCallback(
-    (runId: string) => {
-      cursorRef.current = 0;
-      finishedRef.current = false;
-      // Chain the next read only after the previous one settles. A fixed
-      // interval can overlap a slow poll and dispatch the same cursor twice.
-      const tick = () => {
-        void drainOnce(runId)
-          .then((done) => {
-            if (done || finishedRef.current) return;
-            pollRef.current = window.setTimeout(tick, POLL_MS);
-          })
-          .catch((error: unknown) => {
-            finish(runId, {
-              run_id: runId,
-              conversation_id: conversationId ?? "",
-              code: "INTERNAL",
-              message:
-                error instanceof Error
-                  ? error.message
-                  : "Wally stopped responding.",
-              hint: null,
-            });
-          });
-      };
-      tick();
-    },
-    [conversationId, drainOnce, finish],
-  );
-
-  /**
-   * Send into an explicit conversation.
-   *
-   * Used when the panel has just created a thread and cannot wait a render for
-   * the derived id to propagate.
-   */
-  const sendTo = useCallback(
-    async (conversation: string, text: string) => {
-      const trimmed = text.trim();
-      if (!trimmed) return;
-
-      stop();
-      dispatch({ type: "start", userText: trimmed });
-
-      let start: ChatStart;
-      try {
-        start = await sendWallyMessage(conversation, trimmed);
-      } catch (error) {
-        dispatch({
-          type: "error",
-          failure: {
-            run_id: "",
-            conversation_id: conversation,
-            code: "INTERNAL",
-            message:
-              error instanceof Error
-                ? error.message
-                : "Wally could not start the reply.",
-            hint: null,
-          },
-        });
-        return;
-      }
-
-      dispatch({ type: "run", runId: start.run_id });
-      startPolling(start.run_id);
-    },
-    [startPolling, stop],
-  );
-
-  const send = useCallback(
-    async (text: string) => {
-      if (conversationId) await sendTo(conversationId, text);
-    },
-    [conversationId, sendTo],
-  );
-
-  const reset = useCallback(() => dispatch({ type: "reset" }), []);
-
-  return { state, send, sendTo, reset };
+  return {
+    state,
+    sendTo: session.sendTo,
+    send: (text: string, effort: ChatEffort) =>
+      conversationId ? session.sendTo(conversationId, text, effort) : undefined,
+    stop: () => session.stop(conversationId),
+  };
 }

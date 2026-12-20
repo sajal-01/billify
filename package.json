@@ -38,6 +38,9 @@
     "@fontsource/space-mono": "^5.3.1",
     "@gsap/react": "^2.1.2",
     "@hookform/resolvers": "^7.0.10",
+    "@shadcn/react": "^0.3.1",
+    "@tanstack/ai": "^1.15.0",
+    "@tanstack/ai-react": "^1.5.0",
     "@tanstack/react-query": "^5.108.4",
     "@tanstack/react-table": "^9.3.1",
     "@tanstack/react-virtual": "^3.14.31",
@@ -65,7 +68,6 @@
     "shadcn": "^4.23.1",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.1",
-    "tauri": "^0.15.0",
     "tw-animate-css": "^1.4.0",
     "zod": "^4.6.7",
     "zustand": "^5.1.0"
@@ -93,12 +95,5 @@
     "typescript-eslint": "^8.74.0",
     "vite": "^8.0.16",
     "vitest": "^5.1.2"
-  },
-  "allowScripts": {
-    "sharp@0.27.0": true,
-    "optipng-bin@7.0.1": true,
-    "pngquant-bin@6.0.1": true,
-    "zopflipng-bin@6.0.1": true,
-    "tauri": false
   }
 }

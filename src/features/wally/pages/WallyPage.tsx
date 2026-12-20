@@ -26,22 +26,18 @@ export function WallyPage() {
     [setParams],
   );
 
+  if (view === "archived") return <WallyArchive />;
+  if (view === "approvals") return <ApprovalsInbox />;
+  if (view === "activity") return <AgentActivityView />;
+
   return (
-    <div className="wally-screen w-full">
-      {view === "archived" ? (
-        <WallyArchive />
-      ) : view === "approvals" ? (
-        <ApprovalsInbox />
-      ) : view === "activity" ? (
-        <AgentActivityView />
-      ) : (
-        <WallyPanel
-          initialConversationId={chat}
-          onConversationSelected={selectChat}
-          enablePreviewPanel
-          className="h-full w-full"
-        />
-      )}
+    <div className="wally-chat-screen">
+      <WallyPanel
+        initialConversationId={chat}
+        onConversationSelected={selectChat}
+        enablePreviewPanel
+        className="h-full w-full"
+      />
     </div>
   );
 }

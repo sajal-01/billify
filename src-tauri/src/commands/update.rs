@@ -7,21 +7,20 @@
 //! Android the same state machine is driven by our own download + SHA-256 +
 //! minisign verification, then handed to the Kotlin installer plugin.
 
-#[cfg(desktop)]
-use crate::services::update::UpdatePolicy;
 use crate::{
     db::Database,
     services::{
         AppError,
         agent::RunRegistry,
+        automation::Automation,
         data_safety,
         edition::{self, Edition},
         notifications::{self, NotificationInput, NotificationSeverity},
         update::{
-            self, APP_CHANNEL, AUTO_INSTALL_DELAY_SECS, EVENT_STATUS, ParsedManifest,
-            PublicUpdateSource, UpdateFlag, UpdateFlag as Flag, UpdateInfoDto, UpdatePhase,
-            UpdateRuntime, UpdateSource, UpdateStatusDto, current_platform, current_version,
-            is_newer_version, parse_manifest, policy_for, resolve_manifest_url,
+            self, APP_CHANNEL, EVENT_STATUS, ParsedManifest, PublicUpdateSource, UpdateFlag,
+            UpdateFlag as Flag, UpdateInfoDto, UpdatePhase, UpdateRuntime, UpdateSource,
+            UpdateStatusDto, current_platform, current_version, is_newer_version, parse_manifest,
+            policy_for, resolve_manifest_url,
         },
     },
 };
@@ -172,10 +171,6 @@ fn push_update_notification(
     );
 }
 
-fn auto_install_deadline() -> String {
-    (chrono::Utc::now() + chrono::Duration::seconds(AUTO_INSTALL_DELAY_SECS as i64)).to_rfc3339()
-}
-
 fn source_for(runtime: &UpdateRuntime, _edition: Edition) -> PublicUpdateSource {
     let override_url = runtime.endpoint_override();
     PublicUpdateSource::new(APP_CHANNEL, override_url)
@@ -197,10 +192,43 @@ async fn perform_check(
     runtime: Arc<UpdateRuntime>,
     pending: Arc<PendingUpdates>,
 ) -> Result<UpdateStatusDto, AppError> {
+    let automation = Arc::clone(&app.state::<Arc<Automation>>());
+    automation.require_online()?;
     let edition = edition::edition(&db)?;
+    if !runtime.try_acquire_install() {
+        return Ok(runtime.status(edition));
+    }
+    let result = check_inner(app.clone(), db, Arc::clone(&runtime), pending, edition).await;
+    if let Err(error) = &result
+        && matches!(runtime.current_phase(), UpdatePhase::Checking)
+    {
+        runtime.set_error(&error.message, true);
+        emit_status(&app, &runtime, edition);
+    }
+    automation.record(
+        "app",
+        "update_check",
+        if result.is_err() || matches!(runtime.current_phase(), UpdatePhase::Error { .. }) {
+            "error"
+        } else {
+            "completed"
+        },
+    );
+    runtime.release_install();
+    result
+}
+
+async fn check_inner(
+    app: AppHandle,
+    db: Arc<Database>,
+    runtime: Arc<UpdateRuntime>,
+    pending: Arc<PendingUpdates>,
+    edition: Edition,
+) -> Result<UpdateStatusDto, AppError> {
     if matches!(
         runtime.current_phase(),
         UpdatePhase::Checking
+            | UpdatePhase::Ready
             | UpdatePhase::Downloading { .. }
             | UpdatePhase::Verifying
             | UpdatePhase::Installing
@@ -259,8 +287,7 @@ pub async fn update_check(
     .await
 }
 
-/// Cloud-only automatic check entry point. Free edition receives a clear
-/// `CLOUD_EDITION_REQUIRED` error and makes no network call.
+/// Explicit check using the same native network gate as scheduled checks.
 #[tauri::command]
 #[specta::specta]
 pub async fn update_auto_check(
@@ -271,7 +298,6 @@ pub async fn update_auto_check(
     caller: Option<String>,
 ) -> Result<UpdateStatusDto, AppError> {
     crate::commands::require_user_caller(caller.as_deref())?;
-    edition::require_cloud(&db)?;
     perform_check(
         app,
         Arc::clone(&db),
@@ -281,17 +307,13 @@ pub async fn update_auto_check(
     .await
 }
 
-/// Background scheduler hook. It reads the edition first; under Free it returns
-/// without making any network call.
+/// Background scheduler hook, gated by the persisted internet preference.
 pub async fn run_scheduled_check(
     app: AppHandle,
     db: Arc<Database>,
     runtime: Arc<UpdateRuntime>,
     pending: Arc<PendingUpdates>,
 ) -> Result<UpdateStatusDto, AppError> {
-    if edition::edition(&db)? != Edition::Cloud {
-        return Ok(runtime.status(Edition::Free));
-    }
     perform_check(app, db, runtime, pending).await
 }
 
@@ -369,77 +391,88 @@ pub async fn update_install(
     let runtime = Arc::clone(&runtime);
     let pending = Arc::clone(&pending);
     let edition = edition::edition(&db)?;
-    match runtime.current_phase() {
-        UpdatePhase::Ready => {}
-        UpdatePhase::Available => {
-            ensure_ready(
-                app.clone(),
-                Arc::clone(&db),
-                Arc::clone(&runtime),
-                Arc::clone(&pending),
-                edition,
-                false,
-            )
-            .await?;
-            if !matches!(runtime.current_phase(), UpdatePhase::Ready) {
-                return Err(not_ready_error());
-            }
-        }
-        _ => return Err(not_ready_error()),
+    if !matches!(runtime.current_phase(), UpdatePhase::Ready) {
+        return Err(not_ready_error());
     }
     perform_install(app, db, runtime.clone(), pending, edition).await?;
     Ok(runtime.status(edition))
 }
 
-async fn ensure_ready(
+#[tauri::command]
+#[specta::specta]
+pub async fn update_download(
     app: AppHandle,
-    db: Arc<Database>,
-    runtime: Arc<UpdateRuntime>,
-    pending: Arc<PendingUpdates>,
-    edition: Edition,
-    auto_install: bool,
-) -> Result<(), AppError> {
-    let Some(manifest) = runtime.manifest() else {
+    db: State<'_, Arc<Database>>,
+    runtime: State<'_, Arc<UpdateRuntime>>,
+    pending: State<'_, Arc<PendingUpdates>>,
+) -> Result<UpdateStatusDto, AppError> {
+    let automation = Arc::clone(&app.state::<Arc<Automation>>());
+    automation.require_online()?;
+    let edition = edition::edition(&db)?;
+    if !runtime.try_acquire_install() {
         return Err(not_ready_error());
-    };
-    let policy = policy_for(manifest.flag, edition);
-    #[cfg(desktop)]
-    {
-        let Some(update) = pending.desktop_update() else {
+    }
+    let result = async {
+        if !matches!(runtime.current_phase(), UpdatePhase::Available) {
             return Err(not_ready_error());
-        };
-        download_desktop(
-            app,
-            db,
-            runtime,
-            pending,
-            update,
-            manifest,
-            policy,
-            edition,
-            auto_install,
-        )
-        .await
+        }
+        let manifest = runtime.manifest().ok_or_else(not_ready_error)?;
+        if update::UPDATE_PUBLIC_KEY.trim().is_empty() {
+            return Err(AppError {
+                code: "UPDATE_SIGNING_UNCONFIGURED".into(),
+                message: "This build has no release signing key configured.".into(),
+                fields: None,
+            });
+        }
+        runtime.set_verifying();
+        emit_status(&app, &runtime, edition);
+        #[cfg(desktop)]
+        {
+            let artifact = pending.desktop_update().ok_or_else(not_ready_error)?;
+            download_desktop(
+                app.clone(),
+                Arc::clone(&runtime),
+                Arc::clone(&pending),
+                artifact,
+                manifest,
+                edition,
+            )
+            .await
+        }
+        #[cfg(target_os = "android")]
+        {
+            download_android(
+                app.clone(),
+                Arc::clone(&runtime),
+                Arc::clone(&pending),
+                manifest,
+                edition,
+            )
+            .await
+        }
+        #[cfg(not(any(desktop, target_os = "android")))]
+        {
+            let _ = (manifest, pending);
+            Err(config_error())
+        }
     }
-    #[cfg(target_os = "android")]
-    {
-        let _ = (policy, auto_install);
-        download_android(app, db, runtime, pending, manifest, edition, auto_install).await
+    .await;
+    if let Err(error) = &result {
+        if matches!(
+            runtime.current_phase(),
+            UpdatePhase::Verifying | UpdatePhase::Downloading { .. }
+        ) {
+            runtime.set_error(&error.message, true);
+            emit_status(&app, &runtime, edition);
+        }
     }
-    #[cfg(not(any(desktop, target_os = "android")))]
-    {
-        let _ = (
-            app,
-            db,
-            runtime,
-            pending,
-            manifest,
-            policy,
-            edition,
-            auto_install,
-        );
-        Err(config_error())
-    }
+    automation.record(
+        "app",
+        "update_download",
+        if result.is_ok() { "verified" } else { "error" },
+    );
+    runtime.release_install();
+    result.map(|()| runtime.status(edition))
 }
 
 async fn perform_install(
@@ -458,8 +491,10 @@ async fn perform_install(
     }
     let result = perform_install_inner(&app, &db, &runtime, &pending, edition).await;
     if result.is_err() {
-        runtime.release_install();
+        app.state::<Arc<Automation>>()
+            .record("app", "update_install", "error");
     }
+    runtime.release_install();
     result
 }
 
@@ -476,10 +511,7 @@ async fn perform_install_inner(
     runtime.ensure_safe_to_install(run_wally_active(app))?;
 
     // Verified automatic backup before every install.
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))?;
+    let data_dir = crate::services::workspaces::data_dir(app)?;
     let db_backup = Arc::clone(db);
     let backup = tauri::async_runtime::spawn_blocking(move || {
         data_safety::pre_update_backup(&db_backup, &data_dir).map(|_| ())
@@ -498,6 +530,9 @@ async fn perform_install_inner(
         });
     }
 
+    runtime.ensure_safe_to_install(run_wally_active(app))?;
+    app.state::<Arc<Automation>>()
+        .record("app", "update_install", "handoff");
     runtime.set_installing();
     emit_status(app, runtime, edition);
 
@@ -531,7 +566,11 @@ async fn perform_install_inner(
         }
         runtime.set_restarting();
         emit_status(app, runtime, edition);
+        // Windows NSIS owns exit and relaunch; restarting here can race the installer.
+        #[cfg(not(target_os = "windows"))]
         app.restart();
+        #[cfg(target_os = "windows")]
+        Ok(())
     }
     #[cfg(target_os = "android")]
     {
@@ -619,15 +658,23 @@ async fn desktop_check(
 
     let endpoint = url::Url::parse(manifest_url).map_err(|_| config_error())?;
     let source = PublicUpdateSource::for_app(None);
-    let mut builder = app
+    let automation = Arc::clone(&app.state::<Arc<Automation>>());
+    let builder = app
         .updater_builder()
+        .timeout(std::time::Duration::from_secs(30));
+    #[cfg(target_os = "windows")]
+    let builder = builder.restart_after_install(true);
+    let mut builder = builder
         .endpoints(vec![endpoint])
         .map_err(|_| config_error())?;
     for (name, value) in source.headers(edition) {
         builder = builder.header(name, value).map_err(|_| config_error())?;
     }
     let updater = builder.build().map_err(|_| config_error())?;
-    let update = match updater.check().await {
+    automation.require_online()?;
+    let result = automation.online_request(updater.check()).await?;
+    automation.require_online()?;
+    let mut update = match result {
         Ok(Some(update)) => update,
         Ok(None) => {
             runtime.set_up_to_date(checked_at);
@@ -635,8 +682,26 @@ async fn desktop_check(
             return Ok(());
         }
         Err(_) => {
+            // A missing/unpublished manifest need not mean GitHub is unreachable.
+            let reachable = reqwest::Client::builder()
+                .timeout(std::time::Duration::from_secs(5))
+                .redirect(reqwest::redirect::Policy::none())
+                .build()
+                .ok();
+            let reachable = match reachable {
+                Some(client) => automation
+                    .online_request(client.head(manifest_url).send())
+                    .await?
+                    .is_ok(),
+                None => false,
+            };
+
             runtime.set_error(
-                "Could not check for updates. Check your connection and try again.",
+                if reachable {
+                    "The release server is reachable, but no valid update manifest was found."
+                } else {
+                    "Could not reach the release server. Check your connection and try again."
+                },
                 true,
             );
             emit_status(&app, &runtime, edition);
@@ -656,6 +721,17 @@ async fn desktop_check(
         emit_status(&app, &runtime, edition);
         return Ok(());
     }
+    if !allow_insecure && !update::is_allowed_release_url(update.download_url.as_str()) {
+        return Err(config_error());
+    }
+    #[cfg(target_os = "windows")]
+    if !manifest.windows.as_ref().is_some_and(|artifact| {
+        artifact.url == update.download_url.as_str() && artifact.signature == update.signature
+    }) {
+        return Err(config_error());
+    }
+    // A metadata request is short; full installers can take longer on slow links.
+    update.timeout = Some(std::time::Duration::from_secs(15 * 60));
     let policy = policy_for(manifest.flag, edition);
     pending.set_desktop(DesktopPending {
         update: update.clone(),
@@ -676,31 +752,6 @@ async fn desktop_check(
             "open_update_panel",
         );
     }
-    if policy.auto_download {
-        runtime.set_downloading(0, None, Some(0));
-        emit_status(&app, &runtime, edition);
-        let task_app = app.clone();
-        let task_db = Arc::clone(&db);
-        let task_runtime = Arc::clone(&runtime);
-        let task_pending = Arc::clone(&pending);
-        tauri::async_runtime::spawn(async move {
-            if let Err(error) = download_desktop(
-                task_app.clone(),
-                task_db,
-                Arc::clone(&task_runtime),
-                task_pending,
-                update,
-                manifest,
-                policy,
-                edition,
-                policy.auto_install,
-            )
-            .await
-            {
-                let _ = error;
-            }
-        });
-    }
     Ok(())
 }
 
@@ -708,14 +759,11 @@ async fn desktop_check(
 #[allow(clippy::too_many_arguments)]
 async fn download_desktop(
     app: AppHandle,
-    db: Arc<Database>,
     runtime: Arc<UpdateRuntime>,
     pending: Arc<PendingUpdates>,
     update: tauri_plugin_updater::Update,
     manifest: ParsedManifest,
-    policy: UpdatePolicy,
     edition: Edition,
-    auto_install: bool,
 ) -> Result<(), AppError> {
     let total_hint = manifest
         .size_bytes
@@ -729,8 +777,12 @@ async fn download_desktop(
     let progress_runtime = Arc::clone(&runtime);
     let mut downloaded = 0u64;
     let mut last_percent: Option<u8> = None;
-    let result = update
-        .download(
+    let verify_runtime = Arc::clone(&runtime);
+    let verify_app = app.clone();
+    let automation = Arc::clone(&app.state::<Arc<Automation>>());
+    automation.require_online()?;
+    let result = automation
+        .online_request(update.download(
             move |chunk_len, content_length| {
                 downloaded = downloaded.saturating_add(chunk_len as u64);
                 let total = content_length.or(total_hint).filter(|value| *value > 0);
@@ -742,99 +794,52 @@ async fn download_desktop(
                     emit_status(&progress_app, &progress_runtime, edition);
                 }
             },
-            || {},
-        )
-        .await;
+            move || {
+                verify_runtime.set_verifying();
+                emit_status(&verify_app, &verify_runtime, edition);
+            },
+        ))
+        .await?;
+    automation.require_online()?;
     let bytes = match result {
         Ok(bytes) => bytes,
-        Err(_) => {
-            let message = "The update download failed. Check your connection and try again.";
+        Err(error) => {
+            use tauri_plugin_updater::Error;
+            let invalid_signature = matches!(
+                error,
+                Error::Minisign(_)
+                    | Error::Base64(_)
+                    | Error::SignatureUtf8(_)
+                    | Error::SignedVersionMismatch { .. }
+                    | Error::MissingSignedVersion
+            );
+            let message = if invalid_signature {
+                "The update signature or signed version could not be verified. No update was installed."
+            } else {
+                "The update download failed. Check your connection and try again."
+            };
             runtime.set_error(message, true);
             emit_status(&app, &runtime, edition);
             pending.set_desktop_bytes(None);
             return Err(AppError {
-                code: "UPDATE_DOWNLOAD_FAILED".into(),
+                code: if invalid_signature {
+                    "UPDATE_VERIFICATION_FAILED"
+                } else {
+                    "UPDATE_DOWNLOAD_FAILED"
+                }
+                .into(),
                 message: message.into(),
                 fields: None,
             });
         }
     };
 
-    runtime.set_verifying();
-    emit_status(&app, &runtime, edition);
-    // The updater plugin verified the minisign signature while downloading.
-    // Record the digest for diagnostics; the plugin's signature check is the
-    // trust gate and cannot be bypassed by our metadata.
-    let _digest = update::sha256_hex(&bytes);
+    // Tauri has verified the bytes against the build's public key and signed version.
     pending.set_desktop_bytes(Some(bytes));
-    if auto_install && policy.auto_install && edition == Edition::Cloud {
-        runtime.set_ready(true, Some(auto_install_deadline()));
-        emit_status(&app, &runtime, edition);
-        spawn_auto_install(app, db, Arc::clone(&runtime), Arc::clone(&pending));
-    } else {
-        runtime.set_ready(false, None);
-        emit_status(&app, &runtime, edition);
-    }
+    runtime.set_ready(false, None);
+    emit_status(&app, &runtime, edition);
     Ok(())
 }
-
-#[cfg(desktop)]
-fn spawn_auto_install(
-    app: AppHandle,
-    db: Arc<Database>,
-    runtime: Arc<UpdateRuntime>,
-    pending: Arc<PendingUpdates>,
-) {
-    let _ = std::thread::Builder::new()
-        .name("billify-auto-update".into())
-        .spawn(move || {
-            loop {
-                if runtime.auto_install_cancelled() {
-                    return;
-                }
-                let edition = edition::edition(&db).unwrap_or(Edition::Free);
-                let status = runtime.status(edition);
-                if !status.auto_install {
-                    return;
-                }
-                let Some(deadline) = status
-                    .auto_install_at
-                    .as_deref()
-                    .and_then(|value| chrono::DateTime::parse_from_rfc3339(value).ok())
-                else {
-                    return;
-                };
-                if chrono::Utc::now() >= deadline.with_timezone(&chrono::Utc) {
-                    break;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(500));
-            }
-            loop {
-                if runtime.auto_install_cancelled() {
-                    return;
-                }
-                let edition = edition::edition(&db).unwrap_or(Edition::Free);
-                if edition != Edition::Cloud {
-                    return;
-                }
-                if runtime.unsafe_work_reason(run_wally_active(&app)).is_none() {
-                    let app = app.clone();
-                    let db = Arc::clone(&db);
-                    let runtime = Arc::clone(&runtime);
-                    let pending = Arc::clone(&pending);
-                    tauri::async_runtime::block_on(async move {
-                        let _ = perform_install(app, db, runtime, pending, edition).await;
-                    });
-                    return;
-                }
-                std::thread::sleep(std::time::Duration::from_secs(3));
-            }
-        });
-}
-
-// ---------------------------------------------------------------------------
-// Android flow: own download, SHA-256 + minisign verification, Kotlin installer
-// ---------------------------------------------------------------------------
 
 #[cfg(target_os = "android")]
 #[derive(Debug, serde::Deserialize)]
@@ -887,16 +892,18 @@ async fn android_check(
 ) -> Result<(), AppError> {
     let manifest_url = resolve_url(&runtime, edition)?;
     let allow_insecure = runtime.endpoint_override().is_some();
+    let automation = Arc::clone(&app.state::<Arc<Automation>>());
+    let network = Arc::clone(&automation);
     let result = tauri::async_runtime::spawn_blocking(
         move || -> Result<Option<ParsedManifest>, AppError> {
+            network.require_online()?;
             let client = reqwest::blocking::Client::builder()
                 .timeout(std::time::Duration::from_secs(30))
                 .build()
                 .map_err(|_| network_error())?;
-            let response = client
-                .get(&manifest_url)
-                .send()
-                .map_err(|_| network_error())?;
+            let response = client.get(&manifest_url).send();
+
+            let response = response.map_err(|_| network_error())?;
             if !response.status().is_success() {
                 return Err(network_error());
             }
@@ -910,6 +917,7 @@ async fn android_check(
     )
     .await
     .map_err(|_| AppError::internal("android_update_worker"))?;
+    automation.require_online()?;
 
     let manifest = match result {
         Ok(Some(manifest)) => manifest,
@@ -954,38 +962,16 @@ async fn android_check(
             "open_update_panel",
         );
     }
-    if policy.auto_download {
-        runtime.set_downloading(0, None, Some(0));
-        emit_status(&app, &runtime, edition);
-        let task_app = app.clone();
-        let task_db = Arc::clone(&db);
-        let task_runtime = Arc::clone(&runtime);
-        let task_pending = Arc::clone(&pending);
-        tauri::async_runtime::spawn(async move {
-            let _ = download_android(
-                task_app,
-                task_db,
-                task_runtime,
-                task_pending,
-                manifest,
-                edition,
-                policy.auto_install,
-            )
-            .await;
-        });
-    }
     Ok(())
 }
 
 #[cfg(target_os = "android")]
 async fn download_android(
     app: AppHandle,
-    db: Arc<Database>,
     runtime: Arc<UpdateRuntime>,
     pending: Arc<PendingUpdates>,
     manifest: ParsedManifest,
     edition: Edition,
-    auto_install: bool,
 ) -> Result<(), AppError> {
     let Some(android) = manifest.android.clone() else {
         return Err(AppError {
@@ -1008,8 +994,10 @@ async fn download_android(
     let progress_app = app.clone();
     let download_path = path.clone();
     let artifact = android.clone();
+    let automation = Arc::clone(&app.state::<Arc<Automation>>());
     let downloaded = tauri::async_runtime::spawn_blocking(move || -> Result<u64, AppError> {
         use std::io::{Read as _, Write as _};
+        automation.require_online()?;
         let client = reqwest::blocking::Client::builder()
             .timeout(std::time::Duration::from_secs(300))
             .build()
@@ -1028,6 +1016,7 @@ async fn download_android(
         let mut downloaded = 0u64;
         let mut last_percent: Option<u8> = None;
         loop {
+            automation.require_online()?;
             let read = response.read(&mut buffer).map_err(|_| network_error())?;
             if read == 0 {
                 break;
@@ -1084,60 +1073,8 @@ async fn download_android(
     }
 
     pending.set_android_path(Some(path));
-    if auto_install && edition == Edition::Cloud {
-        runtime.set_ready(true, Some(auto_install_deadline()));
-        emit_status(&app, &runtime, edition);
-        let auto_app = app.clone();
-        let auto_db = Arc::clone(&db);
-        let auto_runtime = Arc::clone(&runtime);
-        let auto_pending = Arc::clone(&pending);
-        let _ = std::thread::Builder::new()
-            .name("billify-auto-update".into())
-            .spawn(move || {
-                loop {
-                    if auto_runtime.auto_install_cancelled() {
-                        return;
-                    }
-                    let edition = edition::edition(&auto_db).unwrap_or(Edition::Free);
-                    let status = auto_runtime.status(edition);
-                    if !status.auto_install {
-                        return;
-                    }
-                    let Some(deadline) = status
-                        .auto_install_at
-                        .as_deref()
-                        .and_then(|value| chrono::DateTime::parse_from_rfc3339(value).ok())
-                    else {
-                        return;
-                    };
-                    if chrono::Utc::now() >= deadline.with_timezone(&chrono::Utc) {
-                        break;
-                    }
-                    std::thread::sleep(std::time::Duration::from_millis(500));
-                }
-                if auto_runtime.auto_install_cancelled() {
-                    return;
-                }
-                if auto_runtime
-                    .unsafe_work_reason(run_wally_active(&auto_app))
-                    .is_none()
-                {
-                    let _ = tauri::async_runtime::block_on(async move {
-                        let _ = perform_install(
-                            auto_app,
-                            auto_db,
-                            auto_runtime,
-                            auto_pending,
-                            Edition::Cloud,
-                        )
-                        .await;
-                    });
-                }
-            });
-    } else {
-        runtime.set_ready(false, None);
-        emit_status(&app, &runtime, edition);
-    }
+    runtime.set_ready(false, None);
+    emit_status(&app, &runtime, edition);
     Ok(())
 }
 

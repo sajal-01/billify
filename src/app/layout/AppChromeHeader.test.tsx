@@ -28,14 +28,14 @@ it("renders inline or in the frame slot without losing router actions", () => {
     expect(view.container).toContainElement(screen.getByText("Actions"));
     expect(
       screen.getByRole("button", {
-        name: "Collapse submenu sidebar",
+        name: "Collapse sidebar",
         expanded: true,
       }),
     ).toHaveAttribute("aria-controls", "workspace-secondary-sidebar");
     view.rerender(tree(slot, false));
     expect(
       screen.getByRole("button", {
-        name: "Expand submenu sidebar",
+        name: "Expand sidebar",
         expanded: false,
       }),
     ).toHaveAttribute("aria-controls", "workspace-secondary-sidebar");
@@ -51,6 +51,29 @@ it("renders inline or in the frame slot without losing router actions", () => {
     view.unmount();
     slot.remove();
   }
+});
+
+it("keeps the sidebar toggle keyboard-accessible in both states", async () => {
+  const user = userEvent.setup();
+  const onToggle = vi.fn();
+  const tree = (sidebarOpen: boolean) => (
+    <MemoryRouter>
+      <AppChromeHeader sidebarOpen={sidebarOpen} onToggle={onToggle} />
+    </MemoryRouter>
+  );
+  const view = render(tree(false));
+  const toggle = screen.getByRole("button", {
+    name: "Expand sidebar",
+    expanded: false,
+  });
+  toggle.focus();
+  await user.keyboard("{Enter}");
+  expect(onToggle).toHaveBeenCalledOnce();
+  view.rerender(tree(true));
+  expect(toggle).toHaveFocus();
+  expect(toggle).toHaveAccessibleName("Collapse sidebar");
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  expect(toggle.querySelector("svg")).toHaveAttribute("stroke-width", "2.5");
 });
 
 it.each([

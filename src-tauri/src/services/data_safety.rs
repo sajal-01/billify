@@ -472,12 +472,12 @@ fn uuid_name(path: &Path, extension: &str) -> Option<Uuid> {
     (id.get_version_num() == 7 && path.file_stem()?.to_str()? == id.to_string()).then_some(id)
 }
 
-pub fn rolling_backup(db: &Database, dir: &Path, on_exit: bool) -> Result<(), AppError> {
+pub fn rolling_backup(db: &Database, dir: &Path, on_exit: bool) -> Result<bool, AppError> {
     let mut conn = db.0.lock().map_err(internal("database_lock"))?;
 
     let today = Utc::now().date_naive().to_string();
     if !on_exit && meta(&conn, DAILY)?.as_deref() == Some(today.as_str()) {
-        return Ok(());
+        return Ok(false);
     }
     let dir_rolling = dir.join("backups").join("rolling");
     fs::create_dir_all(&dir_rolling).map_err(internal("backup_rolling_dir"))?;
@@ -502,7 +502,7 @@ pub fn rolling_backup(db: &Database, dir: &Path, on_exit: bool) -> Result<(), Ap
     for (_, path) in files.into_iter().skip(keep) {
         fs::remove_file(path).map_err(internal("backup_retention_remove"))?;
     }
-    Ok(())
+    Ok(true)
 }
 
 fn read_candidate(

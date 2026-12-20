@@ -111,6 +111,8 @@ impl Drop for Handle {
     }
 }
 
+const CONTEXT_TOKENS: u32 = 8192;
+
 struct Loaded {
     // Drop the engine before unloading the library containing its destructor.
     engine: Handle,
@@ -174,7 +176,7 @@ impl LiteRtEngine {
                 },
             )?;
             check(
-                (api.engine_settings_set_max_num_tokens)(settings.raw(), 8192),
+                (api.engine_settings_set_max_num_tokens)(settings.raw(), CONTEXT_TOKENS as c_int),
                 "Could not set the model context budget.",
             )?;
             check(
@@ -236,18 +238,16 @@ impl Loaded {
         let system = string(&format!(
             "{WALLY_SYSTEM_PROMPT_V3}\nUse native functions for live tasks. For invoice issue, call the offered issue function so Rust checks approval. Report a successful draft or pending approval and stop. Never repeat an action. Once lookups return the party and item IDs, use them to finish the requested task."
         ))?;
-        let (latest, history) = request
-            .messages
-            .split_last()
-            .ok_or_else(|| AgentError::new(AgentErrorCode::InvalidInput))?;
-        let mut prompt = String::new();
-        for turn in history {
-            if turn.engine != "system" {
-                prompt.push_str(&format!("{}: {}\n", turn.role.as_str(), turn.plain_text()));
-            }
-        }
-        prompt.push_str("Latest message or tool results:\n");
-        prompt.push_str(&latest.plain_text());
+        let output_tokens = request.max_output_tokens.clamp(1, 1536);
+        // Reserve room for the native template, system prompt, declarations and reply.
+        let overhead = (system.as_bytes().len() + tools.as_bytes().len()).div_ceil(3) as u32 + 256;
+        let available = CONTEXT_TOKENS.saturating_sub(output_tokens + overhead);
+        let history_budget = if request.effort == agent_core::ChatEffort::Fast {
+            available.min(1600)
+        } else {
+            available
+        };
+        let prompt = pack_prompt(request, history_budget)?;
         let message =
             string(&json!({"role":"user","content":[{"type":"text","text":prompt}]}).to_string())?;
         // SAFETY: all handles are owned here, and the cancellation thread is
@@ -259,10 +259,7 @@ impl Loaded {
                 |out| (api.session_config_create)(out),
             )?;
             check(
-                (api.session_config_set_max_output_tokens)(
-                    session.raw(),
-                    request.max_output_tokens.clamp(1, 384) as c_int,
-                ),
+                (api.session_config_set_max_output_tokens)(session.raw(), output_tokens as c_int),
                 "Could not set the generation budget.",
             )?;
             let config = Handle::new(
@@ -284,7 +281,10 @@ impl Loaded {
                 |out| (api.thinking_config_create)(out),
             )?;
             check(
-                (api.thinking_config_set_enable_thinking)(thinking.raw(), false),
+                (api.thinking_config_set_enable_thinking)(
+                    thinking.raw(),
+                    request.effort == agent_core::ChatEffort::Deep,
+                ),
                 "Could not set LiteRT thinking mode.",
             )?;
             check(
@@ -348,6 +348,81 @@ impl Loaded {
     }
 }
 
+fn pack_prompt(request: &ChatRequest, budget: u32) -> Result<String, AgentError> {
+    let (latest, history) = request
+        .messages
+        .split_last()
+        .ok_or_else(|| AgentError::new(AgentErrorCode::InvalidInput))?;
+    let latest = format!("Latest message or tool results:\n{}", latest.plain_text());
+    // Estimate only serialized text. UI-only parts (links, approvals, tool
+    // trace) should not crowd actual conversation history out of the prompt.
+    let mut remaining = (budget as usize * 3).saturating_sub(latest.len());
+    let mut kept = Vec::new();
+    for turn in history.iter().rev().filter(|turn| turn.engine != "system") {
+        let text = turn.plain_text();
+        if text.is_empty() {
+            continue;
+        }
+        let row = format!("{}: {text}\n", turn.role.as_str());
+        if row.len() > remaining {
+            break;
+        }
+        remaining -= row.len();
+        kept.push(row);
+    }
+    let mut prompt = String::new();
+    for row in kept.into_iter().rev() {
+        prompt.push_str(&row);
+    }
+    prompt.push_str(&latest);
+    Ok(prompt)
+}
+
+#[cfg(test)]
+mod prompt_tests {
+    use super::*;
+
+    fn turn(text: &str, engine: &str) -> Message {
+        Message {
+            id: new_id(),
+            role: Role::User,
+            parts: vec![Part::text(text)],
+            engine: engine.into(),
+            model: String::new(),
+            created_at: String::new(),
+        }
+    }
+
+    #[test]
+    fn preserves_latest_task_and_budget_for_visible_history() {
+        let mut recent = turn("Recent history", "user");
+        recent.parts.push(Part::ToolResult {
+            name: "lookup".into(),
+            summary: "not sent to the model".repeat(50),
+            ok: true,
+        });
+        let request = ChatRequest {
+            messages: vec![
+                turn(&"old history".repeat(100), "user"),
+                recent,
+                turn("Stale tool output", "system"),
+                turn("Latest task", "system"),
+            ],
+            model: String::new(),
+            locale: "en".into(),
+            max_output_tokens: 384,
+            effort: Default::default(),
+            tools: Vec::new(),
+        };
+        let prompt = pack_prompt(&request, 24).unwrap();
+        assert_eq!(
+            prompt,
+            "user: Recent history\nLatest message or tool results:\nLatest task"
+        );
+        assert!(pack_prompt(&request, 0).unwrap().ends_with("Latest task"));
+    }
+}
+
 fn declarations(tools: &[ToolSchema]) -> Value {
     json!(tools.iter().map(|tool| json!({"type":"function", "function": {
         "name":native_name(&tool.name), "description":tool.description, "parameters":serde_json::from_str::<Value>(&tool.input_schema).expect("registered tool schema")
@@ -398,6 +473,9 @@ impl ModelEngine for LiteRtEngine {
     fn capability(&self) -> EngineCapability {
         EngineCapability {
             tools: true,
+            streaming: false,
+            reasoning_channel: false,
+            max_context_tokens: Some(CONTEXT_TOKENS),
             ..EngineCapability::text_only(EngineKind::Litert)
         }
     }

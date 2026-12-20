@@ -1191,7 +1191,7 @@ export function PurchaseBillEditorPage() {
 
   return (
     <section aria-label="Purchase bill editor" className="space-y-4">
-      <PageActions backTo="/purchases">
+      <PageActions>
           <Button
             type="submit" form="purchases-document-editor" variant="outline"
             disabled={

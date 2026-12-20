@@ -9,6 +9,7 @@ import { DevUpdateEndpointOverride } from "@/features/edition/DeveloperSection";
 import { useAppInfo } from "@/lib/ipc";
 import { i18n as appI18n } from "@/lib/i18n";
 import { useUpdateActions, useUpdateStatus } from "../api/updates-api";
+import { AutomationSettings } from "./AutomationSettings";
 import { UpdateDetails } from "./UpdateDetails";
 
 const i18nProps = { i18n: appI18n };
@@ -107,7 +108,7 @@ export function UpdatesSection() {
             status={status}
             busy={busy}
             errorMessage={null}
-            onInstall={() => void run(actions.install)}
+            onInstall={() => void run(phase?.state === "available" ? actions.download : actions.install)}
             onRetry={() => void run(actions.check)}
             onCancelAutoInstall={() =>
               void run(actions.cancelAutoInstall)
@@ -115,6 +116,8 @@ export function UpdatesSection() {
           />
         </div>
       )}
+
+      <AutomationSettings />
 
       {__BILLIFY_DEV__ ? <DevUpdateEndpointOverride /> : null}
     </section>

@@ -293,6 +293,7 @@ mod tests {
             model: STUB_MODEL_ID.into(),
             locale: locale.into(),
             max_output_tokens: 256,
+            effort: Default::default(),
             tools: Vec::new(),
         }
     }

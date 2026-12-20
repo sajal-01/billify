@@ -18,19 +18,32 @@ export function useAuthSession() {
 
 export function useAuthenticate() {
   const client = useQueryClient();
-  return async (
-    mode: "login" | "signup",
-    input: AuthCredentials,
-    rememberMe: boolean,
-  ) => {
+  return async (input: AuthCredentials, rememberMe: boolean) => {
     // Don't place credentials in the React Query mutation cache.
-    const session = await unwrapCommand(
-      mode === "signup"
-        ? commands.authSignup(input)
-        : commands.authLogin(input, rememberMe),
-    );
+    const session = await unwrapCommand(commands.authLogin(input, rememberMe));
     client.setQueryData(sessionKey, session);
   };
+}
+
+export function prepareRecovery(input: AuthCredentials | null = null) {
+  return unwrapCommand(commands.authPrepareRecovery(input));
+}
+
+export function useSaveRecovery() {
+  const client = useQueryClient();
+  return async (kitId: string) => {
+    const session = await unwrapCommand(commands.authSaveRecovery(kitId));
+    if (session) client.setQueryData(sessionKey, session);
+    return session !== null;
+  };
+}
+
+export function verifyRecovery(codes: string) {
+  return unwrapCommand(commands.authVerifyRecovery(codes));
+}
+
+export function resetWithRecovery(token: string, input: AuthCredentials) {
+  return unwrapCommand(commands.authResetWithRecovery(token, input));
 }
 
 export function useLogout() {

@@ -15,6 +15,8 @@ use std::{
 
 pub const MAX_INVOICE_BYTES: usize = 5 * 1024 * 1024;
 const REVIEW_TTL: i64 = 24 * 3600;
+const DICTATION_TTL: i64 = 24 * 3600;
+const DICTATION_FILE: &str = "dictation.sqlite";
 
 const MEMORY_SCHEMA: &str = "
 CREATE TABLE preferences (
@@ -64,6 +66,16 @@ CREATE TABLE invoice_reviews (
 CREATE INDEX invoice_reviews_owner ON invoice_reviews(business_id,user_id,conversation_id);
 CREATE INDEX invoice_reviews_expiry ON invoice_reviews(expires_at);";
 
+const DICTATION_SCHEMA: &str = "
+CREATE TABLE dictation_snapshots (
+    business_id TEXT NOT NULL, user_id TEXT NOT NULL, id TEXT NOT NULL,
+    transcript TEXT NOT NULL,
+    duration_seconds INTEGER NOT NULL CHECK(duration_seconds BETWEEN 0 AND 4294967295),
+    language TEXT NOT NULL CHECK(language IN ('en-IN', 'hi-IN')),
+    expires_at INTEGER NOT NULL,
+    PRIMARY KEY(business_id,user_id)
+) STRICT;";
+
 #[derive(Clone)]
 pub struct WallyStorage {
     persistent: PathBuf,
@@ -80,6 +92,23 @@ pub struct StoreScope {
 pub struct WallyPreferences {
     pub reply_style: Option<String>,
     pub reuse_chat_context: Option<bool>,
+}
+
+#[derive(Deserialize, Type)]
+#[serde(deny_unknown_fields)]
+pub struct WallyDictationInput {
+    pub id: String,
+    pub transcript: String,
+    pub duration_seconds: u32,
+    pub language: WallyDictationLanguage,
+}
+
+#[derive(Deserialize, Type)]
+pub enum WallyDictationLanguage {
+    #[serde(rename = "en-IN")]
+    EnIn,
+    #[serde(rename = "hi-IN")]
+    HiIn,
 }
 
 #[derive(Debug, Serialize, Type)]
@@ -136,6 +165,21 @@ fn invalid(code: &str, message: &str) -> AppError {
     }
 }
 
+fn dictation_id(id: &str) -> Result<String, AppError> {
+    uuid::Uuid::parse_str(id)
+        .map(|id| id.to_string())
+        .map_err(|_| invalid("INVALID_INPUT", "Use a valid dictation session UUID."))
+}
+
+fn purge_dictation_rows(conn: &Connection, time: i64) -> Result<(), AppError> {
+    conn.execute(
+        "DELETE FROM dictation_snapshots WHERE expires_at <= ?1",
+        [time],
+    )
+    .map_err(db_error)?;
+    Ok(())
+}
+
 fn db_error(_: rusqlite::Error) -> AppError {
     AppError::internal("wally_local_store")
 }
@@ -152,8 +196,7 @@ fn open(dir: &Path, file: &str, schema: &str, disposable: bool) -> Result<Connec
     conn.busy_timeout(Duration::from_secs(3))
         .map_err(db_error)?;
     if disposable {
-        // No persistent journal or temp spill for attachment data. Process crashes
-        // may abandon rows; TTL and startup cleanup apply before reads.
+        // Avoid a disk journal and temp spill for disposable data.
         conn.execute_batch(
             "PRAGMA journal_mode=MEMORY; PRAGMA temp_store=MEMORY; PRAGMA secure_delete=ON;",
         )
@@ -232,6 +275,63 @@ impl WallyStorage {
     }
     fn documents(&self) -> Result<Connection, AppError> {
         open(&self.disposable, "reviews.sqlite", DOCUMENT_SCHEMA, true)
+    }
+
+    fn dictation(&self) -> Result<Connection, AppError> {
+        open(&self.disposable, DICTATION_FILE, DICTATION_SCHEMA, true)
+    }
+
+    pub fn save_dictation(
+        &self,
+        scope: &StoreScope,
+        input: WallyDictationInput,
+    ) -> Result<(), AppError> {
+        let id = dictation_id(&input.id)?;
+        let language = match input.language {
+            WallyDictationLanguage::EnIn => "en-IN",
+            WallyDictationLanguage::HiIn => "hi-IN",
+        };
+        let mut conn = self.dictation()?;
+        let tx = conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+            .map_err(db_error)?;
+        let time = now();
+        purge_dictation_rows(&tx, time)?;
+        tx.execute(
+            "DELETE FROM dictation_snapshots WHERE business_id=?1 AND user_id=?2",
+            params![scope.business, scope.user],
+        )
+        .map_err(db_error)?;
+        tx.execute(
+            "INSERT INTO dictation_snapshots (business_id,user_id,id,transcript,duration_seconds,language,expires_at)
+             VALUES (?1,?2,?3,?4,?5,?6,?7)",
+            params![scope.business, scope.user, id, input.transcript, input.duration_seconds, language, time + DICTATION_TTL],
+        )
+        .map_err(db_error)?;
+        tx.commit().map_err(db_error)
+    }
+
+    pub fn discard_dictation(&self, scope: &StoreScope, id: &str) -> Result<(), AppError> {
+        let id = dictation_id(id)?;
+        self.dictation()?
+            .execute(
+                "DELETE FROM dictation_snapshots WHERE business_id=?1 AND user_id=?2 AND id=?3",
+                params![scope.business, scope.user, id],
+            )
+            .map_err(db_error)?;
+        Ok(())
+    }
+
+    pub fn purge_expired_dictation(&self) -> Result<(), AppError> {
+        if !self
+            .disposable
+            .join(DICTATION_FILE)
+            .try_exists()
+            .map_err(|_| AppError::internal("wally_local_store"))?
+        {
+            return Ok(());
+        }
+        purge_dictation_rows(&self.dictation()?, now())
     }
 
     pub fn purge_expired(&self) -> Result<(), AppError> {
@@ -673,6 +773,138 @@ mod tests {
             user: "fixture-user".into(),
         };
         (root, db, store, scope)
+    }
+
+    #[test]
+    fn dictation_keeps_only_the_latest_snapshot_per_business_and_user() {
+        let (root, db, stores, scope) = fixture();
+        let previous = uuid::Uuid::new_v4().to_string();
+        let latest = uuid::Uuid::new_v4().to_string();
+        let save = |scope: &StoreScope, id: &str, transcript: &str, language| {
+            stores
+                .save_dictation(
+                    scope,
+                    WallyDictationInput {
+                        id: id.into(),
+                        transcript: transcript.into(),
+                        duration_seconds: 12,
+                        language,
+                    },
+                )
+                .unwrap();
+        };
+        save(
+            &scope,
+            &previous,
+            "private previous draft",
+            WallyDictationLanguage::EnIn,
+        );
+        save(&scope, &latest, "नया मसौदा", WallyDictationLanguage::HiIn);
+        stores.discard_dictation(&scope, &previous).unwrap();
+        for (business, user) in [
+            ("another-company", "fixture-user"),
+            ("fixture-business", "different-user"),
+        ] {
+            let other = StoreScope {
+                business: business.into(),
+                user: user.into(),
+            };
+            stores.discard_dictation(&other, &latest).unwrap();
+            save(&other, &latest, "other draft", WallyDictationLanguage::EnIn);
+        }
+        let conn = stores.dictation().unwrap();
+        let stored: (String, String, u32, String) = conn.query_row(
+            "SELECT id,transcript,duration_seconds,language FROM dictation_snapshots WHERE business_id=?1 AND user_id=?2",
+            params![scope.business, scope.user],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        ).unwrap();
+        assert_eq!(
+            stored,
+            (latest.clone(), "नया मसौदा".into(), 12, "hi-IN".into())
+        );
+        assert_eq!(
+            conn.pragma_query_value(None, "secure_delete", |r| r.get::<_, u32>(0))
+                .unwrap(),
+            1
+        );
+        stores.discard_dictation(&scope, &latest).unwrap();
+        stores.discard_dictation(&scope, &latest).unwrap();
+        assert_eq!(
+            conn.query_row("SELECT count(*) FROM dictation_snapshots", [], |r| r
+                .get::<_, u32>(0))
+                .unwrap(),
+            2
+        );
+        let path = root
+            .path()
+            .join("cache/wally-documents")
+            .join(DICTATION_FILE);
+        let bytes = std::fs::read(path).unwrap();
+        for removed in ["private previous draft", "नया मसौदा"] {
+            assert!(
+                !bytes
+                    .windows(removed.len())
+                    .any(|p| p == removed.as_bytes())
+            );
+        }
+        assert!(!root.path().join("wally-context").exists());
+        let ledger = db.0.lock().unwrap();
+        assert_eq!(
+            ledger
+                .query_row("SELECT count(*) FROM wally_messages", [], |r| r
+                    .get::<_, u32>(0))
+                .unwrap(),
+            0
+        );
+    }
+
+    #[test]
+    fn dictation_validates_input_and_purges_at_expiry() {
+        let (root, _db, stores, scope) = fixture();
+        stores.purge_expired_dictation().unwrap();
+        assert!(!root.path().join("cache").exists());
+        let input = |id: &str| {
+            serde_json::json!({
+                "id": id, "transcript": "draft", "duration_seconds": 0, "language": "en-IN",
+            })
+        };
+        let mut bad = input("not-a-uuid");
+        assert!(
+            stores
+                .save_dictation(&scope, serde_json::from_value(bad.clone()).unwrap())
+                .is_err()
+        );
+        assert!(stores.discard_dictation(&scope, "not-a-uuid").is_err());
+        bad["language"] = "en-US".into();
+        assert!(serde_json::from_value::<WallyDictationInput>(bad).is_err());
+        let mut bad = input(&uuid::Uuid::new_v4().to_string());
+        bad["audio"] = serde_json::json!([1, 2, 3]);
+        assert!(serde_json::from_value::<WallyDictationInput>(bad).is_err());
+
+        let before = now();
+        stores
+            .save_dictation(
+                &scope,
+                serde_json::from_value(input(&uuid::Uuid::new_v4().to_string())).unwrap(),
+            )
+            .unwrap();
+        let conn = stores.dictation().unwrap();
+        let expires: i64 = conn
+            .query_row("SELECT expires_at FROM dictation_snapshots", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert!((before + DICTATION_TTL..=now() + DICTATION_TTL).contains(&expires));
+        stores.purge_expired_dictation().unwrap();
+        conn.execute("UPDATE dictation_snapshots SET expires_at=?1", [now()])
+            .unwrap();
+        stores.purge_expired_dictation().unwrap();
+        assert_eq!(
+            conn.query_row("SELECT count(*) FROM dictation_snapshots", [], |r| r
+                .get::<_, u32>(0))
+                .unwrap(),
+            0
+        );
     }
 
     #[test]

@@ -19,6 +19,7 @@ import { i18n } from "@/lib/i18n";
 import { useUIStore } from "@/stores/ui-store";
 import type { InvoiceReview } from "../api/wally-api";
 import { WallyPanel } from "../components/WallyPanel";
+import { WallySessionProvider } from "../components/WallySessionProvider";
 import {
   validateWallyInvoice,
   WALLY_INVOICE_MAX_BYTES,
@@ -95,7 +96,9 @@ function renderFlow(url: string) {
             <Route
               path="/wally"
               element={
-                <WallyPanel initialConversationId="chat-1" enablePreviewPanel />
+                <WallySessionProvider>
+                  <WallyPanel initialConversationId="chat-1" enablePreviewPanel />
+                </WallySessionProvider>
               }
             />
             <Route path="/purchases/new" element={<PurchaseBillEditorPage />} />
@@ -320,9 +323,13 @@ describe("local supplier invoice review", () => {
 
   it("writes preferences only when requested and round-trips false and null separately", async () => {
     const { user } = renderFlow("/wally");
-    await user.click(
-      screen.getByRole("button", { name: i18n.t("wally.models.title") }),
-    );
+    const settings = screen.getByRole("button", { name: i18n.t("wally.chatSettings") });
+    const spin = vi.fn(() => ({ cancel: vi.fn() }));
+    Object.defineProperty(settings.querySelector("svg"), "animate", { value: spin });
+    await user.click(settings);
+    expect(spin).toHaveBeenCalledTimes(1);
+    expect(settings).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("complementary", { name: i18n.t("wally.chatSettings") })).toBeVisible();
     const reply = await screen.findByLabelText("Reply style");
     const reuse = screen.getByLabelText("Reuse chat context");
     await user.selectOptions(reply, "detailed");
@@ -343,5 +350,9 @@ describe("local supplier invoice review", () => {
         reuse_chat_context: null,
       }),
     );
+    await user.click(settings);
+    expect(spin).toHaveBeenCalledTimes(2);
+    expect(settings).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("complementary", { name: i18n.t("wally.chatSettings") })).not.toBeInTheDocument();
   });
 });

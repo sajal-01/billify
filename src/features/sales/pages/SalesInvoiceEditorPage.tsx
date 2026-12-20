@@ -1759,7 +1759,7 @@ export function SalesInvoiceEditorPage() {
       aria-label="Sales invoice editor"
       className="space-y-4"
     >
-      <PageActions backTo="/sales">
+      <PageActions>
           <Button
             type="submit" form="sales-document-editor" variant="outline"
             disabled={isSubmitting || createDraft.isPending || updateDraft.isPending}

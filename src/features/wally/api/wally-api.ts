@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
 import {
+  type InfiniteData,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -12,6 +13,7 @@ import { createFeatureQueryKeys } from "@/lib/ipc/query-keys";
 import { unwrapCommand } from "@/lib/ipc";
 import {
   commands,
+  type ChatEffort,
   type ChatEvent,
   type ChatFailure,
   type ChatStart,
@@ -20,6 +22,9 @@ import {
   type Requirement,
   type SetAgentActionPinInput,
   type SetAgentPolicyInput,
+  type WallyConversation_Serialize,
+  type WallyConversationPage_Serialize,
+  type WallyConversationSummary,
   type WallyPreferences,
   type WallySettingsInput,
 } from "@/types/generated/bindings";
@@ -36,6 +41,7 @@ export const wallyKeys = {
   ...createFeatureQueryKeys("wally"),
   status: () => ["wally", "status"] as const,
   conversations: () => ["wally", "conversations"] as const,
+  conversationPageLists: () => ["wally", "conversations", "page"] as const,
   conversationPages: (limit: number) =>
     ["wally", "conversations", "page", limit] as const,
   archivedConversations: () => ["wally", "conversations", "archived"] as const,
@@ -65,15 +71,20 @@ export const renameWallyConversation = (id: string, title: string) =>
   unwrapCommand(commands.wallyConversationRename(id, title));
 export const setWallySettings = (input: WallySettingsInput) =>
   unwrapCommand(commands.wallySettingsSet(input));
-export const sendWallyMessage = (conversationId: string, text: string) =>
-  unwrapCommand(commands.wallyChatSend(conversationId, text));
+export const sendWallyMessage = (
+  conversationId: string,
+  text: string,
+  effort: ChatEffort,
+) => unwrapCommand(commands.wallyChatSend(conversationId, text, effort));
 
-export type { InvoiceReview, WallyPreferences } from "@/types/generated/bindings";
+export type {
+  InvoiceReview,
+  WallyPreferences,
+} from "@/types/generated/bindings";
 
 export type WallyPreferencesInput = WallyPreferences & {
   reply_style: "concise" | "detailed" | null;
 };
-
 
 export async function extractWallyInvoice(conversationId: string, file: File) {
   const error = validateWallyInvoice(file);
@@ -204,7 +215,10 @@ export function useCreateWallyConversation() {
   return useMutation({
     mutationFn: createWallyConversation,
     onSuccess: (conversation) => {
-      client.setQueryData(wallyKeys.conversation(conversation.id), conversation);
+      client.setQueryData(
+        wallyKeys.conversation(conversation.id),
+        conversation,
+      );
       void client.invalidateQueries({ queryKey: wallyKeys.conversations() });
     },
   });
@@ -245,9 +259,38 @@ export function useRenameWallyConversation() {
   return useMutation({
     mutationFn: ({ id, title }: { id: string; title: string }) =>
       renameWallyConversation(id, title),
-    onSuccess: (_result, { id }) => {
+    onSuccess: (_result, { id, title }) => {
+      const name = title.trim();
+      const renameItem = (item: WallyConversationSummary) =>
+        item.id === id ? { ...item, title: name } : item;
+      client.setQueryData<WallyConversation_Serialize>(
+        wallyKeys.conversation(id),
+        (detail) => (detail ? { ...detail, title: name } : detail),
+      );
+      client.setQueryData<WallyConversationSummary[]>(
+        wallyKeys.conversations(),
+        (items) => items?.map(renameItem),
+      );
+      client.setQueryData<WallyConversationSummary[]>(
+        wallyKeys.archivedConversations(),
+        (items) => items?.map(renameItem),
+      );
+      client.setQueriesData<InfiniteData<WallyConversationPage_Serialize>>(
+        { queryKey: wallyKeys.conversationPageLists() },
+        (data) =>
+          data
+            ? {
+                ...data,
+                pages: data.pages.map((page) => ({
+                  ...page,
+                  items: page.items.map(renameItem),
+                })),
+              }
+            : data,
+      );
       void client.invalidateQueries({ queryKey: wallyKeys.conversation(id) });
       void client.invalidateQueries({ queryKey: wallyKeys.conversations() });
+      void client.invalidateQueries({ queryKey: wallyKeys.recentActivity(5) });
     },
   });
 }
@@ -318,7 +361,9 @@ export const wallyAgentKeys = {
 export const getConversationMode = (conversationId: string) =>
   unwrapCommand(commands.wallyConversationModeGet(conversationId));
 export const setConversationMode = (conversationId: string, mode: string) =>
-  unwrapCommand(commands.wallyConversationModeSet(conversationId, mode, "user"));
+  unwrapCommand(
+    commands.wallyConversationModeSet(conversationId, mode, "user"),
+  );
 export const getAgentPolicy = () => unwrapCommand(commands.agentPolicyGet());
 export const setAgentPolicy = (input: SetAgentPolicyInput) =>
   unwrapCommand(commands.agentPolicySet(input, "user"));

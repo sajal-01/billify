@@ -1,8 +1,7 @@
 {
-  "owner": "OWNER",
-  "repo": "billify-releases",
-  "stableManifestUrl": "https://github.com/OWNER/billify-releases/releases/latest/download/latest.json",
-  "devManifestUrl": "https://github.com/OWNER/billify-releases/releases/download/dev-channel/latest.json",
-  "releaseHostPrefix": "https://github.com/OWNER/billify-releases/releases/download/",
-  "publicKeyPlaceholder": "Replace OWNER with your GitHub username/org in this file and in src-tauri/tauri.conf.json, then create the public releases repo. Paste the public key printed by `npx tauri signer generate` into src-tauri/tauri.conf.json (plugins.updater.pubkey). Never commit private keys or passwords."
+  "owner": "sajal-01",
+  "repo": "billify",
+  "stableManifestUrl": "https://github.com/sajal-01/billify/releases/latest/download/latest.json",
+  "devManifestUrl": "https://github.com/sajal-01/billify/releases/download/dev-channel/latest.json",
+  "releaseHostPrefix": "https://github.com/sajal-01/billify/releases/download/"
 }

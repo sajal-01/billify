@@ -446,23 +446,25 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
       background-color 120ms ease,
       color 120ms ease;
   }
-  /* Hover and selected share one surface: no second hover treatment. */
-  :is(.primary-rail-button, .rail-account-trigger, .sidebar-action-button, .activity-pin-button):hover {
+  :is(.primary-rail-button, .rail-account-trigger, .sidebar-action-button):hover {
     background: var(--chrome-selected);
     color: var(--chrome-fg);
   }
-  :is(.primary-rail-button, .sidebar-action-button, .activity-pin-button)[aria-pressed="true"],
+  .primary-rail-button[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--primary) 16%, transparent);
+  }
+  .sidebar-action-button[aria-pressed="true"],
   .rail-account-trigger[aria-expanded="true"] {
     background: var(--chrome-selected);
     color: var(--chrome-fg);
   }
   /* Icon buttons are surfaces only — no border, ring or focus outline. */
-  :is(.primary-rail-button, .rail-account-trigger, .sidebar-action-button, .activity-pin-button) {
+  :is(.primary-rail-button, .rail-account-trigger, .sidebar-action-button) {
     border: 0;
     outline: none;
     box-shadow: none;
   }
-  :is(.primary-rail-button, .rail-account-trigger, .sidebar-action-button, .activity-pin-button):is(:focus, :focus-visible) {
+  :is(.primary-rail-button, .rail-account-trigger, .sidebar-action-button):is(:focus, :focus-visible) {
     border: 0;
     outline: none;
     box-shadow: none;
@@ -547,21 +549,15 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
     padding: 1rem 0.75rem;
     overflow: auto;
   }
-  .secondary-sidebar-content:has(.recent-chats) {
-    overflow: hidden;
-  }
-  .secondary-sidebar-links {
-    display: grid;
+  .secondary-sidebar-menu {
     flex: none;
-    gap: 0.125rem;
+    padding: 0.65rem;
+    border-radius: 0.85rem;
+    background: color-mix(in srgb, var(--chrome-fg) 5%, var(--chrome-bg));
   }
-  .secondary-sidebar-content h2 {
-    margin: 0 0 0.75rem;
-    font-size: 1rem;
-  }
-  /* Same start position in every section and in the activity view. */
   .secondary-sidebar-section-heading {
-    margin: 0 0 0.75rem;
+    flex: none;
+    margin: 0 0 0.5rem;
     color: var(--chrome-fg);
     font-size: 1.05rem;
     font-weight: 700;
@@ -575,8 +571,8 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
        squeezes it to a single-character column. */
     flex-direction: column;
     min-width: 0;
-    margin-block-start: 2.75rem;
-    padding-inline: 0.25rem;
+    margin-block-start: 1rem;
+    gap: 0.25rem;
   }
   .recent-chats-collapsible {
     display: flex;
@@ -592,6 +588,12 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
     flex-direction: column;
     overflow: hidden;
   }
+  .recent-chats-status {
+    margin: 0;
+    padding: 0.25rem 0.75rem;
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+  }
   .recent-chats-more {
     margin: 0;
     padding: 0.5rem 0.75rem;
@@ -602,24 +604,24 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
   .recent-chats-trigger {
     display: flex;
     inline-size: 100%;
-    min-block-size: 0;
-    min-height: 0;
+    min-block-size: 2.25rem;
+    flex: none;
     align-items: center;
     justify-content: space-between;
     gap: 0.375rem;
     border: 0;
-    border-radius: 999px;
-    padding: 0.4rem 0.6rem;
+    border-radius: 0.65rem;
+    padding: 0.4rem 0.75rem;
     background: transparent;
-    color: var(--muted-foreground);
-    font-size: 0.72rem;
+    color: var(--chrome-fg);
+    font-size: 0.85rem;
     font-weight: 600;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    text-decoration: none;
   }
   .recent-chats-trigger:hover,
-  .recent-chats-trigger[aria-expanded="true"] {
-    background: transparent;
+  .recent-chats-trigger[aria-current="page"],
+  .recent-chats-link[aria-current="page"] {
+    background: var(--chrome-hover);
     color: var(--chrome-fg);
   }
   .recent-chats-list {
@@ -670,14 +672,15 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
     white-space: nowrap;
   }
   .recent-chats-date {
-    flex: none;
+    flex: 0 0 3.1rem;
+    text-align: end;
     color: var(--muted-foreground);
     font-size: 0.68rem;
     line-height: 1.3;
     white-space: nowrap;
     transition: opacity 120ms ease;
   }
-  /* Actions replace the date on hover instead of squeezing the title. */
+  /* Keep hover controls in a fixed slot; never resize the title on hover. */
   .recent-chats-item:hover .recent-chats-date,
   .recent-chats-item:focus-within .recent-chats-date {
     opacity: 0;
@@ -720,11 +723,6 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
     inline-size: 0.85rem;
     block-size: 0.85rem;
   }
-  .sidebar-section-description {
-    margin: 0 0 1rem;
-    color: var(--muted-foreground);
-    font-size: 0.8rem;
-  }
   .secondary-sidebar-links {
     display: grid;
     flex: none;
@@ -760,71 +758,6 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
     background: color-mix(in srgb, var(--primary) 22%, var(--chrome-bg));
     color: var(--chrome-fg);
     font-weight: 600;
-  }
-  .sidebar-empty-state {
-    margin: 0;
-    border: 1px dashed var(--border);
-    border-radius: 0.75rem;
-    padding: 0.875rem;
-    color: var(--muted-foreground);
-    font-size: 0.85rem;
-  }
-  .sidebar-activity-list,
-  .sidebar-activity-list section {
-    display: grid;
-    gap: 0.25rem;
-  }
-  .sidebar-activity-list section + section {
-    margin-top: 1rem;
-  }
-  .sidebar-activity-list h3 {
-    margin: 0 0 0.375rem;
-    color: var(--muted-foreground);
-    font-size: 0.75rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-  }
-  .activity-invoice-row {
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    gap: 0.25rem;
-    border-radius: 0.65rem;
-    padding: 0.25rem;
-  }
-  .activity-invoice-row:hover {
-    background: var(--chrome-hover);
-  }
-  .activity-invoice-link {
-    display: grid;
-    min-width: 0;
-    flex: 1;
-    gap: 0.2rem;
-    padding: 0.4rem;
-    color: inherit;
-    text-decoration: none;
-  }
-  .activity-invoice-link strong,
-  .activity-invoice-link span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .activity-invoice-link span {
-    color: var(--muted-foreground);
-    font-size: 0.75rem;
-  }
-  .activity-pin-button {
-    display: grid;
-    width: 2.25rem;
-    height: 2.25rem;
-    min-width: 0;
-    min-height: 0;
-    place-items: center;
-    border: 0;
-    padding: 0;
-    background: transparent;
-    color: var(--muted-foreground);
   }
   .sidebar .brand {
     @apply font-heading;
@@ -877,6 +810,41 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
     background: var(--sidebar-accent);
     color: var(--sidebar-accent-foreground);
     font-weight: 600;
+  }
+  .workspace-layout {
+    display: flex;
+    flex: 1;
+    min-inline-size: 0;
+    min-block-size: 0;
+  }
+  .wally-sidebar {
+    display: flex;
+    flex: 0 0 clamp(19rem, 38%, 28rem);
+    flex-direction: column;
+    min-inline-size: 0;
+    min-block-size: 0;
+    margin-block-start: 0.5rem;
+    padding-inline: 0.5rem;
+    padding-block-end: env(safe-area-inset-bottom);
+    color: var(--chrome-fg);
+    background: var(--chrome-bg);
+  }
+  .wally-sidebar-header {
+    min-height: 0;
+    padding-block: 0.25rem;
+  }
+  .wally-sidebar-heading {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+  }
+  @media screen and (max-width: 60rem) {
+    .workspace-layout {
+      flex-direction: column;
+    }
+    .wally-sidebar {
+      flex-basis: 52%;
+    }
   }
   .workspace {
     display: flex;
@@ -974,9 +942,13 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
     padding-block-end: max(1.5rem, env(safe-area-inset-bottom));
     overflow-wrap: anywhere;
   }
-  /* Chat screens own the full page height so the transcript scrolls instead of
-     collapsing to the composer. */
-  .page-content:has(> .wally-screen) {
+  /* Only the transcript scrolls in chat. A second scroll container can
+     change the available width and reflow the chat around popups. */
+  .page-scroll:has(> .page-content > .wally-chat-screen) {
+    overflow: clip;
+    scrollbar-gutter: auto;
+  }
+  .page-content:has(> .wally-chat-screen) {
     display: flex;
     block-size: 100%;
     inline-size: 100%;
@@ -986,11 +958,17 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
     padding: 0;
     overflow-wrap: normal;
   }
-  .wally-screen {
+  .wally-chat-screen {
     display: flex;
     min-block-size: 0;
+    min-inline-size: 0;
     inline-size: 100%;
     flex: 1;
+  }
+  .wally-transcript {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+    scrollbar-gutter: stable;
   }
   .diagnostic {
     @apply my-4 rounded-xl border border-border bg-card bg-linear-to-b from-card to-secondary/25 p-5 text-card-foreground shadow-sm;
@@ -1164,6 +1142,7 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
     .app-frame-content:has(> .app-shell),
     .app-shell,
     .shell-body,
+    .workspace-layout,
     .workspace,
     .page-scroll {
       display: block;

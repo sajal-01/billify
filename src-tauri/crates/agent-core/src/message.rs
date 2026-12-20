@@ -133,6 +133,25 @@ impl Message {
     }
 }
 
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "lowercase")]
+pub enum ChatEffort {
+    Fast,
+    #[default]
+    Balanced,
+    Deep,
+}
+
+impl ChatEffort {
+    pub fn output_tokens(self) -> u32 {
+        match self {
+            Self::Fast => 384,
+            Self::Balanced => 1024,
+            Self::Deep => 1536,
+        }
+    }
+}
+
 /// Request handed to an engine.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct ChatRequest {
@@ -142,6 +161,8 @@ pub struct ChatRequest {
     /// BCP-47-ish tag. Phase 1 supports `en` and `hi` only.
     pub locale: String,
     pub max_output_tokens: u32,
+    #[serde(default)]
+    pub effort: ChatEffort,
     /// Tools the model may propose. Empty means plain chat.
     #[serde(default)]
     pub tools: Vec<ToolSchema>,
@@ -331,6 +352,7 @@ mod tests {
             messages: vec![message(Role::User, "hi")],
             model: "m".into(),
             locale: "fr".into(),
+            effort: ChatEffort::default(),
             max_output_tokens: 64,
             tools: Vec::new(),
         };
@@ -349,6 +371,7 @@ mod tests {
             messages,
             model: "m".into(),
             locale: "en".into(),
+            effort: ChatEffort::default(),
             max_output_tokens: 64,
             tools: Vec::new(),
         };
@@ -367,6 +390,7 @@ mod tests {
             messages: vec![message(Role::User, &"x".repeat(4000))],
             model: "m".into(),
             locale: "en".into(),
+            effort: ChatEffort::default(),
             max_output_tokens: 64,
             tools: Vec::new(),
         };

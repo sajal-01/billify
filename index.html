@@ -5,10 +5,34 @@
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Billify</title>
+    <link rel="stylesheet" href="/startup-splash.css" />
   </head>
 
   <body>
-    <div id="root"></div>
+    <div id="startup-splash" role="status" aria-label="Starting Billify">
+      <div class="startup-splash-spinner" aria-hidden="true" hidden>
+        <div class="ld-ticks"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="startup-splash-lockup" aria-hidden="true">
+        <span class="startup-splash-wordmark">Billify</span>
+        <div class="startup-splash-logo-track">
+          <img
+            class="startup-splash-logo"
+            src="/src-tauri/icons/128x128@2x.png"
+            width="256"
+            height="256"
+            fetchpriority="high"
+            alt=""
+          />
+        </div>
+        <div class="startup-splash-shine-clip">
+          <div class="startup-splash-shine"></div>
+        </div>
+      </div>
+      <div class="startup-splash-tagline" aria-hidden="true">AI enabled accounting</div>
+    </div>
+    <div id="root" inert></div>
+    <script async src="/startup-splash.js"></script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

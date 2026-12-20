@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { invoke } from "@tauri-apps/api/core";
 import type { ReactNode } from "react";
@@ -21,6 +21,9 @@ import { UpdateDetails } from "@/features/updates/components/UpdateDetails";
 import { UpdateHeaderButton } from "@/features/updates/components/UpdateHeaderButton";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
+vi.mock("./components/automation-controls", () => ({
+  useAutomationSession: () => ({ isOwner: true, signedIn: true }),
+}));
 
 const cloudEdition: EditionInfo = {
   edition: "cloud",
@@ -53,9 +56,7 @@ function updateInfo(overrides: Partial<UpdateInfoDto> = {}): UpdateInfoDto {
   };
 }
 
-function statusDto(
-  overrides: Partial<UpdateStatusDto> = {},
-): UpdateStatusDto {
+function statusDto(overrides: Partial<UpdateStatusDto> = {}): UpdateStatusDto {
   return {
     state: { state: "available" },
     current_version: "1.2.3",
@@ -76,46 +77,51 @@ let currentEdition: EditionInfo;
 beforeEach(() => {
   currentEdition = cloudEdition;
   currentStatus = statusDto();
-  vi.mocked(invoke).mockReset().mockImplementation(async (command, args) => {
-    const payload = (args ?? {}) as Record<string, unknown>;
-    switch (command) {
-      case "edition_get":
-        return currentEdition;
-      case "update_status":
-      case "update_check":
-        return currentStatus;
-      case "update_install":
-        currentStatus = statusDto({
-          state: {
-            state: "downloading",
-            bytes: "15728640",
-            total_bytes: "31457280",
-            percent: 50,
-          },
-        });
-        return currentStatus;
-      case "update_cancel_auto_install":
-        currentStatus = {
-          ...currentStatus,
-          auto_install: false,
-          auto_install_at: null,
-        };
-        return currentStatus;
-      case "update_set_work_guard":
-        return currentStatus;
-      case "notifications_list":
-        return [];
-      case "notification_settings_get":
-        return { toast_enabled: true, toast_position: "top-right" };
-      case "plugin:event|listen":
-        return 1;
-      case "plugin:event|unlisten":
-        return null;
-      default:
-        void payload;
-        return null;
-    }
-  });
+  vi.mocked(invoke)
+    .mockReset()
+    .mockImplementation(async (command, args) => {
+      const payload = (args ?? {}) as Record<string, unknown>;
+      switch (command) {
+        case "edition_get":
+          return currentEdition;
+        case "update_status":
+        case "update_check":
+          return currentStatus;
+        case "update_download":
+          currentStatus = statusDto({
+            state: {
+              state: "downloading",
+              bytes: "15728640",
+              total_bytes: "31457280",
+              percent: 50,
+            },
+          });
+          return currentStatus;
+        case "update_install":
+          currentStatus = statusDto({ state: { state: "installing" } });
+          return currentStatus;
+        case "update_cancel_auto_install":
+          currentStatus = {
+            ...currentStatus,
+            auto_install: false,
+            auto_install_at: null,
+          };
+          return currentStatus;
+        case "update_set_work_guard":
+          return currentStatus;
+        case "notifications_list":
+          return [];
+        case "notification_settings_get":
+          return { toast_enabled: true, toast_position: "top-right" };
+        case "plugin:event|listen":
+          return 1;
+        case "plugin:event|unlisten":
+          return null;
+        default:
+          void payload;
+          return null;
+      }
+    });
   useUIStore.setState({ language: "en" });
 });
 
@@ -150,11 +156,11 @@ function renderWithCache(
 }
 
 describe("header update button", () => {
-  it("hides in the Free edition even when an update is available", () => {
-    const view = renderWithCache(<UpdateHeaderButton />, {
-      edition: freeEdition,
-    });
-    expect(view.container).toBeEmptyDOMElement();
+  it("shows an available update in the Free edition", () => {
+    renderWithCache(<UpdateHeaderButton />, { edition: freeEdition });
+    expect(
+      screen.getByRole("button", { name: "New update available" }),
+    ).toBeVisible();
   });
 
   it("appears only in active update states and colours by flag", () => {
@@ -162,7 +168,7 @@ describe("header update button", () => {
       state: UpdateStatusDto["state"];
       name: RegExp;
     }> = [
-      { state: { state: "available" }, name: /Update available: v1\.2\.4/ },
+      { state: { state: "available" }, name: /New update available/ },
       {
         state: {
           state: "downloading",
@@ -172,8 +178,8 @@ describe("header update button", () => {
         },
         name: /Downloading update 45%/,
       },
-      { state: { state: "verifying" }, name: /Verifying update/ },
-      { state: { state: "ready" }, name: /Update ready to install/ },
+      { state: { state: "verifying" }, name: /Verifying/ },
+      { state: { state: "ready" }, name: /Restart the app/ },
       { state: { state: "installing" }, name: /Installing update/ },
       { state: { state: "restarting" }, name: /Restarting/ },
     ];
@@ -182,7 +188,7 @@ describe("header update button", () => {
       const view = renderWithCache(<UpdateHeaderButton />, { status });
       const button = screen.getByRole("button", { name: entry.name });
       expect(button).toBeVisible();
-      expect(button).toHaveAttribute("title", button.getAttribute("aria-label"));
+      expect(button.title).toContain(button.getAttribute("aria-label"));
       view.unmount();
     }
 
@@ -194,7 +200,7 @@ describe("header update button", () => {
     ];
     for (const state of inactiveStates) {
       const view = renderWithCache(<UpdateHeaderButton />, {
-        status: statusDto({ state }),
+        status: statusDto({ state, update: null }),
       });
       expect(
         screen.queryByRole("button", { name: /update|downloading|verifying/i }),
@@ -203,28 +209,29 @@ describe("header update button", () => {
     }
 
     const flags: Array<[UpdateFlag, string]> = [
-      ["essential", "ring-red-600/60"],
-      ["auto", "ring-blue-600/60"],
-      ["bugfix", "ring-amber-500/70"],
-      ["feature", "ring-emerald-600/60"],
+      ["essential", "bg-red-600/15"],
+      ["auto", "bg-blue-600/15"],
+      ["bugfix", "bg-amber-500/15"],
+      ["feature", "bg-emerald-600/15"],
     ];
     for (const [flag, ringClass] of flags) {
       const view = renderWithCache(<UpdateHeaderButton />, {
         status: statusDto({ update: updateInfo({ flag }) }),
       });
-      const button = screen.getByRole("button", { name: /Update available/ });
+      const button = screen.getByRole("button", {
+        name: /New update available/,
+      });
       expect(button).toHaveAttribute("data-flag", flag);
       expect(button.className).toContain(ringClass);
-      // Pulse is only enabled when reduced motion is not requested.
-      expect(button.className).toContain("motion-safe:animate-pulse");
-      expect(button.className).not.toMatch(/(^|\s)animate-pulse(\s|$)/);
       view.unmount();
     }
   });
 
   it("shows update details, size and release date in the panel", () => {
     renderWithCache(<UpdateHeaderButton />);
-    fireEvent.click(screen.getByRole("button", { name: /Update available/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Open update details" }),
+    );
     const panel = screen.getByRole("dialog", { name: "Update" });
     expect(panel).toHaveTextContent("Essential");
     expect(panel).toHaveTextContent("1.2.3 → 1.2.4");
@@ -237,7 +244,7 @@ describe("header update button", () => {
   it("closes the panel on Escape and outside click while the update continues", async () => {
     const user = userEvent.setup();
     renderWithCache(<UpdateHeaderButton />);
-    const trigger = screen.getByRole("button", { name: /Update available/ });
+    const trigger = screen.getByRole("button", { name: "Open update details" });
     await user.click(trigger);
     expect(screen.getByRole("dialog", { name: "Update" })).toBeVisible();
     await user.keyboard("{Escape}");
@@ -258,32 +265,33 @@ describe("header update button", () => {
     );
   });
 
-  it("installs through Rust and shows progress in the panel", async () => {
+  it("downloads from the header without installing, then installs only on Restart", async () => {
     const user = userEvent.setup();
-    renderWithCache(<UpdateHeaderButton />);
-    await user.click(screen.getByRole("button", { name: /Update available/ }));
-    const panel = screen.getByRole("dialog", { name: "Update" });
+    const view = renderWithCache(<UpdateHeaderButton />);
     await user.click(
-      within(panel).getByRole("button", { name: "Install and restart" }),
-    );
-    await waitFor(() =>
-      expect(invoke).toHaveBeenCalledWith(
-        "update_install",
-        { caller: null },
-        undefined,
-      ),
-    );
-    await waitFor(() =>
-      expect(within(panel).getByText("Downloading")).toBeVisible(),
-    );
-    await waitFor(() =>
-      expect(
-        within(panel).getByText("50% · 15.0 MB of 30.0 MB"),
-      ).toBeVisible(),
+      screen.getByRole("button", { name: "New update available" }),
     );
     expect(
-      within(panel).getByText(/continues in the background/i),
+      await screen.findByRole("button", { name: "Downloading update 50%" }),
     ).toBeVisible();
+    expect(invoke).toHaveBeenCalledWith(
+      "update_download",
+      undefined,
+      undefined,
+    );
+    expect(
+      vi.mocked(invoke).mock.calls.some(([name]) => name === "update_install"),
+    ).toBe(false);
+    view.unmount();
+    renderWithCache(<UpdateHeaderButton />, {
+      status: statusDto({ state: { state: "ready" } }),
+    });
+    await user.click(screen.getByRole("button", { name: "Restart the app" }));
+    expect(invoke).toHaveBeenCalledWith(
+      "update_install",
+      { caller: null },
+      undefined,
+    );
   });
 
   it("cancels an automatic install through Rust", async () => {
@@ -294,10 +302,10 @@ describe("header update button", () => {
       auto_install_at: autoAt,
     });
     renderWithCache(<UpdateHeaderButton />, { status });
-    await user.click(screen.getByRole("button", { name: /Update available/ }));
-    expect(
-      screen.getByText(/Installing automatically in/),
-    ).toBeVisible();
+    await user.click(
+      screen.getByRole("button", { name: "Open update details" }),
+    );
+    expect(screen.getByText(/Installing automatically in/)).toBeVisible();
     await user.click(
       screen.getByRole("button", { name: "Cancel automatic install" }),
     );
@@ -362,16 +370,18 @@ describe("update details", () => {
     render(
       <UpdateDetails
         status={statusDto({
-          state: { state: "error", message: "Network unavailable", retry: true },
+          state: {
+            state: "error",
+            message: "Network unavailable",
+            retry: true,
+          },
         })}
         onInstall={() => {}}
         onRetry={retry}
         onCancelAutoInstall={() => {}}
       />,
     );
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Network unavailable",
-    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Network unavailable");
     await user.click(screen.getByRole("button", { name: "Retry" }));
     expect(retry).toHaveBeenCalledTimes(1);
   });

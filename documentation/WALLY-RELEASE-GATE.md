@@ -4,7 +4,7 @@ This is the acceptance gate for shipping Wally as a tool-using assistant. Pass i
 
 ## Reproducible Windows build
 
-Run `npm run tauri build -- --bundles nsis` using the project's usual signing setup. The Windows x64 wrapper stages the pinned LiteRT-LM 0.20.1 native CPU DLL and its license via `scripts/stage-litert-windows.ps1`. It verifies the upstream archive and the extracted DLL. The weight download is separate from the installer. Build-time download access is required on a cold staging cache; Python is not needed on the installed machine.
+Build a signed Windows x64 candidate using `release.ps1 -BuildOnly -SkipAndroid` as described in [Publish a Billify release](RELEASING.md). The Windows x64 wrapper stages the pinned LiteRT-LM 0.20.1 native CPU DLL and its license via `scripts/stage-litert-windows.ps1`. It verifies the upstream archive and the extracted DLL. The weight download is separate from the installer. Build-time download access is required on a cold staging cache; Python is not needed on the installed machine.
 
 For a local model integration run, stage the DLL with the same script, then from the repository root in PowerShell:
 

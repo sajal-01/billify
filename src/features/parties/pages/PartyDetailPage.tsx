@@ -50,7 +50,6 @@ export function PartyDetailPage() {
     return (
       <div role="alert" className="diagnostic space-y-3">
         <p>Unable to load party details.</p>
-        <PageActions backTo="/parties" />
       </div>
     );
   }
@@ -77,7 +76,7 @@ export function PartyDetailPage() {
 
   return (
     <section aria-label={party.name} className="space-y-4">
-      <PageActions backTo="/parties">
+      <PageActions>
         <Button
           type="button"
           variant={party.is_active ? "destructive" : "outline"}

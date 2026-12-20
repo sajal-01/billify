@@ -446,7 +446,6 @@ export function PurchaseBillDetailPage() {
     return (
       <div role="alert" className="diagnostic space-y-3">
         <p>Unable to load purchase document.</p>
-        <PageActions backTo="/purchases" />
       </div>
     );
   }
@@ -550,7 +549,7 @@ export function PurchaseBillDetailPage() {
       aria-label={doc.doc_number ?? doc.vendor_invoice_no}
       className="purchase-detail-reveal space-y-4"
     >
-      <PageActions backTo="/purchases">
+      <PageActions>
           {doc.status === "posted" && (
             <Button
               type="button"

@@ -67,10 +67,12 @@ pub mod setup;
 pub mod sharing;
 pub mod system_stats;
 pub mod tabular_import;
+pub mod automation;
 pub mod update;
 pub mod variants;
 mod wally_extract;
 pub mod wally_storage;
+pub(crate) mod workspaces;
 pub mod xlsx_writer;
 
 use serde::Serialize;

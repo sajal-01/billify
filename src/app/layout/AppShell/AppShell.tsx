@@ -10,11 +10,9 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Dialog } from "@base-ui/react/dialog";
 import { Command } from "cmdk";
 import {
-  Activity as ActivityIcon,
   Archive,
   HeartPulse,
   Bell,
@@ -27,11 +25,9 @@ import {
   LayoutDashboard,
   Monitor,
   Moon,
-  MessagesSquare,
+  Clock3,
   Package,
   PenLine,
-  Pin,
-  PinOff,
   ReceiptText,
   Search,
   Settings,
@@ -42,7 +38,7 @@ import {
   UserRound,
   UsersRound,
 } from "lucide-react";
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -75,6 +71,7 @@ import {
   useWallyConversationPages,
 } from "@/features/wally/api/wally-api";
 import { WallyLauncher } from "@/features/wally/WallyLauncher";
+import { WallySessionProvider } from "@/features/wally/components/WallySessionProvider";
 import { NotificationButton } from "@/features/notifications/NotificationButton";
 import {
   BannerArea,
@@ -86,20 +83,19 @@ import { loadPersistedNotifications } from "@/features/notifications/notificatio
 import { useDueBillNotificationsOnOpen } from "@/features/notifications/useDueBillNotificationsOnOpen";
 import { useRecurringInvoicesOnOpen } from "@/features/operations/useRecurringInvoicesOnOpen";
 import { UpdateHeaderButton } from "@/features/updates/components/UpdateHeaderButton";
+import { ConnectivityButton } from "@/features/updates/components/ConnectivityButton";
 import { UpdateRequiredScreen } from "@/features/updates/components/UpdateRequiredScreen";
+import { StartupReady } from "@/app/StartupReady";
 import {
   useUpdateStatus,
   useUpdateStatusBridge,
 } from "@/features/updates/api/updates-api";
 import { Button } from "@/components/ui/button";
-import { hint } from "@/lib/common/hint";
-import { formatDate } from "@/lib/format";
+import { hint, isModKey } from "@/lib/common/hint";
 import { i18n as appI18n } from "@/lib/i18n";
-import { createFeatureQueryKeys } from "@/lib/ipc/query-keys";
-import { unwrapCommand, useAppInfo } from "@/lib/ipc";
+import { useAppInfo } from "@/lib/ipc";
 import { cn } from "@/lib/utils";
 import { useUIStore } from "@/stores/ui-store";
-import { commands } from "@/types/generated/bindings";
 import { AppChromeHeader } from "../AppChromeHeader";
 
 export const sections = [
@@ -183,8 +179,6 @@ const sectionShortcuts: Record<AppSection, string> = {
   settings: "Alt+0",
 };
 
-const dashboardKeys = createFeatureQueryKeys("dashboard");
-
 /**
  * Every top-level route that belongs to a rail section. Sidebar destinations
  * such as `/pos`, `/pricing`, `/reminders` and `/banking` do not share their
@@ -217,10 +211,7 @@ function sectionFromPath(pathname: string): AppSection {
   for (const section of sections) {
     for (const prefix of sectionPathPrefixes[section]) {
       if (prefix === "/") continue;
-      if (
-        normalized === prefix ||
-        normalized.startsWith(`${prefix}/`)
-      ) {
+      if (normalized === prefix || normalized.startsWith(`${prefix}/`)) {
         if (prefix.length > best.length) {
           best = { section, length: prefix.length };
         }
@@ -283,9 +274,21 @@ const languages = [
 
 const i18nProps = { i18n: appI18n };
 
-export function HeaderActions() {
-  const { theme, language, setPreferences } = useUIStore();
+function VersionChip() {
   const appInfo = useAppInfo();
+  return (
+    <span
+      data-testid="app-version-chip"
+      className="mx-1 inline-flex h-6 shrink-0 items-center rounded-full border border-[var(--chrome-hover)] px-1.5 text-[11px] font-medium text-[var(--chrome-fg)] tabular-nums"
+      title={appInfo.data?.version ? `Billify version ${appInfo.data.version}` : undefined}
+    >
+      v{appInfo.data?.version ?? "—"}
+    </span>
+  );
+}
+
+export function HeaderActions({ setup = false }: { setup?: boolean }) {
+  const { theme, language, setPreferences } = useUIStore();
   const themeIndex = themes.findIndex(({ value }) => value === theme);
   const currentTheme = themes[themeIndex] ?? themes[0];
   const nextTheme = themes[(themeIndex + 1) % themes.length] ?? themes[0];
@@ -293,20 +296,15 @@ export function HeaderActions() {
 
   return (
     <div className="topbar-actions">
-      <span
-        data-testid="app-version-chip"
-        className="mx-1 inline-flex h-6 shrink-0 items-center rounded-full border border-[var(--chrome-hover)] px-1.5 text-[11px] font-medium tabular-nums text-[var(--chrome-fg)]"
-        title={
-          appInfo.data?.version
-            ? `Billify version ${appInfo.data.version}`
-            : undefined
-        }
-      >
-        v{appInfo.data?.version ?? "—"}
-      </span>
-      {__BILLIFY_DEV__ ? <DevBadge /> : null}
-      <UpdateHeaderButton />
-      <NotificationButton />
+      {!setup && (
+        <>
+          <VersionChip />
+          {__BILLIFY_DEV__ ? <DevBadge /> : null}
+          <UpdateHeaderButton />
+        </>
+      )}
+      <ConnectivityButton />
+      {!setup && <NotificationButton />}
       <DropdownMenu>
         <DropdownMenuTrigger
           className={headerIconButtonClass}
@@ -379,9 +377,7 @@ export function RailAccountMenu() {
   let planLine: string | null = null;
   if (editionInfo) {
     const editionLabel =
-      editionInfo.edition === "cloud"
-        ? t("edition.cloud")
-        : t("edition.free");
+      editionInfo.edition === "cloud" ? t("edition.cloud") : t("edition.free");
     const planKey = editionInfo.plan_name.trim().toLowerCase();
     const planLabel =
       planKey === "offline"
@@ -618,82 +614,6 @@ function SearchPalette({
   );
 }
 
-function SidebarActivity({
-  scope,
-}: {
-  scope: { businessId: string; financialYearId: string } | null;
-}) {
-  const [pinnedIds, setPinnedIds] = useState<string[]>([]);
-  const query = useQuery({
-    queryKey: scope
-      ? dashboardKeys.scope(scope)
-      : ["dashboard", "sidebar-activity", "disabled"],
-    enabled: scope !== null,
-    queryFn: () => unwrapCommand(commands.getDashboard(scope!.financialYearId)),
-  });
-  const invoices = query.data?.recent_invoices ?? [];
-  const pinned = invoices.filter((invoice) => pinnedIds.includes(invoice.id));
-
-  if (!scope) {
-    return (
-      <p className="sidebar-empty-state">
-        Choose a business and financial year to view recent activity.
-      </p>
-    );
-  }
-  if (query.isPending)
-    return <p className="sidebar-empty-state">Loading recent invoices…</p>;
-  if (query.isError)
-    return (
-      <p className="sidebar-empty-state" role="alert">
-        Could not load recent activity.
-      </p>
-    );
-  if (invoices.length === 0)
-    return (
-      <p className="sidebar-empty-state">
-        No recent invoices in this financial year.
-      </p>
-    );
-
-  return (
-    <div className="sidebar-activity-list">
-      {pinned.length > 0 && (
-        <section aria-label="Pinned invoices">
-          <h3>Pinned</h3>
-          {pinned.map((invoice) => (
-            <ActivityInvoice
-              key={invoice.id}
-              invoice={invoice}
-              pinned
-              onTogglePin={() =>
-                setPinnedIds((ids) => ids.filter((id) => id !== invoice.id))
-              }
-            />
-          ))}
-        </section>
-      )}
-      <section aria-label="Recent invoices">
-        <h3>Recent invoices</h3>
-        {invoices.map((invoice) => (
-          <ActivityInvoice
-            key={invoice.id}
-            invoice={invoice}
-            pinned={pinnedIds.includes(invoice.id)}
-            onTogglePin={() =>
-              setPinnedIds((ids) =>
-                ids.includes(invoice.id)
-                  ? ids.filter((id) => id !== invoice.id)
-                  : [...ids, invoice.id],
-              )
-            }
-          />
-        ))}
-      </section>
-    </div>
-  );
-}
-
 const recentChatFormat = new Intl.DateTimeFormat(undefined, {
   month: "short",
   day: "numeric",
@@ -713,25 +633,52 @@ function NewChatButton({ onDestination }: { onDestination?: () => void }) {
   const navigate = useNavigate();
   const createConversation = useCreateWallyConversation();
 
-  const startNewChat = async () => {
+  const { isPending, mutateAsync } = createConversation;
+  const creating = useRef(false);
+  const startNewChat = useCallback(async () => {
+    if (creating.current || isPending) return;
+    creating.current = true;
     try {
-      const created = await createConversation.mutateAsync();
+      const created = await mutateAsync();
       onDestination?.();
       void navigate(`/wally?chat=${encodeURIComponent(created.id)}`);
     } catch {
       // Keep the sidebar usable; the chat screen reports its own errors.
+    } finally {
+      creating.current = false;
     }
-  };
+  }, [isPending, mutateAsync, navigate, onDestination]);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.altKey ||
+        event.shiftKey ||
+        !isModKey(event) ||
+        event.key.toLowerCase() !== "n" ||
+        (event.target instanceof Element &&
+          event.target.closest('[role="dialog"], [role="alertdialog"], [role="menu"]'))
+      ) return;
+
+      event.preventDefault();
+      if (!event.repeat) void startNewChat();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [startNewChat]);
 
   return (
     <Button
       type="button"
       variant="ghost"
-      className="h-8 shrink-0 gap-1.5 rounded-full border-0 bg-[color-mix(in_srgb,var(--primary)_16%,transparent)] px-3 text-xs font-semibold text-[var(--chrome-fg)] hover:bg-[color-mix(in_srgb,var(--primary)_26%,transparent)]"
+      className="h-fit py-1 shrink-0 gap-1.5 rounded-full border-0 bg-[color-mix(in_srgb,var(--primary)_16%,transparent)] px-3 text-xs font-semibold text-[var(--chrome-fg)] hover:bg-[color-mix(in_srgb,var(--primary)_26%,transparent)]"
       aria-label="New chat"
       title="New chat"
       disabled={createConversation.isPending}
       onClick={() => void startNewChat()}
+      {...hint("New Chat", "Mod+N")}
     >
       <PenLine aria-hidden="true" className="size-3.5" />
       <span>New</span>
@@ -742,7 +689,7 @@ function NewChatButton({ onDestination }: { onDestination?: () => void }) {
 /** Recent Wally threads, shared by every section panel. */
 function RecentChats({ onDestination }: { onDestination?: () => void }) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
+  const { pathname, search } = useLocation();
   const conversations = useWallyConversationPages(CHATS_PAGE_SIZE);
   const archiveConversation = useArchiveWallyConversation();
   const deleteConversation = useDeleteWallyConversation();
@@ -751,6 +698,11 @@ function RecentChats({ onDestination }: { onDestination?: () => void }) {
       .flatMap((page) => (Array.isArray(page?.items) ? page.items : []))
       .filter((item) => item && typeof item.id === "string") ?? [];
   const hasMore = conversations.hasNextPage;
+  const params = new URLSearchParams(search);
+  const view = params.get("view");
+  const isWally = pathname === "/wally";
+  const currentChat =
+    isWally && !view ? (params.get("chat") ?? items[0]?.id) : null;
 
   // Reaching the bottom of the panel loads the next (older) page.
   const loadMore = useCallback(() => {
@@ -760,36 +712,35 @@ function RecentChats({ onDestination }: { onDestination?: () => void }) {
 
   return (
     <div className="recent-chats">
-      <Button
-        type="button"
-        variant="ghost"
-        className="mb-2 flex w-full items-center justify-between gap-2 rounded-full px-4 text-sm font-medium hover:bg-[var(--chrome-hover)]"
-        onClick={() => {
-          onDestination?.();
-          void navigate("/wally?view=archived");
-        }}
+      <Link
+        to="/wally?view=archived"
+        className="recent-chats-trigger"
+        aria-current={isWally && view === "archived" ? "page" : undefined}
+        onClick={onDestination}
       >
-        <span>Archived chats</span>
-        <Archive aria-hidden="true" className="size-4" />
-      </Button>
+        <span>
+          {t("wally.archivedChats", { defaultValue: "Archived Chats" })}
+        </span>
+        <Archive aria-hidden="true" className="size-3.5" />
+      </Link>
       <Collapsible defaultOpen className="recent-chats-collapsible">
         <CollapsibleTrigger className="recent-chats-trigger group/recent-chats">
-          <span>{t("wally.recentChats")}</span>
-          <span className="flex shrink-0 items-center gap-0.5">
-            <MessagesSquare aria-hidden="true" className="size-3.5" />
+          <span className="flex min-w-0 items-center gap-1">
+            {t("wally.recentChats")}
             <ChevronRight
               aria-hidden="true"
               className="size-3.5 shrink-0 transition-transform group-aria-expanded/recent-chats:rotate-90"
             />
           </span>
+          <Clock3 aria-hidden="true" className="size-3.5 shrink-0" />
         </CollapsibleTrigger>
         <CollapsibleContent className="recent-chats-content">
           {conversations.isPending ? (
-            <p className="m-0 px-1 py-1 text-xs text-muted-foreground">
+            <p className="recent-chats-status">
               {t("wally.loadingChats")}
             </p>
           ) : items.length === 0 ? (
-            <p className="m-0 px-1 py-1 text-xs text-muted-foreground">
+            <p className="recent-chats-status">
               {t("wally.noHistory")}
             </p>
           ) : (
@@ -806,9 +757,10 @@ function RecentChats({ onDestination }: { onDestination?: () => void }) {
             >
               {items.map((item) => (
                 <div key={item.id} className="recent-chats-item group/recent">
-                  <NavLink
+                  <Link
                     to={`/wally?chat=${encodeURIComponent(item.id)}`}
                     className="recent-chats-link"
+                    aria-current={item.id === currentChat ? "page" : undefined}
                     title={item.title}
                   >
                     <strong className="recent-chats-title">{item.title}</strong>
@@ -817,7 +769,7 @@ function RecentChats({ onDestination }: { onDestination?: () => void }) {
                         {chatUpdatedLabel(item.updated_at)}
                       </span>
                     )}
-                  </NavLink>
+                  </Link>
                   <div className="recent-chats-actions">
                     <button
                       type="button"
@@ -862,55 +814,8 @@ function RecentChats({ onDestination }: { onDestination?: () => void }) {
   );
 }
 
-function ActivityInvoice({
-  invoice,
-  pinned,
-  onTogglePin,
-}: {
-  invoice: {
-    id: string;
-    number: string;
-    party: string;
-    date: string;
-    total: string;
-  };
-  pinned: boolean;
-  onTogglePin: () => void;
-}) {
-  return (
-    <div className="activity-invoice-row">
-      <NavLink
-        to={`/sales/${encodeURIComponent(invoice.id)}`}
-        className="activity-invoice-link"
-      >
-        <strong>{invoice.number || "Sales invoice"}</strong>
-        <span>
-          {invoice.party} · {formatDate(invoice.date)}
-        </span>
-      </NavLink>
-      <button
-        type="button"
-        className="activity-pin-button"
-        aria-label={`${pinned ? "Unpin" : "Pin"} invoice ${invoice.number}`}
-        title={pinned ? "Unpin invoice" : "Pin invoice"}
-        aria-pressed={pinned}
-        onClick={onTogglePin}
-      >
-        {pinned ? (
-          <PinOff aria-hidden="true" size={15} />
-        ) : (
-          <Pin aria-hidden="true" size={15} />
-        )}
-      </button>
-    </div>
-  );
-}
-
 function SecondarySidebar({
   section,
-  view,
-  setView,
-  scope,
   searchPalette,
   open,
   onDestination,
@@ -918,9 +823,6 @@ function SecondarySidebar({
   locationSearch,
 }: {
   section: AppSection;
-  view: "menu" | "activity";
-  setView: (view: "menu" | "activity") => void;
-  scope: { businessId: string; financialYearId: string } | null;
   searchPalette: ReactNode;
   open: boolean;
   onDestination: () => void;
@@ -945,37 +847,16 @@ function SecondarySidebar({
         <div className="secondary-sidebar-actions">
           {searchPalette}
           <NewChatButton onDestination={onDestination} />
-          <button
-            type="button"
-            className="sidebar-action-button"
-            aria-label="Activity view"
-            {...hint("Activity view", "Mod+Alt+U")}
-            aria-pressed={view === "activity"}
-            onClick={() => setView(view === "activity" ? "menu" : "activity")}
-          >
-            <ActivityIcon aria-hidden="true" size={18} />
-          </button>
         </div>
       </div>
-      {view === "activity" ? (
-        <section
-          className="secondary-sidebar-content"
-          aria-label="Activity history"
-        >
-          <h2 className="secondary-sidebar-section-heading">Activity</h2>
-          <p className="sidebar-section-description">
-            Recent posted sales invoices
-          </p>
-          <SidebarActivity scope={scope} />
-        </section>
-      ) : (
-        <nav
-          className="secondary-sidebar-content"
-          aria-label={`${t(`navigation.${section}`)} menu`}
-        >
-          <h2 className="secondary-sidebar-section-heading">
-            {t(`navigation.${section}`)}
-          </h2>
+      <nav
+        className="secondary-sidebar-content"
+        aria-label={`${t(`navigation.${section}`)} menu`}
+      >
+        <h2 className="secondary-sidebar-section-heading">
+          {t(`navigation.${section}`)}
+        </h2>
+        <div className="secondary-sidebar-menu">
           <div className="secondary-sidebar-links">
             {sectionDestinations[section].map(({ label, to }) => {
               const active = isDestinationActive(pathname, locationSearch, to);
@@ -984,19 +865,16 @@ function SecondarySidebar({
                   key={to}
                   to={to}
                   aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "secondary-sidebar-link",
-                    active && "active",
-                  )}
+                  className={cn("secondary-sidebar-link", active && "active")}
                 >
                   <span>{label}</span>
                 </Link>
               );
             })}
           </div>
-          <RecentChats onDestination={onDestination} />
-        </nav>
-      )}
+        </div>
+        <RecentChats onDestination={onDestination} />
+      </nav>
     </aside>
   );
 }
@@ -1008,6 +886,14 @@ function subscribeToCompactLayout(callback: () => void) {
 }
 
 export function AppShell() {
+  return (
+    <WallySessionProvider>
+      <AppShellLayout />
+    </WallySessionProvider>
+  );
+}
+
+function AppShellLayout() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { pathname, search: locationSearch } = useLocation();
@@ -1025,9 +911,6 @@ export function AppShell() {
     sectionOverride?.pathname === pathname
       ? sectionOverride.section
       : sectionFromPath(pathname);
-  const [secondaryView, setSecondaryView] = useState<"menu" | "activity">(
-    "menu",
-  );
   const compact = useSyncExternalStore(
     subscribeToCompactLayout,
     () => window.matchMedia(compactQuery).matches,
@@ -1036,8 +919,6 @@ export function AppShell() {
   const {
     sidebarOpen: desktopOpen,
     paletteOpen,
-    activeBusinessId,
-    activeFinancialYearId,
     setPreferences,
     setPaletteOpen,
   } = useUIStore();
@@ -1050,10 +931,6 @@ export function AppShell() {
     },
     [compact, setPreferences],
   );
-  const scope =
-    activeBusinessId && activeFinancialYearId
-      ? { businessId: activeBusinessId, financialYearId: activeFinancialYearId }
-      : null;
   useDueBillNotificationsOnOpen();
   useRecurringInvoicesOnOpen();
   useNotificationSettingsSync();
@@ -1098,19 +975,12 @@ export function AppShell() {
         }
         return;
       }
-      if (event.ctrlKey && event.altKey && key === "u") {
-        event.preventDefault();
-        setSecondaryView((view) => (view === "activity" ? "menu" : "activity"));
-        setOpen(true);
-        return;
-      }
       if (event.altKey && /^([0-9])$/.test(event.key)) {
         const index = event.key === "0" ? 9 : Number(event.key) - 1;
         const section = sections[index];
         if (!section) return;
         event.preventDefault();
         setSectionOverride({ section, pathname });
-        setSecondaryView("menu");
         setOpen(true);
         return;
       }
@@ -1128,7 +998,6 @@ export function AppShell() {
   function navigateFromPalette(to: string) {
     setPaletteOpen(false);
     setSearch("");
-    setSecondaryView("menu");
     setSectionOverride(null);
     if (compact) setPhoneOpen(false);
     void navigate(to);
@@ -1136,6 +1005,7 @@ export function AppShell() {
   if (updateRequired && !allowBackupAccess) {
     return (
       <>
+        <StartupReady />
         <UpdateRequiredScreen />
         <ToastViewport />
       </>
@@ -1177,7 +1047,6 @@ export function AppShell() {
                     {...hint(label, sectionShortcuts[section])}
                     onClick={() => {
                       setSectionOverride({ section, pathname });
-                      setSecondaryView("menu");
                       setOpen(true);
                     }}
                   >
@@ -1192,7 +1061,7 @@ export function AppShell() {
           <button
             type="button"
             className="sidebar-scrim"
-            aria-label="Close submenu sidebar"
+            aria-label="Close sidebar"
             onClick={() => setPhoneOpen(false)}
           />
         )}
@@ -1203,9 +1072,6 @@ export function AppShell() {
               if (compact) setPhoneOpen(false);
             }}
             section={activeSection}
-            view={secondaryView}
-            setView={setSecondaryView}
-            scope={scope}
             pathname={pathname}
             locationSearch={locationSearch}
             searchPalette={
@@ -1224,17 +1090,19 @@ export function AppShell() {
             }
           />
         </div>
-        <div className="workspace">
-          <main
-            className="page-scroll"
-            id="main-content"
-            ref={pageRef}
-            tabIndex={-1}
-          >
-            <div className="page-content">
-              <Outlet />
-            </div>
-          </main>
+        <div className="workspace-layout">
+          <div className="workspace">
+            <main
+              className="page-scroll"
+              id="main-content"
+              ref={pageRef}
+              tabIndex={-1}
+            >
+              <div className="page-content">
+                <Outlet />
+              </div>
+            </main>
+          </div>
           <WallyLauncher />
         </div>
       </div>

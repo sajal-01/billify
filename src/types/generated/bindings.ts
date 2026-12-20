@@ -7,8 +7,13 @@ import type { InvokeOptions } from "@tauri-apps/api/core";
 export const commands = {
 	getAuthSession: (options?: InvokeOptions) => typedError<AuthSession_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_auth_session", undefined, options)),
 	authLogin: (input: AuthCredentials, rememberMe: boolean | null, options?: InvokeOptions) => typedError<AuthSession_Serialize, AppError_Serialize>(__TAURI_INVOKE("auth_login", { input, rememberMe }, options)),
-	authSignup: (input: AuthCredentials, options?: InvokeOptions) => typedError<AuthSession_Serialize, AppError_Serialize>(__TAURI_INVOKE("auth_signup", { input }, options)),
+	authPrepareRecovery: (input: AuthCredentials | null, options?: InvokeOptions) => typedError<RecoveryKit, AppError_Serialize>(__TAURI_INVOKE("auth_prepare_recovery", { input }, options)),
+	authSaveRecovery: (kitId: string, options?: InvokeOptions) => typedError<AuthSession_Serialize | null, AppError_Serialize>(__TAURI_INVOKE("auth_save_recovery", { kitId }, options)),
+	authVerifyRecovery: (codes: string, options?: InvokeOptions) => typedError<RecoveryVerification, AppError_Serialize>(__TAURI_INVOKE("auth_verify_recovery", { codes }, options)),
+	authResetWithRecovery: (token: string, input: AuthCredentials, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("auth_reset_with_recovery", { token, input }, options)),
 	authLogout: (options?: InvokeOptions) => typedError<AuthSession_Serialize, AppError_Serialize>(__TAURI_INVOKE("auth_logout", undefined, options)),
+	localWorkspaces: (options?: InvokeOptions) => typedError<WorkspaceList, AppError_Serialize>(__TAURI_INVOKE("local_workspaces", undefined, options)),
+	openLocalWorkspace: (slot: number | null, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("open_local_workspace", { slot }, options)),
 	listUsers: (options?: InvokeOptions) => typedError<UserDto[], AppError_Serialize>(__TAURI_INVOKE("list_users", undefined, options)),
 	createUser: (input: CreateUserInput, options?: InvokeOptions) => typedError<UserDto, AppError_Serialize>(__TAURI_INVOKE("create_user", { input }, options)),
 	updateUserRole: (id: string, role: string, options?: InvokeOptions) => typedError<UserDto, AppError_Serialize>(__TAURI_INVOKE("update_user_role", { id, role }, options)),
@@ -352,10 +357,14 @@ export const commands = {
 	/**  Recent narrated agent actions, newest first, for the System health card. */
 	wallyRecentActivity: (limit: number, options?: InvokeOptions) => typedError<WallyActivity[], AppError_Serialize>(__TAURI_INVOKE("wally_recent_activity", { limit }, options)),
 	/**  Persist the user turn and start a streaming run. */
-	wallyChatSend: (conversationId: string, text: string, options?: InvokeOptions) => typedError<ChatStart_Serialize, AppError_Serialize>(__TAURI_INVOKE("wally_chat_send", { conversationId, text }, options)),
+	wallyChatSend: (conversationId: string, text: string, effort: ChatEffort | null, options?: InvokeOptions) => typedError<ChatStart_Serialize, AppError_Serialize>(__TAURI_INVOKE("wally_chat_send", { conversationId, text, effort }, options)),
 	wallyInvoiceExtract: (conversationId: string, fileName: string, contentsBase64: string, options?: InvokeOptions) => typedError<InvoiceReviewRef, AppError_Serialize>(__TAURI_INVOKE("wally_invoice_extract", { conversationId, fileName, contentsBase64 }, options)),
 	wallyInvoiceReview: (id: string, options?: InvokeOptions) => typedError<InvoiceReview_Serialize, AppError_Serialize>(__TAURI_INVOKE("wally_invoice_review", { id }, options)),
 	wallyInvoiceDiscard: (id: string, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("wally_invoice_discard", { id }, options)),
+	wallyDictationSave: (input: WallyDictationInput, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("wally_dictation_save", { input }, options)),
+	wallyDictationDiscard: (id: string, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("wally_dictation_discard", { id }, options)),
+	/**  Open the system microphone privacy page without changing permissions. */
+	wallyMicrophoneSettings: (options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("wally_microphone_settings", undefined, options)),
 	wallyPreferencesGet: (options?: InvokeOptions) => typedError<WallyPreferences_Serialize, AppError_Serialize>(__TAURI_INVOKE("wally_preferences_get", undefined, options)),
 	wallyPreferencesSet: (input: WallyPreferences_Deserialize, options?: InvokeOptions) => typedError<WallyPreferences_Serialize, AppError_Serialize>(__TAURI_INVOKE("wally_preferences_set", { input }, options)),
 	/**  Stop a run. Late cancels are a no-op. */
@@ -426,16 +435,24 @@ export const commands = {
 	notificationsClear: (caller: string | null, options?: InvokeOptions) => typedError<number, AppError_Serialize>(__TAURI_INVOKE("notifications_clear", { caller }, options)),
 	notificationSettingsGet: (options?: InvokeOptions) => typedError<NotificationSettings, AppError_Serialize>(__TAURI_INVOKE("notification_settings_get", undefined, options)),
 	notificationSettingsSet: (settings: NotificationSettings, caller: string | null, options?: InvokeOptions) => typedError<NotificationSettings, AppError_Serialize>(__TAURI_INVOKE("notification_settings_set", { settings, caller }, options)),
+	automationStatus: (options?: InvokeOptions) => typedError<AutomationStatus_Serialize, AppError_Serialize>(__TAURI_INVOKE("automation_status", undefined, options)),
+	automationSetOnline: (online: boolean, options?: InvokeOptions) => typedError<AutomationStatus_Serialize, AppError_Serialize>(__TAURI_INVOKE("automation_set_online", { online }, options)),
+	automationSaveJob: (input: ScheduleInput_Deserialize, options?: InvokeOptions) => typedError<AutomationStatus_Serialize, AppError_Serialize>(__TAURI_INVOKE("automation_save_job", { input }, options)),
+	automationDeleteJob: (id: string, options?: InvokeOptions) => typedError<AutomationStatus_Serialize, AppError_Serialize>(__TAURI_INVOKE("automation_delete_job", { id }, options)),
+	automationActivity: (options?: InvokeOptions) => typedError<ActivityEntry[], AppError_Serialize>(__TAURI_INVOKE("automation_activity", undefined, options)),
+	updateDownload: (options?: InvokeOptions) => typedError<UpdateStatusDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_download", undefined, options)),
 	updateCheck: (options?: InvokeOptions) => typedError<UpdateStatusDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_check", undefined, options)),
-	/**
-	 *  Cloud-only automatic check entry point. Free edition receives a clear
-	 *  `CLOUD_EDITION_REQUIRED` error and makes no network call.
-	 */
+	/**  Explicit check using the same native network gate as scheduled checks. */
 	updateAutoCheck: (caller: string | null, options?: InvokeOptions) => typedError<UpdateStatusDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_auto_check", { caller }, options)),
 	updateStatus: (options?: InvokeOptions) => typedError<UpdateStatusDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_status", undefined, options)),
 	updateInstall: (caller: string | null, options?: InvokeOptions) => typedError<UpdateStatusDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_install", { caller }, options)),
 	updateCancelAutoInstall: (caller: string | null, options?: InvokeOptions) => typedError<UpdateStatusDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_cancel_auto_install", { caller }, options)),
 	updateSetWorkGuard: (kind: string, active: boolean, caller: string | null, options?: InvokeOptions) => typedError<UpdateStatusDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_set_work_guard", { kind, active, caller }, options)),
+	editionSet: (edition: Edition, caller: string | null, options?: InvokeOptions) => typedError<EditionInfo, AppError_Serialize>(__TAURI_INVOKE("edition_set", { edition, caller }, options)),
+	updateSetEndpointOverride: (url: string | null, caller: string | null, options?: InvokeOptions) => typedError<string | null, AppError_Serialize>(__TAURI_INVOKE("update_set_endpoint_override", { url, caller }, options)),
+	updateGetEndpointOverride: (options?: InvokeOptions) => typedError<string | null, AppError_Serialize>(__TAURI_INVOKE("update_get_endpoint_override", undefined, options)),
+	/**  Turn the development override on or off. Compiled only in dev-channel builds. */
+	wallySetDeveloperMode: (enabled: boolean, options?: InvokeOptions) => typedError<boolean, AppError_Serialize>(__TAURI_INVOKE("wally_set_developer_mode", { enabled }, options)),
 };
 
 /* Types */
@@ -625,6 +642,14 @@ export type ActionSummary = {
 	schema_version: number,
 	required_permission: string,
 	supported_modes: string[],
+};
+
+export type ActivityEntry = {
+	id: string,
+	at: string,
+	actor: string,
+	action: string,
+	outcome: string,
 };
 
 export type AgeingQueryInput = AgeingQueryInput_Serialize | AgeingQueryInput_Deserialize;
@@ -1097,11 +1122,13 @@ export type AuthSession = AuthSession_Serialize | AuthSession_Deserialize;
 export type AuthSession_Deserialize = {
 	user?: AuthUser | null,
 	can_signup: boolean,
+	recovery_required?: boolean | null,
 };
 
 export type AuthSession_Serialize = {
 	user: AuthUser | null,
 	can_signup: boolean,
+	recovery_required?: boolean,
 };
 
 export type AuthUser = {
@@ -1109,6 +1136,22 @@ export type AuthUser = {
 	username: string,
 	/**  One of `owner`, `accountant`, `cashier`, `stock_keeper`. */
 	role: string,
+};
+
+export type AutomationStatus = AutomationStatus_Serialize | AutomationStatus_Deserialize;
+
+export type AutomationStatus_Deserialize = {
+	online: boolean,
+	connectivity: string,
+	launched_at: string,
+	jobs: ScheduledJob_Deserialize[],
+};
+
+export type AutomationStatus_Serialize = {
+	online: boolean,
+	connectivity: string,
+	launched_at: string,
+	jobs: ScheduledJob_Serialize[],
 };
 
 export type BackfillJournalsResult = {
@@ -1608,6 +1651,8 @@ export type ChatChunk_Serialize =
 { type: "tool_call"; proposal: ToolCallProposal } | 
 /**  Terminal success. Carries usage and timing for the run record. */
 { type: "done"; usage: TokenUsage };
+
+export type ChatEffort = "fast" | "balanced" | "deep";
 
 /**
  *  A chunk as delivered to the frontend. `run_id` scopes it to one turn so a
@@ -8131,6 +8176,16 @@ export type RecordRef_Serialize = {
 	deep_link: string,
 };
 
+export type RecoveryKit = {
+	id: string,
+	codes: string[],
+};
+
+export type RecoveryVerification = {
+	token: string,
+	username: string,
+};
+
 export type RecurringInvoiceDto = RecurringInvoiceDto_Serialize | RecurringInvoiceDto_Deserialize;
 
 export type RecurringInvoiceDto_Deserialize = {
@@ -9121,6 +9176,42 @@ export type SavedStatementMappingDto_Serialize = {
 	header_signature: string,
 	bank_account_id: string | null,
 	mapping: StatementColumnMapping_Serialize,
+};
+
+export type ScheduleInput = ScheduleInput_Serialize | ScheduleInput_Deserialize;
+
+export type ScheduleInput_Deserialize = {
+	id?: string | null,
+	kind: string,
+	interval_minutes: number,
+	enabled: boolean,
+};
+
+export type ScheduleInput_Serialize = {
+	id: string | null,
+	kind: string,
+	interval_minutes: number,
+	enabled: boolean,
+};
+
+export type ScheduledJob = ScheduledJob_Serialize | ScheduledJob_Deserialize;
+
+export type ScheduledJob_Deserialize = {
+	id: string,
+	kind: string,
+	interval_minutes: number,
+	enabled: boolean,
+	last_run_at?: string | null,
+	next_run_at?: string | null,
+};
+
+export type ScheduledJob_Serialize = {
+	id: string,
+	kind: string,
+	interval_minutes: number,
+	enabled: boolean,
+	last_run_at: string | null,
+	next_run_at: string | null,
 };
 
 export type SchemeDto = SchemeDto_Serialize | SchemeDto_Deserialize;
@@ -10317,6 +10408,15 @@ export type WallyConversation_Serialize = {
 	messages: Message_Serialize[],
 };
 
+export type WallyDictationInput = {
+	id: string,
+	transcript: string,
+	duration_seconds: number,
+	language: WallyDictationLanguage,
+};
+
+export type WallyDictationLanguage = "en-IN" | "hi-IN";
+
 export type WallyPreferences = WallyPreferences_Serialize | WallyPreferences_Deserialize;
 
 export type WallyPreferences_Deserialize = {
@@ -10474,6 +10574,12 @@ export type WorkOrderInput_Serialize = {
 	/**  Decimal rupee string; may be negative for dropped scope. */
 	approved_variations: string | null,
 	notes: string | null,
+};
+
+export type WorkspaceList = {
+	active: number,
+	slots: number[],
+	can_create: boolean,
 };
 
 /* Tauri Specta runtime */

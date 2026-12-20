@@ -3,6 +3,7 @@
 
 import {
   act,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -82,6 +83,14 @@ beforeEach(() => {
     switch (command) {
       case "get_auth_session":
         return signedIn;
+      case "wally_conversation_create":
+        return {
+          id: "new-chat",
+          title: "New chat",
+          created_at: "2026-04-15T00:00:00Z",
+          updated_at: "2026-04-15T00:00:00Z",
+          messages: [],
+        };
       case "get_business_settings":
         return {
           profile: {
@@ -496,9 +505,28 @@ it("recovers from IPC errors with explicit retry", async () => {
     await screen.findByText("Check failed"),
   ).toBeInTheDocument();
 });
+it("starts just one new chat with Mod+N when the sidebar is collapsed", async () => {
+  useUIStore.setState({ sidebarOpen: false });
+  const router = mount("/sales");
+  await screen.findByRole("button", { name: "Expand sidebar" });
+
+  fireEvent.keyDown(window, { key: "n" });
+  fireEvent.keyDown(window, { key: "n", ctrlKey: true, repeat: true });
+  expect(invoke).not.toHaveBeenCalledWith("wally_conversation_create", undefined, undefined);
+
+  fireEvent.keyDown(window, { key: "n", ctrlKey: true });
+  fireEvent.keyDown(window, { key: "n", ctrlKey: true });
+  await waitFor(() => {
+    expect(router.state.location.pathname).toBe("/wally");
+    expect(router.state.location.search).toBe("?chat=new-chat");
+  });
+  expect(vi.mocked(invoke).mock.calls.filter(([name]) => name === "wally_conversation_create")).toHaveLength(1);
+});
+
 it("navigates and changes theme and language through the keyboard palette", async () => {
   const user = userEvent.setup();
   const router = mount();
+  await screen.findByRole("button", { name: "Collapse sidebar" });
   await user.keyboard("{Control>}k{/Control}");
   const search = await screen.findByRole("combobox", {
     name: "Search Billify",
@@ -566,7 +594,7 @@ it("keeps the compact rail and dismisses the secondary pane on Escape or destina
     const router = mount("/");
     const header = within(await screen.findByRole("banner"));
     const toggle = header.getByRole("button", {
-      name: /expand submenu sidebar/i,
+      name: /expand sidebar/i,
     });
     const rail = screen.getByRole("complementary", {
       name: "Primary navigation",
@@ -609,7 +637,7 @@ it("collapses and expands the secondary sidebar from the topbar", async () => {
   mount();
   const header = within(await screen.findByRole("banner"));
   const toggle = header.getByRole("button", {
-    name: "Collapse submenu sidebar",
+    name: "Collapse sidebar",
   });
   expect(toggle).toHaveAttribute("aria-expanded", "true");
   expect(
@@ -624,7 +652,7 @@ it("collapses and expands the secondary sidebar from the topbar", async () => {
   ).toBeInTheDocument();
 
   await user.click(toggle);
-  expect(header.getByRole("button", { name: "Expand submenu sidebar" })).toBe(
+  expect(header.getByRole("button", { name: "Expand sidebar" })).toBe(
     toggle,
   );
   expect(toggle).toHaveFocus();
@@ -776,8 +804,8 @@ it("requires sign-in, preserves an existing workspace, and signs out from the ac
   ).toBeInTheDocument();
   expect(router.state.location.pathname).toBe("/login");
   expect(
-    screen.queryByRole("link", { name: "Create a local account" }),
-  ).not.toBeInTheDocument();
+    screen.getByRole("link", { name: "Create new account" }),
+  ).toHaveAttribute("href", "/signup");
   expect(invoke).not.toHaveBeenCalledWith(
     "get_setup_status",
     undefined,

@@ -211,7 +211,7 @@ export function ItemStockLedgerPage() {
       aria-label="Item stock ledger"
       className="item-ledger-reveal space-y-4"
     >
-      <PageActions backTo="/inventory">
+      <PageActions>
         {item?.track_stock && (
           <>
             <Button

@@ -164,7 +164,7 @@ export function ProductionOrderEditorPage() {
 
   return (
     <section aria-label="Production Order Editor" className="space-y-4">
-      <PageActions backTo="/production">
+      <PageActions>
         {(!isEditing || !orderQuery.isPending) && (
           <Button
                 type="submit" form="production-order-editor"

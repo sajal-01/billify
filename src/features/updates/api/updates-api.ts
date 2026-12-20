@@ -184,6 +184,7 @@ export function useUpdateStatus() {
   return useQuery({
     queryKey: updateKeys.status(),
     queryFn: fetchUpdateStatus,
+    networkMode: "always",
     staleTime: 0,
     refetchOnWindowFocus: false,
     refetchInterval: (query) => {
@@ -230,6 +231,10 @@ export async function checkForUpdate(): Promise<UpdateStatusDto | null> {
   return normalizeUpdateStatus(raw);
 }
 
+export async function downloadUpdate(): Promise<UpdateStatusDto | null> {
+  return normalizeUpdateStatus(await unwrapCommand(commands.updateDownload()));
+}
+
 export async function installUpdate(): Promise<UpdateStatusDto | null> {
   const raw = await unwrapCommand(commands.updateInstall(null));
   return normalizeUpdateStatus(raw);
@@ -250,6 +255,7 @@ export function useUpdateActions() {
     };
     return {
       check: async () => apply(await checkForUpdate()),
+      download: async () => apply(await downloadUpdate()),
       install: async () => apply(await installUpdate()),
       cancelAutoInstall: async () => apply(await cancelAutoInstall()),
     };

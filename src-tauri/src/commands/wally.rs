@@ -23,8 +23,8 @@ use crate::{
         ai::ModelManager,
         auth::Auth,
         wally_storage::{
-            InvoiceReview, InvoiceReviewRef, MAX_INVOICE_BYTES, StoreScope, WallyPreferences,
-            WallyStorage,
+            InvoiceReview, InvoiceReviewRef, MAX_INVOICE_BYTES, StoreScope, WallyDictationInput,
+            WallyPreferences, WallyStorage,
         },
     },
 };
@@ -274,6 +274,106 @@ pub async fn wally_invoice_discard(
 
 #[tauri::command]
 #[specta::specta]
+pub async fn wally_dictation_save(
+    db: tauri::State<'_, Arc<Database>>,
+    auth: tauri::State<'_, Arc<Auth>>,
+    stores: tauri::State<'_, Arc<WallyStorage>>,
+    input: WallyDictationInput,
+) -> Result<(), AppError> {
+    let (db, auth, stores) = (Arc::clone(&db), Arc::clone(&auth), Arc::clone(&stores));
+    tauri::async_runtime::spawn_blocking(move || {
+        stores.save_dictation(&StoreScope::signed_in(&db, &auth)?, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("wally_dictation_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn wally_dictation_discard(
+    db: tauri::State<'_, Arc<Database>>,
+    auth: tauri::State<'_, Arc<Auth>>,
+    stores: tauri::State<'_, Arc<WallyStorage>>,
+    id: String,
+) -> Result<(), AppError> {
+    let (db, auth, stores) = (Arc::clone(&db), Arc::clone(&auth), Arc::clone(&stores));
+    tauri::async_runtime::spawn_blocking(move || {
+        stores.discard_dictation(&StoreScope::signed_in(&db, &auth)?, &id)
+    })
+    .await
+    .map_err(|_| AppError::internal("wally_dictation_worker"))?
+}
+
+/// Open the system microphone privacy page without changing permissions.
+#[tauri::command]
+#[specta::specta]
+pub async fn wally_microphone_settings() -> Result<(), AppError> {
+    #[cfg(windows)]
+    {
+        tauri::async_runtime::spawn_blocking(open_windows_microphone_settings)
+            .await
+            .map_err(|_| microphone_settings_unavailable())?
+    }
+    #[cfg(not(windows))]
+    {
+        Err(AppError {
+            code: "WALLY_MICROPHONE_SETTINGS_UNSUPPORTED".into(),
+            message: "Open your device's privacy or app permissions settings and check microphone access for Billify.".into(),
+            fields: None,
+        })
+    }
+}
+
+#[cfg(windows)]
+fn microphone_settings_unavailable() -> AppError {
+    AppError {
+        code: "WALLY_MICROPHONE_SETTINGS_UNAVAILABLE".into(),
+        message: "Could not open microphone settings. In Windows Settings, search for Microphone privacy settings.".into(),
+        fields: None,
+    }
+}
+
+#[cfg(windows)]
+fn open_windows_microphone_settings() -> Result<(), AppError> {
+    use std::ptr::{null, null_mut};
+    use windows_sys::Win32::{
+        System::Com::{
+            COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize,
+        },
+        UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL},
+    };
+
+    let target: Vec<u16> = "ms-settings:privacy-microphone\0".encode_utf16().collect();
+    // SAFETY: Initialize COM on this worker and balance successful initialization
+    // on the same thread. The URI is NUL-terminated and lives through the shell call.
+    let result = unsafe {
+        let hr = CoInitializeEx(
+            null(),
+            (COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) as u32,
+        );
+        if hr < 0 {
+            return Err(microphone_settings_unavailable());
+        }
+        let result = ShellExecuteW(
+            null_mut(),
+            null(),
+            target.as_ptr(),
+            null(),
+            null(),
+            SW_SHOWNORMAL,
+        );
+        CoUninitialize();
+        result as isize
+    };
+    if result > 32 {
+        Ok(())
+    } else {
+        Err(microphone_settings_unavailable())
+    }
+}
+
+#[tauri::command]
+#[specta::specta]
 pub async fn wally_preferences_get(
     db: tauri::State<'_, Arc<Database>>,
     auth: tauri::State<'_, Arc<Auth>>,
@@ -314,6 +414,7 @@ pub async fn wally_chat_send(
     stores: tauri::State<'_, Arc<WallyStorage>>,
     conversation_id: String,
     text: String,
+    effort: Option<agent_core::ChatEffort>,
 ) -> Result<ChatStart, AppError> {
     let db_arc = Arc::clone(&db);
     let models_arc = Arc::clone(&models);
@@ -375,6 +476,10 @@ pub async fn wally_chat_send(
                 {
                     held.push(name.clone());
                 }
+                if let ChatChunk::Activity { part: Part::ToolResult { name, ok, .. } } = &chunk
+                    && let Some(store) = buffer_app.try_state::<Arc<crate::services::automation::Automation>>() {
+                    store.record("agent", &name.replace('.', "_"), if *ok { "completed" } else { "error" });
+                }
                 if let Some(registry) = buffer_app.try_state::<Arc<RunRegistry>>() {
                     registry.push_chunk(&run_id, chunk.clone());
                 }
@@ -401,6 +506,7 @@ pub async fn wally_chat_send(
                 sink,
                 cancellation,
                 context.as_ref(),
+                effort.unwrap_or_default(),
             )
             .and_then(|result| {
                 agent::persist_assistant(
@@ -530,10 +636,7 @@ pub async fn wally_model_remove(
 }
 
 fn app_data_dir(app: &AppHandle) -> Result<std::path::PathBuf, AppError> {
-    use tauri::Manager;
-    app.path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))
+    crate::services::workspaces::data_dir(app)
 }
 
 /// Tracks in-flight downloads by tier so one tier cannot be started twice and
@@ -577,6 +680,12 @@ impl DownloadRegistry {
                 true
             }
             None => false,
+        }
+    }
+
+    pub fn cancel_all(&self) {
+        if let Ok(active) = self.active.lock() {
+            for token in active.values() { token.cancel(); }
         }
     }
 
@@ -662,7 +771,7 @@ pub async fn wally_model_download(
         .name("wally-download".into())
         .spawn(move || {
             let emit_app = app.clone();
-            let result = crate::services::ai::download::download(
+            let result = app.state::<Arc<crate::services::automation::Automation>>().require_online().and_then(|()| crate::services::ai::download::download(
                 &db_arc,
                 &app_data,
                 tier,
@@ -670,7 +779,7 @@ pub async fn wally_model_download(
                 move |progress| {
                     let _ = emit_app.emit(EVENT_MODEL_PROGRESS, progress);
                 },
-            );
+            ));
             match &result {
                 Ok(outcome) => {
                     let _ = app.emit(EVENT_MODEL_INSTALLED, outcome.clone());

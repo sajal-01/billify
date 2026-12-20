@@ -27,7 +27,6 @@ dist-ssr
 
 
 # R01: signing keys, keystores, credentials and installers never enter git
-.billify-keys/
 *.key
 *.pem
 *.keystore
@@ -38,5 +37,4 @@ keystore.properties
 *.msi
 *.apk
 *.aab
-%USERPROFILE%/
 /src-tauri/native/litert/

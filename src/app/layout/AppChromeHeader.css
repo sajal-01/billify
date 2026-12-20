@@ -48,6 +48,12 @@
   background: transparent;
   font-size: 0.8rem;
 }
+.app-chrome-header > .app-chrome-sidebar-toggle {
+  inline-size: 2rem;
+  margin-inline-start: calc((var(--primary-rail-width, 4.25rem) - 2rem) / 2 - 0.35rem);
+  padding-inline: 0;
+  color: #5461FD;
+}
 .app-chrome-header :is(.app-chrome-menus, .topbar-actions) > button:focus-visible,
 .app-chrome-header > button:focus-visible {
   outline: 2px solid var(--chrome-fg);
@@ -61,14 +67,29 @@
 .app-chrome-header button[aria-expanded="true"] {
   background: var(--chrome-selected, var(--accent));
 }
+.app-chrome-header > .app-chrome-sidebar-toggle[aria-expanded="true"] {
+  background: transparent;
+}
 .app-chrome-spacer {
   align-self: stretch;
   flex: 1;
+}
+@media (min-width: 32rem) {
+  .app-chrome-slot .app-chrome-center {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+  }
 }
 .app-chrome-header .topbar-actions {
   display: flex;
   align-items: center;
   flex: none;
+}
+.app-chrome-header .topbar-actions button {
+  block-size: 1.5rem;
+  min-block-size: 0;
+  margin-block: 0.25rem;
 }
 @media (max-width: 30rem) {
   /* Keep actions on the first row; give every menu trigger a visible target. */

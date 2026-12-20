@@ -3,7 +3,7 @@
 
 import { useState } from "react";
 import { Link } from "react-router";
-import { BackLink } from "@/components/common/PageActions";
+import { DatePickerInput } from "@/components/ui/date-picker-input";
 import { formatDate, formatINR } from "@/lib/format";
 import { useUIStore } from "@/stores/ui-store";
 import { usePendingIrnInvoices } from "@/features/sales/api/einvoice-api";
@@ -45,7 +45,7 @@ export function PendingIrnPage() {
             not determine applicability or contact the portal.
           </p>
         </div>
-        <BackLink to="/sales" />
+
       </div>
 
       {!scope ? (
@@ -62,12 +62,12 @@ export function PendingIrnPage() {
               >
                 As of date
               </label>
-              <input
+              <DatePickerInput
                 id="pending_irn_as_of"
-                type="date"
                 value={asOf}
-                onChange={(event) => setAsOf(event.target.value)}
-                className="mt-1 min-h-11 rounded-md border border-input bg-background px-3 py-2"
+                onValueChange={setAsOf}
+                clearable={false}
+                className="mt-1"
               />
             </div>
           </div>

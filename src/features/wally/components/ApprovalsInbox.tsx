@@ -118,7 +118,7 @@ export function ApprovalsInbox() {
                   <div className="flex gap-2">
                     <Button
                       size="sm"
-                      disabled={busy === approval.id}
+                      disabled={approval.stale || busy === approval.id}
                       onClick={() => void decide(approval.id, true)}
                     >
                       <Check aria-hidden="true" />

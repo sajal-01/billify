@@ -154,7 +154,7 @@ export function BomEditorPage() {
 
   return (
     <section aria-label="BOM Editor" className="space-y-4">
-      <PageActions backTo="/production">
+      <PageActions>
         {(!isEditing || (!bomQuery.isPending && !bomQuery.isError)) && (
           <Button
               type="submit" form="bom-editor"

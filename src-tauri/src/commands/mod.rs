@@ -4,6 +4,7 @@
 pub(crate) mod auth;
 pub(crate) mod edition;
 pub(crate) mod notifications;
+pub(crate) mod automation;
 pub(crate) mod update;
 pub(crate) mod wally;
 
@@ -163,7 +164,7 @@ use crate::{
 #[cfg(any(desktop, target_os = "android"))]
 use age::secrecy::{ExposeSecret, SecretString};
 use std::{path::PathBuf, sync::Arc};
-use tauri::Manager;
+
 #[cfg(any(desktop, target_os = "android"))]
 use tauri_plugin_dialog::DialogExt;
 #[cfg(target_os = "android")]
@@ -278,10 +279,7 @@ pub async fn get_business_settings(
     db: tauri::State<'_, Arc<Database>>,
 ) -> Result<BusinessSettingsDto, AppError> {
     let db = Arc::clone(&db);
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))?;
+    let data_dir = services::workspaces::data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         services::setup::get_business_settings(&db, &data_dir)
     })
@@ -297,10 +295,7 @@ pub async fn update_business_profile(
     input: UpdateBusinessProfileInput,
 ) -> Result<BusinessSettingsDto, AppError> {
     let db = Arc::clone(&db);
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))?;
+    let data_dir = services::workspaces::data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         services::setup::update_business_profile(&db, &data_dir, input)
     })
@@ -316,10 +311,7 @@ pub async fn upload_business_logo(
     bytes: Vec<u8>,
 ) -> Result<String, AppError> {
     let db = Arc::clone(&db);
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))?;
+    let data_dir = services::workspaces::data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         services::setup::upload_business_logo(&db, &data_dir, &bytes)
     })
@@ -1452,10 +1444,7 @@ pub async fn export_sales_invoice_pdf(
     input: ExportSalesInvoicePdfInput,
 ) -> Result<ExportedPdfResult, AppError> {
     let db = Arc::clone(&db);
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))?;
+    let data_dir = services::workspaces::data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         #[cfg(desktop)]
         let target_path = Some(pdf_save_path(&app, "Save invoice PDF", "Invoice.pdf")?);
@@ -1495,10 +1484,7 @@ pub async fn export_operational_report(
     excel: bool,
 ) -> Result<String, AppError> {
     let db = Arc::clone(&db);
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))?;
+    let data_dir = services::workspaces::data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         services::reports::export_operational_report(&db, &data_dir, input, excel)
     })
@@ -1658,10 +1644,7 @@ pub async fn export_party_ledger_pdf(
     input: ExportPartyLedgerPdfInput,
 ) -> Result<ExportedPdfResult, AppError> {
     let db = Arc::clone(&db);
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))?;
+    let data_dir = services::workspaces::data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         services::pdf_export::export_party_ledger_pdf(&db, &data_dir, input)
     })
@@ -1899,10 +1882,7 @@ pub async fn export_purchase_pdf(
     input: ExportPurchasePdfInput,
 ) -> Result<ExportedPdfResult, AppError> {
     let db = Arc::clone(&db);
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))?;
+    let data_dir = services::workspaces::data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         #[cfg(desktop)]
         let target_path = Some(pdf_save_path(&app, "Save purchase PDF", "Purchase.pdf")?);
@@ -2881,9 +2861,7 @@ pub async fn get_accounting_reconciliation(
 }
 
 fn backup_data_dir(app: &tauri::AppHandle) -> Result<PathBuf, AppError> {
-    app.path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))
+    services::workspaces::data_dir(app)
 }
 
 #[tauri::command]
@@ -4140,10 +4118,7 @@ pub async fn export_ims_decisions(
 ) -> Result<String, AppError> {
     require_user_caller(caller.as_deref())?;
     let db = Arc::clone(&db);
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))?;
+    let data_dir = services::workspaces::data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         services::received_invoices::export_ims_decisions(&db, &data_dir, input)
     })
@@ -4159,10 +4134,7 @@ pub async fn export_gstr2b_report(
     input: ReconciliationInput,
 ) -> Result<String, AppError> {
     let db = Arc::clone(&db);
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))?;
+    let data_dir = services::workspaces::data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         services::received_invoices::export_gstr2b_report(&db, &data_dir, input)
     })
@@ -4178,10 +4150,7 @@ pub async fn export_purchase_register_template(
     input: ExportPurchaseRegisterInput,
 ) -> Result<String, AppError> {
     let db = Arc::clone(&db);
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))?;
+    let data_dir = services::workspaces::data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         services::received_invoices::export_purchase_register_template(&db, &data_dir, input)
     })
@@ -4290,10 +4259,7 @@ pub async fn export_gstr3b_csv(
 ) -> Result<String, AppError> {
     require_user_caller(caller.as_deref())?;
     let db = Arc::clone(&db);
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))?;
+    let data_dir = services::workspaces::data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         services::gstr_preparation::export_gstr3b_csv(&db, &data_dir, input)
     })
@@ -4311,10 +4277,7 @@ pub async fn export_gstr1_section_csvs(
 ) -> Result<Gstr1SectionExportDto, AppError> {
     require_user_caller(caller.as_deref())?;
     let db = Arc::clone(&db);
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))?;
+    let data_dir = services::workspaces::data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         services::gstr_preparation::export_gstr1_section_csvs(&db, &data_dir, input)
     })
@@ -4752,10 +4715,7 @@ pub async fn export_profitability_report(
 ) -> Result<String, AppError> {
     require_user_caller(caller.as_deref())?;
     let db = Arc::clone(&db);
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))?;
+    let data_dir = services::workspaces::data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         services::profitability::export_profitability_report(&db, &data_dir, input, excel)
     })
@@ -4774,10 +4734,7 @@ pub async fn export_top_slow_sellers(
 ) -> Result<String, AppError> {
     require_user_caller(caller.as_deref())?;
     let db = Arc::clone(&db);
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))?;
+    let data_dir = services::workspaces::data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         services::profitability::export_top_slow_sellers(&db, &data_dir, input, excel)
     })
@@ -4796,10 +4753,7 @@ pub async fn export_cash_credit_summary(
 ) -> Result<String, AppError> {
     require_user_caller(caller.as_deref())?;
     let db = Arc::clone(&db);
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))?;
+    let data_dir = services::workspaces::data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         services::profitability::export_cash_credit_summary(&db, &data_dir, input, excel)
     })
@@ -4818,10 +4772,7 @@ pub async fn export_payment_mode_summary(
 ) -> Result<String, AppError> {
     require_user_caller(caller.as_deref())?;
     let db = Arc::clone(&db);
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))?;
+    let data_dir = services::workspaces::data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         services::profitability::export_payment_mode_summary(&db, &data_dir, input, excel)
     })
@@ -4840,10 +4791,7 @@ pub async fn export_msme_payables_report(
 ) -> Result<String, AppError> {
     require_user_caller(caller.as_deref())?;
     let db = Arc::clone(&db);
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))?;
+    let data_dir = services::workspaces::data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         services::profitability::export_msme_payables_report(&db, &data_dir, input, excel)
     })

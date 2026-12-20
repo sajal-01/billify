@@ -1,7 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -126,13 +126,27 @@ describe("SetupWizardPage and SetupGuard", () => {
   it("creates the owner account, completes the 5-step wizard, and opens the dashboard", async () => {
     const user = userEvent.setup();
     let signedUp = false;
+    let cancelled = false;
     let setupComplete = false;
 
     vi.mocked(invoke).mockImplementation(async (command) => {
       if (command === "get_auth_session") {
         return signedUp ? signedInSession : { user: null, can_signup: true };
       }
-      if (command === "auth_signup") {
+      if (command === "auth_prepare_recovery") {
+        return {
+          id: "kit",
+          codes: Array.from(
+            { length: 12 },
+            (_, i) => `CODE${i.toString(36).toUpperCase()}`,
+          ),
+        };
+      }
+      if (command === "auth_save_recovery") {
+        if (!cancelled) {
+          cancelled = true;
+          return null;
+        }
         signedUp = true;
         return signedInSession;
       }
@@ -202,7 +216,7 @@ describe("SetupWizardPage and SetupGuard", () => {
 
     const router = mount("/");
     const signupLink = await screen.findByRole("link", {
-      name: "Create a local account",
+      name: "Create new account",
     });
     expect(router.state.location.pathname).toBe("/login");
     expect(invoke).not.toHaveBeenCalledWith(
@@ -211,26 +225,77 @@ describe("SetupWizardPage and SetupGuard", () => {
       undefined,
     );
     await user.click(signupLink);
-    const backLink = await screen.findByRole("link", { name: "Back" });
-    expect(backLink).toHaveAttribute("href", "/login");
-    await user.click(backLink);
+    const signInLink = await screen.findByRole("link", { name: "Sign in" });
+    expect(signInLink).toHaveAttribute("href", "/login");
+    await user.click(signInLink);
     await user.click(
-      await screen.findByRole("link", { name: "Create a local account" }),
+      await screen.findByRole("link", { name: "Create new account" }),
     );
     const confirmPassword = await screen.findByLabelText("Confirm password");
     await user.type(screen.getByLabelText("Username"), "owner");
     await user.type(screen.getByLabelText("Password"), "example-password");
     await user.type(confirmPassword, "example-password");
-    await user.click(screen.getByRole("button", { name: "Create account" }));
+    await user.click(
+      screen.getByRole("button", { name: "Continue to recovery codes" }),
+    );
+    const download = await screen.findByRole("button", {
+      name: "Download recovery codes",
+    });
+    expect(screen.getAllByRole("listitem")).toHaveLength(12);
+    await user.click(download);
+    expect(await screen.findByText(/No file was saved/)).toBeVisible();
+    expect(signedUp).toBe(false);
+    await user.click(download);
 
     expect(
       await screen.findByRole("heading", { name: "Business setup" }),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/setup");
+    const header = within(screen.getByRole("banner"));
+    expect(header.getAllByRole("button")).toHaveLength(3);
+    expect(
+      header.getByRole("button", { name: /billify connectivity/i }),
+    ).toBeInTheDocument();
+    expect(
+      header.getByRole("button", { name: "Change language" }),
+    ).toBeInTheDocument();
+    expect(header.getByRole("button", { name: /^Theme:/ })).toBeInTheDocument();
+    expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "New chat" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("progressbar", { name: "Setup progress" }),
+    ).toHaveAttribute("aria-valuenow", "1");
+    const phone = screen.getByRole("combobox", { name: "Phone country code" });
+    expect(screen.getByText("IN (+91)")).toBeVisible();
+    await user.click(phone);
+    expect(
+      await screen.findByRole("option", { name: "India (+91)" }),
+    ).toBeVisible();
+    await user.keyboard("{Escape}");
     expect(invoke).toHaveBeenCalledWith(
-      "auth_signup",
+      "auth_prepare_recovery",
       { input: { username: "owner", password: "example-password" } },
       undefined,
+    );
+
+    const phoneNumber = screen.getByRole("textbox", { name: "Phone" });
+    await user.type(phoneNumber, "s6d2");
+    expect(phoneNumber).toHaveValue("62");
+    expect(
+      screen.queryByText(/Enter a valid 10-digit phone number/),
+    ).not.toBeInTheDocument();
+    await user.tab();
+    expect(
+      await screen.findByText(/Enter a valid 10-digit phone number/),
+    ).toBeVisible();
+    await user.clear(phoneNumber);
+    await user.tab();
+    await waitFor(() =>
+      expect(
+        screen.queryByText(/Enter a valid 10-digit phone number/),
+      ).not.toBeInTheDocument(),
     );
 
     // Step 1 validation error when legal_name is empty
@@ -244,8 +309,42 @@ describe("SetupWizardPage and SetupGuard", () => {
     await user.click(screen.getByRole("button", { name: "Next" }));
 
     // Step 2: Tax registration
-    expect(await screen.findByLabelText("GSTIN *")).toBeInTheDocument();
-    await user.type(screen.getByLabelText("GSTIN *"), "27AAPFU0939F1ZV");
+    expect(await screen.findByLabelText("GSTIN *")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    const legalName = screen.getByLabelText("Legal name *");
+    expect(legalName).toBeVisible();
+    expect(legalName).toHaveValue("Tectune Pvt Ltd");
+    await user.keyboard("{Control>}{Enter}{/Control}");
+    expect(screen.getByLabelText("GSTIN *")).toBeVisible();
+    const statePicker = screen.getByRole("combobox", {
+      name: /State \/ Union Territory/,
+    });
+    expect(statePicker).toHaveTextContent("27 — Maharashtra");
+    await user.click(statePicker);
+    await user.click(
+      await screen.findByRole("option", { name: "29 — Karnataka" }),
+    );
+    expect(statePicker).toHaveTextContent("29 — Karnataka");
+    const gstin = screen.getByLabelText("GSTIN *");
+    const pan = screen.getByLabelText("PAN");
+    await user.type(gstin, "27aapfu0939f1z");
+    expect(pan).toHaveValue("");
+    await user.type(gstin, "v");
+    expect(pan).toHaveValue("AAPFU0939F");
+    await user.clear(gstin);
+    expect(pan).toHaveValue("");
+    await user.type(gstin, "27AAPFU0939F1ZV");
+    expect(pan).toHaveValue("AAPFU0939F");
+    await user.tab();
+    const mismatch = "GSTIN state code does not match selected state.";
+    expect(await screen.findByText(mismatch)).toBeVisible();
+    await user.click(statePicker);
+    await user.click(
+      await screen.findByRole("option", { name: "27 — Maharashtra" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText(mismatch)).not.toBeInTheDocument(),
+    );
     await user.click(screen.getByRole("button", { name: "Next" }));
 
     // Step 3: Address & bank
