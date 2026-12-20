@@ -169,6 +169,8 @@ function SetupQuestionnaire() {
 
   const values = useWatch({ control });
   const regType = values.registration_type ?? "regular";
+  const gstinField = regType !== "unregistered" ? register("gstin") : null;
+  const panField = register("pan");
   const stateOptions = statesQuery.data?.length
     ? statesQuery.data.map(({ code, name }) => ({
         value: code,
@@ -476,7 +478,7 @@ function SetupQuestionnaire() {
                 </p>
               )}
             </div>
-            {regType !== "unregistered" && (
+            {gstinField && (
               <div>
                 <label htmlFor="gstin" className="block text-sm font-medium">
                   GSTIN *
@@ -487,22 +489,20 @@ function SetupQuestionnaire() {
                   maxLength={15}
                   placeholder="27AAPFU0939F1Z5"
                   className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 uppercase"
-                  {...register("gstin", {
-                    onChange: (event) => {
-                      const gstin = (event.target.value as string)
-                        .trim()
-                        .toUpperCase();
-                      const pan = getValues("pan") ?? "";
-                      if (pan.trim() && pan !== autoFilledPan.current) return;
+                  {...gstinField}
+                  onChange={(event) => {
+                    void gstinField.onChange(event);
+                    const gstin = event.currentTarget.value.trim().toUpperCase();
+                    const pan = getValues("pan") ?? "";
+                    if (pan.trim() && pan !== autoFilledPan.current) return;
 
-                      const derivedPan = isValidGstin(gstin)
-                        ? gstin.slice(2, 12)
-                        : "";
-                      autoFilledPan.current = derivedPan || null;
-                      if (pan !== derivedPan)
-                        setValue("pan", derivedPan, { shouldDirty: true });
-                    },
-                  })}
+                    const derivedPan = isValidGstin(gstin)
+                      ? gstin.slice(2, 12)
+                      : "";
+                    autoFilledPan.current = derivedPan || null;
+                    if (pan !== derivedPan)
+                      setValue("pan", derivedPan, { shouldDirty: true });
+                  }}
                 />
                 {errors.gstin && (
                   <p role="alert" className="mt-1 text-sm text-destructive">
@@ -521,11 +521,11 @@ function SetupQuestionnaire() {
                 maxLength={10}
                 placeholder="AAPFU0939F"
                 className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 uppercase"
-                {...register("pan", {
-                  onChange: () => {
-                    autoFilledPan.current = null;
-                  },
-                })}
+                {...panField}
+                onChange={(event) => {
+                  autoFilledPan.current = null;
+                  void panField.onChange(event);
+                }}
               />
               {errors.pan && (
                 <p role="alert" className="mt-1 text-sm text-destructive">
