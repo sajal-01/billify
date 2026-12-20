@@ -12,7 +12,7 @@
   <a href="documentation/README.md">Read the docs</a>
 </p>
 
-Billify is an **offline-first desktop app for GST billing, inventory and bookkeeping** for Indian businesses. The Free edition supports up to three separate local workspaces, one open at a time, with independent business and account databases.
+Billify is an **offline-first desktop app for GST billing, inventory and bookkeeping** for businesses. The Free edition supports up to three separate local workspaces, one open at a time, with independent business and account databases.
 
 ## From the counter to the books
 

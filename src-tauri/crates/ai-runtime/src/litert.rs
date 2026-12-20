@@ -378,51 +378,6 @@ fn pack_prompt(request: &ChatRequest, budget: u32) -> Result<String, AgentError>
     Ok(prompt)
 }
 
-#[cfg(test)]
-mod prompt_tests {
-    use super::*;
-
-    fn turn(text: &str, engine: &str) -> Message {
-        Message {
-            id: new_id(),
-            role: Role::User,
-            parts: vec![Part::text(text)],
-            engine: engine.into(),
-            model: String::new(),
-            created_at: String::new(),
-        }
-    }
-
-    #[test]
-    fn preserves_latest_task_and_budget_for_visible_history() {
-        let mut recent = turn("Recent history", "user");
-        recent.parts.push(Part::ToolResult {
-            name: "lookup".into(),
-            summary: "not sent to the model".repeat(50),
-            ok: true,
-        });
-        let request = ChatRequest {
-            messages: vec![
-                turn(&"old history".repeat(100), "user"),
-                recent,
-                turn("Stale tool output", "system"),
-                turn("Latest task", "system"),
-            ],
-            model: String::new(),
-            locale: "en".into(),
-            max_output_tokens: 384,
-            effort: Default::default(),
-            tools: Vec::new(),
-        };
-        let prompt = pack_prompt(&request, 24).unwrap();
-        assert_eq!(
-            prompt,
-            "user: Recent history\nLatest message or tool results:\nLatest task"
-        );
-        assert!(pack_prompt(&request, 0).unwrap().ends_with("Latest task"));
-    }
-}
-
 fn declarations(tools: &[ToolSchema]) -> Value {
     json!(tools.iter().map(|tool| json!({"type":"function", "function": {
         "name":native_name(&tool.name), "description":tool.description, "parameters":serde_json::from_str::<Value>(&tool.input_schema).expect("registered tool schema")
@@ -557,5 +512,50 @@ impl ModelEngine for LiteRtEngine {
             usage,
             proposals,
         })
+    }
+}
+
+#[cfg(test)]
+mod prompt_tests {
+    use super::*;
+
+    fn turn(text: &str, engine: &str) -> Message {
+        Message {
+            id: new_id(),
+            role: Role::User,
+            parts: vec![Part::text(text)],
+            engine: engine.into(),
+            model: String::new(),
+            created_at: String::new(),
+        }
+    }
+
+    #[test]
+    fn preserves_latest_task_and_budget_for_visible_history() {
+        let mut recent = turn("Recent history", "user");
+        recent.parts.push(Part::ToolResult {
+            name: "lookup".into(),
+            summary: "not sent to the model".repeat(50),
+            ok: true,
+        });
+        let request = ChatRequest {
+            messages: vec![
+                turn(&"old history".repeat(100), "user"),
+                recent,
+                turn("Stale tool output", "system"),
+                turn("Latest task", "system"),
+            ],
+            model: String::new(),
+            locale: "en".into(),
+            max_output_tokens: 384,
+            effort: Default::default(),
+            tools: Vec::new(),
+        };
+        let prompt = pack_prompt(&request, 24).unwrap();
+        assert_eq!(
+            prompt,
+            "user: Recent history\nLatest message or tool results:\nLatest task"
+        );
+        assert!(pack_prompt(&request, 0).unwrap().ends_with("Latest task"));
     }
 }

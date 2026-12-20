@@ -457,14 +457,14 @@ pub async fn update_download(
         }
     }
     .await;
-    if let Err(error) = &result {
-        if matches!(
+    if let Err(error) = &result
+        && matches!(
             runtime.current_phase(),
             UpdatePhase::Verifying | UpdatePhase::Downloading { .. }
-        ) {
-            runtime.set_error(&error.message, true);
-            emit_status(&app, &runtime, edition);
-        }
+        )
+    {
+        runtime.set_error(&error.message, true);
+        emit_status(&app, &runtime, edition);
     }
     automation.record(
         "app",

@@ -3243,15 +3243,15 @@ mod tests {
 
     fn registered_commands() -> Vec<String> {
         // The command list is assembled by the `with_dev_commands!` macro:
-        // developer-only entries live in its cfg(dev) branch, common entries
+        // developer-only entries live in its cfg(billify_dev) branch, common entries
         // in the macro call inside `bindings()`.
         let source = include_str!("../lib.rs");
         let macro_start = source
             .find("macro_rules! with_dev_commands")
             .expect("command registration macro missing from lib.rs");
         let macro_end = source
-            .find("fn bindings()")
-            .expect("bindings() missing from lib.rs");
+            .find("fn bindings(")
+            .expect("bindings function missing from lib.rs");
         let call_start = source
             .find("with_dev_commands![")
             .expect("command macro call missing from lib.rs");

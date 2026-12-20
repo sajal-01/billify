@@ -15,28 +15,23 @@ use tauri::Manager;
 /// when the `dev` channel cfg is active. The common token list is forwarded
 /// unchanged so both lists stay identical apart from the dev entries.
 macro_rules! with_dev_commands {
-    ($($common:tt)*) => {{
-        #[cfg(billify_dev)]
-        {
-            tauri_specta::collect_commands![
+    ($include_dev:expr; $($common:tt)*) => {{
+        match $include_dev {
+            #[cfg(billify_dev)]
+            true => tauri_specta::collect_commands![
                 $($common)*
                 commands::edition::edition_set,
                 commands::update::update_set_endpoint_override,
                 commands::update::update_get_endpoint_override,
                 commands::wally::wally_set_developer_mode
-            ]
-        }
-        #[cfg(not(billify_dev))]
-        {
-            tauri_specta::collect_commands![
-                $($common)*
-            ]
+            ],
+            _ => tauri_specta::collect_commands![$($common)*],
         }
     }};
 }
 
-fn bindings() -> tauri_specta::Builder<tauri::Wry> {
-    let all = with_dev_commands![
+fn bindings(include_dev: bool) -> tauri_specta::Builder<tauri::Wry> {
+    let all = with_dev_commands![include_dev;
         commands::auth::get_auth_session,
         commands::auth::auth_login,
         commands::auth::auth_prepare_recovery,
@@ -442,9 +437,9 @@ fn bindings() -> tauri_specta::Builder<tauri::Wry> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let bindings = bindings();
+    let runtime_bindings = bindings(true);
     #[cfg(all(desktop, debug_assertions))]
-    export_bindings(&bindings).expect("Failed to export IPC bindings");
+    export_bindings().expect("Failed to export IPC bindings");
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_os::init());
@@ -463,7 +458,9 @@ pub fn run() {
             }
         }));
     let app = builder
-        .invoke_handler(commands::auth::require_auth(bindings.invoke_handler()))
+        .invoke_handler(commands::auth::require_auth(
+            runtime_bindings.invoke_handler(),
+        ))
         .setup(|app| {
             let root = app.path().app_data_dir()?;
             let (database, auth, log_guard, workspaces) = tauri::async_runtime::block_on(
@@ -487,14 +484,13 @@ pub fn run() {
                             "Database initialization failed"
                         );
                     })?;
-                    let auth = services::auth::Auth::open_workspace(&path.join("auth.sqlite"), workspaces.require_login).inspect_err(
-                        |_| {
-                            tracing::error!(
-                                operation = "auth_startup",
-                                "Auth initialization failed"
-                            );
-                        },
-                    )?;
+                    let auth = services::auth::Auth::open_workspace(
+                        &path.join("auth.sqlite"),
+                        workspaces.require_login,
+                    )
+                    .inspect_err(|_| {
+                        tracing::error!(operation = "auth_startup", "Auth initialization failed");
+                    })?;
 
                     workspaces.confirm_started()?;
                     if services::data_safety::apply_pending_restore(&database, path).is_err() {
@@ -517,14 +513,27 @@ pub fn run() {
             app.manage(log_guard);
             let manager = app.path().resource_dir().map_or_else(
                 |_| crate::services::ai::ModelManager::new(),
-                |resources| crate::services::ai::ModelManager::with_paths(
-                    crate::services::ai::download::models_dir(&worker_path), resources,
-                ),
+                |resources| {
+                    crate::services::ai::ModelManager::with_paths(
+                        crate::services::ai::download::models_dir(&worker_path),
+                        resources,
+                    )
+                },
             );
             app.manage(Arc::new(manager));
-            let cache_dir = app.path().app_cache_dir().map_err(|_| std::io::Error::other("App cache path unavailable"))?;
-            let cache_dir = if active_slot == 1 { cache_dir } else { cache_dir.join(format!("workspace-{active_slot}")) };
-            let wally_storage = Arc::new(services::wally_storage::WallyStorage::new(&worker_path, &cache_dir));
+            let cache_dir = app
+                .path()
+                .app_cache_dir()
+                .map_err(|_| std::io::Error::other("App cache path unavailable"))?;
+            let cache_dir = if active_slot == 1 {
+                cache_dir
+            } else {
+                cache_dir.join(format!("workspace-{active_slot}"))
+            };
+            let wally_storage = Arc::new(services::wally_storage::WallyStorage::new(
+                &worker_path,
+                &cache_dir,
+            ));
             app.manage(Arc::clone(&wally_storage));
             let review_storage = Arc::clone(&wally_storage);
             tauri::async_runtime::spawn_blocking(move || {
@@ -536,14 +545,17 @@ pub fn run() {
             app.manage(Arc::new(commands::wally::DownloadRegistry::new()));
             // R01: install identity (UUID v4, app data, never sent in R01),
             // update state machine and pending download handles.
-            let install_id = crate::services::update::load_or_create_install_id(&app.path().app_data_dir()?)
-                .map_err(|_| std::io::Error::other("Install ID initialization failed"))?;
+            let install_id =
+                crate::services::update::load_or_create_install_id(&app.path().app_data_dir()?)
+                    .map_err(|_| std::io::Error::other("Install ID initialization failed"))?;
             app.manage(crate::services::update::InstallId(install_id));
             let update_runtime = Arc::new(crate::services::update::UpdateRuntime::new());
             let pending_updates = Arc::new(commands::update::PendingUpdates::new());
             app.manage(Arc::clone(&update_runtime));
             app.manage(Arc::clone(&pending_updates));
-            let automation = Arc::new(services::automation::Automation::open(&worker_path.join("automation.sqlite"))?);
+            let automation = Arc::new(services::automation::Automation::open(
+                &worker_path.join("automation.sqlite"),
+            )?);
             app.manage(Arc::clone(&automation));
             commands::automation::launch(app.handle().clone());
             std::thread::Builder::new()
@@ -553,9 +565,10 @@ pub fn run() {
                         if wally_storage.purge_expired_dictation().is_err() {
                             tracing::warn!(operation = "wally_remove_expired_dictation");
                         }
-                        match services::data_safety::rolling_backup(&database, &worker_path, false) {
+                        match services::data_safety::rolling_backup(&database, &worker_path, false)
+                        {
                             Ok(true) => automation.record("scheduler", "daily_backup", "completed"),
-                            Ok(false) => {},
+                            Ok(false) => {}
                             Err(_) => automation.record("scheduler", "daily_backup", "error"),
                         }
                         std::thread::sleep(std::time::Duration::from_secs(15 * 60));
@@ -579,8 +592,17 @@ pub fn run() {
             let db = Arc::clone(&app.state::<Arc<db::Database>>());
             tauri::async_runtime::spawn_blocking(move || {
                 if let Ok(dir) = services::workspaces::data_dir(&app) {
-                    let outcome = if services::data_safety::rolling_backup(&db, &dir, true).is_ok() { "completed" } else { "error" };
-                    app.state::<Arc<services::automation::Automation>>().record("app", "exit_backup", outcome);
+                    let outcome = if services::data_safety::rolling_backup(&db, &dir, true).is_ok()
+                    {
+                        "completed"
+                    } else {
+                        "error"
+                    };
+                    app.state::<Arc<services::automation::Automation>>().record(
+                        "app",
+                        "exit_backup",
+                        outcome,
+                    );
                 }
                 app.exit(0);
             });
@@ -589,14 +611,13 @@ pub fn run() {
 }
 
 #[cfg(any(all(desktop, debug_assertions), test))]
-fn export_bindings(
-    builder: &tauri_specta::Builder<tauri::Wry>,
-) -> Result<(), Box<dyn std::error::Error>> {
+fn export_bindings() -> Result<(), Box<dyn std::error::Error>> {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../src/types/generated/bindings.ts"
     );
-    builder.export(specta_typescript::Typescript::default(), path)?;
+    // Dev controls invoke separately; the shared client must remain production-safe.
+    bindings(false).export(specta_typescript::Typescript::default(), path)?;
     // rc.29 emits one `any` assertion in its generic Result runtime. Normalize
     // it to the declared error type without weakening project lint settings.
     let generated = std::fs::read_to_string(path)?;
@@ -645,7 +666,7 @@ mod tests {
     }
     #[test]
     fn export_bindings() {
-        super::export_bindings(&super::bindings()).unwrap();
+        super::export_bindings().unwrap();
         let generated = std::fs::read_to_string(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../src/types/generated/bindings.ts"
@@ -670,75 +691,27 @@ mod tests {
                 "missing dictation binding: {expected}"
             );
         }
-        #[cfg(not(billify_dev))]
-        {
-            for banned in [
-                "editionSet",
-                "updateSetEndpointOverride",
-                "updateGetEndpointOverride",
-                "wallySetDeveloperMode",
-            ] {
-                assert!(
-                    !generated.contains(banned),
-                    "production bindings contain developer command {banned}"
-                );
-            }
-        }
+        assert_dev_commands(&generated, false);
     }
 
-    #[cfg(not(billify_dev))]
     #[test]
-    fn production_channel_omits_developer_commands_from_common_registration() {
-        let source = include_str!("lib.rs");
-        let macro_start = source
-            .find("macro_rules! with_dev_commands")
-            .expect("command macro missing");
-        let macro_end = source
-            .find("fn bindings()")
-            .expect("bindings function missing");
-        let macro_body = &source[macro_start..macro_end];
-        let dev_cfg = macro_body
-            .find("#[cfg(billify_dev)]")
-            .expect("dev cfg branch missing");
-        let prod_cfg = macro_body
-            .find("#[cfg(not(billify_dev))]")
-            .expect("production cfg branch missing");
-        let dev_block = &macro_body[dev_cfg..prod_cfg];
-        let prod_block = &macro_body[prod_cfg..];
-        for command in [
-            "commands::edition::edition_set",
-            "commands::update::update_set_endpoint_override",
-            "commands::update::update_get_endpoint_override",
-            "commands::wally::wally_set_developer_mode",
-        ] {
-            assert!(
-                dev_block.contains(command),
-                "dev command missing from dev branch: {command}"
-            );
-            assert!(
-                !prod_block.contains(command),
-                "production command list contains developer command {command}"
-            );
-        }
-        let call_start = source
-            .find("with_dev_commands![")
-            .expect("command macro call missing")
-            + "with_dev_commands![".len();
-        let call_end = source[call_start..]
-            .find("];")
-            .map(|offset| call_start + offset)
-            .expect("command macro call end missing");
-        let common = &source[call_start..call_end];
+    fn runtime_command_bindings_match_build_channel() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("bindings.ts");
+        super::bindings(true)
+            .export(specta_typescript::Typescript::default(), &path)
+            .unwrap();
+        assert_dev_commands(&std::fs::read_to_string(path).unwrap(), cfg!(billify_dev));
+    }
+
+    fn assert_dev_commands(generated: &str, expected: bool) {
         for command in [
             "edition_set",
             "update_set_endpoint_override",
             "update_get_endpoint_override",
             "wally_set_developer_mode",
         ] {
-            assert!(
-                !common.contains(command),
-                "common command list contains developer command {command}"
-            );
+            assert_eq!(generated.contains(command), expected, "command {command}");
         }
     }
 }

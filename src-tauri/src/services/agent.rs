@@ -1076,24 +1076,23 @@ fn focus_billing_tools(request: &mut ChatRequest) -> Option<&'static [&'static s
         .into_iter()
         .filter(|tool| tools.contains(&tool.name.as_str()))
         .collect();
-    if terminal == ["sales.draft.create"] {
-        if let Some(tool) = request
+    if terminal == ["sales.draft.create"]
+        && let Some(tool) = request
             .tools
             .iter_mut()
             .find(|tool| tool.name == "sales.draft.create")
-        {
-            let mut schema: serde_json::Value =
-                serde_json::from_str(&tool.input_schema).expect("registered draft schema");
-            schema["properties"]["doc_type"] =
-                serde_json::json!({"type":"string","enum":["quotation"]});
-            if let Some(required) = schema["required"].as_array_mut() {
-                required.push(serde_json::json!("doc_type"));
-            }
-            if let Some(properties) = schema["properties"].as_object_mut() {
-                properties.remove("operation_key");
-            }
-            tool.input_schema = schema.to_string();
+    {
+        let mut schema: serde_json::Value =
+            serde_json::from_str(&tool.input_schema).expect("registered draft schema");
+        schema["properties"]["doc_type"] =
+            serde_json::json!({"type":"string","enum":["quotation"]});
+        if let Some(required) = schema["required"].as_array_mut() {
+            required.push(serde_json::json!("doc_type"));
         }
+        if let Some(properties) = schema["properties"].as_object_mut() {
+            properties.remove("operation_key");
+        }
+        tool.input_schema = schema.to_string();
     }
     Some(terminal)
 }

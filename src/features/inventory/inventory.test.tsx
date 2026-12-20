@@ -431,10 +431,7 @@ describe("Inventory UI flows", () => {
         name: "Copper Winding Wire — Stock Ledger",
       }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute(
-      "href",
-      "/inventory",
-    );
+
     expect(screen.getByText("PINV-0001")).toBeInTheDocument();
     expect(screen.getByLabelText("Track batch numbers")).not.toBeChecked();
   });

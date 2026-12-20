@@ -494,10 +494,9 @@ impl WallyStorage {
             .split(|c: char| !(c.is_ascii_alphanumeric() || c == '-'))
             .find_map(|token| uuid::Uuid::parse_str(token).ok())
             .map(|id| id.to_string());
-        if let Some(id) = requested_id.as_ref() {
-            if let Some(hit) = conn.query_row("SELECT conversation_id,summary,tools_json,record_refs_json FROM sessions WHERE business_id=?1 AND user_id=?2 AND conversation_id=?3 AND conversation_id<>?4 AND summary<>''",
+        if let Some(id) = requested_id.as_ref()
+            && let Some(hit) = conn.query_row("SELECT conversation_id,summary,tools_json,record_refs_json FROM sessions WHERE business_id=?1 AND user_id=?2 AND conversation_id=?3 AND conversation_id<>?4 AND summary<>''",
                 params![scope.business, scope.user, id, current_id], extract).optional().map_err(db_error)? { matches.push(hit); }
-        }
         if requested_id.is_none() && matches.is_empty() && !tokens.is_empty() {
             let mut stmt = conn.prepare("SELECT s.conversation_id,s.summary,s.tools_json,s.record_refs_json FROM session_search
               JOIN sessions s ON s.rowid=session_search.rowid WHERE session_search MATCH ?1 AND s.business_id=?2 AND s.user_id=?3 AND s.conversation_id<>?4
@@ -539,12 +538,12 @@ impl WallyStorage {
             let mut highest = 1;
             for hit in &live {
                 let count: Option<i64> = conn.query_row("SELECT uses FROM workflow_usage WHERE business_id=?1 AND user_id=?2 AND toolchain=?3", params![scope.business, scope.user, hit.tools.to_string()], |r| r.get(0)).optional().map_err(db_error)?;
-                if let Some(count) = count.filter(|count| *count > 1) {
-                    if count > highest {
-                        highest = count;
-                        result.preferred_tools =
-                            serde_json::from_value(hit.tools.clone()).unwrap_or_default();
-                    }
+                if let Some(count) = count.filter(|count| *count > 1)
+                    && count > highest
+                {
+                    highest = count;
+                    result.preferred_tools =
+                        serde_json::from_value(hit.tools.clone()).unwrap_or_default();
                 }
             }
             result.retrieved = serde_json::to_string(&live)

@@ -448,11 +448,6 @@ export const commands = {
 	updateInstall: (caller: string | null, options?: InvokeOptions) => typedError<UpdateStatusDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_install", { caller }, options)),
 	updateCancelAutoInstall: (caller: string | null, options?: InvokeOptions) => typedError<UpdateStatusDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_cancel_auto_install", { caller }, options)),
 	updateSetWorkGuard: (kind: string, active: boolean, caller: string | null, options?: InvokeOptions) => typedError<UpdateStatusDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_set_work_guard", { kind, active, caller }, options)),
-	editionSet: (edition: Edition, caller: string | null, options?: InvokeOptions) => typedError<EditionInfo, AppError_Serialize>(__TAURI_INVOKE("edition_set", { edition, caller }, options)),
-	updateSetEndpointOverride: (url: string | null, caller: string | null, options?: InvokeOptions) => typedError<string | null, AppError_Serialize>(__TAURI_INVOKE("update_set_endpoint_override", { url, caller }, options)),
-	updateGetEndpointOverride: (options?: InvokeOptions) => typedError<string | null, AppError_Serialize>(__TAURI_INVOKE("update_get_endpoint_override", undefined, options)),
-	/**  Turn the development override on or off. Compiled only in dev-channel builds. */
-	wallySetDeveloperMode: (enabled: boolean, options?: InvokeOptions) => typedError<boolean, AppError_Serialize>(__TAURI_INVOKE("wally_set_developer_mode", { enabled }, options)),
 };
 
 /* Types */

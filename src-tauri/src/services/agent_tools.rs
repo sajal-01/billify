@@ -436,10 +436,10 @@ pub(super) fn execute_authorized_for_turn(
             Ok(arguments) => arguments,
             Err(error) => return failure_observation(&proposal.action_key, &error.message),
         };
-    if let (Some(key), Some(object)) = (operation_key, arguments.as_object_mut()) {
-        if crate::services::agent_tools_ext::is_write_tool(&proposal.action_key) {
-            object.insert("operation_key".into(), Value::String(key.into()));
-        }
+    if let (Some(key), Some(object)) = (operation_key, arguments.as_object_mut())
+        && crate::services::agent_tools_ext::is_write_tool(&proposal.action_key)
+    {
+        object.insert("operation_key".into(), Value::String(key.into()));
     }
     // The legacy issue request only records a pending confirmation; it never
     // changes document state and stays available in every mode.

@@ -215,7 +215,9 @@ it("toggles dates within the dashboard's recent invoice list", async () => {
 it("updates system health backup status after a confirmed manual backup", async () => {
   const user = userEvent.setup();
   const router = mount();
-  await screen.findByRole("heading", { name: "Dashboard" });
+  await within(await screen.findByRole("main")).findByRole("heading", {
+    name: "Dashboard",
+  });
   expect(
     screen.queryByRole("region", { name: "Backup status" }),
   ).not.toBeInTheDocument();
@@ -721,7 +723,9 @@ it("shows business branding in the secondary sidebar and cycles and saves the th
 it("changes the theme between light, dark, and system from the account menu", async () => {
   const user = userEvent.setup();
   mount();
-  await screen.findByRole("heading", { name: "Dashboard" });
+  await within(await screen.findByRole("main")).findByRole("heading", {
+    name: "Dashboard",
+  });
   await user.click(screen.getByRole("button", { name: /You.*account menu/ }));
   (await screen.findByText("Theme")).focus();
   await user.keyboard("{ArrowRight}");
@@ -839,7 +843,9 @@ it("requires sign-in, preserves an existing workspace, and signs out from the ac
     undefined,
   );
   expect(
-    await screen.findByRole("heading", { name: "Dashboard" }),
+    await within(await screen.findByRole("main")).findByRole("heading", {
+      name: "Dashboard",
+    }),
   ).toBeInTheDocument();
   expect(router.state.location.pathname).toBe("/");
 

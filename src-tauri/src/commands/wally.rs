@@ -404,6 +404,8 @@ pub async fn wally_preferences_set(
 }
 
 /// Persist the user turn and start a streaming run.
+// Tauri injects app state separately from the existing frontend IPC arguments.
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 #[specta::specta]
 pub async fn wally_chat_send(
@@ -476,9 +478,17 @@ pub async fn wally_chat_send(
                 {
                     held.push(name.clone());
                 }
-                if let ChatChunk::Activity { part: Part::ToolResult { name, ok, .. } } = &chunk
-                    && let Some(store) = buffer_app.try_state::<Arc<crate::services::automation::Automation>>() {
-                    store.record("agent", &name.replace('.', "_"), if *ok { "completed" } else { "error" });
+                if let ChatChunk::Activity {
+                    part: Part::ToolResult { name, ok, .. },
+                } = &chunk
+                    && let Some(store) =
+                        buffer_app.try_state::<Arc<crate::services::automation::Automation>>()
+                {
+                    store.record(
+                        "agent",
+                        &name.replace('.', "_"),
+                        if *ok { "completed" } else { "error" },
+                    );
                 }
                 if let Some(registry) = buffer_app.try_state::<Arc<RunRegistry>>() {
                     registry.push_chunk(&run_id, chunk.clone());
@@ -685,7 +695,9 @@ impl DownloadRegistry {
 
     pub fn cancel_all(&self) {
         if let Ok(active) = self.active.lock() {
-            for token in active.values() { token.cancel(); }
+            for token in active.values() {
+                token.cancel();
+            }
         }
     }
 
@@ -771,15 +783,20 @@ pub async fn wally_model_download(
         .name("wally-download".into())
         .spawn(move || {
             let emit_app = app.clone();
-            let result = app.state::<Arc<crate::services::automation::Automation>>().require_online().and_then(|()| crate::services::ai::download::download(
-                &db_arc,
-                &app_data,
-                tier,
-                cancel,
-                move |progress| {
-                    let _ = emit_app.emit(EVENT_MODEL_PROGRESS, progress);
-                },
-            ));
+            let result = app
+                .state::<Arc<crate::services::automation::Automation>>()
+                .require_online()
+                .and_then(|()| {
+                    crate::services::ai::download::download(
+                        &db_arc,
+                        &app_data,
+                        tier,
+                        cancel,
+                        move |progress| {
+                            let _ = emit_app.emit(EVENT_MODEL_PROGRESS, progress);
+                        },
+                    )
+                });
             match &result {
                 Ok(outcome) => {
                     let _ = app.emit(EVENT_MODEL_INSTALLED, outcome.clone());

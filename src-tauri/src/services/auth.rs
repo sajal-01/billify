@@ -812,13 +812,12 @@ impl AuthState {
 
         if let Some((user, hash)) = candidate
             && valid_password(&input.password)
+            && verify_secret(&input.password, &hash)?
         {
-            if verify_secret(&input.password, &hash)? {
-                if failures != 0 || retry_after != 0 {
-                    self.set_throttle(0, 0)?;
-                }
-                return Ok(user);
+            if failures != 0 || retry_after != 0 {
+                self.set_throttle(0, 0)?;
             }
+            return Ok(user);
         }
 
         if failures + 1 >= FAILURE_LIMIT {

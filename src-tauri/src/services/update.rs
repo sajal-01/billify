@@ -1452,10 +1452,15 @@ mod tests {
 
     #[test]
     fn release_host_allowlist_is_exact_prefix() {
-        assert!(is_allowed_release_url(&format!("{RELEASE_HOST_PREFIX}v1.2.4/app.apk")));
+        assert!(is_allowed_release_url(&format!(
+            "{RELEASE_HOST_PREFIX}v1.2.4/app.apk"
+        )));
         for bad in [
             "https://github.com/OTHER/billify-releases/releases/download/v1/app.apk".to_string(),
-            format!("{}v1/app.apk", RELEASE_HOST_PREFIX.replacen("https:", "http:", 1)),
+            format!(
+                "{}v1/app.apk",
+                RELEASE_HOST_PREFIX.replacen("https:", "http:", 1)
+            ),
             format!("{RELEASE_HOST_PREFIX}../evil/app.apk"),
             format!("{RELEASE_HOST_PREFIX}v1/app.apk?x=1"),
             format!("{RELEASE_HOST_PREFIX}v1"),

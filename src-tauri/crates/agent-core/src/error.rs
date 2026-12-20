@@ -52,9 +52,7 @@ impl AgentErrorCode {
 
     pub const fn message(self) -> &'static str {
         match self {
-            Self::AiUnavailable => {
-                "Wally could not use the on-device AI engine."
-            }
+            Self::AiUnavailable => "Wally could not use the on-device AI engine.",
             Self::AiModelMissing => {
                 "No AI model is installed. Open the model settings to download one."
             }

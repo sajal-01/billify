@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
 pub(crate) mod auth;
+pub(crate) mod automation;
 pub(crate) mod edition;
 pub(crate) mod notifications;
-pub(crate) mod automation;
 pub(crate) mod update;
 pub(crate) mod wally;
 
