@@ -1,6 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import { DatePickerInput } from "@/components/ui/date-picker-input";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
@@ -172,12 +173,11 @@ export function StockAnalyticsPage() {
             <label htmlFor="analytics_as_of" className="block text-xs font-medium">
               As of
             </label>
-            <input
+            <DatePickerInput
               id="analytics_as_of"
-              type="date"
               value={asOfDate}
-              onChange={(e) => setAsOfDate(e.target.value)}
-              className="mt-1 min-h-11 rounded border border-input bg-background px-2 text-sm"
+              onValueChange={setAsOfDate}
+              className="mt-1 min-h-11"
             />
           </div>
         )}
@@ -214,7 +214,7 @@ export function StockAnalyticsPage() {
             </p>
           )}
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table data-slot="table" className="w-full text-sm">
               <caption className="sr-only">Stock ageing by FIFO layer</caption>
               <thead>
                 <tr className="border-b text-left">
@@ -287,7 +287,7 @@ export function StockAnalyticsPage() {
 
       {tab === "slow" && (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table data-slot="table" className="w-full text-sm">
             <caption className="sr-only">Slow-moving and dead stock</caption>
             <thead>
               <tr className="border-b text-left">
@@ -369,7 +369,7 @@ export function StockAnalyticsPage() {
             Suggested quantities are a guide only; nothing is ordered.
           </p>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table data-slot="table" className="w-full text-sm">
               <caption className="sr-only">Reorder suggestions</caption>
               <thead>
                 <tr className="border-b text-left">

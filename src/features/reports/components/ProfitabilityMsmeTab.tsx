@@ -1,6 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import { DatePickerInput } from "@/components/ui/date-picker-input";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { formatINR } from "@/lib/format";
@@ -154,7 +155,7 @@ export function ProfitabilityMsmeTab({
         {profit.data && (
           <>
             <div className="overflow-x-auto rounded border">
-              <table className="w-full text-xs">
+              <table data-slot="table" className="w-full text-xs">
                 <thead>
                   <tr className="border-b text-left">
                     <th className="p-2">{t("reports.profitability.label")}</th>
@@ -236,7 +237,7 @@ export function ProfitabilityMsmeTab({
                     ? t("reports.profitability.topSellers")
                     : t("reports.profitability.slowSellers")}
                 </h4>
-                <table className="w-full text-xs">
+                <table data-slot="table" className="w-full text-xs">
                   <tbody>
                     {rows.length === 0 && (
                       <tr>
@@ -282,7 +283,7 @@ export function ProfitabilityMsmeTab({
         </div>
         {cashCredit.data && (
           <div className="overflow-x-auto rounded border">
-            <table className="w-full text-xs">
+            <table data-slot="table" className="w-full text-xs">
               <thead>
                 <tr className="border-b text-left">
                   <th className="p-2">{t("reports.profitability.basis")}</th>
@@ -314,7 +315,7 @@ export function ProfitabilityMsmeTab({
         )}
         {paymentModes.data && (
           <div className="overflow-x-auto rounded border">
-            <table className="w-full text-xs">
+            <table data-slot="table" className="w-full text-xs">
               <thead>
                 <tr className="border-b text-left">
                   <th className="p-2">{t("reports.profitability.mode")}</th>
@@ -345,12 +346,11 @@ export function ProfitabilityMsmeTab({
         <div className="flex flex-wrap items-end gap-2">
           <label htmlFor={`${ids}-asof`} className="flex flex-col text-xs font-medium">
             {t("reports.profitability.asOfDate")}
-            <input
+            <DatePickerInput
               id={`${ids}-asof`}
-              type="date"
               value={asOf}
-              onChange={(e) => setAsOf(e.target.value)}
-              className="mt-1 min-h-11 rounded-md border border-input bg-background px-2"
+              onValueChange={setAsOf}
+              className="mt-1 min-h-11"
             />
           </label>
           <label htmlFor={`${ids}-limit`} className="flex flex-col text-xs font-medium">
@@ -397,7 +397,7 @@ export function ProfitabilityMsmeTab({
               })}
             </p>
             <div className="overflow-x-auto rounded border">
-              <table className="w-full text-xs">
+              <table data-slot="table" className="w-full text-xs">
                 <thead>
                   <tr className="border-b text-left">
                     <th className="p-2">{t("reports.profitability.vendor")}</th>

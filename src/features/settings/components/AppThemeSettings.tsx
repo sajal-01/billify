@@ -170,7 +170,7 @@ export function AppThemeSettings() {
           App theme
         </CardTitle>
         <CardDescription>
-          Choose how Billify looks in light and dark mode.
+          Choose how Gintee looks in light and dark mode.
         </CardDescription>
       </CardHeader>
       <CardContent>

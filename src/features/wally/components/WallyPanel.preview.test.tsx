@@ -198,10 +198,22 @@ beforeEach(() => {
 });
 
 describe("WallyPanel preview panel", () => {
+  it("changes the reply effort using the keyboard in the model picker", async () => {
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(screen.getByRole("button", { name: "Select model and effort" }));
+    // The floating positioner can be marked hidden in JSDOM's zero-sized viewport.
+    const effort = await screen.findByLabelText("Effort");
+    expect(effort).toHaveAttribute("aria-valuetext", "Balanced");
+    effort.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(effort).toHaveAttribute("aria-valuetext", "Deep");
+    expect(localStorage.getItem("wally.effort")).toBe("deep");
+  });
   it("auto-opens the first document, keeps focus in the input and respects a user close until a new document appears", async () => {
     const user = userEvent.setup();
     const view = renderPanel();
-    await waitFor(() => expect(screen.getByRole("region")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("region", { name: /INV-/ })).toBeInTheDocument());
     const input = screen.getByRole("textbox");
     input.focus();
     expect(document.activeElement).toBe(input);
@@ -223,12 +235,12 @@ describe("WallyPanel preview panel", () => {
         </QueryClientProvider>
       </I18nextProvider>,
     );
-    await waitFor(() => expect(screen.getByRole("region")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("region", { name: /INV-/ })).toBeInTheDocument());
     expect(document.activeElement).toBe(input);
 
     // The user closes the panel.
     await user.click(screen.getByRole("button", { name: "Close preview" }));
-    expect(screen.queryByRole("region")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /INV-/ })).not.toBeInTheDocument();
 
     // Same document in a later render does not reopen the panel.
     view.rerender(
@@ -242,7 +254,7 @@ describe("WallyPanel preview panel", () => {
         </QueryClientProvider>
       </I18nextProvider>,
     );
-    expect(screen.queryByRole("region")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /INV-/ })).not.toBeInTheDocument();
 
     // A new document appears and opens the panel again.
     state.conversation = {
@@ -260,19 +272,19 @@ describe("WallyPanel preview panel", () => {
         </QueryClientProvider>
       </I18nextProvider>,
     );
-    await waitFor(() => expect(screen.getByRole("region")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("region", { name: /INV-/ })).toBeInTheDocument());
   });
 
   it("restores the open document and width when the conversation reopens", async () => {
     const view = renderPanel();
-    await waitFor(() => expect(screen.getByRole("region")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("region", { name: /INV-/ })).toBeInTheDocument());
     const saved = window.localStorage.getItem("billify:wally:preview:conv-1");
     expect(saved).toContain("inv-pdf-1");
     view.unmount();
 
     renderPanel();
-    await waitFor(() => expect(screen.getByRole("region")).toBeInTheDocument());
-    expect(screen.getByRole("region")).toHaveAccessibleName(/INV-0001/);
+    await waitFor(() => expect(screen.getByRole("region", { name: /INV-/ })).toBeInTheDocument());
+    expect(screen.getByRole("region", { name: /INV-/ })).toHaveAccessibleName(/INV-0001/);
   });
 
   it("shows an amber Full access chip and asks for confirmation before switching", async () => {

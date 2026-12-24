@@ -121,6 +121,7 @@ export function PartyForm({
     control,
     getValues,
     setValue,
+    trigger,
     setError,
     formState: { errors, isSubmitting, dirtyFields },
   } = useForm<PartyFormValues>({
@@ -644,11 +645,9 @@ export function PartyForm({
           id="party_phone"
           value={watchedPhone}
           onChange={(next) =>
-            setValue("phone", next, {
-              shouldDirty: true,
-              shouldValidate: true,
-            })
+            setValue("phone", next, { shouldDirty: true })
           }
+          onBlur={() => void trigger("phone")}
           error={errors.phone?.message}
         />
 
@@ -1003,6 +1002,7 @@ export function PartyForm({
           </button>
         )}
         <button
+          aria-busy={isSubmitting || createParty.isPending || updateParty.isPending}
           type="submit"
           disabled={
             isSubmitting || createParty.isPending || updateParty.isPending

@@ -3,7 +3,8 @@
 
 //! B09: sharing URLs, payment reminders and due-bill notifications.
 
-use billify_lib::{
+use billing_core::gstin::compute_gstin_checksum;
+use gintee_lib::{
     db::{self, Database},
     services::{
         catalog::{ItemInput, create_item, search_hsn_sac},
@@ -27,7 +28,6 @@ use billify_lib::{
         },
     },
 };
-use billing_core::gstin::compute_gstin_checksum;
 
 const AS_OF: &str = "2026-05-20";
 
@@ -228,7 +228,7 @@ fn issue_bill(s: &Seed, party_id: &str, doc_date: &str, due_date: &str, key: &st
     draft.id
 }
 
-fn reminders(s: &Seed) -> Vec<billify_lib::services::reminders::PaymentReminderDto> {
+fn reminders(s: &Seed) -> Vec<gintee_lib::services::reminders::PaymentReminderDto> {
     list_payment_reminders(
         &s.db,
         PaymentRemindersInput {

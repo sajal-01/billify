@@ -5,10 +5,11 @@
 //! GSTR-3B summary (ITC from B12a where imported), books-versus-return
 //! differences, and the blocked GSTR-1 export adapter.
 
-use billify_lib::{
+use billing_core::gstin::compute_gstin_checksum;
+use gintee_lib::{
     db::{self, Database},
     services::{
-        catalog::{ItemInput, create_item, search_hsn_sac},
+        catalog::{ItemInput, SetHsnRateInput, create_item, search_hsn_sac, set_hsn_rate},
         documents::ConvertDocumentInput,
         gst_preview::PreviewDiscount,
         gstr_preparation::{
@@ -32,7 +33,6 @@ use billify_lib::{
         setup::{CompleteSetupInput, complete_setup},
     },
 };
-use billing_core::gstin::compute_gstin_checksum;
 use rusqlite::params;
 
 fn valid_gstin(state: &str, pan: &str) -> String {
@@ -407,7 +407,7 @@ fn totals_equal_sales_register_and_journals_and_non_posting_documents_are_exclud
     )
     .unwrap();
     // Convert the quotation into a proforma draft: still non-posting.
-    billify_lib::services::documents::convert_document(
+    gintee_lib::services::documents::convert_document(
         &s.db,
         ConvertDocumentInput {
             source_doc_type: "quotation".into(),
@@ -539,101 +539,41 @@ fn preflight_detects_missing_hsns_rate_mismatch_gaps_cancellations_and_pending_i
     );
     cancel_sales_invoice(&s.db, cancelled, "Duplicate billing".into()).unwrap();
 
-    // Simulate legacy rows: an issued invoice with a blank HSN and an invalid
-    // buyer GSTIN, and a billed rate that differs from the effective HSN rate.
-    {
-        let conn = s.db.0.lock().unwrap();
-        conn.execute(
-            "UPDATE items SET hsn_sac_id = (SELECT id FROM hsn_sac_master WHERE code = '8471') WHERE id = ?1",
-            [&s.item_id],
-        )
-        .ok();
-        // Change the item's effective rate to 12% and bill a new invoice at 18%
-        // by altering the tax rate row after issue is simpler: update the
-        // tax_rates row used by HSN history.
-        conn.execute(
-            "UPDATE tax_rates SET rate_bps = 1200 WHERE id = 'tr-18'",
-            [],
-        )
-        .unwrap();
-    }
-    // New item at 12% rate to create a fresh invoice, then restore 18% and bill
-    // via the old item price? Instead: issue another invoice at the 12% rate,
-    // then move the HSN history to 18% so the billed rate mismatches.
-    let hsn_id: String =
+    // Issue at 18%, then record a retroactive 12% HSN rate without altering the
+    // issued line or either shared tax-rate row.
+    let rate_change_date = "2026-05-12";
+    let shifted = issue(
+        &s,
+        sales_input(
+            &s,
+            "sales_invoice",
+            &s.party_id,
+            rate_change_date,
+            "1",
+            "100.00",
+        ),
+    );
+    let hsn_sac_id =
         s.db.0
             .lock()
             .unwrap()
             .query_row(
-                "SELECT id FROM hsn_sac_master WHERE code = '8471'",
-                [],
-                |r| r.get(0),
+                "SELECT hsn_sac_id FROM items WHERE id = ?1",
+                [&s.item_id],
+                |row| row.get(0),
             )
             .unwrap();
-    let item_id_new = create_item(
+    set_hsn_rate(
         &s.db,
-        ItemInput {
-            name: "Rate Shift".into(),
-            sku: Some("RS-1".into()),
-            hsn_sac_id: Some(hsn_id.clone()),
-            unit_code: "NOS".into(),
-            tax_rate_id: Some("tr-18".into()),
-            sale_price: "100.00".into(),
-            purchase_price: "70.00".into(),
-            is_service: false,
-            track_stock: true,
-            reorder_level: 0,
-            tax_inclusive: false,
-            category: None,
-            brand: None,
-            mrp: None,
-            mrp_inclusive: None,
-            alternate_units: None,
-            barcodes: None,
-            parent_item_id: None,
-            variant_attributes: None,
+        SetHsnRateInput {
+            hsn_sac_id,
+            tax_rate_id: "tr-12".into(),
+            effective_from: rate_change_date.into(),
         },
     )
-    .unwrap()
-    .id;
-    let mut shift = sales_input(
-        &s,
-        "sales_invoice",
-        &s.party_id,
-        "2026-05-12",
-        "1",
-        "100.00",
-    );
-    shift.lines[0].item_id = item_id_new;
-    issue(&s, shift);
-    // Move the effective HSN rate to 18% (tr-18 restored by setup? tr-18 exists
-    // as a shared rate; 5% rate tr-5 is seeded by migrations? Use existing rate
-    // with a different bps).
-    let other_rate: String =
-        s.db.0
-            .lock()
-            .unwrap()
-            .query_row(
-                "SELECT id FROM tax_rates WHERE rate_bps != 1200 LIMIT 1",
-                [],
-                |r| r.get(0),
-            )
-            .unwrap();
-    s.db.0
-        .lock()
-        .unwrap()
-        .execute(
-            "INSERT OR REPLACE INTO hsn_rate_history (id, hsn_sac_id, tax_rate_id, effective_from, device_id, created_at, updated_at)
-             VALUES ('hist-shift', ?1, ?2, '2020-01-01', 'dev', '2020-01-01T00:00:00Z', '2020-01-01T00:00:00Z')",
-            params![hsn_id, other_rate],
-        )
-        .unwrap();
+    .unwrap();
 
-    // Simulate a legacy invoice with a blank HSN by inserting a minimal issued
-    // row directly (issued rows are immutable through the service).
-    // Instead verify the HSN check on a generated document by clearing the HSN
-    // snapshot on a draft before issue? Issue recomputes from the item. Use a
-    // direct insert of a minimal sales_invoice + line with blank HSN.
+    // Insert a legacy draft with incomplete tax metadata, then mark it issued.
     {
         let conn = s.db.0.lock().unwrap();
         let series_id: String = conn
@@ -689,7 +629,7 @@ fn preflight_detects_missing_hsns_rate_mismatch_gaps_cancellations_and_pending_i
         .unwrap();
     }
 
-    // Advance the series so two numbers (INV-0003, INV-0004) are missing.
+    // Advance the series so INV-0004 is missing.
     {
         let conn = s.db.0.lock().unwrap();
         conn.execute(
@@ -747,8 +687,20 @@ fn preflight_detects_missing_hsns_rate_mismatch_gaps_cancellations_and_pending_i
         !bad_gstin.documents.iter().any(|d| d.document_id == keep),
         "clean invoice must not be flagged"
     );
-    // Numbering gap: the series next_number was advanced to 5 while INV-0003
-    // and INV-0004 were never allocated.
+    let rate_mismatch = preflight
+        .checks
+        .iter()
+        .find(|c| c.code == "rate_mismatch")
+        .unwrap();
+    assert_eq!(rate_mismatch.count, 1);
+    assert_eq!(rate_mismatch.documents[0].document_id, shifted);
+    assert!(
+        rate_mismatch.documents[0]
+            .detail
+            .contains("1800 bps differs from the effective HSN rate 1200 bps")
+    );
+
+    // The next series number is 5, but INV-0004 was never allocated.
     let gap = preflight
         .checks
         .iter()
@@ -759,16 +711,6 @@ fn preflight_detects_missing_hsns_rate_mismatch_gaps_cancellations_and_pending_i
     // Export refused while blocking errors exist.
     let err = request_gstr1_export(&s.db, input(&s, "2026-05")).unwrap_err();
     assert_eq!(err.code, "GSTR1_PREFLIGHT_BLOCKED");
-
-    // Restore the tax rate to avoid affecting other tests in this DB.
-    s.db.0
-        .lock()
-        .unwrap()
-        .execute(
-            "UPDATE tax_rates SET rate_bps = 1800 WHERE id = 'tr-18'",
-            [],
-        )
-        .unwrap();
 }
 
 #[test]
@@ -1186,7 +1128,7 @@ fn gstr1_section_csv_export_matches_official_headers_and_uses_config_threshold()
     let docs_csv = read_section("docs");
     assert!(docs_csv.contains("Invoices for outward supply,INV-0001,INV-0003,3,0"));
     assert!(docs_csv.contains("Credit Note,CN-0001,CN-0001,1,0"));
-    // at/atadj are header-only because Billify has no advance-receipt ledger.
+    // at/atadj are header-only because Gintee has no advance-receipt ledger.
     assert_eq!(read_section("at").lines().count(), 1);
     assert_eq!(read_section("atadj").lines().count(), 1);
     // hsn(b2b): HSN 8471 at 18% with both invoice and credit note netted.

@@ -1,6 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import { DatePickerInput } from "@/components/ui/date-picker-input";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { formatINR } from "@/lib/format";
@@ -200,12 +201,11 @@ export function ExpensesPage() {
       <div className="grid gap-3 rounded border p-3 sm:grid-cols-2 lg:grid-cols-3">
         <label htmlFor={`${ids}-date`} className="flex flex-col text-xs font-medium">
           {t("operations.expenseDate")}
-          <input
+          <DatePickerInput
             id={`${ids}-date`}
-            type="date"
             value={voucherDate}
-            onChange={(e) => setVoucherDate(e.target.value)}
-            className="min-h-11 rounded border border-input bg-background px-2"
+            onValueChange={setVoucherDate}
+            className="min-h-11"
           />
         </label>
         <label htmlFor={`${ids}-cat`} className="flex flex-col text-xs font-medium">
@@ -365,7 +365,7 @@ export function ExpensesPage() {
       <p className="m-0 text-xs text-muted-foreground">{t("operations.draftHint")}</p>
 
       <div className="overflow-x-auto rounded border">
-        <table className="w-full text-xs">
+        <table data-slot="table" className="w-full text-xs">
           <thead>
             <tr className="border-b text-left">
               <th className="p-2">{t("operations.voucher")}</th>
@@ -472,7 +472,7 @@ function CostCentreSummaryPanel() {
         />
       </div>
       <div className="overflow-x-auto rounded border">
-        <table className="w-full text-xs">
+        <table data-slot="table" className="w-full text-xs">
           <thead>
             <tr className="border-b text-left">
               <th className="p-2">{t("operations.costCentre")}</th>
@@ -565,7 +565,7 @@ export function OperationsReportsPanel() {
       <section aria-label={t("operations.pendingOrders")} className="space-y-2">
         <h2 className="m-0 text-sm font-semibold">{t("operations.pendingOrders")}</h2>
         <div className="overflow-x-auto rounded border">
-          <table className="w-full text-xs">
+          <table data-slot="table" className="w-full text-xs">
             <thead>
               <tr className="border-b text-left">
                 <th className="p-2">{t("operations.order")}</th>
@@ -626,7 +626,7 @@ export function OperationsReportsPanel() {
           />
         </div>
         <div className="overflow-x-auto rounded border">
-          <table className="w-full text-xs">
+          <table data-slot="table" className="w-full text-xs">
             <thead>
               <tr className="border-b text-left">
                 <th className="p-2">{t("operations.salesman")}</th>
@@ -692,6 +692,7 @@ export function OperationsReportsPanel() {
 }
 
 function RecurringPanel() {
+  const nextRunId = useId();
   const { t } = useTranslation();
   const schedules = useRecurringInvoices();
   const generate = useGenerateDueRecurringInvoices();
@@ -750,7 +751,7 @@ function RecurringPanel() {
         )}
       </div>
       <div className="overflow-x-auto rounded border">
-        <table className="w-full text-xs">
+        <table data-slot="table" className="w-full text-xs">
           <thead>
             <tr className="border-b text-left">
               <th className="p-2">{t("operations.name")}</th>
@@ -815,13 +816,13 @@ function RecurringPanel() {
             <option value="yearly">yearly</option>
           </select>
         </label>
-        <label className="flex flex-col text-xs font-medium">
+        <label htmlFor={nextRunId} className="flex flex-col text-xs font-medium">
           {t("operations.nextRun")}
-          <input
-            type="date"
+          <DatePickerInput
+            id={nextRunId}
             value={nextRun}
-            onChange={(e) => setNextRun(e.target.value)}
-            className="min-h-11 rounded border border-input bg-background px-2"
+            onValueChange={setNextRun}
+            className="min-h-11"
           />
         </label>
         <Button type="button" onClick={() => void add()}>

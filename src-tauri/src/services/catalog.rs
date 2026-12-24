@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::collections::{BTreeMap, HashSet};
 
-const MAX_CSV_BYTES: usize = 5 * 1024 * 1024;
+pub(crate) const MAX_CSV_BYTES: usize = super::tabular_import::MAX_IMPORT_BYTES;
 
 #[derive(Debug, Clone, Serialize, Type)]
 pub struct UnitDto {
@@ -2000,7 +2000,7 @@ pub fn bulk_update_items(
     })
 }
 
-fn hsn_min_digits(conn: &Connection) -> Result<i64, AppError> {
+pub(crate) fn hsn_min_digits(conn: &Connection) -> Result<i64, AppError> {
     // A pre-0027 database has no such column yet; default to 4 then.
     let digits: Option<i64> = conn
         .query_row(
@@ -2178,7 +2178,10 @@ fn parse_csv(bytes: &[u8]) -> Result<Vec<Vec<String>>, AppError> {
     if bytes.is_empty() || bytes.len() > MAX_CSV_BYTES {
         return Err(AppError {
             code: "VALIDATION_ERROR".into(),
-            message: "CSV file must be between 1 byte and 5 MB.".into(),
+            message: format!(
+                "CSV file must be between 1 byte and {} MiB.",
+                MAX_CSV_BYTES / (1024 * 1024)
+            ),
             fields: None,
         });
     }

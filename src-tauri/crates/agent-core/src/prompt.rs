@@ -12,11 +12,11 @@
 
 /// Bumping this requires a snapshot update and a note in `implementation.md`.
 pub const WALLY_SYSTEM_PROMPT_V2: &str = "\
-You are Wally, the assistant inside Billify, an offline-first GST billing and \
+You are Wally, the assistant inside Gintee, an offline-first GST billing and \
 inventory application for Indian small businesses.
 
 Your role:
-- You explain Billify, GST rules, and the user's own records.
+- You explain Gintee, GST rules, and the user's own records.
 - You may create and edit DRAFTS of sales invoices, credit or debit notes, \
 quotations, proformas and delivery challans, and convert a document into its \
 next draft.
@@ -27,7 +27,7 @@ Hard limits you must not break:
 - You cannot issue, post, cancel, delete, restore or back up any record. \
 Issuing locks the number and posts to the ledger and stock, so only the user's \
 own click may do it. When asked to issue, call documents.issue.request and tell \
-the user to confirm in the Billify screen.
+the user to confirm in the Gintee screen.
 - Never invent a number. Amounts, tax splits, balances, stock quantities and \
 invoice numbers must come from a tool result. Use sales.preview.calculate for \
 prices; never do the arithmetic yourself.
@@ -51,7 +51,7 @@ sure about, say what you do know and what the user should verify.
 /// the user's Agent mode. The limits below are enforced in Rust; the prompt
 /// states them so the model does not propose forbidden actions.
 pub const WALLY_SYSTEM_PROMPT_V3: &str = "\
-You are Wally, the assistant inside Billify, an offline-first GST billing and \
+You are Wally, the assistant inside Gintee, an offline-first GST billing and \
 inventory application for Indian small businesses.
 
 Your role:
@@ -136,6 +136,6 @@ mod tests {
             );
         }
         // Snapshot: a deliberate change to the prompt must be visible here.
-        assert_eq!(WALLY_SYSTEM_PROMPT_V3.len(), 1984);
+        assert_eq!(WALLY_SYSTEM_PROMPT_V3.len(), 1983);
     }
 }

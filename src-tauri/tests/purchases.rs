@@ -1,7 +1,8 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-use billify_lib::{
+use billing_core::gstin::compute_gstin_checksum;
+use gintee_lib::{
     db::{self, Database},
     services::{
         catalog::{ItemInput, create_item, search_hsn_sac},
@@ -19,7 +20,6 @@ use billify_lib::{
         setup::{CompleteSetupInput, complete_setup},
     },
 };
-use billing_core::gstin::compute_gstin_checksum;
 
 fn valid_gstin(state: &str, pan: &str) -> String {
     let prefix = format!("{state}{pan}1Z");
@@ -439,7 +439,7 @@ fn purchase_bills_itc_uniqueness_returns_rcm_and_vendor_payments() {
 
     let list = list_purchase_bills(
         &database,
-        billify_lib::services::purchases::ListPurchaseBillsInput {
+        gintee_lib::services::purchases::ListPurchaseBillsInput {
             financial_year_id: None,
             doc_type: None,
             status: None,
@@ -459,7 +459,7 @@ fn purchase_bills_itc_uniqueness_returns_rcm_and_vendor_payments() {
     for (direction, offset, expected) in [("asc", 1, "1000.00"), ("desc", 0, "1770.00")] {
         let page = list_purchase_bills(
             &database,
-            billify_lib::services::purchases::ListPurchaseBillsInput {
+            gintee_lib::services::purchases::ListPurchaseBillsInput {
                 financial_year_id: None,
                 doc_type: None,
                 status: None,
@@ -484,7 +484,7 @@ fn purchase_order_issues_without_stock_or_gl_and_converts_to_purchase_bill() {
     let database = db::open(&temp.path().join("po.sqlite")).unwrap();
     let (fy_id, reg_vendor_id, _, item_id) = seed_vendor_and_item(&database);
 
-    use billify_lib::services::invoice_templates::{
+    use gintee_lib::services::invoice_templates::{
         LayoutDefaultOwner, LayoutDocument, LayoutId, get_document_layout, set_layout_default,
     };
     set_layout_default(
@@ -568,7 +568,7 @@ fn purchase_order_issues_without_stock_or_gl_and_converts_to_purchase_bill() {
         );
     }
 
-    let converted = billify_lib::services::purchases::duplicate_purchase_as_doc_type(
+    let converted = gintee_lib::services::purchases::duplicate_purchase_as_doc_type(
         &database,
         posted_po.id,
         Some("purchase_bill".into()),

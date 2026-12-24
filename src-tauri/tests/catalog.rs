@@ -1,19 +1,19 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-use billify_lib::{
-    db,
-    services::catalog::{
-        CreateHsnSacInput, ItemInput, ListItemsInput, commit_items_csv_import, create_hsn_sac,
-        create_item, deactivate_item, get_item, list_items, restore_item, search_hsn_sac,
-        update_item,
-    },
-};
 use billing_core::{
     Decimal, parse_money,
     tax::{
         BuyerType, Discount, InvoiceInput, LineInput, RegistrationType, TaxTreatment,
         calculate_invoice,
+    },
+};
+use gintee_lib::{
+    db,
+    services::catalog::{
+        CreateHsnSacInput, ItemInput, ListItemsInput, commit_items_csv_import, create_hsn_sac,
+        create_item, deactivate_item, get_item, list_items, restore_item, search_hsn_sac,
+        update_item,
     },
 };
 use std::str::FromStr;

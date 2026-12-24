@@ -2,13 +2,64 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
 import { Link } from "react-router";
-import { Check, FileText, X } from "lucide-react";
+import { CircleCheck, CircleHelp, FileText, Link2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemMedia,
+  ItemTitle,
+} from "@/components/ui/item";
+import {
+  Trace,
+  TraceCollapsible,
+  TraceCollapsibleContent,
+  TraceCollapsibleTrigger,
+  TraceIcon,
+  TraceLine,
+  TraceTitle,
+} from "@/components/ui/trace";
 import { cn } from "@/lib/utils";
 import type { DocumentRef, TranscriptEntry } from "../lib/transcript";
 import { timeLabel } from "../lib/transcript";
 import { WallyTrace } from "./WallyTrace";
+
+function CitedAnswer({
+  text,
+  links,
+}: {
+  text: string;
+  links: TranscriptEntry["links"];
+}) {
+  const byLabel = new Map(
+    links
+      .filter(({ label }) => label && label !== "Open document")
+      .map((link) => [link.label, link]),
+  );
+  if (!byLabel.size) return text;
+  const labels = [...byLabel.keys()].sort((a, b) => b.length - a.length);
+  const pattern = new RegExp(
+    `(${labels.map((label) => label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`,
+    "g",
+  );
+  return text.split(pattern).map((fragment, index) => {
+    const source = byLabel.get(fragment);
+    return source ? (
+      <Link
+        key={index}
+        to={source.href}
+        className="rounded-sm font-medium text-primary underline decoration-dotted underline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        {fragment}
+      </Link>
+    ) : (
+      fragment
+    );
+  });
+}
 
 export type ApprovalState = {
   id: string;
@@ -57,29 +108,29 @@ export function WallyMessage({
     >
       <div
         className={cn(
-          "flex min-w-0 max-w-[85%] flex-col gap-1.5",
+          "flex max-w-[85%] min-w-0 flex-col gap-1.5",
           isUser && "items-end",
         )}
       >
-        {/* Reasoning and activity sit above the answer so the disclosure
-            controls never push the message body around. */}
         {!isUser && <WallyTrace entry={entry} streaming={streaming} />}
-        <div
-          className={cn(
-            "min-w-0 rounded-xl px-3 py-2 text-sm leading-relaxed",
-            isUser
-              ? "bg-primary text-primary-foreground"
-              : "bg-muted text-foreground",
-          )}
-        >
-          {entry.text ? (
-            <p className="m-0 whitespace-pre-wrap break-words">{entry.text}</p>
-          ) : streaming ? (
-            <span className="shimmer text-muted-foreground">
-              Wally is thinking…
-            </span>
-          ) : null}
-        </div>
+        {entry.text && (
+          <div
+            className={cn(
+              "min-w-0 rounded-xl px-3 py-2 text-sm leading-relaxed",
+              isUser
+                ? "bg-primary text-primary-foreground"
+                : "bg-muted text-foreground",
+            )}
+          >
+            <p className="m-0 wrap-break-word whitespace-pre-wrap">
+              {isUser ? (
+                entry.text
+              ) : (
+                <CitedAnswer text={entry.text} links={entry.links} />
+              )}
+            </p>
+          </div>
+        )}
         {!isUser && entry.documents.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {entry.documents.map((doc) => {
@@ -96,10 +147,13 @@ export function WallyMessage({
                     active && "border-primary ring-1 ring-primary",
                   )}
                 >
-                  <FileText aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+                  <FileText
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0 text-muted-foreground"
+                  />
                   <span className="flex min-w-0 flex-col">
                     <span className="truncate font-medium">{doc.title}</span>
-                    <span className="text-[10px] uppercase text-muted-foreground">
+                    <span className="text-[10px] text-muted-foreground uppercase">
                       {doc.docType.replace(/_/g, " ")}
                     </span>
                   </span>
@@ -121,55 +175,64 @@ export function WallyMessage({
                 live?.record_version ?? approval.recordVersion;
               const pending = state === "pending";
               return (
-                <div
+                <Item
                   key={approval.approvalId}
-                  className="flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-2.5 text-xs"
+                  size="sm"
+                  variant="outline"
+                  role="group"
+                  aria-label={t("wally.approvals.title")}
+                  className="min-w-0 rounded-xl bg-card"
                 >
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold">
-                      {t("wally.approvals.title")}
-                    </span>
-                    <span
-                      className={cn(
-                        "rounded-full px-2 py-0.5 text-[10px] font-medium capitalize",
-                        pending
-                          ? "bg-amber-100 text-amber-900"
-                          : state === "consumed" || state === "approved"
-                            ? "bg-emerald-100 text-emerald-900"
-                            : "bg-muted text-muted-foreground",
-                      )}
-                    >
-                      {state}
-                    </span>
-                  </div>
-                  <p className="m-0 break-words">{summary}</p>
-                  {stale && (
-                    <p
-                      role="status"
-                      className="m-0 rounded bg-amber-100 px-2 py-1 text-[11px] text-amber-900"
-                    >
-                      {t("wally.approvals.stale")}
-                    </p>
-                  )}
-                  <div className="flex flex-wrap items-center gap-2">
+                  <ItemMedia variant="icon">
+                    {state === "approved" || state === "consumed" ? (
+                      <CircleCheck aria-hidden="true" />
+                    ) : (
+                      <CircleHelp aria-hidden="true" />
+                    )}
+                  </ItemMedia>
+                  <ItemContent className="min-w-0 basis-40">
+                    <ItemTitle>
+                      {pending
+                        ? t("wally.approvals.title")
+                        : t(`wally.approvals.states.${state}`, {
+                            defaultValue: state,
+                          })}
+                    </ItemTitle>
+                    <ItemDescription className="line-clamp-none wrap-anywhere">
+                      {summary}
+                    </ItemDescription>
+                    {stale && (
+                      <p
+                        role="status"
+                        className="m-0 text-xs text-muted-foreground"
+                      >
+                        {t("wally.approvals.stale")}
+                      </p>
+                    )}
+                  </ItemContent>
+                  <ItemActions className="ms-auto flex-wrap justify-end">
                     {pending && (
                       <>
                         <Button
                           size="sm"
-                          onClick={() => onApprove?.(approval.approvalId)}
-                          disabled={busyApprovalId === approval.approvalId}
+                          variant="outline"
+                          onClick={() => onReject?.(approval.approvalId)}
+                          disabled={
+                            !onReject || busyApprovalId === approval.approvalId
+                          }
                         >
-                          <Check aria-hidden="true" />
-                          {t("wally.approvals.approve")}
+                          {t("wally.approvals.reject")}
                         </Button>
                         <Button
                           size="sm"
-                          variant="outline"
-                          onClick={() => onReject?.(approval.approvalId)}
-                          disabled={busyApprovalId === approval.approvalId}
+                          onClick={() => onApprove?.(approval.approvalId)}
+                          disabled={
+                            !onApprove ||
+                            stale ||
+                            busyApprovalId === approval.approvalId
+                          }
                         >
-                          <X aria-hidden="true" />
-                          {t("wally.approvals.reject")}
+                          {t("wally.approvals.approve")}
                         </Button>
                       </>
                     )}
@@ -189,24 +252,39 @@ export function WallyMessage({
                         {t("wally.approvals.review")}
                       </Button>
                     )}
-                  </div>
-                </div>
+                  </ItemActions>
+                </Item>
               );
             })}
           </div>
         )}
         {!isUser && entry.links.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {entry.links.map((link) => (
-              <Link
-                key={`${link.href}:${link.label}`}
-                to={link.href}
-                className="inline-flex min-h-9 items-center rounded-md border border-border bg-background px-2 py-1 text-xs font-medium text-primary underline underline-offset-2 hover:bg-muted"
-              >
-                Open {link.label}
-              </Link>
-            ))}
-          </div>
+          <Trace>
+            <TraceCollapsible>
+              <TraceCollapsibleTrigger>
+                <TraceLine>
+                  <TraceIcon>
+                    <Link2 />
+                  </TraceIcon>
+                  <TraceTitle>Sources ({entry.links.length})</TraceTitle>
+                </TraceLine>
+              </TraceCollapsibleTrigger>
+              <TraceCollapsibleContent>
+                <Trace>
+                  {entry.links.map((link) => (
+                    <Link key={link.href} to={link.href}>
+                      <TraceLine>
+                        <TraceIcon>
+                          <FileText />
+                        </TraceIcon>
+                        <TraceTitle>Open {link.label}</TraceTitle>
+                      </TraceLine>
+                    </Link>
+                  ))}
+                </Trace>
+              </TraceCollapsibleContent>
+            </TraceCollapsible>
+          </Trace>
         )}
         {entry.createdAt && (
           <span className="px-1 text-[11px] text-muted-foreground tabular-nums">

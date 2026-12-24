@@ -3,23 +3,42 @@
 
 import { LogIn, UserPlus } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
-import { Link, Navigate } from "react-router";
-import { PageActions } from "@/components/common/PageActions";
+import { Link, useLocation } from "react-router";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useAuthenticate, useAuthSession } from "./auth-api";
-import appLogo from "../../../src-tauri/icons/32x32.png";
+import type { RecoveryKit } from "@/types/generated/bindings";
+import { AuthCard, authErrorMessage } from "./AuthCard";
+import { RecoveryKitScreen } from "./RecoveryKitScreen";
+import { LocalWorkspacePicker } from "./LocalWorkspacePicker";
+import { prepareRecovery, useAuthenticate, useAuthSession } from "./auth-api";
 
 export function AuthPage({ mode }: { mode: "login" | "signup" }) {
   const { data: session } = useAuthSession();
   const authenticate = useAuthenticate();
+  const location = useLocation();
+  const [kit, setKit] = useState<RecoveryKit | null>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const signup = mode === "signup";
   const SubmitIcon = signup ? UserPlus : LogIn;
 
-  if (signup && !session?.can_signup) return <Navigate to="/login" replace />;
+  if (signup && !session?.can_signup) {
+    return (
+      <AuthCard
+        title="Create new account"
+        description="This workspace already has an owner. Sign in here, ask the owner to add you, or create a separate workspace."
+      >
+        <LocalWorkspacePicker create />
+        <Link
+          to="/login"
+          className="mt-4 inline-block text-sm font-medium text-primary underline"
+        >
+          Back to sign in
+        </Link>
+      </AuthCard>
+    );
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -34,115 +53,106 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
     setPending(true);
     setError("");
     try {
-      await authenticate(
-        mode,
-        { username, password },
-        fields.has("rememberMe"),
-      );
+      const input = { username, password };
+      if (signup) setKit(await prepareRecovery(input));
+      else await authenticate(input, fields.has("rememberMe"));
     } catch (failure) {
-      setError(
-        failure instanceof Error ? failure.message : "Please try again.",
-      );
+      setError(authErrorMessage(failure));
       passwordRef.current?.focus();
     } finally {
       setPending(false);
     }
   }
 
+  if (kit) return <RecoveryKitScreen kit={kit} onBack={() => setKit(null)} />;
+
   return (
-    <main className="mx-auto grid min-h-full w-full max-w-md place-items-center px-4 py-6 sm:py-10">
-      <section
-        className="w-full rounded-xl border bg-card p-5 shadow-sm sm:p-8"
-        aria-labelledby="auth-title"
-      >
-        <div className="mb-4 flex items-center gap-2 font-semibold text-primary">
-          <img src={appLogo} alt="" width={28} height={28} />
-          Billify App
-        </div>
-        {signup && <PageActions backTo="/login" className="mb-4" />}
-        <h1 id="auth-title" className="mb-2 text-2xl">
-          {signup ? "Create your local account" : "Sign in to Billify"}
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          {signup
-            ? "Create an owner account for this installation. If your business is not set up yet, the setup wizard will open next."
-            : "Use the username and password for this Billify installation."}
+    <AuthCard
+      title={signup ? "Create New Account" : "Sign in to Gintee"}
+      description={
+        signup
+          ? "Create an owner account for this installation. You’ll save your recovery file before the account is created."
+          : undefined
+      }
+    >
+      <LocalWorkspacePicker />
+      {!signup && location.state?.recovered === true && (
+        <p role="status" className="mt-4 text-sm">
+          Credentials saved. Sign in with your new details.
         </p>
-        <form
-          onSubmit={(event) => void submit(event)}
-          className="mt-5 space-y-4"
-        >
+      )}
+      <form onSubmit={(event) => void submit(event)} className="mt-5 space-y-4">
+        <div className="space-y-1.5">
+          <label htmlFor="auth-username" className="text-sm font-medium">
+            Username
+          </label>
+          <Input
+            className="min-h-11"
+            id="auth-username"
+            name="username"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            maxLength={64}
+            required
+            readOnly={pending}
+            aria-describedby={signup ? "auth-username-hint" : undefined}
+          />
+          {signup && (
+            <p
+              id="auth-username-hint"
+              className="m-0 text-xs text-muted-foreground"
+            >
+              Use 3–64 letters (A–Z), numbers, periods, underscores, or hyphens.
+            </p>
+          )}
+        </div>
+        <div className="space-y-1.5">
+          <label htmlFor="auth-password" className="text-sm font-medium">
+            Password
+          </label>
+          <Input
+            className="min-h-11"
+            id="auth-password"
+            name="password"
+            ref={passwordRef}
+            type="password"
+            autoComplete={signup ? "new-password" : "current-password"}
+            minLength={signup ? 8 : undefined}
+            maxLength={1024}
+            required
+            readOnly={pending}
+            aria-describedby={signup ? "auth-password-hint" : undefined}
+          />
+          {signup && (
+            <p
+              id="auth-password-hint"
+              className="m-0 text-xs text-muted-foreground"
+            >
+              Use at least 8 characters.
+            </p>
+          )}
+        </div>
+        {signup && (
           <div className="space-y-1.5">
-            <label htmlFor="auth-username" className="text-sm font-medium">
-              Username
+            <label htmlFor="auth-confirm" className="text-sm font-medium">
+              Confirm password
             </label>
             <Input
               className="min-h-11"
-              id="auth-username"
-              name="username"
-              autoComplete="username"
-              autoCapitalize="none"
-              spellCheck={false}
-              maxLength={64}
-              required
-              readOnly={pending}
-              aria-describedby={signup ? "auth-username-hint" : undefined}
-            />
-            {signup && (
-              <p
-                id="auth-username-hint"
-                className="m-0 text-xs text-muted-foreground"
-              >
-                Use 3–64 letters (A–Z), numbers, periods, underscores, or
-                hyphens.
-              </p>
-            )}
-          </div>
-          <div className="space-y-1.5">
-            <label htmlFor="auth-password" className="text-sm font-medium">
-              Password
-            </label>
-            <Input
-              className="min-h-11"
-              id="auth-password"
-              name="password"
-              ref={passwordRef}
+              id="auth-confirm"
+              name="confirmPassword"
               type="password"
-              autoComplete={signup ? "new-password" : "current-password"}
-              minLength={signup ? 8 : undefined}
+              autoComplete="new-password"
               maxLength={1024}
               required
               readOnly={pending}
-              aria-describedby={signup ? "auth-password-hint" : undefined}
             />
-            {signup && (
-              <p
-                id="auth-password-hint"
-                className="m-0 text-xs text-muted-foreground"
-              >
-                Use at least 8 characters.
-              </p>
-            )}
           </div>
-          {signup && (
-            <div className="space-y-1.5">
-              <label htmlFor="auth-confirm" className="text-sm font-medium">
-                Confirm password
-              </label>
-              <Input
-                className="min-h-11"
-                id="auth-confirm"
-                name="confirmPassword"
-                type="password"
-                autoComplete="new-password"
-                maxLength={1024}
-                required
-                readOnly={pending}
-              />
-            </div>
-          )}
-          {!signup && (
-            <div>
+        )}
+        {!signup && (
+          <div>
+            <div className="flex flex-row items-center justify-between gap-3">
               <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm font-medium">
                 <input
                   type="checkbox"
@@ -153,46 +163,61 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
                 />
                 Remember me
               </label>
-              <p
-                id="auth-remember-hint"
-                className="m-0 text-xs text-muted-foreground"
+              <Link
+                to="/recover-account"
+                className="inline-flex min-h-10 items-center text-sm font-medium text-primary underline"
               >
-                Stay signed in on this device for up to 30 days. Leave this off
-                on shared devices.
-              </p>
+                Recovery
+              </Link>
             </div>
-          )}
-          {error && (
             <p
-              role="alert"
-              className="m-0 rounded-md bg-destructive/10 p-3 text-sm text-destructive"
+              id="auth-remember-hint"
+              className="m-0 text-xs text-muted-foreground"
             >
-              {error}
+              Stay signed in on this device for up to 30 days. Leave this off on
+              shared devices.
             </p>
-          )}
-          <Button type="submit" className="w-full" disabled={pending}>
-            <SubmitIcon aria-hidden="true" className="size-4" />
-            {signup
-              ? pending
-                ? "Creating account…"
-                : "Create account"
-              : pending
-                ? "Signing in…"
-                : "Sign in"}
-          </Button>
-        </form>
-        {!signup && session?.can_signup && (
-          <PageActions className="mt-4">
-            <Link
-              to="/signup"
-              className={buttonVariants({ variant: "outline" })}
-            >
-              <UserPlus aria-hidden="true" className="size-4" />
-              Create a local account
-            </Link>
-          </PageActions>
+          </div>
         )}
-      </section>
-    </main>
+        {error && (
+          <p
+            role="alert"
+            className="m-0 rounded-md bg-destructive/10 p-3 text-sm text-destructive"
+          >
+            {error}
+          </p>
+        )}
+        <Button type="submit" className="w-full" disabled={pending}>
+          <SubmitIcon aria-hidden="true" className="size-4" />
+          {signup
+            ? pending
+              ? "Preparing recovery codes…"
+              : "Continue to recovery codes"
+            : pending
+              ? "Signing in…"
+              : "Sign in"}
+        </Button>
+      </form>
+      {signup && (
+        <p className="mt-4 text-sm text-muted-foreground">
+          Already have an account?{" "}
+          <Link to="/login" className="font-medium text-primary underline">
+            Sign in
+          </Link>
+        </p>
+      )}
+      {!signup && (
+        <Link
+          to="/signup"
+          className={buttonVariants({
+            variant: "outline",
+            className: "mt-4 w-full",
+          })}
+        >
+          <UserPlus aria-hidden="true" data-icon="inline-start" />
+          Create new account
+        </Link>
+      )}
+    </AuthCard>
   );
 }

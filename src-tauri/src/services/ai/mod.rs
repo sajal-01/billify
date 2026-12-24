@@ -2,95 +2,266 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
 //! Engine selection and model bookkeeping.
-//!
-//! Phase 1 ships one usable implementation, [`StubEngine`]. The native
-//! LiteRT-LM engine is added behind the same [`ModelEngine`] trait in the next
-//! build step; until it is compiled in, selection must degrade to an honest
-//! `Unavailable` probe rather than failing at request time.
+//! Production inference never falls back to demonstration output.
 
 pub mod capabilities;
 pub mod catalogue;
 pub mod download;
 #[cfg(test)]
 mod download_tests;
-pub mod sidecar;
 
 use crate::db::Database;
 use crate::services::AppError;
-use agent_core::{EngineKind, ModelInfo, ModelState, ModelTier};
-use ai_runtime::{ModelEngine, StubEngine};
+use agent_core::{
+    AgentError, AgentErrorCode, ChatRequest, ChatResult, EngineCapability, EngineKind, EngineProbe,
+    ModelInfo, ModelState, ModelTier,
+};
+use ai_runtime::{Cancellation, ChunkSink, ModelEngine};
 use rusqlite::{OptionalExtension, params};
-use std::sync::Arc;
+#[cfg(any(
+    all(windows, target_arch = "x86_64"),
+    all(target_os = "android", target_pointer_width = "64")
+))]
+use std::{path::Path, sync::Mutex};
+use std::{path::PathBuf, sync::Arc};
 
-/// Owns the active engine for the process and caches it.
-///
-/// The manager is cheap to clone (`Arc` inside) and never holds the database
-/// lock. Engine construction is lazy so app startup is unaffected.
+#[derive(Default)]
 pub struct ModelManager {
-    stub: Arc<dyn ModelEngine>,
-    /// Motore reale, costruito pigramente al primo uso.
-    litert: std::sync::OnceLock<Arc<dyn ModelEngine>>,
-    models_dir: std::sync::Mutex<Option<std::path::PathBuf>>,
+    #[cfg(target_os = "android")]
+    android: Option<tauri::AppHandle>,
+    #[cfg(any(
+        all(windows, target_arch = "x86_64"),
+        all(target_os = "android", target_pointer_width = "64")
+    ))]
+    paths: Option<(PathBuf, PathBuf)>,
+    #[cfg(any(
+        all(windows, target_arch = "x86_64"),
+        all(target_os = "android", target_pointer_width = "64")
+    ))]
+    native: Mutex<Option<NativeSlot>>,
 }
 
-impl Default for ModelManager {
-    fn default() -> Self {
-        Self::new()
+#[cfg(any(
+    all(windows, target_arch = "x86_64"),
+    all(target_os = "android", target_pointer_width = "64")
+))]
+struct NativeSlot {
+    path: PathBuf,
+    modified: Option<std::time::SystemTime>,
+    engine: Arc<dyn ModelEngine>,
+}
+
+struct OfflineEngine(EngineProbe);
+impl ModelEngine for OfflineEngine {
+    fn kind(&self) -> EngineKind {
+        EngineKind::Litert
     }
+    fn capability(&self) -> EngineCapability {
+        EngineCapability::text_only(self.kind())
+    }
+    fn probe(&self) -> EngineProbe {
+        self.0.clone()
+    }
+    fn list_models(&self) -> Vec<ModelInfo> {
+        Vec::new()
+    }
+    fn chat(
+        &self,
+        _: ChatRequest,
+        _: ChunkSink,
+        cancel: Cancellation,
+    ) -> Result<ChatResult, AgentError> {
+        cancel.check()?;
+        Err(match &self.0 {
+            EngineProbe::NeedsModel => AgentError::new(AgentErrorCode::AiModelMissing),
+            EngineProbe::Unavailable { reason } => {
+                AgentError::with_hint(AgentErrorCode::AiUnavailable, reason)
+            }
+            EngineProbe::Ready { .. } => AgentError::new(AgentErrorCode::Internal),
+        })
+    }
+}
+
+fn offline(reason: &str) -> Arc<dyn ModelEngine> {
+    Arc::new(OfflineEngine(EngineProbe::Unavailable {
+        reason: reason.into(),
+    }))
 }
 
 impl ModelManager {
     pub fn new() -> Self {
+        Self::default()
+    }
+
+    #[cfg(not(target_os = "android"))]
+    pub fn with_paths(models_dir: PathBuf, resources_dir: PathBuf) -> Self {
+        #[cfg(any(
+            all(windows, target_arch = "x86_64"),
+            all(target_os = "android", target_pointer_width = "64")
+        ))]
+        return Self {
+            paths: Some((
+                models_dir,
+                resources_dir.join("native/litert/litert-lm.dll"),
+            )),
+            ..Self::default()
+        };
+        #[cfg(not(any(
+            all(windows, target_arch = "x86_64"),
+            all(target_os = "android", target_pointer_width = "64")
+        )))]
+        {
+            let _ = (models_dir, resources_dir);
+            Self::default()
+        }
+    }
+
+    #[cfg(target_os = "android")]
+    pub fn with_android(models_dir: PathBuf, app: tauri::AppHandle) -> Self {
+        #[cfg(target_pointer_width = "32")]
+        let _ = models_dir;
         Self {
-            stub: Arc::new(StubEngine::new()),
-            litert: std::sync::OnceLock::new(),
-            models_dir: std::sync::Mutex::new(None),
+            android: Some(app),
+            #[cfg(target_pointer_width = "64")]
+            paths: Some((models_dir, PathBuf::from("liblitert-lm.so"))),
+            ..Self::default()
         }
     }
 
-    /// Tell the manager where weights live and how to reach the database.
-    ///
-    /// Called once at startup. Without it, `litert` selection stays on the
-    /// stub, which keeps tests and a fresh install working.
-    pub fn configure(&self, models_dir: std::path::PathBuf) {
-        if let Ok(mut held) = self.models_dir.lock() {
-            *held = Some(models_dir);
-        }
+    #[cfg(target_os = "android")]
+    fn device_info(&self) -> Option<capabilities::DeviceInfo> {
+        use tauri::Manager;
+        self.android
+            .as_ref()?
+            .try_state::<capabilities::AndroidPlatform>()?
+            .device_info()
     }
 
-    fn litert_engine(&self) -> Option<Arc<dyn ModelEngine>> {
-        let dir = self.models_dir.lock().ok().and_then(|dir| dir.clone())?;
-        Some(
-            self.litert
-                .get_or_init(|| Arc::new(sidecar::SidecarEngine::new(dir)) as Arc<dyn ModelEngine>)
-                .clone(),
+    #[cfg(target_os = "android")]
+    pub fn android_limit(&self, tier: ModelTier, starting_turn: bool) -> Option<&'static str> {
+        capabilities::android_ai_limit(
+            self.device_info(),
+            tier,
+            cfg!(target_pointer_width = "64"),
+            starting_turn,
         )
     }
 
-    /// Resolve the engine for a configured kind.
-    ///
-    /// `litert` and `external` intentionally return the stub until their
-    /// implementations land, so a settings row written by a future build never
-    /// makes an older build unusable.
-    pub fn active_engine(&self, kind: EngineKind) -> Arc<dyn ModelEngine> {
-        match kind {
-            EngineKind::Litert => self
-                .litert_engine()
-                .unwrap_or_else(|| Arc::clone(&self.stub)),
-            // `external` is not implemented; the stub is the honest fallback.
-            EngineKind::External | EngineKind::Stub => Arc::clone(&self.stub),
+    pub fn release_model(&self) {
+        #[cfg(any(
+            all(windows, target_arch = "x86_64"),
+            all(target_os = "android", target_pointer_width = "64")
+        ))]
+        if let Ok(mut held) = self.native.lock() {
+            held.take();
+        }
+    }
+
+    pub fn active_engine(
+        &self,
+        db: &Database,
+        kind: EngineKind,
+        tier: ModelTier,
+    ) -> Result<Arc<dyn ModelEngine>, AppError> {
+        #[cfg(target_os = "android")]
+        if let Some(reason) = self.android_limit(tier, false) {
+            return Ok(offline(reason));
+        }
+        if kind != EngineKind::Litert {
+            return Ok(offline("Select an installed LiteRT model."));
+        }
+        #[cfg(not(any(
+            all(windows, target_arch = "x86_64"),
+            all(target_os = "android", target_pointer_width = "64")
+        )))]
+        {
+            let _ = (db, tier);
+            Ok(offline("Native inference is not available in this build."))
+        }
+        #[cfg(any(
+            all(windows, target_arch = "x86_64"),
+            all(target_os = "android", target_pointer_width = "64")
+        ))]
+        {
+            let Some((models_dir, dll)) = &self.paths else {
+                return Ok(offline("The packaged runtime is not configured."));
+            };
+            let Some((path, modified)) = verified_artifact(db, models_dir, tier)? else {
+                self.release_model();
+                return Ok(Arc::new(OfflineEngine(EngineProbe::NeedsModel)));
+            };
+            let mut held = self
+                .native
+                .lock()
+                .map_err(|_| AppError::internal("wally_native_lock"))?;
+            if let Some(slot) = held
+                .as_ref()
+                .filter(|slot| slot.path == path && slot.modified == modified)
+            {
+                return Ok(slot.engine.clone());
+            }
+            let engine: Arc<dyn ModelEngine> =
+                Arc::new(ai_runtime::LiteRtEngine::new(dll.clone(), path.clone()));
+            *held = Some(NativeSlot {
+                path,
+                modified,
+                engine: engine.clone(),
+            });
+            Ok(engine)
         }
     }
 
     /// Total physical memory, when the platform reports it.
     pub fn total_ram_bytes(&self) -> Option<i64> {
+        #[cfg(target_os = "android")]
+        return self.device_info().map(|info| info.total_bytes);
+        #[cfg(not(target_os = "android"))]
         capabilities::total_ram_bytes()
     }
 
     /// Free space on the application data volume.
     pub fn free_disk_bytes(&self) -> Option<i64> {
+        #[cfg(target_os = "android")]
+        return self.device_info().map(|info| info.free_disk_bytes);
+        #[cfg(not(target_os = "android"))]
         capabilities::free_disk_bytes()
     }
+}
+
+#[cfg(any(
+    all(windows, target_arch = "x86_64"),
+    all(target_os = "android", target_pointer_width = "64")
+))]
+fn verified_artifact(
+    db: &Database,
+    dir: &Path,
+    tier: ModelTier,
+) -> Result<Option<(PathBuf, Option<std::time::SystemTime>)>, AppError> {
+    let artifact = catalogue::artifact(tier);
+    let path = dir.join(artifact.local_name());
+    let Ok(metadata) = path.metadata() else {
+        return Ok(None);
+    };
+    if !metadata.is_file() || i64::try_from(metadata.len()).ok() != Some(artifact.size_bytes) {
+        return Ok(None);
+    }
+    let conn =
+        db.0.lock()
+            .map_err(|_| AppError::internal("database_lock"))?;
+    let verified: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM wally_models WHERE engine='litert' AND state='ready'
+         AND tier=?1 AND file_name=?2 AND size_bytes=?3 AND sha256=?4 AND verified_at IS NOT NULL)",
+            params![
+                tier.id().rsplit('-').next(),
+                artifact.local_name(),
+                artifact.size_bytes,
+                artifact.sha256
+            ],
+            |row| row.get(0),
+        )
+        .map_err(|_| AppError::internal("wally_verified_model"))?;
+    Ok(verified.then(|| (path, metadata.modified().ok())))
 }
 
 /// Model catalogue for the settings UI.
@@ -225,6 +396,12 @@ pub fn accept_terms(db: &Database, tier: ModelTier) -> Result<(), AppError> {
 /// Development override for the terms gate and for exposing a tier before the
 /// native engine ships. Off by default; a support log can tell how a model
 /// arrived because the terms row is absent in this path.
+#[cfg(not(billify_dev))]
+pub fn developer_mode(_: &Database) -> Result<bool, AppError> {
+    Ok(false)
+}
+
+#[cfg(billify_dev)]
 pub fn developer_mode(db: &Database) -> Result<bool, AppError> {
     let conn =
         db.0.lock()
@@ -256,9 +433,10 @@ pub fn record_engine_state(db: &Database, enabled: bool) -> Result<(), AppError>
     Ok(())
 }
 
+#[cfg(any(billify_dev, test))]
 pub fn set_developer_mode(db: &Database, enabled: bool) -> Result<(), AppError> {
-    // Refuse in a release build: the override exists for development only.
-    if enabled && !cfg!(debug_assertions) {
+    // Refuse outside dev-channel builds: the override exists for development only.
+    if enabled && !cfg!(billify_dev) {
         return Err(AppError {
             code: "DEVELOPER_MODE_UNAVAILABLE".into(),
             message: "Developer mode is only available in a development build.".into(),
@@ -472,12 +650,13 @@ mod tests {
     }
 
     #[test]
-    fn manager_falls_back_to_the_stub_engine() {
+    fn manager_never_falls_back_to_a_demo_engine() {
         let manager = ModelManager::new();
+        let db = test_db();
         for kind in [EngineKind::Stub, EngineKind::Litert, EngineKind::External] {
-            let engine = manager.active_engine(kind);
-            assert_eq!(engine.kind(), EngineKind::Stub);
-            assert!(engine.probe().is_ready());
+            let engine = manager.active_engine(&db, kind, ModelTier::E2b).unwrap();
+            assert_eq!(engine.kind(), EngineKind::Litert);
+            assert!(!engine.probe().is_ready());
         }
     }
 }

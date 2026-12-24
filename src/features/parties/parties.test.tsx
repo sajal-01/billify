@@ -169,9 +169,7 @@ describe("PartiesPage, QuickAddPartyDialog, and CSV Import", () => {
 
     const rowCell = await screen.findByText("Acme Traders");
     expect(rowCell).toBeInTheDocument();
-    expect(
-      screen.queryByRole("link", { name: "Back" }),
-    ).not.toBeInTheDocument();
+
     expect(screen.getByText("₹1,250.50 DR")).toBeInTheDocument();
 
     const nameHeading = screen.getByRole("columnheader", { name: "Name" });
@@ -213,7 +211,7 @@ describe("PartiesPage, QuickAddPartyDialog, and CSV Import", () => {
     expect(
       await screen.findByRole("tab", { name: "Ledger" }),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole("link", { name: "Back" }));
+    await user.click(screen.getByRole("button", { name: "Back" }));
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/parties"),
     );
@@ -371,6 +369,19 @@ describe("PartiesPage, QuickAddPartyDialog, and CSV Import", () => {
     expect(
       await screen.findByText("Imported 1 parties from CSV."),
     ).toBeInTheDocument();
+
+    const importCalls = vi.mocked(invoke).mock.calls.filter(
+      ([command]) =>
+        command === "preview_parties_csv_import" ||
+        command === "commit_parties_csv_import",
+    );
+    const badUpload = { contentsBase64: btoa("name\n") };
+    const goodUpload = { contentsBase64: btoa("name\nOk Party\n") };
+    expect(importCalls).toEqual([
+      ["preview_parties_csv_import", badUpload, undefined],
+      ["preview_parties_csv_import", goodUpload, undefined],
+      ["commit_parties_csv_import", goodUpload, undefined],
+    ]);
   });
 
   it("exports reusable QuickAddPartyDialog from components", async () => {
@@ -394,10 +405,8 @@ describe("PartiesPage, QuickAddPartyDialog, and CSV Import", () => {
     );
 
     await user.type(await screen.findByLabelText("Party name *"), "Quick Co");
-    await user.selectOptions(
-      screen.getByLabelText("Phone country code"),
-      "GB",
-    );
+    await user.click(screen.getByRole("combobox", { name: "Phone country code" }));
+    await user.click(await screen.findByRole("option", { name: "United Kingdom (+44)" }));
     await user.type(screen.getByLabelText("Phone"), "7700900123");
     await user.click(screen.getByRole("button", { name: "Save party" }));
 

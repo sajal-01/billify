@@ -1,0 +1,7 @@
+{
+  "owner": "sajal-01",
+  "repo": "billify",
+  "stableManifestUrl": "https://github.com/sajal-01/billify/releases/latest/download/latest.json",
+  "devManifestUrl": "https://github.com/sajal-01/billify/releases/download/dev-channel/latest.json",
+  "releaseHostPrefix": "https://github.com/sajal-01/billify/releases/download/"
+}

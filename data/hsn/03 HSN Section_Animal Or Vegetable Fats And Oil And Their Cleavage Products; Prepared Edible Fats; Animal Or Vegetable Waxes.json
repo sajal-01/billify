@@ -1,0 +1,149 @@
+[
+  {
+    "hsn": 1501,
+    "new_rate": 5,
+    "old_rate": 12,
+    "rate_list": [5, 12],
+    "items": "Pig fats (including lard) and poultry fat,other than that of heading 0209 or 1503"
+  },
+  {
+    "hsn": 1502,
+    "new_rate": 5,
+    "old_rate": 12,
+    "rate_list": [5, 12],
+    "items": "Fats of bovine animals,sheep or goats,other than those of heading 1503"
+  },
+  {
+    "hsn": 1503,
+    "new_rate": 5,
+    "old_rate": 12,
+    "rate_list": [5, 12],
+    "items": "Lard stearin, lard oil, oleostearin, oleo-oil and tallow oil, not emulsified or mixed or otherwise prepared"
+  },
+  {
+    "hsn": 1504,
+    "new_rate": 5,
+    "old_rate": 12,
+    "rate_list": [5, 12],
+    "items": "Fats and oils and their fractions, of fish or marine mammals, whether or not refined, but not chemically modified"
+  },
+  {
+    "hsn": 1505,
+    "new_rate": 5,
+    "old_rate": 12,
+    "rate_list": [5, 12],
+    "items": "wool grease and fatty substances derived"
+  },
+  {
+    "hsn": 1506,
+    "new_rate": 5,
+    "old_rate": 12,
+    "rate_list": [5, 12],
+    "items": "therefrom (including lanolin)"
+  },
+  {
+    "hsn": 1507,
+    "new_rate": 5,
+    "old_rate": 5,
+    "rate_list": [5],
+    "items": "therefrom (including lanolin)"
+  },
+  {
+    "hsn": 1508,
+    "new_rate": 5,
+    "old_rate": 5,
+    "rate_list": [5],
+    "items": "Soya-bean oil and its fractions, whether or not refined, but not chemically modified"
+  },
+  {
+    "hsn": 1509,
+    "new_rate": 5,
+    "old_rate": 5,
+    "rate_list": [5],
+    "items": "ground-nut oil and its fractions, whether or not refined, but not chemically modified"
+  },
+  {
+    "hsn": 1510,
+    "new_rate": 5,
+    "old_rate": 5,
+    "rate_list": [5],
+    "items": "Other oils and their fractions, obtained solely from olives, whether or not refined, but not chemically modified, including blends of these oils or fractions with oils or fractions of heading 1509"
+  },
+  {
+    "hsn": 1511,
+    "new_rate": 5,
+    "old_rate": 5,
+    "rate_list": [5],
+    "items": "Other oils and their fractions obtained solely from olives, whether or not refined, but not chemically modified, including blends of these oils or fractions with oils or fractions of heading 1509"
+  },
+  {
+    "hsn": 1512,
+    "new_rate": 5,
+    "old_rate": 5,
+    "rate_list": [5],
+    "items": "Palm oil and its fractions, whether or not refined, but not chemically modified"
+  },
+  {
+    "hsn": 1513,
+    "new_rate": 5,
+    "old_rate": 5,
+    "rate_list": [5],
+    "items": "Sunflower seed, safflower or cotton seed oil and their fractions thereof, whether or not refined, but not chemically modified"
+  },
+  {
+    "hsn": 1514,
+    "new_rate": 5,
+    "old_rate": 5,
+    "rate_list": [5],
+    "items": "Coconut (copra), palm kernel or babassu oil and fractions thereof, whether or not refined, but not chemically modified"
+  },
+  {
+    "hsn": 1515,
+    "new_rate": 5,
+    "old_rate": 5,
+    "rate_list": [5],
+    "items": "Other fixed vegetable or microbial fats and oils (including jojoba oil) and their fractions, whether or not refined, but not chemically modified"
+  },
+  {
+    "hsn": 1516,
+    "new_rate": 5,
+    "old_rate": "5% or 12%",
+    "rate_list": [5, 12],
+    "items": "Animal, vegetable or microbial fats and oils and their fractions, partly or wholly hydrogenated, inter-esterified, re-esterified or elaidinised, whether or not refined, but not further prepared"
+  },
+  {
+    "hsn": 1517,
+    "new_rate": 5,
+    "old_rate": "5% or 12% or 18%",
+    "rate_list": [5, 12, 18],
+    "items": "Margarine; edible mixtures or preparations of animal, vegetable or microbial fats or oils or of fractions of different fats or oils of this chapter, other than edible fats and oils or their fractions of heading 1516"
+  },
+  {
+    "hsn": 1518,
+    "new_rate": 5,
+    "old_rate": "5% or 12%",
+    "rate_list": [5, 12],
+    "items": "Animal, vegetable or microbial fats and oils and their fractions, boiled, oxidised, dehydrated, sulphurised, blown, polymerised by heat in vacuum or in inert gas or otherwise chemically modified, excluding those of heading 1516; inedible mixtures or preparations of animal, vegetable or microbial fats or oils or of fractions of different fats or oils of this chapter, not elsewhere specified or included"
+  },
+  {
+    "hsn": 1520,
+    "new_rate": 5,
+    "old_rate": 18,
+    "rate_list": [5, 18],
+    "items": "Glycerol, crude; glycerol waters and glycerol lyes"
+  },
+  {
+    "hsn": 1521,
+    "new_rate": 5,
+    "old_rate": 18,
+    "rate_list": [5, 18],
+    "items": "Vegetable waxes (other than triglycerides), beeswax, other insect waxes and spermaceti, whether or not refined or coloured"
+  },
+  {
+    "hsn": 1522,
+    "new_rate": 5,
+    "old_rate": 18,
+    "rate_list": [5, 18],
+    "items": "Degras,residues resulting from the treatment of fatty substances or animal or vegetable waxes"
+  }
+]

@@ -1,0 +1,142 @@
+[
+  {
+    "hsn": 4101,
+    "new_rate": 5,
+    "old_rate": 5,
+    "rate_list": [5],
+    "items": "Raw hides and skins of bovine (including buffalo) or equine animals (fresh or salted, dried, limed, pickled or otherwise preserved, but not tanned, parchmentdressed or further prepared), whether or not dehaired or split"
+  },
+  {
+    "hsn": 4102,
+    "new_rate": 5,
+    "old_rate": 5,
+    "rate_list": [5],
+    "items": "Raw skins of sheep or lambs (fresh, or salted, dried, limed, pickled or otherwise preserved, but not tanned, parchment dressed or further prepared), whether or not with wool on or split, other than those excluded by note 1 ( c ) to this chapter"
+  },
+  {
+    "hsn": 4103,
+    "new_rate": 5,
+    "old_rate": 5,
+    "rate_list": [5],
+    "items": "Other raw hides and skins (fresh, or salted, dried, limed, pickled or otherwise preserved, but not tanned, parchment dressed or further prepared), whether or not dehaired or split, other than those excluded by note 1(b) or 1(c) to this chapter"
+  },
+  {
+    "hsn": 4104,
+    "new_rate": 5,
+    "old_rate": 5,
+    "rate_list": [5],
+    "items": "Tanned or crust hides and skins of bovine (including buffalo) or equine animals, without hair on, whether or not split, but not further prepared"
+  },
+  {
+    "hsn": 4105,
+    "new_rate": 5,
+    "old_rate": 5,
+    "rate_list": [5],
+    "items": "Tanned or crust skins of sheep or lambs, without wool on, whether or not split, but not further prepared"
+  },
+  {
+    "hsn": 4106,
+    "new_rate": 5,
+    "old_rate": 5,
+    "rate_list": [5],
+    "items": "Tanned or crust hides and skins of other animals, without wool or hair on, whether or not split but not further prepared"
+  },
+  {
+    "hsn": 4107,
+    "new_rate": 5,
+    "old_rate": 12,
+    "rate_list": [5, 12],
+    "items": "Leather further prepared after tanning or crusting, including parchment-dressed leather, of bovine (including buffalo) or equine animals, without hair on, whether or not split, other than leather of heading 4114"
+  },
+  {
+    "hsn": 4112,
+    "new_rate": 5,
+    "old_rate": 12,
+    "rate_list": [5, 12],
+    "items": "Leather further prepared after tanning or crusting, including parchment-dressed leather, of sheep or lamb, without wool on, whether or not split, other than leather of heading 4114"
+  },
+  {
+    "hsn": 4113,
+    "new_rate": 5,
+    "old_rate": 12,
+    "rate_list": [5, 12],
+    "items": "Leather further prepared after tanning or crusting, including parchment-dressed leather, of other animals, without wool or hair on, whether or not split, other than leather of heading 4114"
+  },
+  {
+    "hsn": 4114,
+    "new_rate": 5,
+    "old_rate": 12,
+    "rate_list": [5, 12],
+    "items": "Chamois (including combination chamois) leather; patent leather and patent laminated leather ; metallised leather"
+  },
+  {
+    "hsn": 4115,
+    "new_rate": 5,
+    "old_rate": 12,
+    "rate_list": [5, 12],
+    "items": "Composition leather with a basis of leather or leather fiber, in slabs, sheets or strip, whether or not in rolls; parings and other waste of leather or of composition leather, not suitable for the manufacture of leather articles; leather dust, powder and flour"
+  },
+  {
+    "hsn": 4201,
+    "new_rate": 18,
+    "old_rate": 18,
+    "rate_list": [18],
+    "items": "Saddlery and harness for any animal (including traces, leads, knee pads, muzzles, saddle cloths, saddle bags, dog coats and the like), of any material"
+  },
+  {
+    "hsn": 4202,
+    "new_rate": "5% or 18% — 5% for handbags and shopping bags of cotton or jute; 18% for other bags and cases (handicraft handbags and purses 5%).",
+    "old_rate": "12% or 18%",
+    "rate_list": [5, 18, 12],
+    "items": "Trunks, suit-cases, vanity-cases, executive cases, brief-cases, school satchels, spectacle cases, binocular cases, camera cases, musical instrument cases, gun cases, holsters and similar containers; travelling-bags, insulated food or beverages bags, toilet bags, rucksacks, handbags, shopping-bags, wallets, purses, map-cases, cigarette-cases, tobacco pouches, tool bags, sports bags, bottle cases, jewellery boxes, powder-boxes, cutlery cases and similar containers, of leather or of composition leather, of sheeting of plastics, of textile materials, of vulcanised fibre or of paperboard, or wholly or mainly covered with such materials or with paper"
+  },
+  {
+    "hsn": 4203,
+    "new_rate": "5% or 18% — 5% for gloves specially designed for sports; 18% for other leather apparel and clothing accessories.",
+    "old_rate": "12% or 18%",
+    "rate_list": [5, 18, 12],
+    "items": "Articles of apparel and clothing accessories, of leather or of composition leather"
+  },
+  {
+    "hsn": 4205,
+    "new_rate": 18,
+    "old_rate": 18,
+    "rate_list": [18],
+    "items": "Other articles of leather or of composition leather"
+  },
+  {
+    "hsn": 4206,
+    "new_rate": 18,
+    "old_rate": 18,
+    "rate_list": [18],
+    "items": "Articles of gut (other than silk-worm gut), of goldbeater's skin, of bladders or of tendons"
+  },
+  {
+    "hsn": 4301,
+    "new_rate": 18,
+    "old_rate": "18% or 28%",
+    "rate_list": [18, 28],
+    "items": "Raw furskins (including heads, tails, paws and other pieces or cuttings, suitable for furriers' use), other than raw hides and skins of heading 4101, 4102 or 4103"
+  },
+  {
+    "hsn": 4302,
+    "new_rate": 18,
+    "old_rate": "18% or 28%",
+    "rate_list": [18, 28],
+    "items": "Tanned or dressed furskins (including heads, tails, paws and other pieces or cuttings), unassembled, or assembled (without the addition of other materials) other than those of heading 4303"
+  },
+  {
+    "hsn": 4303,
+    "new_rate": 18,
+    "old_rate": 18,
+    "rate_list": [18],
+    "items": "Articles of apparel, clothing accessories and other articles of furskin"
+  },
+  {
+    "hsn": 4304,
+    "new_rate": 18,
+    "old_rate": 18,
+    "rate_list": [18],
+    "items": "Artificial fur and articles thereof"
+  }
+]

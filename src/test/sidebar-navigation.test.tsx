@@ -210,7 +210,9 @@ describe("secondary sidebar menus", () => {
   it("keeps one heading and highlights exactly one sub-menu row", async () => {
     const user = userEvent.setup();
     const router = mount("/");
-    await screen.findByRole("heading", { name: "Dashboard" });
+    await within(await screen.findByRole("main")).findByRole("heading", {
+      name: "Dashboard",
+    });
     const rail = within(
       screen.getByRole("complementary", { name: "Primary navigation" }),
     );
@@ -225,16 +227,10 @@ describe("secondary sidebar menus", () => {
     await user.click(within(nav).getByRole("link", { name: "New invoice" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/sales/new"));
     await waitFor(() => {
-      const links = within(nav).getAllByRole("link");
-      for (const link of links) {
-        expect(link).toHaveClass("secondary-sidebar-link");
-      }
-      const active = links.filter((link) =>
-        link.classList.contains("active"),
-      );
+      const active = within(nav).getAllByRole("link", { current: "page" });
       expect(active).toHaveLength(1);
       expect(active[0]).toHaveTextContent("New invoice");
-      expect(active[0]).toHaveAttribute("aria-current", "page");
+      expect(active[0]).toHaveClass("active");
     });
 
     await user.click(
@@ -244,18 +240,19 @@ describe("secondary sidebar menus", () => {
       expect(router.state.location.search).toBe("?docType=proforma_invoice"),
     );
     await waitFor(() => {
-      const after = within(nav)
-        .getAllByRole("link")
-        .filter((link) => link.classList.contains("active"));
-      expect(after).toHaveLength(1);
-      expect(after[0]).toHaveTextContent("Proforma invoice");
+      const active = within(nav).getAllByRole("link", { current: "page" });
+      expect(active).toHaveLength(1);
+      expect(active[0]).toHaveTextContent("Proforma invoice");
+      expect(active[0]).toHaveClass("active");
     });
   });
 
   it("keeps sub-menu links clickable back to back on the sales editor", async () => {
     const user = userEvent.setup();
     const router = mount("/");
-    await screen.findByRole("heading", { name: "Dashboard" });
+    await within(await screen.findByRole("main")).findByRole("heading", {
+      name: "Dashboard",
+    });
     const rail = within(
       screen.getByRole("complementary", { name: "Primary navigation" }),
     );

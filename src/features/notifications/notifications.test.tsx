@@ -4,7 +4,9 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+
+vi.hoisted(() => vi.stubGlobal("__BILLIFY_DEV__", true));
 
 import { NotificationButton } from "./NotificationButton";
 import { NotificationsPage } from "./NotificationsPage";

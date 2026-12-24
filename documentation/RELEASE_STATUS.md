@@ -1,13 +1,11 @@
-# Desktop release status
+# Release status
 
-This page describes the workflows available in the desktop app, not future release commitments. See [Validation](VALIDATION.md) for the recorded test and installed-app checks.
+This page describes product availability, not release commitments. Platform packages are listed in the [release notes](RELEASE-NOTES.md).
 
-| Area | Available | Current limits |
+| Area | Available | Boundary |
 | --- | --- | --- |
-| Workspace | Local business setup, local roles, approvals and backups | One active business per installation; no live sync between devices. A backup is for recovery or transfer, not sync. |
-| Sales and stock | Invoices, supported commercial document conversions, counter billing, printable receipts and inventory tracking | Check printers, scanners and receipt layouts on the hardware you use. |
-| GST preparation | Working summaries, mapped spreadsheet reconciliation, supported e-invoice and e-way bill exports, and signed IRP response import | No direct filing or live portal submission, official GSTR-1 filing file, official GSTR-2B or IMS file import, or IMS upload export. |
-| Sharing | Save PDFs, prepare reminders and open a WhatsApp or email message | Review the message, attach the saved PDF if needed, and send it yourself. |
-| Assistant | Look up business data and prepare or update supported drafts | Drafts require user review. Wally does not issue or post documents. |
-
-See the [product overview](PRODUCT_OVERVIEW.md), [GST export guide](EINVOICE.md) or [Wally guide](WALLY.md) for details.
+| Workspaces | Local business records, accounts, and backups | No live sync between installations. |
+| Sales and inventory | Invoices, vendor bills, commercial document conversion, counter billing, and stock tracking | Printer and scanner compatibility depends on the device and OS. |
+| Accounting | Financial statements, party balances, and bank reconciliation | Reports reflect recorded transactions and the selected reporting period. |
+| GST preparation | Working reports, reconciliation, supported offline exports, and supported IRP response import | No direct registration or filing. |
+| Sharing | PDF export and prepared email or WhatsApp messages | Gintee does not send messages on the user's behalf or automatically attach a saved PDF. |

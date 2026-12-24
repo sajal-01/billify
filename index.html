@@ -4,11 +4,24 @@
     <meta charset="UTF-8" />
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Billify</title>
+    <title>Gintee</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="/gintee-icon.png" />
+    <link rel="stylesheet" href="/startup-splash.css" />
+    <link rel="preload" href="/logo/gintee-splash.svg" as="image" />
   </head>
 
   <body>
-    <div id="root"></div>
+    <div id="startup-splash" role="status" aria-label="Starting Gintee">
+      <div class="startup-splash-spinner" aria-hidden="true" hidden>
+        <div class="ld-ticks"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="startup-splash-lockup" aria-hidden="true">
+        <img class="startup-splash-logo" src="/logo/gintee-splash.svg" width="1842" height="860" fetchpriority="high" alt="" />
+      </div>
+      <div class="startup-splash-tagline" aria-hidden="true">AI enabled accounting</div>
+    </div>
+    <div id="root" inert></div>
+    <script async src="/startup-splash.js"></script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

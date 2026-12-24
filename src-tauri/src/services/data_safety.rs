@@ -432,6 +432,16 @@ pub fn backup_to_path(
     record_completed(&mut conn, &info, "manual")
 }
 
+/// Always takes a verified backup before an update install, even if the daily
+/// rolling backup already ran today. Returns the path of the verified bundle.
+pub fn pre_update_backup(db: &Database, dir: &Path) -> Result<std::path::PathBuf, AppError> {
+    let backup_dir = dir.join("backups").join("pre-update");
+    fs::create_dir_all(&backup_dir).map_err(internal("pre_update_dir"))?;
+    let target = backup_dir.join(format!("{}.billify", Uuid::now_v7()));
+    backup_to_path(db, dir, &target, None)?;
+    Ok(target)
+}
+
 pub fn backup_to_writer(
     db: &Database,
     dir: &Path,
@@ -462,12 +472,12 @@ fn uuid_name(path: &Path, extension: &str) -> Option<Uuid> {
     (id.get_version_num() == 7 && path.file_stem()?.to_str()? == id.to_string()).then_some(id)
 }
 
-pub fn rolling_backup(db: &Database, dir: &Path, on_exit: bool) -> Result<(), AppError> {
+pub fn rolling_backup(db: &Database, dir: &Path, on_exit: bool) -> Result<bool, AppError> {
     let mut conn = db.0.lock().map_err(internal("database_lock"))?;
 
     let today = Utc::now().date_naive().to_string();
     if !on_exit && meta(&conn, DAILY)?.as_deref() == Some(today.as_str()) {
-        return Ok(());
+        return Ok(false);
     }
     let dir_rolling = dir.join("backups").join("rolling");
     fs::create_dir_all(&dir_rolling).map_err(internal("backup_rolling_dir"))?;
@@ -492,7 +502,7 @@ pub fn rolling_backup(db: &Database, dir: &Path, on_exit: bool) -> Result<(), Ap
     for (_, path) in files.into_iter().skip(keep) {
         fs::remove_file(path).map_err(internal("backup_retention_remove"))?;
     }
-    Ok(())
+    Ok(true)
 }
 
 fn read_candidate(
@@ -544,7 +554,7 @@ pub fn stage_restore(
     if pending.exists() {
         return Err(problem(
             "RESTORE_PENDING",
-            "A restore is already staged. Restart Billify to apply it.",
+            "A restore is already staged. Restart Gintee to apply it.",
         ));
     }
     let work = workspace(dir)?;
@@ -577,7 +587,7 @@ pub fn stage_restore(
     if pending.exists() {
         return Err(problem(
             "RESTORE_PENDING",
-            "A restore is already staged. Restart Billify to apply it.",
+            "A restore is already staged. Restart Gintee to apply it.",
         ));
     }
     fs::rename(stage.path(), pending).map_err(internal("restore_stage_publish"))?;

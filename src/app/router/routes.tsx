@@ -7,6 +7,7 @@ import {
   useEffect,
   type ComponentType,
   type LazyExoticComponent,
+  type ReactElement,
 } from "react";
 import {
   Link,
@@ -16,8 +17,10 @@ import {
   type RouteObject,
 } from "react-router";
 import { AppShell } from "@/app/layout/AppShell/AppShell";
+import { StartupReady } from "@/app/StartupReady";
 import { AuthGate } from "@/features/auth/AuthGate";
 import { AuthPage } from "@/features/auth/AuthPage";
+import { RecoverAccountPage } from "@/features/auth/RecoverAccountPage";
 import { RouteError } from "@/components/common/ErrorBoundary";
 import { useSetupStatus } from "@/features/setup/api/setup-api";
 import { SetupWizardPage } from "@/features/setup/pages/SetupWizardPage";
@@ -38,6 +41,7 @@ import { NotificationsPage } from "@/features/notifications/NotificationsPage";
 // keeps the previous page mounted until the chunk resolves.
 import { ReportsPage } from "@/features/reports/pages/ReportsPage";
 import { ExpensesPage } from "@/features/operations/pages/ExpensesPage";
+
 import { SettingsPage } from "@/features/settings/pages/SettingsPage";
 import { SystemHealthPage } from "@/features/system-health/SystemHealthPage";
 
@@ -133,16 +137,26 @@ const ProductionOrderDetailPage = lazy(() =>
     default: m.ProductionOrderDetailPage,
   })),
 );
+const SupportPage = lazy(() => import("@/features/support/SupportPage").then((m) => ({ default: m.SupportPage })));
 const WallyPage = lazy(() =>
   import("@/features/wally/pages/WallyPage").then((m) => ({
     default: m.WallyPage,
   })),
 );
 
+function readyElement(element: ReactElement) {
+  return (
+    <>
+      <StartupReady />
+      {element}
+    </>
+  );
+}
+
 function lazyElement(Component: LazyExoticComponent<ComponentType>) {
   return (
     <Suspense fallback={<p role="status">Loading…</p>}>
-      <Component />
+      {readyElement(<Component />)}
     </Suspense>
   );
 }
@@ -169,6 +183,7 @@ function SetupGuard() {
   if (status.isError) {
     return (
       <div role="alert">
+        <StartupReady />
         <p>Unable to verify business setup status.</p>
         <button
           type="button"
@@ -202,6 +217,14 @@ export const routes: RouteObject[] = [
     ),
   },
   {
+    path: "recover-account",
+    element: (
+      <AuthGate guest>
+        <RecoverAccountPage />
+      </AuthGate>
+    ),
+  },
+  {
     path: "signup",
     element: (
       <AuthGate guest>
@@ -212,18 +235,21 @@ export const routes: RouteObject[] = [
   {
     element: (
       <AuthGate>
-        <AppShell />
+        <SetupGuard />
       </AuthGate>
     ),
     errorElement: <RouteError />,
     children: [
       {
-        element: <SetupGuard />,
+        path: "setup",
+        element: readyElement(<SetupWizardPage />),
+      },
+      {
+        element: <AppShell />,
         children: [
-          { path: "setup", element: <SetupWizardPage /> },
           { index: true, element: lazyElement(DashboardPage) },
-          { path: "system-health", element: <SystemHealthPage /> },
-          { path: "sales", element: <SalesPage /> },
+          { path: "system-health", element: readyElement(<SystemHealthPage />) },
+          { path: "sales", element: readyElement(<SalesPage />) },
           { path: "pos", element: lazyElement(PosPage) },
           { path: "sales/new", element: lazyElement(SalesInvoiceEditorPage) },
           {
@@ -238,7 +264,7 @@ export const routes: RouteObject[] = [
             path: "sales/:invoiceId/edit",
             element: lazyElement(SalesInvoiceEditorPage),
           },
-          { path: "purchases", element: <PurchasesPage /> },
+          { path: "purchases", element: readyElement(<PurchasesPage />) },
           {
             path: "purchases/new",
             element: lazyElement(PurchaseBillEditorPage),
@@ -251,10 +277,10 @@ export const routes: RouteObject[] = [
             path: "purchases/:billId/edit",
             element: lazyElement(PurchaseBillEditorPage),
           },
-          { path: "parties", element: <PartiesPage /> },
+          { path: "parties", element: readyElement(<PartiesPage />) },
           { path: "parties/:partyId", element: lazyElement(PartyDetailPage) },
-          { path: "items", element: <CatalogPage /> },
-          { path: "inventory", element: <StockSummaryPage /> },
+          { path: "items", element: readyElement(<CatalogPage />) },
+          { path: "inventory", element: readyElement(<StockSummaryPage />) },
           {
             path: "inventory/transfers",
             element: lazyElement(StockTransferPage),
@@ -275,7 +301,7 @@ export const routes: RouteObject[] = [
             path: "inventory/:itemId",
             element: lazyElement(ItemStockLedgerPage),
           },
-          { path: "production", element: <ProductionPage /> },
+          { path: "production", element: readyElement(<ProductionPage />) },
           { path: "production/boms/new", element: lazyElement(BomEditorPage) },
           {
             path: "production/boms/:bomId/edit",
@@ -293,25 +319,26 @@ export const routes: RouteObject[] = [
             path: "production/orders/:orderId/edit",
             element: lazyElement(ProductionOrderEditorPage),
           },
-          { path: "payments", element: <PaymentsPage /> },
+          { path: "payments", element: readyElement(<PaymentsPage />) },
           { path: "reminders", element: lazyElement(RemindersPage) },
           { path: "banking", element: lazyElement(BankingPage) },
-          { path: "reports", element: <ReportsPage /> },
-          { path: "expenses", element: <ExpensesPage /> },
-          { path: "settings", element: <SettingsPage /> },
+          { path: "reports", element: readyElement(<ReportsPage />) },
+          { path: "expenses", element: readyElement(<ExpensesPage />) },
+          { path: "support", element: lazyElement(SupportPage) },
+          { path: "settings", element: readyElement(<SettingsPage />) },
           {
             path: "settings/data-backup",
             element: <Navigate to="/settings?section=data-backup" replace />,
           },
-          { path: "notifications", element: <NotificationsPage /> },
+          { path: "notifications", element: readyElement(<NotificationsPage />) },
           { path: "wally", element: lazyElement(WallyPage) },
           {
             path: "*",
-            element: (
+            element: readyElement(
               <section>
                 <h1>Page not found</h1>
                 <Link to="/">Return to dashboard</Link>
-              </section>
+              </section>,
             ),
           },
         ],

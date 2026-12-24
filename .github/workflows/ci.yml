@@ -20,10 +20,16 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
-      - run: npm run build
+      - run: npm run build:production:web
       - run: cargo fmt --check
         working-directory: src-tauri
       - run: cargo clippy --workspace --all-targets -- -D warnings
         working-directory: src-tauri
       - run: cargo test --workspace
         working-directory: src-tauri
+      - name: Verify release IPC on the preview update feed
+        run: cargo test --locked --lib runtime_command_bindings_match_app_profile
+        working-directory: src-tauri
+        env:
+          APP_ENV: release
+          BILLIFY_BUILD_CHANNEL: dev

@@ -166,7 +166,7 @@ export function EinvoiceRegistrationPanel({
         reference: reference.trim() || null,
       });
       setCancelMessage(
-        "Portal cancellation recorded. This is a separate event; the invoice status in Billify has not changed.",
+        "Portal cancellation recorded. This is a separate event; the invoice status in Gintee has not changed.",
       );
       setRemarks("");
       setReference("");
@@ -191,7 +191,7 @@ export function EinvoiceRegistrationPanel({
             E-invoice registration (IRN)
           </h2>
           <p className="mt-1 max-w-2xl text-xs text-muted-foreground">
-            Billify works offline. Export the IRP JSON from the GST portal,
+            Gintee works offline. Export the IRP JSON from the GST portal,
             upload it there, then import the signed response here. Nothing is
             sent to the portal from this app.
           </p>
@@ -232,7 +232,7 @@ export function EinvoiceRegistrationPanel({
             Import the signed IRP response
           </h3>
           <ol className="m-0 list-decimal space-y-1 ps-5">
-            <li>Export the IRP JSON from Billify and upload it on the portal.</li>
+            <li>Export the IRP JSON from Gintee and upload it on the portal.</li>
             <li>
               Save the signed response JSON the portal returns. Keep the file
               unchanged.

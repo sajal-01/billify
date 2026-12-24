@@ -1,0 +1,401 @@
+[
+  {
+    "hsn": 1601,
+    "new_rate": 5,
+    "old_rate": 12,
+    "rate_list": [5, 12],
+    "items": "Sausages and similar products, of meat, meat offal, blood or insects; food preparations based on these products"
+  },
+  {
+    "hsn": 1602,
+    "new_rate": 5,
+    "old_rate": 12,
+    "rate_list": [5, 12],
+    "items": "Other prepared or preserved meat, meat offal, blood or insects"
+  },
+  {
+    "hsn": 1603,
+    "new_rate": 5,
+    "old_rate": 12,
+    "rate_list": [5, 12],
+    "items": "Extracts and juices of meat, fish or crustaceans, molluscs or other aquatic invertebrates"
+  },
+  {
+    "hsn": 1604,
+    "new_rate": 5,
+    "old_rate": 12,
+    "rate_list": [5, 12],
+    "items": "Prepared or preserved fish; caviar and caviar substitutes prepared from fish eggs"
+  },
+  {
+    "hsn": 1605,
+    "new_rate": 5,
+    "old_rate": 12,
+    "rate_list": [5, 12],
+    "items": "Crustaceans, molluscs and other aquatic invertebrates, prepared or preserved"
+  },
+  {
+    "hsn": 1701,
+    "new_rate": "0% or 5% — Cane/beet sugar, refined sugar and sugar cubes 5%; jaggery and khandsari exempt unless pre-packaged and labelled (then 5%).",
+    "old_rate": "0% or 5% or 12%",
+    "rate_list": [0, 5, 12],
+    "items": "Cane or beet sugar and chemically pure sucrose, in solid form, jaggery of all types including cane jaggery (gur), palmyra jaggery, pre-packaged and labelled; Khandsari Sugar, pre-packaged and labelled."
+  },
+  {
+    "hsn": 1702,
+    "new_rate": "0% or 5% or 18% — Other sugars, sugar syrups and caramel 5%; artificial honey 18%; jaggery and khandsari exempt unless pre-packaged and labelled.",
+    "old_rate": "0% or 5% or 18%",
+    "rate_list": [0, 5, 18],
+    "items": "Other sugars, including chemically pure lactose, maltose, glucose and fructose,in solid form; sugar syrups not containing added flavouring or colouring matter; artificial honey, whether or not mixed with natural honey; caramel,"
+  },
+  {
+    "hsn": 1703,
+    "new_rate": 5,
+    "old_rate": 28,
+    "rate_list": [5, 28],
+    "items": "Molasses resulting from the extraction or refining of sugar"
+  },
+  {
+    "hsn": 1704,
+    "new_rate": 5,
+    "old_rate": "12% or 18%",
+    "rate_list": [5, 12, 18],
+    "items": "Sugar confectionery (including white chocolate), not containing cocoa"
+  },
+  {
+    "hsn": 1801,
+    "new_rate": 5,
+    "old_rate": 5,
+    "rate_list": [5],
+    "items": "Cocoa beans, whole or broken, raw or roasted"
+  },
+  {
+    "hsn": 1802,
+    "new_rate": 5,
+    "old_rate": 5,
+    "rate_list": [5],
+    "items": "Cocoa shells, husks, skins and other cocoa waste"
+  },
+  {
+    "hsn": 1803,
+    "new_rate": 5,
+    "old_rate": 5,
+    "rate_list": [5],
+    "items": "Cocoa paste, whether or not defatted"
+  },
+  {
+    "hsn": 1804,
+    "new_rate": 5,
+    "old_rate": 18,
+    "rate_list": [5, 18],
+    "items": "Cocoa butter, fat and oil"
+  },
+  {
+    "hsn": 1805,
+    "new_rate": 5,
+    "old_rate": 18,
+    "rate_list": [5, 18],
+    "items": "Cocoa powder, not containing added sugar or other sweetening matter"
+  },
+  {
+    "hsn": 1806,
+    "new_rate": 5,
+    "old_rate": 18,
+    "rate_list": [5, 18],
+    "items": "Chocolate and other food preparations containing cocoa"
+  },
+  {
+    "hsn": 1901,
+    "new_rate": "0% or 5% — 5%; millet-flour food preparations (powder, at least 70% millets) are exempt when not pre-packaged and labelled.",
+    "old_rate": "5% or 18%",
+    "rate_list": [0, 5, 18],
+    "items": "Malt extract; food preparations of flour,groats, meal, starch or malt extract, not containing cocoa or containing less than 40% by weight of cocoa calculated on a totally defatted basis, not elsewhere specified or included; food preparations of goods of headings 0401 to 0404, not containing cocoa or containing less than 5% by weight of cocoa calculated on a totally defatted basis, not elsewhere specified or included"
+  },
+  {
+    "hsn": 1902,
+    "new_rate": 5,
+    "old_rate": 12,
+    "rate_list": [5, 12],
+    "items": "Pasta, whether or not cooked or stuffed (with meat or other substances) or otherwise prepared, such as spaghetti,macaroni, noodles, lasagne, gnocchi,ravioli, cannelloni; couscous, whether or not prepared"
+  },
+  {
+    "hsn": 1903,
+    "new_rate": 5,
+    "old_rate": 5,
+    "rate_list": [5],
+    "items": "Tapioca and substitutes therefor prepared from starch, in the form of flakes, grains,pearls, siftings or in similar forms"
+  },
+  {
+    "hsn": 1904,
+    "new_rate": "0% or 5% — 5%; muri, chira, khoi and murki are exempt when not pre-packaged and labelled.",
+    "old_rate": "0% or 5% or 18%",
+    "rate_list": [0, 5, 18],
+    "items": "Prepared foods obtained by the swelling or roasting of cereals or cereal products (for example, corn flakes); cereals [other than maize (corn)] in grain form or in the form of flakes or other worked grains (except flour, groats and meal), pre-cooked or otherwise prepared, not elsewhere specified or included"
+  },
+  {
+    "hsn": 1905,
+    "new_rate": "0% or 5% — Biscuits, cakes, rusks and other bakers’ wares 5%; bread, pizza bread, khakhra, roti, chapathi, paratha and pappad exempt.",
+    "old_rate": "0% or 5% or 18%",
+    "rate_list": [0, 5, 18],
+    "items": "Bread, pastry, cakes, biscuits and other bakers' wares, whether or not containing cocoa; communion wafers, empty cachets of a kind suitable for pharmaceutical use, sealing wafers, rice paper and similar products"
+  },
+  {
+    "hsn": 2001,
+    "new_rate": 5,
+    "old_rate": 12,
+    "rate_list": [5, 12],
+    "items": "Vegetables, fruit, nuts and other edible parts of plants, prepared or preserved by vinegar or acetic acid"
+  },
+  {
+    "hsn": 2002,
+    "new_rate": 5,
+    "old_rate": 12,
+    "rate_list": [5, 12],
+    "items": "Tomatoes prepared or preserved otherwise than by vinegar or acetic acid"
+  },
+  {
+    "hsn": 2003,
+    "new_rate": 5,
+    "old_rate": 12,
+    "rate_list": [5, 12],
+    "items": "Mushrooms and truffles, prepared or preserved otherwise than by vinegar or acetic acid"
+  },
+  {
+    "hsn": 2004,
+    "new_rate": 5,
+    "old_rate": 12,
+    "rate_list": [5, 12],
+    "items": "Other vegetables prepared or preserved otherwise than by vinegar or acetic acid, frozen, other than products of heading 2006"
+  },
+  {
+    "hsn": 2005,
+    "new_rate": 5,
+    "old_rate": 12,
+    "rate_list": [5, 12],
+    "items": "Other vegetables prepared or preserved otherwise than by vinegar or acetic acid, not frozen, other than products of heading 2006"
+  },
+  {
+    "hsn": 2006,
+    "new_rate": 5,
+    "old_rate": 12,
+    "rate_list": [5, 12],
+    "items": "Vegetables, fruits, nuts, fruit-peel and other parts of plants, preserved by sugar (drained, glace or crystallised)"
+  },
+  {
+    "hsn": 2007,
+    "new_rate": 5,
+    "old_rate": 12,
+    "rate_list": [5, 12],
+    "items": "Jams, fruit jellies, marmalades, fruit or nut puree and fruit or nut pastes,obtained by cooking, whether or not containing added sugar or other sweetening matter"
+  },
+  {
+    "hsn": 2008,
+    "new_rate": 5,
+    "old_rate": 12,
+    "rate_list": [5, 12],
+    "items": "Fruit, nuts and other edible parts of plants, otherwise prepared or preserved,whether or not containing added sugar or other sweetening matter or spirit, not elsewhere specified or included"
+  },
+  {
+    "hsn": 2009,
+    "new_rate": "0% or 5% — Exempt only for tender coconut water not pre-packaged and labelled; 5% for all other fruit and vegetable juices.",
+    "old_rate": "0% or 12%",
+    "rate_list": [0, 5, 12],
+    "items": "Fruit or nut juices (including grape must and coconut water) and vegetable juices, unfermented and not containing added spirit, whether or not containing added sugar or other sweetening matter"
+  },
+  {
+    "hsn": 2101,
+    "new_rate": 5,
+    "old_rate": "12% or 18%",
+    "rate_list": [5, 12, 18],
+    "items": "Extracts, essences and concentrates, of coffee, tea or mate and preparations with a basis of these products or with a basis of coffee, tea or mate; roasted chicory and other roasted coffee substitutes, and extracts, essences and concentrates thereof"
+  },
+  {
+    "hsn": 2102,
+    "new_rate": 5,
+    "old_rate": 12,
+    "rate_list": [5, 12],
+    "items": "Yeasts (active or inactive); other single cell micro-organisms, dead (but not including vaccines of heading 3002); prepared baking powders"
+  },
+  {
+    "hsn": 2103,
+    "new_rate": 5,
+    "old_rate": 12,
+    "rate_list": [5, 12],
+    "items": "Sauces and preparations therefor, mixed condiments and mixed seasonings; mustard flour and meal and prepared mustard"
+  },
+  {
+    "hsn": 2104,
+    "new_rate": 5,
+    "old_rate": 18,
+    "rate_list": [5, 18],
+    "items": "Soups and broths and preparations therefor; homogenised composite food preparations"
+  },
+  {
+    "hsn": 2105,
+    "new_rate": 5,
+    "old_rate": 18,
+    "rate_list": [5, 18],
+    "items": "Icecream and other edible ice, whether or not containing cocoa"
+  },
+  {
+    "hsn": 2106,
+    "new_rate": "0% or 5% or 40% — Food preparations 5%; prasadam from religious places and paratha-type Indian breads exempt; pan masala 40% on retail sale price from 1 Feb 2026.",
+    "old_rate": "0% or 5% or 12% or 18% or 28%",
+    "rate_list": [0, 5, 40, 12, 18, 28],
+    "items": "Food preparations not elsewhere specified or included"
+  },
+  {
+    "hsn": 2201,
+    "new_rate": "0% or 5% — Exempt for unsealed plain water (not mineral, aerated, distilled etc.), toddy and neera; 5% for other waters and ice.",
+    "old_rate": "0% or 5% or 12% or 18%",
+    "rate_list": [0, 5, 12, 18],
+    "items": "Waters, including natural or artificial mineral waters and aerated waters, not containing added sugar or other sweetening matter nor flavoured; ice and snow"
+  },
+  {
+    "hsn": 2202,
+    "new_rate": "5% or 40% — 5% for soya/plant-based milk drinks, milk beverages and non-carbonated fruit drinks; 40% for sweetened, flavoured, carbonated or caffeinated drinks.",
+    "old_rate": "12% or 18% or 28%",
+    "rate_list": [5, 40, 12, 18, 28],
+    "items": "Waters, including mineral waters and aerated waters, containing added sugar or other sweetening matter or flavoured,and other non-alcoholic beverages, not including fruit or vegetable juices of heading 2009"
+  },
+  {
+    "hsn": 2203,
+    "new_rate": "Not under GST — Outside GST; state VAT / central excise applies.",
+    "old_rate": "Not under GST",
+    "rate_list": [],
+    "items": "Beer made from malt"
+  },
+  {
+    "hsn": 2204,
+    "new_rate": "Not under GST — Outside GST; state VAT / central excise applies.",
+    "old_rate": "Not under GST",
+    "rate_list": [],
+    "items": "Wine of fresh grapes, including fortified wines; grape must other than that of heading 2009"
+  },
+  {
+    "hsn": 2205,
+    "new_rate": "Not under GST — Outside GST; state VAT / central excise applies.",
+    "old_rate": "Not under GST",
+    "rate_list": [],
+    "items": "Vermouth and other wine of fresh grapes flavoured with plants or aromatic substances"
+  },
+  {
+    "hsn": 2206,
+    "new_rate": "Not under GST — Outside GST; state VAT / central excise applies.",
+    "old_rate": "Not under GST",
+    "rate_list": [],
+    "items": "Other fermented beverages (for example, cider, perry, mead); mixtures of fermented beverages and non-alcoholic beverages, not elsewhere specified or included"
+  },
+  {
+    "hsn": 2207,
+    "new_rate": "18% or Not under GST — Denatured spirit 18% (5% when supplied to OMCs for petrol blending); undenatured spirit for potable liquor is outside GST.",
+    "old_rate": "5% or 18%",
+    "rate_list": [18, 5],
+    "items": "Undenatured ethyl alcohol of an alcoholic strength by volume of 80% vol. or higher; ethyl alcohol and other spirits, denatured, of any strength"
+  },
+  {
+    "hsn": 2208,
+    "new_rate": "Not under GST — Outside GST; state VAT / central excise applies.",
+    "old_rate": 0,
+    "rate_list": [0],
+    "items": "Undenatured ethyl alcohol of an alcoholic strength by volume of less than 80% vol.; spirit, liqueurs and other spiritnous beverages"
+  },
+  {
+    "hsn": 2209,
+    "new_rate": 18,
+    "old_rate": 18,
+    "rate_list": [18],
+    "items": "Vinegar and substitutes for vinegar obtained from acetic acid"
+  },
+  {
+    "hsn": 2301,
+    "new_rate": "5 — Exempt (0%) when supplied as aquatic, poultry or cattle feed or feed supplement; 5% otherwise. Source: Notification 10/2025-Central Tax (Rate), S. No. 105.",
+    "old_rate": "0% or 5%",
+    "rate_list": [5, 0],
+    "items": "Flours, meals and pellets, of meat or meat offal, of fish or of crustaceans, molluscs or other aquatic invertebrates, unfit for human consumption; greaves"
+  },
+  {
+    "hsn": 2302,
+    "new_rate": "0% or 5% — Exempt for wheat bran, pulse husk/chuni/churi and de-oiled rice bran; 5% for rice bran and other brans unless sold as feed.",
+    "old_rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "items": "Bran, sharps and other residues, whether or not in the form of pellets, derived from the sifting, milling or other working of cereals or of leguminous plants"
+  },
+  {
+    "hsn": 2303,
+    "new_rate": 5,
+    "old_rate": 5,
+    "rate_list": [5],
+    "items": "Residues of starch manufacture and similar residues, beet-pulp, bagasse and other waste of sugar manufacture, brewing or distilling dregs and waste, whether or not in the form of pellets"
+  },
+  {
+    "hsn": 2304,
+    "new_rate": 5,
+    "old_rate": 5,
+    "rate_list": [5],
+    "items": "Oil-cake and other solid residues whether or not ground or in the form of pellets, resulting from the extraction of soyabean oil"
+  },
+  {
+    "hsn": 2305,
+    "new_rate": 5,
+    "old_rate": 5,
+    "rate_list": [5],
+    "items": "Oil-cake and other solid residues whether or not ground or in the form of pellets, resulting from the extraction of ground-nut oil"
+  },
+  {
+    "hsn": 2306,
+    "new_rate": "0% or 5% — Exempt for cotton seed oil cake and de-oiled rice bran; 5% for other oil-cakes and solid residues.",
+    "old_rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "items": "Oil-cake and other solid residues, whether or not ground or in the form of pellets, resulting from the extraction of vegetable or miscrobial fats or oils, other than those of heading 2304 or 2305"
+  },
+  {
+    "hsn": 2307,
+    "new_rate": 5,
+    "old_rate": 5,
+    "rate_list": [5],
+    "items": "Wine lees; argol"
+  },
+  {
+    "hsn": 2308,
+    "new_rate": 0,
+    "old_rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "items": "Vegetable materials and vegetable waste, vegetable residues and by-products, whether or not in the form of pellets, of a kind used in animal feeding, not elsewhere specified or included"
+  },
+  {
+    "hsn": 2309,
+    "new_rate": "0% or 18% — Exempt for cattle, poultry and aquatic feed and concentrates; 18% for dog or cat food put up for retail sale.",
+    "old_rate": 0,
+    "rate_list": [0, 18],
+    "items": "Preparations of a kind used in animal feeding"
+  },
+  {
+    "hsn": 2401,
+    "new_rate": "5% or 40% — 5% for tobacco leaves not stemmed or stripped (2401 10); 40% for stemmed or stripped tobacco, other unmanufactured tobacco and tobacco refuse.",
+    "old_rate": 28,
+    "rate_list": [5, 40, 28],
+    "items": "Unmanufactured tobacco; tobacco refuse"
+  },
+  {
+    "hsn": 2402,
+    "new_rate": "40 — The rate shown applies to the retail sale price since 1 Feb 2026; compensation cess is nil. Source: Rule 31D of the CGST Rules.",
+    "old_rate": "0% or 28%",
+    "rate_list": [40, 0, 28],
+    "items": "Cigars, cheroots, cigarillos and cigarettes, of tobacco or of tobacco substitutes"
+  },
+  {
+    "hsn": 2403,
+    "new_rate": "18% or 40% — 18% for biris (2403 19 21, 2403 19 29); 40% for other manufactured tobacco, taxed on retail sale price since 1 Feb 2026.",
+    "old_rate": 28,
+    "rate_list": [18, 40, 28],
+    "items": "Other manufactured tobacco and manufactured tobacco substitutes; \"homogenised\" or \"reconstituted\" tobacco; tobacco extracts and essences"
+  },
+  {
+    "hsn": 2404,
+    "new_rate": "18% or 40% — 40% for tobacco or nicotine-substitute inhalation products (2404 11 00, 2404 19 00); 18% for other nicotine products (2404 12 00, 2404 91-99).",
+    "old_rate": "18% or 28%",
+    "rate_list": [18, 40, 28],
+    "items": "Products containing tobacco, reconstituted tobacco, nicotine, or tobacco or nicotine substitutes, intended for inhalation without combustion; other nicotine containing products intended for the intake of nicotine into the human body"
+  }
+]

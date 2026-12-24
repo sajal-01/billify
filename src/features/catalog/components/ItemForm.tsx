@@ -1,12 +1,21 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { SelectWithAddNew } from "@/components";
 import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { IpcError } from "@/lib/ipc";
 import { useUIStore } from "@/stores/ui-store";
 import {
@@ -24,7 +33,7 @@ import {
   itemFormSchema,
   type ItemFormValues,
 } from "@/features/catalog/schemas/item-schema";
-import type { ItemDto, ItemInput } from "@/types/generated/bindings";
+import type { HsnSacDto, ItemDto, ItemInput, TaxRateDto } from "@/types/generated/bindings";
 
 /** Converts a decimal rupee input to whole paise without floats. */
 function toItemInputBarcodes(values: ItemFormValues): string[] {
@@ -33,7 +42,13 @@ function toItemInputBarcodes(values: ItemFormValues): string[] {
     .filter(Boolean);
 }
 
-export type ItemFormProps = {
+export function matchingGstRates(rates: TaxRateDto[], rateBps: number[]) {
+  return rates
+    .filter((rate) => rate.cess_bps === 0 && rateBps.includes(rate.rate_bps))
+    .sort((a, b) => a.rate_bps - b.rate_bps);
+}
+
+type ItemFormProps = {
   initialItem?: ItemDto;
   onSuccess: (item: ItemDto) => void;
   onCancel?: () => void;
@@ -97,6 +112,12 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
   const updateTracking = useUpdateItemTrackingFlags(scope);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [unitManagerOpen, setUnitManagerOpen] = useState(false);
+  const [hsnSaving, setHsnSaving] = useState(false);
+  const [selectedHsn, setSelectedHsn] = useState<{
+    hsn: HsnSacDto;
+    rateBps: number[];
+  }>();
+  const gstExplicitlySelected = useRef(false);
 
   const {
     register,
@@ -186,12 +207,48 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
   const isService = useWatch({ control, name: "is_service" }) ?? false;
   const trackStock = useWatch({ control, name: "track_stock" }) ?? true;
   const hsnSacId = useWatch({ control, name: "hsn_sac_id" }) ?? "";
+  const taxRateId = useWatch({ control, name: "tax_rate_id" }) ?? "";
   const unitCode = useWatch({ control, name: "unit_code" }) ?? "NOS";
 
   const taxRates = taxRatesQuery.data ?? [];
   const units = unitsQuery.data ?? [];
+  const selectedRateBps =
+    !isService && selectedHsn?.hsn.id === hsnSacId ? selectedHsn.rateBps : [];
+  const scopedRates = matchingGstRates(taxRates, selectedRateBps);
+  const otherRates = taxRates.filter((rate) => !scopedRates.includes(rate));
+  const missingCurrentRate = taxRateId && !taxRates.some((rate) => rate.id === taxRateId);
+  const gstItems = [
+    { value: "", label: "None / Non-GST" },
+    ...taxRates.map((rate) => ({ value: rate.id, label: rate.description })),
+  ];
+  if (missingCurrentRate) {
+    gstItems.push({ value: taxRateId, label: "Current GST rate" });
+  }
+
+  function selectHsn(hsn: HsnSacDto, rateBps: number[]) {
+    const selectedItemType = getValues("is_service") ? "services" : "goods";
+    if (hsn.item_type !== selectedItemType) return;
+    const changed = hsn.id !== getValues("hsn_sac_id");
+    setSelectedHsn({ hsn, rateBps });
+    setValue("hsn_sac_id", hsn.id, { shouldDirty: true, shouldValidate: true });
+    if (!changed || gstExplicitlySelected.current) return;
+
+    const defaultRateId =
+      selectedItemType === "goods" && rateBps.length > 0
+        ? matchingGstRates(taxRates, rateBps)[0]?.id
+        : !getValues("tax_rate_id")
+          ? hsn.default_rate_id
+          : null;
+    if (defaultRateId) {
+      setValue("tax_rate_id", defaultRateId, {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
+    }
+  }
 
   async function onSubmit(data: ItemFormValues) {
+    if (hsnSaving) return;
     setSubmitError(null);
     const chosenRate = taxRates.find((t) => t.id === data.tax_rate_id);
     if (chosenRate && chosenRate.rate_bps > 0 && !data.hsn_sac_id?.trim()) {
@@ -366,18 +423,17 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
       )}
 
       <HsnPicker
-        value={hsnSacId}
+        code={selectedHsn?.hsn.code ?? initialItem?.hsn_sac_code ?? ""}
+        label={
+          selectedHsn
+            ? `${selectedHsn.hsn.code} — ${selectedHsn.hsn.description}`
+            : undefined
+        }
         itemType={isService ? "services" : "goods"}
         taxRates={taxRates}
         error={errors.hsn_sac_id?.message}
-        onSelect={(hsn) => {
-          setValue("hsn_sac_id", hsn.id, { shouldValidate: true });
-          if (hsn.default_rate_id && !getValues("tax_rate_id")) {
-            setValue("tax_rate_id", hsn.default_rate_id, {
-              shouldValidate: true,
-            });
-          }
-        }}
+        onSelect={selectHsn}
+        onSavingChange={setHsnSaving}
       />
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -424,20 +480,58 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
           <label htmlFor="item_tax_rate" className="block text-sm font-medium">
             GST Tax rate
           </label>
-          <select
-            id="item_tax_rate"
-            className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
-            {...register("tax_rate_id")}
+          <Select
+            value={taxRateId}
+            items={gstItems}
+            onValueChange={(value) => {
+              gstExplicitlySelected.current = true;
+              setValue("tax_rate_id", value ?? "", {
+                shouldDirty: true,
+                shouldValidate: true,
+              });
+            }}
           >
-            <option value="">None / Non-GST</option>
-            {taxRates.map((tr) => (
-              <option key={tr.id} value={tr.id}>
-                {tr.description}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger
+              id="item_tax_rate"
+              className="mt-1 w-full"
+              aria-invalid={Boolean(errors.tax_rate_id) || undefined}
+              aria-describedby={errors.tax_rate_id ? "item_tax_rate_error" : undefined}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem value="">None / Non-GST</SelectItem>
+                {missingCurrentRate && (
+                  <SelectItem value={taxRateId}>Current GST rate</SelectItem>
+                )}
+              </SelectGroup>
+              {scopedRates.length > 0 && (
+                <SelectGroup>
+                  <SelectLabel>GST rates for this HSN</SelectLabel>
+                  {scopedRates.map((rate) => (
+                    <SelectItem key={rate.id} value={rate.id}>
+                      {rate.description}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              )}
+              {otherRates.length > 0 && (
+                <SelectGroup>
+                  {selectedRateBps.length > 0 && (
+                    <SelectLabel>Other existing GST rates</SelectLabel>
+                  )}
+                  {otherRates.map((rate) => (
+                    <SelectItem key={rate.id} value={rate.id}>
+                      {rate.description}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              )}
+            </SelectContent>
+          </Select>
           {errors.tax_rate_id && (
-            <p role="alert" className="mt-1 text-sm text-destructive">
+            <p id="item_tax_rate_error" role="alert" className="mt-1 text-sm text-destructive">
               {errors.tax_rate_id.message}
             </p>
           )}
@@ -851,9 +945,13 @@ export function ItemForm({ initialItem, onSuccess, onCancel }: ItemFormProps) {
           </button>
         )}
         <button
+          aria-busy={isSubmitting || createItem.isPending || updateItem.isPending}
           type="submit"
           disabled={
-            isSubmitting || createItem.isPending || updateItem.isPending
+            hsnSaving ||
+            isSubmitting ||
+            createItem.isPending ||
+            updateItem.isPending
           }
           className="min-h-11 min-w-11 bg-primary text-primary-foreground"
         >

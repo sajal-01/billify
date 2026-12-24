@@ -9,7 +9,12 @@ import { invoke } from "@tauri-apps/api/core";
 import { routes } from "@/app/router/routes";
 import { AppProviders } from "@/app/providers/AppProviders";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BatchTrackingFields } from "@/components/common/BatchTrackingFields";
+import { useForm } from "react-hook-form";
+import {
+  BatchTrackingFields,
+  type BatchTrackingFlags,
+  type BatchTrackingLine,
+} from "@/components/common/BatchTrackingFields";
 import { useUIStore } from "@/stores/ui-store";
 import type {
   ExpiringBatchesResult,
@@ -75,7 +80,10 @@ function setupMocks() {
   vi.mocked(invoke).mockImplementation(async (command) => {
     switch (command) {
       case "get_auth_session":
-        return { user: { id: "user-test", username: "owner" }, can_signup: false };
+        return {
+          user: { id: "user-test", username: "owner" },
+          can_signup: false,
+        };
       case "get_setup_status":
         return {
           is_complete: true,
@@ -127,7 +135,9 @@ describe("BatchExpiryPage", () => {
   it("lists expiring batches with their day counts and serial history", async () => {
     mountRoute("/inventory/batches");
 
-    expect((await screen.findAllByText("Cough Syrup")).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText("Cough Syrup")).length).toBeGreaterThan(
+      0,
+    );
     await waitFor(() => {
       const call = vi
         .mocked(invoke)
@@ -140,7 +150,9 @@ describe("BatchExpiryPage", () => {
       });
     });
 
-    expect((await screen.findAllByText("Cough Syrup")).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText("Cough Syrup")).length).toBeGreaterThan(
+      0,
+    );
     expect(screen.getByText("OLD-1")).toBeInTheDocument();
     expect(screen.getByText("Expired 45 d ago")).toBeInTheDocument();
     expect(screen.getByText("21 d")).toBeInTheDocument();
@@ -153,7 +165,9 @@ describe("BatchExpiryPage", () => {
 
   it("narrows the window to 30 days when asked", async () => {
     mountRoute("/inventory/batches");
-    expect((await screen.findAllByText("Cough Syrup")).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText("Cough Syrup")).length).toBeGreaterThan(
+      0,
+    );
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "30 days" }));
     await waitFor(() => {
@@ -170,16 +184,35 @@ describe("BatchExpiryPage", () => {
   });
 });
 
+function BatchTrackingFixture({
+  line,
+  flags,
+}: {
+  line: BatchTrackingLine;
+  flags: BatchTrackingFlags;
+}) {
+  const { control, register, setValue } = useForm({
+    defaultValues: { lines: [line] },
+  });
+  return (
+    <BatchTrackingFields
+      index={0}
+      line={line}
+      flags={flags}
+      control={control}
+      register={register}
+      setValue={setValue}
+    />
+  );
+}
+
 describe("BatchTrackingFields", () => {
   it("renders nothing for an item that does not track batches or serials", () => {
     const { container } = render(
       wrap(
-        <BatchTrackingFields
-          index={0}
+        <BatchTrackingFixture
           line={{ item_id: "item-1", quantity: "1" }}
           flags={{ track_batch: false, track_serial: false, has_expiry: false }}
-          register={() => ({}) as never}
-          setValue={() => undefined}
         />,
       ),
     );
@@ -216,12 +249,9 @@ describe("BatchTrackingFields", () => {
 
     render(
       wrap(
-        <BatchTrackingFields
-          index={0}
+        <BatchTrackingFixture
           line={{ item_id: "item-1", quantity: "4", batch_no: "" }}
           flags={{ track_batch: true, track_serial: false, has_expiry: true }}
-          register={(name: string) => ({ name }) as never}
-          setValue={() => undefined}
         />,
       ),
     );

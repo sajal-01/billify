@@ -41,10 +41,9 @@ const ruleLabels: Record<string, string> = {
   stock_adjustment: "Stock adjustment",
 };
 
-function useSessionRole(): { role: string; isOwner: boolean } {
+function useSessionRole() {
   const { data } = useAuthSession();
-  // Test fixtures may omit a role; default to owner so existing UI keeps working.
-  const role = (data?.user as { role?: string } | null | undefined)?.role ?? "owner";
+  const role = data?.user?.role;
   return { role, isOwner: role === "owner" };
 }
 
@@ -172,6 +171,7 @@ export function UsersSection() {
           </div>
           <div className="flex items-end">
             <Button
+              aria-busy={create.isPending}
               type="submit"
               disabled={create.isPending}
               className="min-h-11"

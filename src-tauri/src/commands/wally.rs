@@ -21,10 +21,16 @@ use crate::{
             WallyConversationSummary, WallySettings, WallySettingsInput, WallyStatus,
         },
         ai::ModelManager,
+        auth::Auth,
+        wally_storage::{
+            InvoiceReview, InvoiceReviewRef, MAX_INVOICE_BYTES, StoreScope, WallyDictationInput,
+            WallyPreferences, WallyStorage,
+        },
     },
 };
-use agent_core::{ChatChunk, EngineKind, ModelTier};
-use std::sync::Arc;
+use agent_core::{ChatChunk, ModelTier, Part};
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Emitter, Manager};
 
 pub const EVENT_CHUNK: &str = "wally:chunk";
@@ -79,11 +85,20 @@ pub async fn wally_settings_set(
 #[specta::specta]
 pub async fn wally_conversation_create(
     db: tauri::State<'_, Arc<Database>>,
+    auth: tauri::State<'_, Arc<Auth>>,
+    stores: tauri::State<'_, Arc<WallyStorage>>,
 ) -> Result<WallyConversation, AppError> {
-    let db = Arc::clone(&db);
-    tauri::async_runtime::spawn_blocking(move || agent::create_conversation(&db))
-        .await
-        .map_err(|_| AppError::internal("wally_conversation_worker"))?
+    let (db, auth, stores) = (Arc::clone(&db), Arc::clone(&auth), Arc::clone(&stores));
+    tauri::async_runtime::spawn_blocking(move || {
+        let scope = StoreScope::signed_in(&db, &auth)?;
+        let conversation = agent::create_conversation(&db)?;
+        if stores.index_session(&scope, &conversation.id).is_err() {
+            tracing::warn!(operation = "wally_index_session");
+        }
+        Ok(conversation)
+    })
+    .await
+    .map_err(|_| AppError::internal("wally_conversation_worker"))?
 }
 
 #[tauri::command]
@@ -127,12 +142,16 @@ pub async fn wally_conversation_get(
 #[specta::specta]
 pub async fn wally_conversation_delete(
     db: tauri::State<'_, Arc<Database>>,
+    stores: tauri::State<'_, Arc<WallyStorage>>,
     id: String,
 ) -> Result<(), AppError> {
-    let db = Arc::clone(&db);
-    tauri::async_runtime::spawn_blocking(move || agent::delete_conversation(&db, &id))
-        .await
-        .map_err(|_| AppError::internal("wally_conversation_worker"))?
+    let (db, stores) = (Arc::clone(&db), Arc::clone(&stores));
+    tauri::async_runtime::spawn_blocking(move || {
+        agent::delete_conversation(&db, &id)?;
+        stores.forget_conversation(&id)
+    })
+    .await
+    .map_err(|_| AppError::internal("wally_conversation_worker"))?
 }
 
 #[tauri::command]
@@ -187,23 +206,252 @@ pub async fn wally_recent_activity(
         .map_err(|_| AppError::internal("wally_activity_worker"))?
 }
 
+// Attachments deliberately use a separate IPC path from chat sends. Only an
+// explicit editor save can promote supplier invoice fields into the ledger.
+#[tauri::command]
+#[specta::specta]
+pub async fn wally_invoice_extract(
+    db: tauri::State<'_, Arc<Database>>,
+    auth: tauri::State<'_, Arc<Auth>>,
+    stores: tauri::State<'_, Arc<WallyStorage>>,
+    conversation_id: String,
+    file_name: String,
+    contents_base64: String,
+) -> Result<InvoiceReviewRef, AppError> {
+    let (db, auth, stores) = (Arc::clone(&db), Arc::clone(&auth), Arc::clone(&stores));
+    tauri::async_runtime::spawn_blocking(move || {
+        let scope = StoreScope::signed_in(&db, &auth)?;
+        let invalid_file = || AppError {
+            code: "INVALID_INPUT".into(),
+            message: "Use a valid supplier invoice file no larger than 5 MiB.".into(),
+            fields: None,
+        };
+        if contents_base64.len() > MAX_INVOICE_BYTES.div_ceil(3) * 4 {
+            return Err(invalid_file());
+        }
+        let bytes = STANDARD
+            .decode(&contents_base64)
+            .map_err(|_| invalid_file())?;
+        stores
+            .extract_invoice(&db, &scope, &conversation_id, &file_name, &bytes)
+            .map(|review| InvoiceReviewRef { id: review.id })
+    })
+    .await
+    .map_err(|_| AppError::internal("wally_invoice_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn wally_invoice_review(
+    db: tauri::State<'_, Arc<Database>>,
+    auth: tauri::State<'_, Arc<Auth>>,
+    stores: tauri::State<'_, Arc<WallyStorage>>,
+    id: String,
+) -> Result<InvoiceReview, AppError> {
+    let (db, auth, stores) = (Arc::clone(&db), Arc::clone(&auth), Arc::clone(&stores));
+    tauri::async_runtime::spawn_blocking(move || {
+        stores.invoice_review(&db, &StoreScope::signed_in(&db, &auth)?, &id)
+    })
+    .await
+    .map_err(|_| AppError::internal("wally_invoice_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn wally_invoice_discard(
+    db: tauri::State<'_, Arc<Database>>,
+    auth: tauri::State<'_, Arc<Auth>>,
+    stores: tauri::State<'_, Arc<WallyStorage>>,
+    id: String,
+) -> Result<(), AppError> {
+    let (db, auth, stores) = (Arc::clone(&db), Arc::clone(&auth), Arc::clone(&stores));
+    tauri::async_runtime::spawn_blocking(move || {
+        stores.discard_invoice(&StoreScope::signed_in(&db, &auth)?, &id)
+    })
+    .await
+    .map_err(|_| AppError::internal("wally_invoice_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn wally_dictation_save(
+    db: tauri::State<'_, Arc<Database>>,
+    auth: tauri::State<'_, Arc<Auth>>,
+    stores: tauri::State<'_, Arc<WallyStorage>>,
+    input: WallyDictationInput,
+) -> Result<(), AppError> {
+    let (db, auth, stores) = (Arc::clone(&db), Arc::clone(&auth), Arc::clone(&stores));
+    tauri::async_runtime::spawn_blocking(move || {
+        stores.save_dictation(&StoreScope::signed_in(&db, &auth)?, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("wally_dictation_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn wally_dictation_discard(
+    db: tauri::State<'_, Arc<Database>>,
+    auth: tauri::State<'_, Arc<Auth>>,
+    stores: tauri::State<'_, Arc<WallyStorage>>,
+    id: String,
+) -> Result<(), AppError> {
+    let (db, auth, stores) = (Arc::clone(&db), Arc::clone(&auth), Arc::clone(&stores));
+    tauri::async_runtime::spawn_blocking(move || {
+        stores.discard_dictation(&StoreScope::signed_in(&db, &auth)?, &id)
+    })
+    .await
+    .map_err(|_| AppError::internal("wally_dictation_worker"))?
+}
+
+/// Open the system microphone privacy page without changing permissions.
+#[tauri::command]
+#[specta::specta]
+pub async fn wally_microphone_settings() -> Result<(), AppError> {
+    #[cfg(windows)]
+    {
+        tauri::async_runtime::spawn_blocking(open_windows_microphone_settings)
+            .await
+            .map_err(|_| microphone_settings_unavailable())?
+    }
+    #[cfg(not(windows))]
+    {
+        Err(AppError {
+            code: "WALLY_MICROPHONE_SETTINGS_UNSUPPORTED".into(),
+            message: "Open your device's privacy or app permissions settings and check microphone access for Gintee.".into(),
+            fields: None,
+        })
+    }
+}
+
+#[cfg(windows)]
+fn microphone_settings_unavailable() -> AppError {
+    AppError {
+        code: "WALLY_MICROPHONE_SETTINGS_UNAVAILABLE".into(),
+        message: "Could not open microphone settings. In Windows Settings, search for Microphone privacy settings.".into(),
+        fields: None,
+    }
+}
+
+#[cfg(windows)]
+fn open_windows_microphone_settings() -> Result<(), AppError> {
+    use std::ptr::{null, null_mut};
+    use windows_sys::Win32::{
+        System::Com::{
+            COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize,
+        },
+        UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL},
+    };
+
+    let target: Vec<u16> = "ms-settings:privacy-microphone\0".encode_utf16().collect();
+    // SAFETY: Initialize COM on this worker and balance successful initialization
+    // on the same thread. The URI is NUL-terminated and lives through the shell call.
+    let result = unsafe {
+        let hr = CoInitializeEx(
+            null(),
+            (COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) as u32,
+        );
+        if hr < 0 {
+            return Err(microphone_settings_unavailable());
+        }
+        let result = ShellExecuteW(
+            null_mut(),
+            null(),
+            target.as_ptr(),
+            null(),
+            null(),
+            SW_SHOWNORMAL,
+        );
+        CoUninitialize();
+        result as isize
+    };
+    if result > 32 {
+        Ok(())
+    } else {
+        Err(microphone_settings_unavailable())
+    }
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn wally_preferences_get(
+    db: tauri::State<'_, Arc<Database>>,
+    auth: tauri::State<'_, Arc<Auth>>,
+    stores: tauri::State<'_, Arc<WallyStorage>>,
+) -> Result<WallyPreferences, AppError> {
+    let (db, auth, stores) = (Arc::clone(&db), Arc::clone(&auth), Arc::clone(&stores));
+    tauri::async_runtime::spawn_blocking(move || {
+        stores.preferences(&StoreScope::signed_in(&db, &auth)?)
+    })
+    .await
+    .map_err(|_| AppError::internal("wally_preferences_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn wally_preferences_set(
+    db: tauri::State<'_, Arc<Database>>,
+    auth: tauri::State<'_, Arc<Auth>>,
+    stores: tauri::State<'_, Arc<WallyStorage>>,
+    input: WallyPreferences,
+) -> Result<WallyPreferences, AppError> {
+    let (db, auth, stores) = (Arc::clone(&db), Arc::clone(&auth), Arc::clone(&stores));
+    tauri::async_runtime::spawn_blocking(move || {
+        stores.set_preferences(&StoreScope::signed_in(&db, &auth)?, input)
+    })
+    .await
+    .map_err(|_| AppError::internal("wally_preferences_worker"))?
+}
+
 /// Persist the user turn and start a streaming run.
+// Tauri injects app state separately from the existing frontend IPC arguments.
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 #[specta::specta]
 pub async fn wally_chat_send(
     app: AppHandle,
     db: tauri::State<'_, Arc<Database>>,
     models: tauri::State<'_, Arc<ModelManager>>,
+    auth: tauri::State<'_, Arc<Auth>>,
+    stores: tauri::State<'_, Arc<WallyStorage>>,
     conversation_id: String,
     text: String,
+    effort: Option<agent_core::ChatEffort>,
 ) -> Result<ChatStart, AppError> {
+    #[cfg(target_os = "android")]
+    let turn = AndroidTurn::acquire(Arc::clone(&models))?;
     let db_arc = Arc::clone(&db);
     let models_arc = Arc::clone(&models);
-    let start = tauri::async_runtime::spawn_blocking({
+    let (auth, stores) = (Arc::clone(&auth), Arc::clone(&stores));
+    let (start, engine, locale, scope) = tauri::async_runtime::spawn_blocking({
         let db = Arc::clone(&db_arc);
         let conversation_id = conversation_id.clone();
         let text = text.clone();
-        move || agent::prepare_turn(&db, &conversation_id, &text)
+        move || {
+            let settings = agent::get_settings(&db)?;
+            #[cfg(target_os = "android")]
+            if let Some(reason) = models_arc.android_limit(settings.model_tier, true) {
+                return Err(android_model_blocked(reason));
+            }
+            let engine = models_arc.active_engine(&db, settings.engine, settings.model_tier)?;
+            if !engine.capability().tools {
+                let reason = match engine.probe() {
+                    agent_core::EngineProbe::Unavailable { reason } => reason,
+                    _ => "Install a verified model for the selected tier.".into(),
+                };
+                return Err(AppError {
+                    code: "AI_UNAVAILABLE".into(),
+                    message: reason,
+                    fields: None,
+                });
+            }
+            Ok::<_, AppError>((
+                agent::prepare_turn(&db, &conversation_id, &text)?,
+                engine,
+                settings.locale,
+                StoreScope::signed_in(&db, &auth)?,
+            ))
+        }
     })
     .await
     .map_err(|_| AppError::internal("wally_chat_worker"))??;
@@ -212,14 +460,6 @@ pub async fn wally_chat_send(
         return Err(AppError::internal("wally_run_registry"));
     };
     let cancellation = registry.begin(&start.run_id);
-    let engine = models_arc.active_engine(
-        agent::get_settings(&db_arc)
-            .map(|settings| settings.engine)
-            .unwrap_or(EngineKind::Stub),
-    );
-    let locale = agent::get_settings(&db_arc)
-        .map(|settings| settings.locale)
-        .unwrap_or_else(|_| "en".into());
 
     let run_id = start.run_id.clone();
     let conversation = start.conversation_id.clone();
@@ -228,12 +468,36 @@ pub async fn wally_chat_send(
     std::thread::Builder::new()
         .name("wally-chat".into())
         .spawn(move || {
+            #[cfg(target_os = "android")]
+            let _turn = turn;
             // Buffer first, then emit. Polling is the delivery path the UI
             // relies on; the event is a best-effort accelerator that needs the
             // window's event permission.
             let emit_app = app.clone();
             let buffer_app = app.clone();
+            let completed_tools = Arc::new(Mutex::new(Vec::new()));
+            let observed = Arc::clone(&completed_tools);
             let sink = agent::forwarding_sink(move |chunk: ChatChunk| {
+                if let ChatChunk::Activity {
+                    part: Part::ToolResult { name, ok: true, .. },
+                } = &chunk
+                    && let Ok(mut held) = observed.lock()
+                    && held.len() < 12
+                {
+                    held.push(name.clone());
+                }
+                if let ChatChunk::Activity {
+                    part: Part::ToolResult { name, ok, .. },
+                } = &chunk
+                    && let Some(store) =
+                        buffer_app.try_state::<Arc<crate::services::automation::Automation>>()
+                {
+                    store.record(
+                        "agent",
+                        &name.replace('.', "_"),
+                        if *ok { "completed" } else { "error" },
+                    );
+                }
                 if let Some(registry) = buffer_app.try_state::<Arc<RunRegistry>>() {
                     registry.push_chunk(&run_id, chunk.clone());
                 }
@@ -247,7 +511,11 @@ pub async fn wally_chat_send(
                 );
             });
 
-            let outcome = agent::run_with_tools(
+            let prompt = started.user_message.plain_text();
+            let context = stores
+                .turn_context(&db_arc, &scope, &started.conversation_id, &prompt)
+                .ok();
+            let outcome = agent::run_with_tools_and_context(
                 &db_arc,
                 &started.conversation_id,
                 &started.run_id,
@@ -255,6 +523,8 @@ pub async fn wally_chat_send(
                 engine.as_ref(),
                 sink,
                 cancellation,
+                context.as_ref(),
+                effort.unwrap_or_default(),
             )
             .and_then(|result| {
                 agent::persist_assistant(
@@ -263,9 +533,26 @@ pub async fn wally_chat_send(
                     &result.message,
                     result.usage,
                 )
-                .map(|message| (message, result.usage))
+                .map(|message| {
+                    if let Ok(tools) = completed_tools.lock()
+                        && stores
+                            .remember_turn(
+                                &scope,
+                                &started.conversation_id,
+                                &prompt,
+                                &tools,
+                                &message.parts,
+                            )
+                            .is_err()
+                    {
+                        tracing::warn!(operation = "wally_index_turn");
+                    }
+                    (message, result.usage)
+                })
             });
 
+            #[cfg(target_os = "android")]
+            drop(engine);
             let mut failure: Option<ChatFailure> = None;
             match outcome {
                 Ok((message, usage)) => {
@@ -354,11 +641,14 @@ pub async fn wally_chat_cancel(app: AppHandle, run_id: String) -> Result<bool, A
 pub async fn wally_model_remove(
     app: AppHandle,
     db: tauri::State<'_, Arc<Database>>,
+    models: tauri::State<'_, Arc<ModelManager>>,
     tier: ModelTier,
 ) -> Result<(), AppError> {
     let db = Arc::clone(&db);
+    let models = Arc::clone(&models);
     tauri::async_runtime::spawn_blocking(move || {
         let dir = app_data_dir(&app)?;
+        models.release_model();
         crate::services::ai::download::remove(&dir, &db, tier)
     })
     .await
@@ -366,10 +656,7 @@ pub async fn wally_model_remove(
 }
 
 fn app_data_dir(app: &AppHandle) -> Result<std::path::PathBuf, AppError> {
-    use tauri::Manager;
-    app.path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))
+    crate::services::workspaces::data_dir(app)
 }
 
 /// Tracks in-flight downloads by tier so one tier cannot be started twice and
@@ -416,6 +703,14 @@ impl DownloadRegistry {
         }
     }
 
+    pub fn cancel_all(&self) {
+        if let Ok(active) = self.active.lock() {
+            for token in active.values() {
+                token.cancel();
+            }
+        }
+    }
+
     pub fn finish(&self, tier: ModelTier) {
         if let Ok(mut active) = self.active.lock() {
             active.remove(&tier);
@@ -445,6 +740,43 @@ pub async fn wally_model_terms_accept(
         .map_err(|_| AppError::internal("wally_terms_worker"))?
 }
 
+#[cfg(target_os = "android")]
+fn android_model_blocked(message: &str) -> AppError {
+    AppError {
+        code: "AI_UNAVAILABLE".into(),
+        message: message.into(),
+        fields: None,
+    }
+}
+
+#[cfg(target_os = "android")]
+struct AndroidTurn(Arc<ModelManager>);
+
+#[cfg(target_os = "android")]
+static ANDROID_TURN_ACTIVE: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+#[cfg(target_os = "android")]
+impl AndroidTurn {
+    fn acquire(models: Arc<ModelManager>) -> Result<Self, AppError> {
+        use std::sync::atomic::Ordering;
+        ANDROID_TURN_ACTIVE
+            .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
+            .map_err(|_| {
+                android_model_blocked("Wally is already processing a request on this device.")
+            })?;
+        Ok(Self(models))
+    }
+}
+
+#[cfg(target_os = "android")]
+impl Drop for AndroidTurn {
+    fn drop(&mut self) {
+        self.0.release_model();
+        ANDROID_TURN_ACTIVE.store(false, std::sync::atomic::Ordering::Release);
+    }
+}
+
 /// Download requirement summary, so the UI explains the button state before the
 /// user commits to a multi-gigabyte transfer.
 #[tauri::command]
@@ -457,6 +789,18 @@ pub async fn wally_model_requirement(
     let db = Arc::clone(&db);
     tauri::async_runtime::spawn_blocking(move || {
         let dir = app_data_dir(&app)?;
+        #[cfg(target_os = "android")]
+        {
+            let models = app.state::<Arc<ModelManager>>();
+            return crate::services::ai::download::requirement_for_device(
+                &db,
+                tier,
+                &dir,
+                models.free_disk_bytes(),
+                models.android_limit(tier, false),
+            );
+        }
+        #[cfg(not(target_os = "android"))]
         crate::services::ai::download::requirement(&db, tier, &dir)
     })
     .await
@@ -478,6 +822,34 @@ pub async fn wally_model_download(
     let app_data = app_data_dir(&app)?;
     let db_arc = Arc::clone(&db);
 
+    #[cfg(target_os = "android")]
+    {
+        let app = app.clone();
+        let dir = app_data.clone();
+        let db = Arc::clone(&db_arc);
+        tauri::async_runtime::spawn_blocking(move || {
+            let models = app.state::<Arc<ModelManager>>();
+            if let Some(reason) = models.android_limit(tier, false) {
+                return Err(android_model_blocked(reason));
+            }
+            let requirement = crate::services::ai::download::requirement_for_device(
+                &db,
+                tier,
+                &dir,
+                models.free_disk_bytes(),
+                None,
+            )?;
+            if !requirement.enough_disk && !requirement.installed {
+                return Err(android_model_blocked(
+                    "Free up storage before downloading this AI model.",
+                ));
+            }
+            Ok(())
+        })
+        .await
+        .map_err(|_| AppError::internal("wally_requirement_worker"))??;
+    }
+
     // Fail fast on the command thread so the UI gets a typed error, not an
     // event it has to correlate.
     crate::services::ai::download::require_terms(&db_arc, tier)?;
@@ -498,15 +870,20 @@ pub async fn wally_model_download(
         .name("wally-download".into())
         .spawn(move || {
             let emit_app = app.clone();
-            let result = crate::services::ai::download::download(
-                &db_arc,
-                &app_data,
-                tier,
-                cancel,
-                move |progress| {
-                    let _ = emit_app.emit(EVENT_MODEL_PROGRESS, progress);
-                },
-            );
+            let result = app
+                .state::<Arc<crate::services::automation::Automation>>()
+                .require_online()
+                .and_then(|()| {
+                    crate::services::ai::download::download(
+                        &db_arc,
+                        &app_data,
+                        tier,
+                        cancel,
+                        move |progress| {
+                            let _ = emit_app.emit(EVENT_MODEL_PROGRESS, progress);
+                        },
+                    )
+                });
             match &result {
                 Ok(outcome) => {
                     let _ = app.emit(EVENT_MODEL_INSTALLED, outcome.clone());
@@ -543,7 +920,8 @@ pub async fn wally_model_download_cancel(
         .is_some_and(|registry| registry.cancel(tier)))
 }
 
-/// Turn the development override on or off. Release builds refuse it.
+/// Turn the development override on or off. Compiled only in dev-channel builds.
+#[cfg(billify_dev)]
 #[tauri::command]
 #[specta::specta]
 pub async fn wally_set_developer_mode(

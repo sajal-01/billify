@@ -1,0 +1,82 @@
+[
+  {
+    "HSN": 9701,
+    "New GST Rate": "5% or 18% — 5% for hand-executed paintings, drawings, pastels, collages, mosaics and decorative plaques; 18% for hand-decorated manufactured articles (9701 90 91, 9701 90 92).",
+    "Old GST Rate": 12,
+    "rate_list": [5, 18, 12],
+    "Description": "Paintings, drawings and pastels, executed entirely by hand, other than drawings of heading 4906 and other than hand-painted or hand-decorated manufactured articles; collages, mosaics and similar decorative plaques"
+  },
+  {
+    "HSN": 9702,
+    "New GST Rate": 5,
+    "Old GST Rate": 12,
+    "rate_list": [5, 12],
+    "Description": "Original engravings, prints and lithographs"
+  },
+  {
+    "HSN": 9703,
+    "New GST Rate": 5,
+    "Old GST Rate": 12,
+    "rate_list": [5, 12],
+    "Description": "Original sculptures and statuary, in any material"
+  },
+  {
+    "HSN": 9704,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Postage or revenue stamps, stamp-post marks, first-day covers, postal stationery (stamped paper), and the like, used or unused , other than those of heading 4907"
+  },
+  {
+    "HSN": 9705,
+    "New GST Rate": 5,
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 12],
+    "Description": "Collections and collectors' pieces of archaeological, ethnographic, historical, zoological, botanical, mineralogical, anatomical, paleontological, or numismatic interest"
+  },
+  {
+    "HSN": 9706,
+    "New GST Rate": 5,
+    "Old GST Rate": 12,
+    "rate_list": [5, 12],
+    "Description": "Antiques of an age exceeding one hundred years"
+  },
+  {
+    "HSN": 9801,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "All items of machinery including prime movers, instruments, apparatus and appliances, control gear and transmission equipment, auxiliary equipment (including those required for research and development purposes, testing and quality control), as well as all components (whether finished or not) or raw materials for the manufacture of the aforesaid items and their components, required for the initial setting up of a unit, or the substantial expansion of an existing unit, of a specified : (1) industrial plant, (2) irrigation project, (3) power project, (4) mining project, (5) project for the exploration for oil or other minerals, and (6) such other projects as the central government may, having regard to the economic development of the country notify in the official gazette in this behalf; and spare parts, other raw materials (including semi-finished material) or consumable stores not exceeding 10% of the value of the goods specified above provided that such spare parts, raw materials or consumable stores are essential for the maintenance of the plant or project mentioned in (1) to (6) above"
+  },
+  {
+    "HSN": 9802,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Laboratory chemicals"
+  },
+  {
+    "HSN": 9803,
+    "New GST Rate": 0,
+    "Old GST Rate": 0,
+    "rate_list": [0],
+    "Description": "All dutiable articles, imported by a passenger or a member of a crew in his baggage"
+  },
+  {
+    "HSN": 9804,
+    "New GST Rate": "0% or 5% or 18% — Exempt (0%) for the 37 life-saving drugs listed in Annexure I; 5% for other drugs and medicines for personal use; 18% for other dutiable articles for personal use. Source: Notification 10/2025-Central Tax (Rate), S. No. 113 and Annexure I.",
+    "Old GST Rate": "5% or 12% or 28%",
+    "rate_list": [0, 5, 18, 12, 28],
+    "Description": "All dutiable articles, intended for personal use, imported by post or air"
+  },
+  {
+    "HSN": 9805,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "THE FOLLOWING ARTICLES OF STORES ON BOARD OF A VESSEL OR AIRCRAFT ON WHICH DUTY IS LEVIABLE UNDER THE CUSTOMS ACT, 1962 (52 OF 1962), NAMELY:"
+  }
+]
+```[cite: 21]
+
+All 21 files are now processed! Let me know if you need any further adjustments or want to run validation checks on any of them.

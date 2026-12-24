@@ -119,14 +119,22 @@
   --chrome-fg: var(--sidebar-foreground);
   --chrome-hover: var(--sidebar-accent);
   --chrome-selected: color-mix(in oklch, var(--sidebar-accent) 86%, var(--sidebar-foreground));
-  --chrome-menu: var(--popover);
+
   --workspace-bg: var(--background);
   --header-border: var(--sidebar-border);
   --success: oklch(0.527 0.137 150);
   --success-foreground: oklch(1 0 0);
   --warning: oklch(0.769 0.165 70);
   --warning-foreground: oklch(0.208 0.04 266);
+  --ui-control-height: 2.5rem;
+  --ui-calendar-cell: clamp(1.75rem, 10vw, 2.5rem);
   color-scheme: light;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --ui-control-height: 2.75rem;
+  }
 }
 
 .dark {
@@ -182,7 +190,7 @@
   html {
     @apply font-sans;
   }
-  input[type="checkbox"] {
+  input:is([type="checkbox"], [type="radio"], [type="range"]) {
     accent-color: var(--primary);
   }
   h1,
@@ -219,56 +227,131 @@
   }
 }
 
-/* Keep the chevron inset consistently, regardless of each field's padding utilities. */
-select:not([multiple], [size]:not([size="1"])) {
-  appearance: none;
-  padding-inline-end: 2.25rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23665473' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 0.75rem center;
-  background-size: 1rem;
-}
-.dark select:not([multiple], [size]:not([size="1"])) {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23bda9cc' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-}
-select:dir(rtl):not([multiple], [size]:not([size="1"])) {
-  background-position: left 0.75rem center;
-}
-@media (forced-colors: active) {
-  select:not([multiple], [size]:not([size="1"])) {
-    appearance: auto;
-    padding-inline-end: revert-layer;
+@layer components {
+  /* Shared primitives and the existing native fields use the same control surface. */
+  :where(.ui-field, select:not(.rdp-dropdown), input[class~="border-input"], textarea[class~="border-input"]) {
+    border: 1px solid var(--input);
+    border-radius: var(--radius-md);
+    background-color: var(--background);
+    color: var(--foreground);
+    padding-inline: 0.75rem;
+    font-size: var(--text-sm);
   }
-  select:not([multiple], [size]:not([size="1"])),
-  .dark select:not([multiple], [size]:not([size="1"])) {
-    background-image: none;
+  :where(.ui-field, select:not(.rdp-dropdown), input[class~="border-input"]):where(:not(textarea)) {
+    min-block-size: var(--ui-control-height);
   }
-}
-
-@layer utilities {
-  @media (hover: hover) {
-    .table-sort-trigger:not(.dark *):hover {
-      color: var(--primary);
+  :where(.ui-field, select, input, textarea, .table-sort-trigger):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+  }
+  :where(.ui-field, select, input, textarea)[aria-invalid="true"] {
+    border-color: var(--destructive);
+  }
+  :where(.ui-field, select, input, textarea)[aria-invalid="true"]:focus-visible {
+    outline-color: var(--destructive);
+  }
+  :where(.ui-field, select, input, textarea):disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+  :where(.ui-field, input, textarea)::placeholder {
+    color: var(--muted-foreground);
+  }
+  @media (pointer: coarse) {
+    :where(input.ui-field, textarea.ui-field, input[class~="border-input"], textarea[class~="border-input"], select:not(.rdp-dropdown)) {
+      font-size: var(--text-base);
     }
   }
-}
-
-@layer components {
-  button,
+  :where(button.ui-field):is([aria-expanded="true"], :hover):not(:disabled) {
+    background-color: var(--muted);
+  }
+  button[aria-busy="true"] {
+    cursor: progress;
+    opacity: 0.8;
+  }
+  button[aria-busy="true"]::before {
+    content: "";
+    display: inline-block;
+    flex: none;
+    vertical-align: -0.125em;
+    inline-size: 1em;
+    block-size: 1em;
+    border: 2px solid currentColor;
+    border-inline-end-color: transparent;
+    border-radius: 50%;
+  }
+  button[aria-busy="true"]:not([data-slot="button"])::before {
+    margin-inline-end: 0.5em;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    button[aria-busy="true"]::before {
+      animation: ui-button-spin 750ms linear infinite;
+    }
+  }
+  @keyframes ui-button-spin {
+    to { transform: rotate(1turn); }
+  }
+  button[aria-busy="true"] > svg[aria-hidden="true"]:first-child {
+    display: none;
+  }
+  .table-sort-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-block-size: var(--ui-control-height);
+    min-inline-size: 0;
+    padding: 0 0.375rem;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: inherit;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .table-sort-trigger:hover,
+  :where(th[aria-sort]) > .table-sort-trigger {
+    background-color: var(--accent);
+    color: var(--accent-foreground);
+  }
+  @media screen {
+    :where(table[data-slot="table"], .table-scroll > table) > :where(thead) {
+      background-color: var(--muted);
+      color: var(--muted-foreground);
+    }
+    :where(table[data-slot="table"], .table-scroll > table) > :where(thead) > :where(tr) > :where(th) {
+      padding: 0.5rem 0.75rem;
+      border-block-end: 1px solid var(--border);
+      text-align: start;
+      font-weight: 600;
+    }
+    :where(table[data-slot="table"], .table-scroll > table) > :where(tbody, tfoot) > :where(tr) > :where(td) {
+      padding: 0.5rem 0.75rem;
+      vertical-align: middle;
+    }
+    :where(table[data-slot="table"], .table-scroll > table) > :where(tbody) > :where(tr:not(:last-child)) {
+      border-block-end: 1px solid var(--border);
+    }
+    @media (hover: hover) {
+      :where(table[data-slot="table"], .table-scroll > table) > :where(tbody) > :where(tr:hover) {
+        background-color: color-mix(in oklch, var(--muted) 65%, transparent);
+      }
+    }
+  }
+  button:where(:not([data-slot="button"], [data-slot="switch"], .ui-field, .table-sort-trigger)),
   .sidebar a,
   [cmdk-item] {
     min-height: 44px;
     min-width: 44px;
   }
-  button {
+  button:where(:not(.ui-field, [data-slot="switch"])) {
     cursor: pointer;
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
     padding: 0.5rem 0.75rem;
   }
   button:disabled {
-    cursor: wait;
-    opacity: 0.6;
+    cursor: not-allowed;
+    opacity: 0.5;
   }
   [role="tablist"],
   [role="tab"] {
@@ -446,23 +529,25 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
       background-color 120ms ease,
       color 120ms ease;
   }
-  /* Hover and selected share one surface: no second hover treatment. */
-  :is(.primary-rail-button, .rail-account-trigger, .sidebar-action-button, .activity-pin-button):hover {
+  :is(.primary-rail-button, .rail-account-trigger, .sidebar-action-button):hover {
     background: var(--chrome-selected);
     color: var(--chrome-fg);
   }
-  :is(.primary-rail-button, .sidebar-action-button, .activity-pin-button)[aria-pressed="true"],
+  .primary-rail-button[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--primary) 16%, transparent);
+  }
+  .sidebar-action-button[aria-pressed="true"],
   .rail-account-trigger[aria-expanded="true"] {
     background: var(--chrome-selected);
     color: var(--chrome-fg);
   }
   /* Icon buttons are surfaces only — no border, ring or focus outline. */
-  :is(.primary-rail-button, .rail-account-trigger, .sidebar-action-button, .activity-pin-button) {
+  :is(.primary-rail-button, .rail-account-trigger, .sidebar-action-button) {
     border: 0;
     outline: none;
     box-shadow: none;
   }
-  :is(.primary-rail-button, .rail-account-trigger, .sidebar-action-button, .activity-pin-button):is(:focus, :focus-visible) {
+  :is(.primary-rail-button, .rail-account-trigger, .sidebar-action-button):is(:focus, :focus-visible) {
     border: 0;
     outline: none;
     box-shadow: none;
@@ -547,21 +632,15 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
     padding: 1rem 0.75rem;
     overflow: auto;
   }
-  .secondary-sidebar-content:has(.recent-chats) {
-    overflow: hidden;
-  }
-  .secondary-sidebar-links {
-    display: grid;
+  .secondary-sidebar-menu {
     flex: none;
-    gap: 0.125rem;
+    padding: 0.65rem;
+    border-radius: 0.85rem;
+    background: color-mix(in srgb, var(--chrome-fg) 5%, var(--chrome-bg));
   }
-  .secondary-sidebar-content h2 {
-    margin: 0 0 0.75rem;
-    font-size: 1rem;
-  }
-  /* Same start position in every section and in the activity view. */
   .secondary-sidebar-section-heading {
-    margin: 0 0 0.75rem;
+    flex: none;
+    margin: 0 0 0.5rem;
     color: var(--chrome-fg);
     font-size: 1.05rem;
     font-weight: 700;
@@ -575,8 +654,8 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
        squeezes it to a single-character column. */
     flex-direction: column;
     min-width: 0;
-    margin-block-start: 2.75rem;
-    padding-inline: 0.25rem;
+    margin-block-start: 1rem;
+    gap: 0.25rem;
   }
   .recent-chats-collapsible {
     display: flex;
@@ -592,6 +671,12 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
     flex-direction: column;
     overflow: hidden;
   }
+  .recent-chats-status {
+    margin: 0;
+    padding: 0.25rem 0.75rem;
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+  }
   .recent-chats-more {
     margin: 0;
     padding: 0.5rem 0.75rem;
@@ -602,24 +687,24 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
   .recent-chats-trigger {
     display: flex;
     inline-size: 100%;
-    min-block-size: 0;
-    min-height: 0;
+    min-block-size: 2.25rem;
+    flex: none;
     align-items: center;
     justify-content: space-between;
     gap: 0.375rem;
     border: 0;
-    border-radius: 999px;
-    padding: 0.4rem 0.6rem;
+    border-radius: 0.65rem;
+    padding: 0.4rem 0.75rem;
     background: transparent;
-    color: var(--muted-foreground);
-    font-size: 0.72rem;
+    color: var(--chrome-fg);
+    font-size: 0.85rem;
     font-weight: 600;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    text-decoration: none;
   }
   .recent-chats-trigger:hover,
-  .recent-chats-trigger[aria-expanded="true"] {
-    background: transparent;
+  .recent-chats-trigger[aria-current="page"],
+  .recent-chats-link[aria-current="page"] {
+    background: var(--chrome-hover);
     color: var(--chrome-fg);
   }
   .recent-chats-list {
@@ -670,14 +755,15 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
     white-space: nowrap;
   }
   .recent-chats-date {
-    flex: none;
+    flex: 0 0 3.1rem;
+    text-align: end;
     color: var(--muted-foreground);
     font-size: 0.68rem;
     line-height: 1.3;
     white-space: nowrap;
     transition: opacity 120ms ease;
   }
-  /* Actions replace the date on hover instead of squeezing the title. */
+  /* Keep hover controls in a fixed slot; never resize the title on hover. */
   .recent-chats-item:hover .recent-chats-date,
   .recent-chats-item:focus-within .recent-chats-date {
     opacity: 0;
@@ -720,11 +806,6 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
     inline-size: 0.85rem;
     block-size: 0.85rem;
   }
-  .sidebar-section-description {
-    margin: 0 0 1rem;
-    color: var(--muted-foreground);
-    font-size: 0.8rem;
-  }
   .secondary-sidebar-links {
     display: grid;
     flex: none;
@@ -760,71 +841,6 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
     background: color-mix(in srgb, var(--primary) 22%, var(--chrome-bg));
     color: var(--chrome-fg);
     font-weight: 600;
-  }
-  .sidebar-empty-state {
-    margin: 0;
-    border: 1px dashed var(--border);
-    border-radius: 0.75rem;
-    padding: 0.875rem;
-    color: var(--muted-foreground);
-    font-size: 0.85rem;
-  }
-  .sidebar-activity-list,
-  .sidebar-activity-list section {
-    display: grid;
-    gap: 0.25rem;
-  }
-  .sidebar-activity-list section + section {
-    margin-top: 1rem;
-  }
-  .sidebar-activity-list h3 {
-    margin: 0 0 0.375rem;
-    color: var(--muted-foreground);
-    font-size: 0.75rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-  }
-  .activity-invoice-row {
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    gap: 0.25rem;
-    border-radius: 0.65rem;
-    padding: 0.25rem;
-  }
-  .activity-invoice-row:hover {
-    background: var(--chrome-hover);
-  }
-  .activity-invoice-link {
-    display: grid;
-    min-width: 0;
-    flex: 1;
-    gap: 0.2rem;
-    padding: 0.4rem;
-    color: inherit;
-    text-decoration: none;
-  }
-  .activity-invoice-link strong,
-  .activity-invoice-link span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .activity-invoice-link span {
-    color: var(--muted-foreground);
-    font-size: 0.75rem;
-  }
-  .activity-pin-button {
-    display: grid;
-    width: 2.25rem;
-    height: 2.25rem;
-    min-width: 0;
-    min-height: 0;
-    place-items: center;
-    border: 0;
-    padding: 0;
-    background: transparent;
-    color: var(--muted-foreground);
   }
   .sidebar .brand {
     @apply font-heading;
@@ -877,6 +893,41 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
     background: var(--sidebar-accent);
     color: var(--sidebar-accent-foreground);
     font-weight: 600;
+  }
+  .workspace-layout {
+    display: flex;
+    flex: 1;
+    min-inline-size: 0;
+    min-block-size: 0;
+  }
+  .wally-sidebar {
+    display: flex;
+    flex: 0 0 clamp(19rem, 38%, 28rem);
+    flex-direction: column;
+    min-inline-size: 0;
+    min-block-size: 0;
+    margin-block-start: 0.5rem;
+    padding-inline: 0.5rem;
+    padding-block-end: env(safe-area-inset-bottom);
+    color: var(--chrome-fg);
+    background: var(--chrome-bg);
+  }
+  .wally-sidebar-header {
+    min-height: 0;
+    padding-block: 0.25rem;
+  }
+  .wally-sidebar-heading {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+  }
+  @media screen and (max-width: 60rem) {
+    .workspace-layout {
+      flex-direction: column;
+    }
+    .wally-sidebar {
+      flex-basis: 52%;
+    }
   }
   .workspace {
     display: flex;
@@ -945,23 +996,7 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
     }
   }
 
-  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-    .table-sort-trigger:not(.dark *):hover {
-      animation: table-sort-enter 300ms ease-out both;
-    }
-  }
-  @keyframes table-sort-enter {
-    0%,
-    100% {
-      transform: translateY(0);
-    }
-    40% {
-      transform: translateY(-2px);
-    }
-    75% {
-      transform: translateY(0.5px);
-    }
-  }
+
   .page-scroll:focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: -2px;
@@ -974,9 +1009,13 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
     padding-block-end: max(1.5rem, env(safe-area-inset-bottom));
     overflow-wrap: anywhere;
   }
-  /* Chat screens own the full page height so the transcript scrolls instead of
-     collapsing to the composer. */
-  .page-content:has(> .wally-screen) {
+  /* Only the transcript scrolls in chat. A second scroll container can
+     change the available width and reflow the chat around popups. */
+  .page-scroll:has(> .page-content > .wally-chat-screen) {
+    overflow: clip;
+    scrollbar-gutter: auto;
+  }
+  .page-content:has(> .wally-chat-screen) {
     display: flex;
     block-size: 100%;
     inline-size: 100%;
@@ -986,11 +1025,17 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
     padding: 0;
     overflow-wrap: normal;
   }
-  .wally-screen {
+  .wally-chat-screen {
     display: flex;
     min-block-size: 0;
+    min-inline-size: 0;
     inline-size: 100%;
     flex: 1;
+  }
+  .wally-transcript {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+    scrollbar-gutter: stable;
   }
   .diagnostic {
     @apply my-4 rounded-xl border border-border bg-card bg-linear-to-b from-card to-secondary/25 p-5 text-card-foreground shadow-sm;
@@ -1164,6 +1209,7 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
     .app-frame-content:has(> .app-shell),
     .app-shell,
     .shell-body,
+    .workspace-layout,
     .workspace,
     .page-scroll {
       display: block;

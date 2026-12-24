@@ -1,0 +1,331 @@
+[
+  {
+    "HSN": 6801,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Setts, curbstones and flagstones, of natural stone (except slate)"
+  },
+  {
+    "HSN": 6802,
+    "New GST Rate": "0% or 5% or 18% — Exempt for stone deities; 5% for other calcareous stone, alabaster, statues and ornamental stone articles; 18% for marble, travertine, granite and other worked stone.",
+    "Old GST Rate": 18,
+    "rate_list": [0, 5, 18],
+    "Description": "Worked monumental or building stone (except slate) and articles thereof, other than goods of heading 6801; mosaic cubes and the like, of natural stone (including slate), whether or not on a backing; artificially coloured granules, chippings and powder, of natural stone (including slate)"
+  },
+  {
+    "HSN": 6803,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Worked slate and articles of slate or of agglomerated slate"
+  },
+  {
+    "HSN": 6804,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Millstones, grindstones, grinding wheels and the like, without frameworks, for grinding, sharpening, polishing, trueing or cutting,hand sharpening or polishing stones, and parts thereof, of natural stone, of agglomerated natural or artificial abrasives, or of ceramics, with or without parts of other materials"
+  },
+  {
+    "HSN": 6805,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Natural or artificial abrasive powder or grain, on a base of textile material, of paper, of paperboard or of other materials, whether or not cut to shape or sewn or otherwise made up"
+  },
+  {
+    "HSN": 6806,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Slag wool, rock wool and similar mineral wools; exfoliated vermiculite, expanded clays, foamed slag and similar expanded mineral materials; mixtures and articles of heat-insulating, sound-insulating or sound-absorbing mineral materials, other than those of heading 6811 or 6812 or of chapter 69"
+  },
+  {
+    "HSN": 6807,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Articles of asphalt or of similar material (for example, petroleum bitumen or coal tar pitch)"
+  },
+  {
+    "HSN": 6808,
+    "New GST Rate": "5% or 18% — 5% for cement-bonded particle board and the other specified boards; 18% for other panels, boards, tiles and blocks. Source: Notification 9/2025-Central Tax (Rate), Schedule I, S. No. 292.",
+    "Old GST Rate": 18,
+    "rate_list": [5, 18],
+    "Description": "Panels, boards, tiles, blocks and similar articles of vegetable fibre, of straw or of shavings, chips, particles, sawdust or other waste, of wood, agglomerated with cement, plaster or other mineral binders"
+  },
+  {
+    "HSN": 6809,
+    "New GST Rate": "5% or 18% — 5% for glass-fibre reinforced gypsum (GRG) board; 18% for other articles of plaster.",
+    "Old GST Rate": 18,
+    "rate_list": [5, 18],
+    "Description": "Articles of plaster or of compositions based on plaster"
+  },
+  {
+    "HSN": 6810,
+    "New GST Rate": "5% or 18% — 5% for sand lime bricks; 18% for other articles of cement, concrete or artificial stone.",
+    "Old GST Rate": 18,
+    "rate_list": [5, 18],
+    "Description": "Articles of cement, of concrete or of artificial stone, whether or not reinforced"
+  },
+  {
+    "HSN": 6811,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Articles of asbestos-cement, of cellulose fibre-cement or the like"
+  },
+  {
+    "HSN": 6812,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Fabricated asbestos fibres; mixtures with a basis of asbestos or with a basis of asbestos and magnesium carbonate; articles of such mixtures or of asbestos (for example, thread, woven fabric, clothing, headgear, footwear, gaskets), whether or not reinforced, other than goods of heading 6811 or 6813"
+  },
+  {
+    "HSN": 6813,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Friction material and articles thereof (for example, sheets, rolls, strips, segments, discs, washers, pads), not mounted, for brakes, for clutches or the like, with a basis of asbestos, of other mineral substances or of cellulose, whether or not combined with textile or other materials"
+  },
+  {
+    "HSN": 6814,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Worked mica and articles of mica, including agglomerated or reconstituted mica, whether or not on a support of paper, paperboard or other materials"
+  },
+  {
+    "HSN": 6815,
+    "New GST Rate": "5% or 6% or 12% or 18% — 5% for stone inlay work; 12% with input tax credit or 6% without input tax credit for fly ash bricks, blocks and aggregates; 18% for other articles of stone or other mineral substances. Source: Notification 14/2025-Central Tax (Rate); Notification 02/2022-Central Tax (Rate).",
+    "Old GST Rate": "6% or 12% or 18%",
+    "rate_list": [5, 6, 12, 18],
+    "Description": "Articles of stone or of other mineral substances (including carbon fibres, articles of carbon fibres and articles of peat), not elsewhere specified or included [other than Fly ash bricks; Fly ash aggregates; Fly ash blocks]"
+  },
+  {
+    "HSN": 6901,
+    "New GST Rate": "6% or 12% or 18% — 12% with input tax credit or 6% without input tax credit for bricks of siliceous fossil meals; 18% for blocks, tiles and other such goods. Source: Notification 14/2025-Central Tax (Rate); Notification 02/2022-Central Tax (Rate).",
+    "Old GST Rate": "6% or 12% or 18%",
+    "rate_list": [6, 12, 18],
+    "Description": "Bricks, blocks, tiles and other ceramic goods of siliceous fossil meals (for example, kieselguhr, tripolite or diatomite) or of similar siliceous earths"
+  },
+  {
+    "HSN": 6902,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Refractory bricks, blocks, tiles and similar refractory ceramic constructional goods, other than those of siliceous fossil meals or similar siliceous earths"
+  },
+  {
+    "HSN": 6903,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Other refractory ceramic goods (for example, retorts, crucibles, muffles, nozzles, plugs, supports, cupels, tubes, pipes, sheaths, rods and sliding gates), other than those of siliceous fossil meals or similar siliceous earths"
+  },
+  {
+    "HSN": 6904,
+    "New GST Rate": "6% or 12% or 18% — 12% with input tax credit or 6% without input tax credit for building bricks; 18% for ceramic flooring blocks, filler tiles and the like. Source: Notification 14/2025-Central Tax (Rate); Notification 02/2022-Central Tax (Rate).",
+    "Old GST Rate": "6% or 12% or 18%",
+    "rate_list": [6, 12, 18],
+    "Description": "Ceramic building bricks, flooring blocks, support or filler tiles and the like"
+  },
+  {
+    "HSN": 6905,
+    "New GST Rate": "6% or 12% or 18% — 12% with input tax credit or 6% without input tax credit for earthen or roofing tiles; 18% for chimney-pots, liners and other constructional ceramics. Source: Notification 14/2025-Central Tax (Rate); Notification 02/2022-Central Tax (Rate).",
+    "Old GST Rate": "6% or 12% or 18%",
+    "rate_list": [6, 12, 18],
+    "Description": "Roofing tiles, chimney-pots, cowls, chimney liners, architectural ornaments and other ceramic constructional goods"
+  },
+  {
+    "HSN": 6906,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Ceramic pipes, conduits, guttering and pipe fittings"
+  },
+  {
+    "HSN": 6907,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Unglazed ceramic flags and paving, hearth or wall tiles; unglazed ceramic mosaic cubes and the like, whether or not on a backing"
+  },
+  {
+    "HSN": 6909,
+    "New GST Rate": "5% or 18% — 5% for ceramic pots and jars for conveying or packing goods; 18% for laboratory, technical and agricultural wares.",
+    "Old GST Rate": 18,
+    "rate_list": [5, 18],
+    "Description": "Ceramic wares for laboratory, chemical or other technical uses; ceramic troughs, tubs and similar receptacles of a kind used in agriculture; ceramic pots, jars and similar articles of a kind used for the conveyance or packing of goods"
+  },
+  {
+    "HSN": 6910,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Ceramic sinks, wash basins, wash basin pedestals, baths, bidets, water closet pans, flushing cisterns, urinals and similar sanitary fixtures"
+  },
+  {
+    "HSN": 6911,
+    "New GST Rate": 5,
+    "Old GST Rate": 12,
+    "rate_list": [5, 12],
+    "Description": "Tableware, kitchenware, other household articles and toilet articles, of porcelain or china"
+  },
+  {
+    "HSN": 6912,
+    "New GST Rate": "0% or 5% — Exempt for earthen pots and clay lamps; 5% for other ceramic tableware, kitchenware and household articles.",
+    "Old GST Rate": 12,
+    "rate_list": [0, 5, 12],
+    "Description": "Ceramic tableware, kitchenware, other household articles and toilet articles, other than of porcelain or china"
+  },
+  {
+    "HSN": 6913,
+    "New GST Rate": "0% or 5% — Exempt for idols made of clay; 5% for other statuettes and ornamental ceramic articles.",
+    "Old GST Rate": 12,
+    "rate_list": [0, 5, 12],
+    "Description": "Statuettes and other ornamental ceramic articles"
+  },
+  {
+    "HSN": 6914,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Other ceramic articles"
+  },
+  {
+    "HSN": 7001,
+    "New GST Rate": "5% or 18% — 5% for cullet and other glass waste and scrap; 18% for glass in the mass.",
+    "Old GST Rate": "5% or 18%",
+    "rate_list": [5, 18],
+    "Description": "Cullet and other waste and scrap of glass, excluding glass from cathode ray tubes or other activated glass of heading 8549; glass in the mass"
+  },
+  {
+    "HSN": 7002,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Glass in balls (other than microspheres of heading 7018), rods or tubes, unworked"
+  },
+  {
+    "HSN": 7003,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Cast glass and rolled glass, in sheets or profiles, whether or not having an absorbent, reflecting or non-reflecting layer, but not otherwise worked"
+  },
+  {
+    "HSN": 7004,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Drawn glass and blown glass, in sheets, whether or not having an absorbent, reflecting or non-reflecting layer, but not otherwise worked"
+  },
+  {
+    "HSN": 7005,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Float glass and surface ground or polished glass, in sheets, whether or not having an absorbent, reflecting or non-reflecting layer, but not otherwise worked"
+  },
+  {
+    "HSN": 7006,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Glass of heading 70.03, 70.04 or 70.05, bent, edge worked, engraved, grilled, enamelled or otherwise worked, but framed or fitted with other materials"
+  },
+  {
+    "HSN": 7007,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Safety glass, consisting of toughened (tempered) or laminated glass"
+  },
+  {
+    "HSN": 7008,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Multiple-walled insulating units of glass"
+  },
+  {
+    "HSN": 7009,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Glass mirrors, whether or not framed, including rear-view mirrors"
+  },
+  {
+    "HSN": 7010,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Carboys, bottles, flasks, jars, pots, phials, ampoules and other containers, of glass, of a kind used for the conveyance or packing of goods; preserving jars of glass; stoppers, lids and other closures, of glass"
+  },
+  {
+    "HSN": 7011,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Glass envelopes (including bulbs and tubes), open, and glass parts thereof, without fittings, for electric lamps and light sources, cathode-ray tubes or the like"
+  },
+  {
+    "HSN": 7013,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Glassware of a kind used for table, kitchen,toilet, office, indoor decoration or similar purposes (other than that of heading 7010 or 7018)"
+  },
+  {
+    "HSN": 7014,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Signalling glassware and optical elements of glass (other than those of heading 7015), not optically worked"
+  },
+  {
+    "HSN": 7015,
+    "New GST Rate": "5% or 18% — 5% for glasses for corrective spectacles and flint buttons; 18% for other clock, watch and spectacle glasses.",
+    "Old GST Rate": 18,
+    "rate_list": [5, 18],
+    "Description": "Clock or watch glasses and similar glasses, glasses for non-corrective or corrective spectacles, curved, bent, hollowed or the like; not optically worked; hollow glass spheres and their segments, for the manufacture of such glasses"
+  },
+  {
+    "HSN": 7016,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Paving blocks, slabs, bricks, squares, tiles and other articles of pressed or moulded glass, whether or not wired, of a kind used for building or construction purposes; glass cubes and other glass small wares, whether or not on a backing, for mosaics or similar decorative purposes; leaded lights and the like; multi-cellular or foam glass in blocks, panels, plates, shells or similar forms"
+  },
+  {
+    "HSN": 7017,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Laboratory, hygienic or pharmaceutical glassware, whether or not graduated or calibrated"
+  },
+  {
+    "HSN": 7018,
+    "New GST Rate": "0% or 5% or 18% — Exempt for glass bangles; 5% for glass beads; 18% for imitation pearls and stones, statuettes and other glass smallwares.",
+    "Old GST Rate": "0% or 5% or 18%",
+    "rate_list": [0, 5, 18],
+    "Description": "Glass beads, imitation pearls, imitation precious or semi-precious stones and similar glass smallwares, and articles thereof other than imitation jewellery, glass eyes other than prosthetic articles; statuettes and other ornaments of lamp-worked glass, other than imitation jewellery; glass microspheres not exceeding 1 mm in diameter"
+  },
+  {
+    "HSN": 7019,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Glass fibres (including glass wool) and articles thereof (for example, yarn, rovings, woven fabrics)"
+  },
+  {
+    "HSN": 7020,
+    "New GST Rate": "5% or 18% — 5% for lamp/lantern globes, kerosene-lamp founts and lamp chimneys; 18% for other glass articles.",
+    "Old GST Rate": "12% or 18%",
+    "rate_list": [5, 18, 12],
+    "Description": "Other articles of glass"
+  }
+]

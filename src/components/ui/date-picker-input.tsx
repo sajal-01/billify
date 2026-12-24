@@ -20,6 +20,7 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { ComponentPropsWithRef, KeyboardEvent } from "react";
 import { Controller } from "react-hook-form";
 import type { Control, FieldPath, FieldValues } from "react-hook-form";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 interface DatePickerInputProps extends Pick<
@@ -52,7 +53,7 @@ const weekdays = [
   "Saturday",
 ];
 const dayClass =
-  "inline-flex size-9 items-center justify-center rounded-md hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-transparent";
+  "inline-flex size-(--ui-calendar-cell) min-h-0 min-w-0 items-center justify-center rounded-md border-0 p-0 tabular-nums hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-ring aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-transparent";
 const dateValue = (date: Date) => format(date, "yyyy-MM-dd");
 
 function parseDate(value: string | undefined) {
@@ -175,12 +176,12 @@ export function DatePickerInput({
             onBlur?.();
         }}
         className={cn(
-          "inline-flex min-h-11 min-w-36 items-center justify-between gap-2 rounded-md border border-input bg-background px-3 py-2 text-left text-sm font-normal whitespace-nowrap hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 aria-invalid:border-destructive",
+          "ui-field inline-flex max-w-full min-w-0 items-center justify-between gap-2 py-1.5 text-start font-normal",
           !selected && "text-muted-foreground",
           className,
         )}
       >
-        <span>{display}</span>
+        <span className="truncate tabular-nums">{display}</span>
         <CalendarIcon
           aria-hidden="true"
           className="size-4 shrink-0 text-muted-foreground"
@@ -201,7 +202,7 @@ export function DatePickerInput({
         >
           <Popover.Popup
             initialFocus={activeDayRef}
-            className="max-h-(--available-height) overflow-auto rounded-lg border bg-popover p-2 text-sm text-popover-foreground shadow-md outline-none"
+            className="max-h-(--available-height) max-w-(--available-width) overflow-auto rounded-lg border bg-popover p-3 text-sm text-popover-foreground shadow-md outline-none"
           >
             <Popover.Title className="sr-only">Choose date</Popover.Title>
             <div className="flex items-center justify-between gap-1">
@@ -271,8 +272,8 @@ export function DatePickerInput({
                             className={cn(
                               dayClass,
                               iso === value
-                                ? "bg-primary text-primary-foreground hover:bg-primary/90"
-                                : isToday && "border border-primary bg-primary/70 text-primary-foreground hover:bg-primary/70",
+                                ? "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground"
+                                : isToday && "bg-muted font-semibold",
                             )}
                             onKeyDown={(event) => onDayKey(event, day)}
                             onClick={() => {
@@ -290,13 +291,14 @@ export function DatePickerInput({
             </table>
             {clearable && value && (
               <div className="mt-1 flex justify-end border-t pt-1">
-                <button
+                <Button
                   type="button"
-                  className="min-h-9 rounded-md px-2 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+                  variant="ghost"
+                  size="sm"
                   onClick={() => commit("")}
                 >
                   Clear date
-                </button>
+                </Button>
               </div>
             )}
           </Popover.Popup>

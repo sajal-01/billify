@@ -16,7 +16,7 @@ use std::{
         Mutex, MutexGuard, OnceLock,
         atomic::{AtomicBool, Ordering},
     },
-    time::Duration,
+    time::{Duration, Instant},
 };
 use uuid::Uuid;
 
@@ -45,6 +45,39 @@ pub struct AuthUser {
 pub struct AuthSession {
     pub user: Option<AuthUser>,
     pub can_signup: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub recovery_required: Option<bool>,
+}
+
+#[derive(Clone, Serialize, Type)]
+pub struct RecoveryKit {
+    pub id: String,
+    pub codes: Vec<String>,
+}
+
+#[derive(Serialize, Type)]
+pub struct RecoveryVerification {
+    pub token: String,
+    pub username: String,
+}
+
+enum RecoveryTarget {
+    Signup {
+        username: String,
+        password_hash: String,
+    },
+    User(String),
+}
+
+struct PendingKit {
+    kit: RecoveryKit,
+    target: RecoveryTarget,
+}
+
+struct ResetGrant {
+    user_id: String,
+    token: String,
+    expires: Instant,
 }
 
 /// One account in the local user list (owner-only management view).
@@ -96,19 +129,35 @@ struct AuthState {
     db: Connection,
     user: Option<AuthUser>,
     remembered: bool,
+    recovery_required: bool,
+    pending_kit: Option<PendingKit>,
+    reset_grant: Option<ResetGrant>,
+    switching_workspace: bool,
 }
 
 impl Auth {
+    #[cfg(test)]
     pub(crate) fn open(path: &Path) -> DbResult<Self> {
+        Self::open_workspace(path, false)
+    }
+
+    pub(crate) fn open_workspace(path: &Path, require_login: bool) -> DbResult<Self> {
         let mut db = Connection::open(path)?;
         db.busy_timeout(Duration::from_secs(5))?;
         Migrations::new(vec![
             M::up(include_str!("auth_v1.sql")),
             M::up(include_str!("auth_v2.sql")),
             M::up(include_str!("auth_v3.sql")),
+            M::up(include_str!("auth_v4.sql")),
         ])
         .to_latest(&mut db)?;
         let now = Utc::now().timestamp();
+        if require_login {
+            db.execute(
+                "UPDATE users SET remember_until = 0 WHERE remember_until > 0",
+                [],
+            )?;
+        }
         db.execute(
             "UPDATE users SET remember_until = 0 WHERE remember_until > 0 AND remember_until <= ?1",
             [now],
@@ -122,6 +171,14 @@ impl Auth {
             )
             .optional()?;
         let remembered = user.is_some();
+        let recovery_required = match &user {
+            Some(user) => db.query_row(
+                "SELECT recovery_hash IS NULL FROM users WHERE id = ?1",
+                [&user.id],
+                |row| row.get(0),
+            )?,
+            None => false,
+        };
         set_active_actor(user.as_ref().map(|u| u.username.clone()));
         super::approvals::set_current_role(user.as_ref().map(|u| u.role.clone()));
         Ok(Self {
@@ -129,6 +186,10 @@ impl Auth {
                 db,
                 user,
                 remembered,
+                recovery_required,
+                pending_kit: None,
+                reset_grant: None,
+                switching_workspace: false,
             }),
             signed_in: AtomicBool::new(remembered),
         })
@@ -144,8 +205,8 @@ impl Auth {
         self.signed_in.load(Ordering::Acquire) && !self.state.is_poisoned()
     }
 
-    /// The signed-in user, if any, without taking the state lock's long path.
-    pub(crate) fn current_user(&self) -> Option<AuthUser> {
+    #[cfg(test)]
+    fn current_user(&self) -> Option<AuthUser> {
         self.lock().ok().and_then(|state| state.user.clone())
     }
 
@@ -153,10 +214,246 @@ impl Auth {
         self.lock()?.session()
     }
 
-    pub(crate) fn signup(&self, input: &AuthCredentials) -> Result<AuthSession, AppError> {
+    pub(crate) fn stage_workspace_switch(
+        &self,
+        stage: impl FnOnce() -> Result<(), AppError>,
+    ) -> Result<(), AppError> {
         let mut state = self.lock()?;
-        let user = state.create_owner(input)?;
-        Ok(self.sign_in(&mut state, user))
+        state.ensure_not_switching()?;
+        if state.user.is_some() {
+            return Err(auth_error(
+                "WORKSPACE_SIGN_OUT",
+                "Sign out before changing workspaces.",
+            ));
+        }
+        stage()?;
+        state.switching_workspace = true;
+        state.pending_kit = None;
+        state.reset_grant = None;
+        Ok(())
+    }
+
+    pub(crate) fn require_enrolled(&self) -> Result<AuthUser, AppError> {
+        let state = self.lock()?;
+        let user = state.user.clone().ok_or_else(authentication_required)?;
+        if state.recovery_required {
+            return Err(auth_error(
+                "AUTH_RECOVERY_REQUIRED",
+                "Save your recovery codes to continue.",
+            ));
+        }
+        Ok(user)
+    }
+
+    pub(crate) fn prepare_recovery(
+        &self,
+        input: Option<AuthCredentials>,
+    ) -> Result<RecoveryKit, AppError> {
+        let mut state = self.lock()?;
+        state.ensure_not_switching()?;
+        let target = if let Some(input) = input {
+            if state.user.is_some() || !state.can_signup()? {
+                return Err(signup_closed());
+            }
+            let username = validate_username(&input.username)?;
+            validate_password(&input.password)?;
+            RecoveryTarget::Signup {
+                username,
+                password_hash: hash_password(&input.password)?,
+            }
+        } else {
+            let user = state.user.as_ref().ok_or_else(authentication_required)?;
+            if !state.recovery_required {
+                return Err(auth_error(
+                    "AUTH_RECOVERY_CONFIGURED",
+                    "Recovery codes are already configured.",
+                ));
+            }
+            if let Some(pending) = &state.pending_kit {
+                return Ok(pending.kit.clone());
+            }
+            RecoveryTarget::User(user.id.clone())
+        };
+        let kit = RecoveryKit {
+            id: random_alphanumeric(32)?,
+            codes: (0..12)
+                .map(|_| random_alphanumeric(5))
+                .collect::<Result<_, _>>()?,
+        };
+        state.pending_kit = Some(PendingKit {
+            kit: kit.clone(),
+            target,
+        });
+        Ok(kit)
+    }
+
+    pub(crate) fn save_recovery(
+        &self,
+        kit_id: &str,
+        save: impl FnOnce(&str) -> Result<bool, AppError>,
+    ) -> Result<Option<AuthSession>, AppError> {
+        let codes = self.lock()?.pending(kit_id)?.kit.codes.clone();
+        if !save(&codes.join(","))? {
+            return Ok(None);
+        }
+        let mut state = self.lock()?;
+        let pending = state.pending(kit_id)?;
+        let recovery_hash = hash_password(&codes.concat())?;
+        match &pending.target {
+            RecoveryTarget::Signup {
+                username,
+                password_hash,
+            } => {
+                let user = state.create_owner(username, password_hash, &recovery_hash)?;
+                Ok(Some(self.sign_in(&mut state, user, false)))
+            }
+            RecoveryTarget::User(id) => {
+                if !state.user.as_ref().is_some_and(|user| user.id == *id) {
+                    return Err(authentication_required());
+                }
+                let updated = state.db.execute(
+                    "UPDATE users SET recovery_hash = ?1 WHERE id = ?2 AND is_active = 1 AND recovery_hash IS NULL",
+                    params![recovery_hash, id],
+                ).map_err(|_| AppError::internal("auth_save_recovery"))?;
+                if updated != 1 {
+                    return Err(stale_recovery());
+                }
+                state.recovery_required = false;
+                state.pending_kit = None;
+                Ok(Some(state.session()?))
+            }
+        }
+    }
+
+    pub(crate) fn verify_recovery(&self, codes: &str) -> Result<RecoveryVerification, AppError> {
+        let mut state = self.lock()?;
+        if state.user.is_some() {
+            return Err(stale_recovery());
+        }
+        state.ensure_not_switching()?;
+        state.reset_grant = None;
+        let now = Utc::now().timestamp();
+        let (failures, retry_after): (i64, i64) = state
+            .db
+            .query_row(
+                "SELECT failed_attempts, retry_after FROM recovery_throttle WHERE singleton = 1",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .map_err(|_| AppError::internal("auth_recovery_throttle"))?;
+        if now < retry_after {
+            return Err(auth_error(
+                "AUTH_RECOVERY_RATE_LIMITED",
+                "Too many recovery attempts. Wait 30 seconds and try again.",
+            ));
+        }
+        let secret = normalize_recovery(codes)?;
+        let matched = {
+            let db_error = |_| AppError::internal("auth_read_recovery_hashes");
+            let mut stmt = state.db.prepare(
+                "SELECT id, username, recovery_hash FROM users WHERE is_active = 1 AND recovery_hash IS NOT NULL",
+            ).map_err(db_error)?;
+            let mut rows = stmt.query([]).map_err(db_error)?;
+            let mut matched = None;
+            while let Some(row) = rows.next().map_err(db_error)? {
+                let hash: String = row.get(2).map_err(db_error)?;
+                if verify_secret(&secret, &hash)? {
+                    matched = Some((
+                        row.get::<_, String>(0).map_err(db_error)?,
+                        row.get(1).map_err(db_error)?,
+                    ));
+                    break;
+                }
+            }
+            matched
+        };
+        let (failures, retry_after) = if matched.is_some() {
+            (0, 0)
+        } else if failures + 1 >= FAILURE_LIMIT {
+            (0, now + COOLDOWN_SECONDS)
+        } else {
+            (failures + 1, 0)
+        };
+        state.db.execute(
+            "UPDATE recovery_throttle SET failed_attempts = ?1, retry_after = ?2 WHERE singleton = 1",
+            params![failures, retry_after],
+        ).map_err(|_| AppError::internal("auth_recovery_throttle"))?;
+        let (user_id, username) = matched.ok_or_else(|| {
+            auth_error(
+                "AUTH_INVALID_RECOVERY",
+                "Those recovery codes did not match an active local account.",
+            )
+        })?;
+        let token = random_alphanumeric(40)?;
+        state.reset_grant = Some(ResetGrant {
+            user_id,
+            token: token.clone(),
+            expires: Instant::now() + Duration::from_secs(300),
+        });
+        Ok(RecoveryVerification { token, username })
+    }
+
+    pub(crate) fn reset_with_recovery(
+        &self,
+        token: &str,
+        input: &AuthCredentials,
+    ) -> Result<(), AppError> {
+        let mut state = self.lock()?;
+        let user_id = state
+            .reset_grant
+            .as_ref()
+            .filter(|grant| {
+                state.user.is_none() && grant.token == token && Instant::now() < grant.expires
+            })
+            .ok_or_else(stale_recovery)?
+            .user_id
+            .clone();
+        let username = validate_username(&input.username)?;
+        validate_password(&input.password)?;
+        let password_hash = hash_password(&input.password)?;
+        let tx = state
+            .db
+            .transaction()
+            .map_err(|_| AppError::internal("auth_recovery_reset"))?;
+        let updated = tx
+            .execute(
+                "UPDATE OR IGNORE users SET username = ?1, password_hash = ?2, remember_until = 0,
+             failed_attempts = 0, retry_after = 0 WHERE id = ?3 AND is_active = 1",
+                params![username, password_hash, user_id],
+            )
+            .map_err(|_| AppError::internal("auth_recovery_reset"))?;
+        if updated == 0 {
+            return Err(auth_error(
+                "AUTH_RECOVERY_RESET_CONFLICT",
+                "That username is already in use or the account is no longer active.",
+            ));
+        }
+        tx.execute(
+            "UPDATE auth_throttle SET failed_attempts = 0, retry_after = 0 WHERE singleton = 1",
+            [],
+        )
+        .and_then(|_| tx.commit())
+        .map_err(|_| AppError::internal("auth_recovery_reset"))?;
+        state.reset_grant = None;
+        state.pending_kit = None;
+        Ok(())
+    }
+
+    #[cfg(test)]
+    pub(crate) fn signup(&self, input: &AuthCredentials) -> Result<AuthSession, AppError> {
+        // Fixture helper for existing tests; production signup always uses the native writer.
+        let mut state = self.lock()?;
+        if !state.can_signup()? {
+            return Err(signup_closed());
+        }
+        let username = validate_username(&input.username)?;
+        validate_password(&input.password)?;
+        let user = state.create_owner(
+            &username,
+            &hash_password(&input.password)?,
+            &hash_password(&random_alphanumeric(60)?)?,
+        )?;
+        Ok(self.sign_in(&mut state, user, false))
     }
 
     pub(crate) fn login(
@@ -165,9 +462,18 @@ impl Auth {
         remember_me: bool,
     ) -> Result<AuthSession, AppError> {
         let mut state = self.lock()?;
+        state.ensure_not_switching()?;
         let now = Utc::now().timestamp();
         let user = state.verify_login(input, now)?;
-        let session = self.sign_in(&mut state, user);
+        let needs_recovery = state
+            .db
+            .query_row(
+                "SELECT recovery_hash IS NULL FROM users WHERE id = ?1",
+                [&user.id],
+                |row| row.get(0),
+            )
+            .map_err(|_| AppError::internal("auth_recovery_status"))?;
+        let session = self.sign_in(&mut state, user, needs_recovery);
         if remember_me {
             state.set_remember_until(now + REMEMBER_SECONDS)?;
             state.remembered = true;
@@ -179,7 +485,15 @@ impl Auth {
         Ok(session)
     }
 
-    fn sign_in(&self, state: &mut AuthState, user: AuthUser) -> AuthSession {
+    fn sign_in(
+        &self,
+        state: &mut AuthState,
+        user: AuthUser,
+        recovery_required: bool,
+    ) -> AuthSession {
+        state.pending_kit = None;
+        state.reset_grant = None;
+        state.recovery_required = recovery_required;
         set_active_actor(Some(user.username.clone()));
         super::approvals::set_current_role(Some(user.role.clone()));
         state.user = Some(user.clone());
@@ -187,6 +501,7 @@ impl Auth {
         AuthSession {
             user: Some(user),
             can_signup: false,
+            recovery_required: recovery_required.then_some(true),
         }
     }
 
@@ -200,10 +515,14 @@ impl Auth {
         self.signed_in.store(false, Ordering::Release);
         set_active_actor(None);
         super::approvals::set_current_role(None);
+        state.pending_kit = None;
+        state.reset_grant = None;
+        state.recovery_required = false;
         if state.user.take().is_some() {
             return Ok(AuthSession {
                 user: None,
                 can_signup: false,
+                recovery_required: None,
             });
         }
         state.session()
@@ -373,6 +692,16 @@ fn row_to_user(row: &rusqlite::Row<'_>) -> rusqlite::Result<AuthUser> {
 }
 
 impl AuthState {
+    fn ensure_not_switching(&self) -> Result<(), AppError> {
+        if self.switching_workspace {
+            return Err(auth_error(
+                "WORKSPACE_RESTART_REQUIRED",
+                "Reopen Gintee to finish switching workspaces.",
+            ));
+        }
+        Ok(())
+    }
+
     fn set_remember_until(&self, until: i64) -> Result<(), AppError> {
         let user_id = self.user.as_ref().map(|user| user.id.clone());
         match user_id {
@@ -398,31 +727,43 @@ impl AuthState {
         Ok(AuthSession {
             user: self.user.clone(),
             can_signup: self.user.is_none() && self.can_signup()?,
+            recovery_required: (self.user.is_some() && self.recovery_required).then_some(true),
         })
     }
 
-    fn create_owner(&self, input: &AuthCredentials) -> Result<AuthUser, AppError> {
+    fn pending(&self, id: &str) -> Result<&PendingKit, AppError> {
+        self.pending_kit
+            .as_ref()
+            .filter(|pending| pending.kit.id == id)
+            .ok_or_else(stale_recovery)
+    }
+
+    fn create_owner(
+        &self,
+        username: &str,
+        password_hash: &str,
+        recovery_hash: &str,
+    ) -> Result<AuthUser, AppError> {
         if !self.can_signup()? {
             return Err(signup_closed());
         }
-        let username = validate_username(&input.username)?;
-        validate_password(&input.password)?;
-        let password_hash = hash_password(&input.password)?;
         let user = AuthUser {
             id: Uuid::now_v7().to_string(),
-            username,
+            username: username.into(),
             role: role_as_str(Role::Owner).into(),
         };
         let inserted = self
             .db
             .execute(
-                "INSERT INTO users (id, username, password_hash, role, is_active, created_at)
-                 VALUES (?1, ?2, ?3, 'owner', 1, ?4) ON CONFLICT(username) DO NOTHING",
+                "INSERT INTO users (id, username, password_hash, role, is_active, created_at, recovery_hash)
+                 SELECT ?1, ?2, ?3, 'owner', 1, ?4, ?5 WHERE NOT EXISTS (SELECT 1 FROM users)
+                 ON CONFLICT(username) DO NOTHING",
                 params![
                     user.id,
                     user.username,
                     password_hash,
-                    Utc::now().to_rfc3339()
+                    Utc::now().to_rfc3339(),
+                    recovery_hash,
                 ],
             )
             .map_err(|_| AppError::internal("auth_create_owner"))?;
@@ -471,21 +812,12 @@ impl AuthState {
 
         if let Some((user, hash)) = candidate
             && valid_password(&input.password)
+            && verify_secret(&input.password, &hash)?
         {
-            let hash =
-                PasswordHash::new(&hash).map_err(|_| AppError::internal("auth_parse_hash"))?;
-            let matched = match Argon2::default().verify_password(input.password.as_bytes(), &hash)
-            {
-                Ok(()) => true,
-                Err(argon2::password_hash::Error::Password) => false,
-                Err(_) => return Err(AppError::internal("auth_verify_hash")),
-            };
-            if matched {
-                if failures != 0 || retry_after != 0 {
-                    self.set_throttle(0, 0)?;
-                }
-                return Ok(user);
+            if failures != 0 || retry_after != 0 {
+                self.set_throttle(0, 0)?;
             }
+            return Ok(user);
         }
 
         if failures + 1 >= FAILURE_LIMIT {
@@ -601,6 +933,71 @@ fn valid_password(password: &str) -> bool {
     password.len() <= MAX_PASSWORD_BYTES && password.chars().nth(MIN_PASSWORD_CHARS - 1).is_some()
 }
 
+fn random_alphanumeric(length: usize) -> Result<String, AppError> {
+    const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    let mut result = String::with_capacity(length);
+    while result.len() < length {
+        let mut bytes = [0u8; 64];
+        getrandom::fill(&mut bytes).map_err(|_| AppError::internal("auth_recovery_rng"))?;
+        // 252 is the largest multiple of 36 below 256; reject the biased tail.
+        for byte in bytes
+            .into_iter()
+            .filter(|byte| *byte < 252)
+            .take(length - result.len())
+        {
+            result.push(ALPHABET[usize::from(byte) % ALPHABET.len()] as char);
+        }
+    }
+    Ok(result)
+}
+
+fn normalize_recovery(raw: &str) -> Result<String, AppError> {
+    let invalid = || {
+        auth_error(
+            "AUTH_RECOVERY_FORMAT",
+            "Paste all 12 five-character recovery codes, separated by commas and in their original order.",
+        )
+    };
+    if raw.len() > 4096 {
+        return Err(invalid());
+    }
+    let mut secret = String::with_capacity(60);
+    let mut count = 0;
+    for code in raw.split(',') {
+        let start = secret.len();
+        for ch in code.chars().filter(|ch| !ch.is_whitespace()) {
+            if !ch.is_ascii_alphanumeric() || secret.len() - start == 5 {
+                return Err(invalid());
+            }
+            secret.push(ch.to_ascii_uppercase());
+        }
+        if secret.len() - start != 5 || count == 12 {
+            return Err(invalid());
+        }
+        count += 1;
+    }
+    if count != 12 {
+        return Err(invalid());
+    }
+    Ok(secret)
+}
+
+fn verify_secret(secret: &str, hash: &str) -> Result<bool, AppError> {
+    let hash = PasswordHash::new(hash).map_err(|_| AppError::internal("auth_parse_hash"))?;
+    match Argon2::default().verify_password(secret.as_bytes(), &hash) {
+        Ok(()) => Ok(true),
+        Err(argon2::password_hash::Error::Password) => Ok(false),
+        Err(_) => Err(AppError::internal("auth_verify_hash")),
+    }
+}
+
+fn stale_recovery() -> AppError {
+    auth_error(
+        "AUTH_RECOVERY_EXPIRED",
+        "This recovery step is no longer valid. Start it again.",
+    )
+}
+
 fn hash_password(password: &str) -> Result<String, AppError> {
     let mut salt = [0u8; 16];
     getrandom::fill(&mut salt).map_err(|_| AppError::internal("auth_salt_rng"))?;
@@ -667,6 +1064,84 @@ mod tests {
             password: password.into(),
         }
     }
+    #[test]
+    fn recovery_file_is_required_and_resets_credentials_without_replacing_the_account() {
+        let _lock = lock_test_state();
+        let dir = tempfile::tempdir().unwrap();
+        let auth = Auth::open(&dir.path().join("auth.sqlite")).unwrap();
+        let kit = auth
+            .prepare_recovery(Some(credentials("owner", PASSWORD)))
+            .unwrap();
+        let mut expected = kit.codes.join(",");
+        assert_eq!(expected.len(), 71);
+        assert_eq!(kit.codes.len(), 12);
+        assert!(
+            auth.save_recovery(&kit.id, |_| Ok(false))
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            auth.save_recovery(&kit.id, |_| Err(AppError::internal("test_write")))
+                .is_err()
+        );
+        assert!(auth.session().unwrap().can_signup);
+        let path = dir.path().join("recovery.txt");
+        let user = auth
+            .save_recovery(&kit.id, |codes| {
+                std::fs::write(&path, codes).unwrap();
+                Ok(true)
+            })
+            .unwrap()
+            .unwrap()
+            .user
+            .unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), expected);
+        let old_hash: String = auth
+            .lock()
+            .unwrap()
+            .db
+            .query_row(
+                "SELECT recovery_hash FROM users WHERE id = ?1",
+                [&user.id],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert!(old_hash.starts_with("$argon2id$"));
+        auth.logout().unwrap();
+        let mut reordered = kit.codes.clone();
+        reordered.rotate_left(1);
+        assert!(auth.verify_recovery(&reordered.join(",")).is_err());
+        assert!(auth.verify_recovery(&kit.codes.concat()).is_err());
+        expected = expected.replace(',', ",  \n").to_ascii_lowercase();
+        let grant = auth.verify_recovery(&expected).unwrap();
+        assert_eq!(grant.username, "owner");
+        let replacement = credentials("new-owner", "a new password");
+        assert!(auth.reset_with_recovery("invalid", &replacement).is_err());
+        auth.reset_with_recovery(&grant.token, &replacement)
+            .unwrap();
+        assert!(
+            auth.reset_with_recovery(&grant.token, &replacement)
+                .is_err()
+        );
+        assert!(auth.session().unwrap().user.is_none());
+        assert!(auth.login(&credentials("owner", PASSWORD), false).is_err());
+        assert_eq!(
+            auth.login(&replacement, false).unwrap().user.unwrap().id,
+            user.id
+        );
+        let new_hash: String = auth
+            .lock()
+            .unwrap()
+            .db
+            .query_row(
+                "SELECT recovery_hash FROM users WHERE id = ?1",
+                [&user.id],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(old_hash, new_hash);
+    }
+
     #[test]
     fn signup_validation_bounds() {
         let _state = lock_test_state();

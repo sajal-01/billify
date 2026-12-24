@@ -384,14 +384,40 @@ pub fn require_terms(db: &Database, tier: ModelTier) -> Result<(), AppError> {
 
 /// Requirement summary for the settings UI, so the button state is explained
 /// before the user presses it.
+#[cfg(any(not(target_os = "android"), test))]
 pub fn requirement(
     db: &Database,
     tier: ModelTier,
     app_data: &Path,
 ) -> Result<Requirement, AppError> {
+    requirement_for_device(
+        db,
+        tier,
+        app_data,
+        super::capabilities::free_disk_bytes(),
+        None,
+    )
+}
+
+pub fn requirement_for_device(
+    db: &Database,
+    tier: ModelTier,
+    app_data: &Path,
+    free: Option<i64>,
+    device_limit: Option<&str>,
+) -> Result<Requirement, AppError> {
     let artifact = artifact_for(tier, OverrideOptions::development());
-    let free = super::capabilities::free_disk_bytes();
-    let required = artifact.size_bytes.saturating_add(512 * 1024 * 1024);
+    let partial = std::fs::metadata(part_path(app_data, &artifact))
+        .ok()
+        .map(|file| file.len());
+    let resumed = partial
+        .and_then(|bytes| i64::try_from(bytes).ok())
+        .filter(|bytes| *bytes <= artifact.size_bytes)
+        .unwrap_or(0);
+    let required = artifact
+        .size_bytes
+        .saturating_sub(resumed)
+        .saturating_add(512 * 1024 * 1024);
     let needs_terms = !super::terms_accepted(db, tier)? && !super::developer_mode(db)?;
     Ok(Requirement {
         tier,
@@ -400,9 +426,8 @@ pub fn requirement(
         enough_disk: free.is_none_or(|value| value >= required),
         terms_accepted: !needs_terms,
         installed: final_path(app_data, &artifact).exists(),
-        partial_bytes: std::fs::metadata(part_path(app_data, &artifact))
-            .map(|metadata| metadata.len().to_string())
-            .ok(),
+        partial_bytes: partial.map(|bytes| bytes.to_string()),
+        device_limit: device_limit.map(str::to_owned),
     })
 }
 
@@ -415,6 +440,8 @@ pub struct Requirement {
     pub terms_accepted: bool,
     pub installed: bool,
     pub partial_bytes: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub device_limit: Option<String>,
 }
 
 /// Delete weights and forget the record.
@@ -472,6 +499,7 @@ mod tests {
         assert_eq!(error.code, "TERMS_REQUIRED");
     }
 
+    #[cfg(billify_dev)]
     #[test]
     fn developer_mode_bypasses_the_gate_but_is_recorded() {
         let db = db();

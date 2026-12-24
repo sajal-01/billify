@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { IpcError } from "@/lib/ipc";
+import { readFileAsBase64 } from "@/lib/ipc/file-base64";
 import { useUIStore } from "@/stores/ui-store";
 import {
   useCommitPartiesCsv,
@@ -41,7 +42,7 @@ export function PartyCsvImportDialog({
   const previewMutation = usePreviewPartiesCsv();
   const commitMutation = useCommitPartiesCsv(scope);
 
-  const [fileBytes, setFileBytes] = useState<number[] | null>(null);
+  const [contentsBase64, setContentsBase64] = useState<string | null>(null);
   const [preview, setPreview] = useState<PartyCsvPreviewResult | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const selection = useTableSelection(preview?.rows ?? [], (row) =>
@@ -54,10 +55,9 @@ export function PartyCsvImportDialog({
     setErrorMsg(null);
     setPreview(null);
     try {
-      const buf = await file.arrayBuffer();
-      const bytes = Array.from(new Uint8Array(buf));
-      setFileBytes(bytes);
-      const report = await previewMutation.mutateAsync(bytes);
+      const contents = await readFileAsBase64(file);
+      setContentsBase64(contents);
+      const report = await previewMutation.mutateAsync(contents);
       setPreview(report);
     } catch (err: unknown) {
       setErrorMsg(
@@ -69,10 +69,10 @@ export function PartyCsvImportDialog({
   }
 
   async function onCommit() {
-    if (!fileBytes) return;
+    if (contentsBase64 === null) return;
     setErrorMsg(null);
     try {
-      const res = await commitMutation.mutateAsync(fileBytes);
+      const res = await commitMutation.mutateAsync(contentsBase64);
       onImported(res.imported_count);
       onOpenChange(false);
     } catch (err: unknown) {

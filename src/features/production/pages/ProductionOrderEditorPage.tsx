@@ -164,9 +164,10 @@ export function ProductionOrderEditorPage() {
 
   return (
     <section aria-label="Production Order Editor" className="space-y-4">
-      <PageActions backTo="/production">
+      <PageActions>
         {(!isEditing || !orderQuery.isPending) && (
           <Button
+                aria-busy={createDraft.isPending || updateDraft.isPending}
                 type="submit" form="production-order-editor"
                 disabled={
                   isSubmitting ||

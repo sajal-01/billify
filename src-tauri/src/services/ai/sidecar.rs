@@ -54,8 +54,19 @@ struct Bridge {
 impl Bridge {
     fn start(model_path: &PathBuf, max_tokens: u32) -> Result<Self, AgentError> {
         let script = write_script()?;
-        let python = std::env::var(PYTHON_ENV).unwrap_or_else(|_| "python".to_string());
-        let mut child = Command::new(&python)
+        let python = if cfg!(billify_dev) {
+            std::env::var(PYTHON_ENV).unwrap_or_else(|_| "python".to_string())
+        } else {
+            "python".to_string()
+        };
+        let mut command = Command::new(&python);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            command.creation_flags(CREATE_NO_WINDOW);
+        }
+        let mut child = command
             .arg(script)
             .arg("--model")
             .arg(model_path)
@@ -295,7 +306,7 @@ fn map_code(code: &str, message: &str) -> AgentError {
 fn sidecar_gone() -> AgentError {
     AgentError::with_hint(
         AgentErrorCode::AiUnavailable,
-        "The model process stopped. Restart Billify to start it again.",
+        "The model process stopped. Restart Gintee to start it again.",
     )
 }
 
@@ -377,7 +388,7 @@ impl ModelEngine for SidecarEngine {
                 requires_confirmation: tier == ModelTier::E4b,
                 progress_percent: None,
                 terms_accepted: true,
-                developer_visible: true,
+                developer_visible: cfg!(billify_dev),
             })
             .collect()
     }

@@ -4,7 +4,10 @@
 //! B14: sales orders with partial fulfilment, salesman commission report,
 //! cost centres, expense vouchers and recurring invoice drafts.
 
-use billify_lib::{
+use billing_core::{
+    accounting::system_accounts as accounts, gstin::compute_gstin_checksum, parse_money,
+};
+use gintee_lib::{
     db::{self, Database},
     services::{
         accounting_reports::{AccountingPeriodInput, get_trial_balance},
@@ -36,9 +39,6 @@ use billify_lib::{
         },
         setup::{CompleteSetupInput, complete_setup},
     },
-};
-use billing_core::{
-    accounting::system_accounts as accounts, gstin::compute_gstin_checksum, parse_money,
 };
 
 fn valid_gstin(state: &str, pan: &str) -> String {
@@ -153,9 +153,9 @@ fn create_party_simple(
     party_type: &str,
     gstin: Option<String>,
 ) -> String {
-    billify_lib::services::parties::create_party(
+    gintee_lib::services::parties::create_party(
         db,
-        billify_lib::services::parties::PartyInput {
+        gintee_lib::services::parties::PartyInput {
             is_prospect: None,
             name: name.into(),
             party_type: party_type.into(),
@@ -380,7 +380,7 @@ fn sales_order_issue_posts_nothing_and_partial_fulfilment_cannot_exceed_ordered(
             target_doc_date: "2026-06-02".into(),
             target_financial_year_id: s.fy_id.clone(),
             line_numbers: vec![],
-            line_quantities: vec![billify_lib::services::documents::LineQuantity {
+            line_quantities: vec![gintee_lib::services::documents::LineQuantity {
                 line_no: 1,
                 quantity: "2".into(),
             }],
@@ -413,7 +413,7 @@ fn sales_order_issue_posts_nothing_and_partial_fulfilment_cannot_exceed_ordered(
             target_doc_date: "2026-06-03".into(),
             target_financial_year_id: s.fy_id.clone(),
             line_numbers: vec![],
-            line_quantities: vec![billify_lib::services::documents::LineQuantity {
+            line_quantities: vec![gintee_lib::services::documents::LineQuantity {
                 line_no: 1,
                 quantity: "4".into(),
             }],
@@ -433,7 +433,7 @@ fn sales_order_issue_posts_nothing_and_partial_fulfilment_cannot_exceed_ordered(
             target_doc_date: "2026-06-04".into(),
             target_financial_year_id: s.fy_id.clone(),
             line_numbers: vec![],
-            line_quantities: vec![billify_lib::services::documents::LineQuantity {
+            line_quantities: vec![gintee_lib::services::documents::LineQuantity {
                 line_no: 1,
                 quantity: "3".into(),
             }],
@@ -861,9 +861,8 @@ fn recurring_invoices_create_drafts_once_and_drafts_never_post() {
     let first = generate_due_recurring_invoices(&s.db, "2026-07-01").unwrap();
     assert_eq!(first.generated_count, 1);
     assert!(first.errors.is_empty());
-    let draft =
-        billify_lib::services::sales::get_sales_invoice(&s.db, first.invoice_ids[0].clone())
-            .unwrap();
+    let draft = gintee_lib::services::sales::get_sales_invoice(&s.db, first.invoice_ids[0].clone())
+        .unwrap();
     assert_eq!(draft.status, "draft");
     assert_eq!(draft.doc_type, "sales_invoice");
     assert_eq!(draft.party_id, s.party_id);
@@ -911,7 +910,7 @@ fn recurring_invoices_create_drafts_once_and_drafts_never_post() {
     // Drafts still exist in the sales list and were never issued.
     let list = list_sales_invoices(
         &s.db,
-        billify_lib::services::sales::ListSalesInvoicesInput {
+        gintee_lib::services::sales::ListSalesInvoicesInput {
             financial_year_id: Some(s.fy_id.clone()),
             doc_type: Some("sales_invoice".into()),
             status: Some("draft".into()),

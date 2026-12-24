@@ -8,7 +8,8 @@
 //! and the issued line must keep the batch it was billed with even after the
 //! master changes.
 
-use billify_lib::{
+use billing_core::gstin::compute_gstin_checksum;
+use gintee_lib::{
     db::{self, Database},
     services::{
         batches::{
@@ -35,7 +36,6 @@ use billify_lib::{
         setup::{CompleteSetupInput, complete_setup},
     },
 };
-use billing_core::gstin::compute_gstin_checksum;
 
 fn valid_gstin(state: &str, pan: &str) -> String {
     let prefix = format!("{state}{pan}1Z");
@@ -459,7 +459,7 @@ fn cannot_issue_beyond_batch_balance_under_block_policy() {
 
     // With the default warn policy a back-order is allowed; a block policy is
     // what rejects it. Set block explicitly.
-    billify_lib::services::inventory::set_negative_stock_policy(&s.db, "block".into()).unwrap();
+    gintee_lib::services::inventory::set_negative_stock_policy(&s.db, "block".into()).unwrap();
     let draft = create_sales_draft(
         &s.db,
         SalesInvoiceInput {
@@ -809,9 +809,9 @@ fn transfer_and_cancel_keep_the_batch_balance() {
     );
     let warehouses = list_warehouses(&s.db).unwrap();
     let main = warehouses.iter().find(|w| w.is_default).unwrap().id.clone();
-    let secondary = billify_lib::services::inventory::create_warehouse(
+    let secondary = gintee_lib::services::inventory::create_warehouse(
         &s.db,
-        billify_lib::services::inventory::WarehouseInput {
+        gintee_lib::services::inventory::WarehouseInput {
             name: "Second Godown".into(),
             code: "SEC".into(),
             address: None,
@@ -868,9 +868,9 @@ fn transfer_and_cancel_keep_the_batch_balance() {
     assert_eq!(balances, (7_000, 3_000));
 
     // Cancelling the transfer restores both batches without leaving residue.
-    let transfers = billify_lib::services::inventory::list_stock_transfers(
+    let transfers = gintee_lib::services::inventory::list_stock_transfers(
         &s.db,
-        billify_lib::services::inventory::ListStockTransfersInput {
+        gintee_lib::services::inventory::ListStockTransfersInput {
             financial_year_id: None,
             warehouse_id: None,
             status: None,
@@ -879,7 +879,7 @@ fn transfer_and_cancel_keep_the_batch_balance() {
         },
     )
     .unwrap();
-    billify_lib::services::inventory::cancel_stock_transfer(
+    gintee_lib::services::inventory::cancel_stock_transfer(
         &s.db,
         transfers.transfers[0].id.clone(),
         "Wrong godown".into(),

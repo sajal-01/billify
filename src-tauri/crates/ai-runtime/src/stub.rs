@@ -169,11 +169,11 @@ impl ModelEngine for StubEngine {
              स्क्रीन में देखें।"
                 .to_string()
         } else {
-            "I'm Wally, the assistant inside Billify. I'm running in demonstration mode \
+            "I'm Wally, the assistant inside Gintee. I'm running in demonstration mode \
              right now, so this reply is fixed text and no model was loaded.\n\nIn this \
              version I can explain and help you prepare, but I cannot create, issue or \
              post any record. For an amount, tax figure or balance, open the matching \
-             Billify screen — I won't guess a number."
+             Gintee screen — I won't guess a number."
                 .to_string()
         };
 
@@ -293,6 +293,7 @@ mod tests {
             model: STUB_MODEL_ID.into(),
             locale: locale.into(),
             max_output_tokens: 256,
+            effort: Default::default(),
             tools: Vec::new(),
         }
     }

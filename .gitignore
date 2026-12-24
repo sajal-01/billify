@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.tsbuildinfo
 *.local
+.env
+.env.*
+!.env.example
 
 # Editor directories and files
 .vscode/*
@@ -25,3 +28,16 @@ dist-ssr
 *.sw?
 
 
+
+# R01: signing keys, keystores, credentials and installers never enter git
+*.key
+*.pem
+*.keystore
+*.jks
+keystore.properties
+*.sig
+*.exe
+*.msi
+*.apk
+*.aab
+/src-tauri/native/litert/

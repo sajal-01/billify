@@ -439,6 +439,7 @@ export function StockAdjustmentDialog({
                 Cancel
               </button>
               <button
+                aria-busy={adjustMutation.isPending}
                 type="submit"
                 disabled={
                   adjustForm.formState.isSubmitting || adjustMutation.isPending
@@ -588,6 +589,7 @@ export function StockAdjustmentDialog({
                 Cancel
               </button>
               <button
+                aria-busy={openingMutation.isPending}
                 type="submit"
                 disabled={
                   openingForm.formState.isSubmitting ||

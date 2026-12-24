@@ -1,0 +1,76 @@
+/* Copyright (c) 2026-27 tectune.in. All rights reserved.
+   SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial */
+
+:root { --ink: #ffffff; }
+
+#startup-splash {
+  --splash-duration: 5000ms;
+  --splash-mark: clamp(2.5rem, 14vw, 3.25rem);
+  --splash-lift: 1.125rem;
+  --splash-line: 1.25rem;
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto minmax(0, 1fr);
+  justify-items: center;
+  row-gap: 0.25rem;
+  z-index: 2147483647;
+  overflow: hidden;
+  background: #090d16;
+  color: #ffffff;
+  font-family: system-ui, sans-serif;
+  user-select: none;
+}
+
+.startup-splash-lockup {
+  grid-row: 2;
+  display: grid;
+  place-items: center;
+  width: min(70vw, 360px);
+}
+.startup-splash-logo { display: block; width: 100%; height: auto; }
+.startup-splash-tagline {
+  grid-row: 3;
+  color: #c7d0df;
+  font-size: clamp(.85rem, 2.4vw, 1.1rem);
+  letter-spacing: .08em;
+}
+#startup-splash[data-dismiss] { animation: gintee-splash-dismiss 120ms ease-out forwards; }
+@keyframes gintee-splash-dismiss { to { opacity: 0; } }
+
+.startup-splash-spinner {
+  grid-row: 1;
+  align-self: end;
+  margin-block-end: 0.75rem;
+}
+
+.ld-ticks { position: relative; width: 52px; height: 52px; }
+.ld-ticks i {
+  position: absolute;
+  top: 0; left: 50%;
+  width: 3px; height: 13px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--ink);
+  transform-origin: 1.5px 26px;
+  animation: fade12 1.2s linear infinite;
+}
+.ld-ticks i:nth-child(1)  { transform: rotate(0);      animation-delay: -1.1s; }
+.ld-ticks i:nth-child(2)  { transform: rotate(30deg);  animation-delay: -1s; }
+.ld-ticks i:nth-child(3)  { transform: rotate(60deg);  animation-delay: -.9s; }
+.ld-ticks i:nth-child(4)  { transform: rotate(90deg);  animation-delay: -.8s; }
+.ld-ticks i:nth-child(5)  { transform: rotate(120deg); animation-delay: -.7s; }
+.ld-ticks i:nth-child(6)  { transform: rotate(150deg); animation-delay: -.6s; }
+.ld-ticks i:nth-child(7)  { transform: rotate(180deg); animation-delay: -.5s; }
+.ld-ticks i:nth-child(8)  { transform: rotate(210deg); animation-delay: -.4s; }
+.ld-ticks i:nth-child(9)  { transform: rotate(240deg); animation-delay: -.3s; }
+.ld-ticks i:nth-child(10) { transform: rotate(270deg); animation-delay: -.2s; }
+.ld-ticks i:nth-child(11) { transform: rotate(300deg); animation-delay: -.1s; }
+.ld-ticks i:nth-child(12) { transform: rotate(330deg); animation-delay: 0s; }
+@keyframes fade12 {
+  0%   { opacity: 1; }
+  100% { opacity: .08; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ld-ticks i { animation: none !important; }
+}

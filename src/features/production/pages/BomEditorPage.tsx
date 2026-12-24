@@ -154,9 +154,10 @@ export function BomEditorPage() {
 
   return (
     <section aria-label="BOM Editor" className="space-y-4">
-      <PageActions backTo="/production">
+      <PageActions>
         {(!isEditing || (!bomQuery.isPending && !bomQuery.isError)) && (
           <Button
+              aria-busy={createBom.isPending || updateBom.isPending}
               type="submit" form="bom-editor"
               disabled={
                 isSubmitting || createBom.isPending || updateBom.isPending

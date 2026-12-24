@@ -1,0 +1,128 @@
+[
+  {
+    "HSN": 7101,
+    "New GST Rate": 3,
+    "Old GST Rate": 3,
+    "rate_list": [3],
+    "Description": "Pearls, natural or cultured, whether or not worked or graded but not strung, mounted or set; pearls, natural or cultured, temporarily strung for convenience of transport"
+  },
+  {
+    "HSN": 7102,
+    "New GST Rate": "0.25% or 1.5% — 0.25% for rough or simply sawn diamonds; 1.5% for cut, polished or otherwise worked diamonds.",
+    "Old GST Rate": "0.25% or 1.5%",
+    "rate_list": [0.25, 1.5],
+    "Description": "Diamonds, whether or not worked, but not mounted or set"
+  },
+  {
+    "HSN": 7103,
+    "New GST Rate": 0.25,
+    "Old GST Rate": "0% or 0.25%",
+    "rate_list": [0.25, 0],
+    "Description": "Synthetic or reconstructed precious or semiprecious stones [other than diamonds], whether or not worked or graded but not strung, mounted or set; ungraded synthetic or reconstructed precious or semiprecious stones [other than diamonds], temporarily strung for convenience of transport; synthetic or reconstructed diamonds, unworked or simply sawn or roughly shaped\""
+  },
+  {
+    "HSN": 7104,
+    "New GST Rate": "0.25% or 1.5% — 0.25% for synthetic stones other than diamonds and for unworked synthetic diamonds; 1.5% for worked lab-grown diamonds.",
+    "Old GST Rate": "0% or 0.25% or 1.5%",
+    "rate_list": [0.25, 1.5, 0],
+    "Description": "Synthetic or reconstructed precious or semiprecious stones, whether or not worked or graded but not strung, mounted or set; ungraded synthetic or reconstructed precious or semi-precious stones, temporarily strung for convenience of transport"
+  },
+  {
+    "HSN": 7105,
+    "New GST Rate": 3,
+    "Old GST Rate": "0% or 3%",
+    "rate_list": [3, 0],
+    "Description": "Dust and powder of natural or synthetic precious or semi-precious stones"
+  },
+  {
+    "HSN": 7106,
+    "New GST Rate": 3,
+    "Old GST Rate": "0% or 3%",
+    "rate_list": [3, 0],
+    "Description": "Silver (including silver plated with gold or platinum), unwrought or in semi-manufactured forms, or in powder form"
+  },
+  {
+    "HSN": 7107,
+    "New GST Rate": 3,
+    "Old GST Rate": 3,
+    "rate_list": [3],
+    "Description": "Base metals clad with silver, not further worked than semi-manufactured"
+  },
+  {
+    "HSN": 7108,
+    "New GST Rate": "3 — Exempt (0%) when supplied by a nominated agency to a registered exporter of jewellery under the nominated-agency scheme. Source: Notification 26/2018-Central Tax (Rate), as amended.",
+    "Old GST Rate": 3,
+    "rate_list": [3, 0],
+    "Description": "Gold (including gold plated with platinum) unwrought or in semi-manufactured forms, or in powder form"
+  },
+  {
+    "HSN": 7109,
+    "New GST Rate": 3,
+    "Old GST Rate": 3,
+    "rate_list": [3],
+    "Description": "Base metals or silver, clad with gold, not further worked than semi-manufactured"
+  },
+  {
+    "HSN": 7110,
+    "New GST Rate": 3,
+    "Old GST Rate": 3,
+    "rate_list": [3],
+    "Description": "Platinum, unwrought or in semi-manufactured form, or in powder form"
+  },
+  {
+    "HSN": 7111,
+    "New GST Rate": 3,
+    "Old GST Rate": 3,
+    "rate_list": [3],
+    "Description": "Base metals, silver or gold, clad with platinum, not further worked than semimanufactured"
+  },
+  {
+    "HSN": 7112,
+    "New GST Rate": 3,
+    "Old GST Rate": 3,
+    "rate_list": [3],
+    "Description": "Waste and scrap of precious metal or of metal clad with precious metal; other waste and scrap containing precious metal or precious metal compounds, of a kind used principally for the recovery of precious metal other than goods of heading 8549"
+  },
+  {
+    "HSN": 7113,
+    "New GST Rate": 3,
+    "Old GST Rate": "3% or 6%",
+    "rate_list": [3, 6],
+    "Description": "Articles of jewellery and parts thereof, of precious metal or of metal clad with precious metal"
+  },
+  {
+    "HSN": 7114,
+    "New GST Rate": 3,
+    "Old GST Rate": 3,
+    "rate_list": [3],
+    "Description": "Articles of goldsmiths’ or silversmiths’ wares and parts thereof, of precious metal or of metal clad with precious metal"
+  },
+  {
+    "HSN": 7115,
+    "New GST Rate": 3,
+    "Old GST Rate": 3,
+    "rate_list": [3],
+    "Description": "Other articles of precious metal or of metal clad with precious metal"
+  },
+  {
+    "HSN": 7116,
+    "New GST Rate": 3,
+    "Old GST Rate": 3,
+    "rate_list": [3],
+    "Description": "Articles of natural or cultured pearls, precious or semi-precious stones(natural, synthetic or reconstructed)"
+  },
+  {
+    "HSN": 7117,
+    "New GST Rate": "0% or 3% — Exempt for bangles of lac or shellac; 3% for other imitation jewellery.",
+    "Old GST Rate": 3,
+    "rate_list": [0, 3],
+    "Description": "Imitation jewellery"
+  },
+  {
+    "HSN": 7118,
+    "New GST Rate": "3 — Rupee coins sold to the Reserve Bank of India or the Government of India are exempt.",
+    "Old GST Rate": 3,
+    "rate_list": [3, 0],
+    "Description": "Coin"
+  }
+]

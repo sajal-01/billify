@@ -54,6 +54,9 @@ const MIGRATION_SQL: &[&str] = &[
     include_str!("0041.sql"),
     include_str!("0042.sql"),
     include_str!("0043.sql"),
+    include_str!("0044.sql"),
+    include_str!("0045.sql"),
+    include_str!("0046.sql"),
 ];
 
 fn migrations() -> Migrations<'static> {
@@ -111,7 +114,7 @@ fn open_with_backup(
     conn.busy_timeout(Duration::from_millis(5000))?;
     let version: u32 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
     if version > schema_version() {
-        return Err("Database schema is newer than this Billify version".into());
+        return Err("Database schema is newer than this Gintee version".into());
     }
     conn.execute_batch(
         "PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;",

@@ -1,7 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-import { BackLink, PageActions } from "@/components/common/PageActions";
+
 import { SelectAllLines } from "@/components/common/SelectAllLines";
 import { useLineSelection } from "@/components/common/useLineSelection";
 import {
@@ -290,7 +290,6 @@ export function SalesInvoiceDetailPage() {
     return (
       <div role="alert" className="diagnostic space-y-3">
         <p>Unable to load sales document.</p>
-        <PageActions backTo="/sales" />
       </div>
     );
   }
@@ -768,7 +767,6 @@ export function SalesInvoiceDetailPage() {
             Duplicate
           </Button>
         </div>
-        <BackLink to="/sales" className="ms-auto" />
       </div>
 
       {actionError && (
@@ -1277,6 +1275,7 @@ export function SalesInvoiceDetailPage() {
               Cancel
             </Button>
             <Button
+              aria-busy={transitionMutation.isPending}
               type="button"
               disabled={transitionMutation.isPending}
               onClick={() => {
@@ -1345,6 +1344,7 @@ export function SalesInvoiceDetailPage() {
                 Cancel
               </Button>
               <Button
+                aria-busy={deliverMutation.isPending}
                 type="button"
                 disabled={deliverMutation.isPending}
                 onClick={() => {

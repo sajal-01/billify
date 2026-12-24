@@ -42,7 +42,7 @@ export function SortableTableHeading({
       <button
         type="button"
         onClick={onSort}
-        className="table-sort-trigger inline-flex min-h-11 items-center gap-1 rounded border-0 bg-transparent px-1 py-0 whitespace-nowrap text-inherit hover:bg-transparent focus-visible:outline-2 focus-visible:outline-ring"
+        className="table-sort-trigger"
       >
         {children}
         <Icon

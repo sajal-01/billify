@@ -1,6 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import { DatePickerInput } from "@/components/ui/date-picker-input";
 import { useEffect, useMemo, useState } from "react";
 import {
   useFieldArray,
@@ -11,6 +12,7 @@ import {
 } from "react-hook-form";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { Button } from "@/components/ui/button";
+import { HsnSearchInput } from "@/features/catalog/components/HsnPicker";
 import { formatINR } from "@/lib/format";
 import type { QueryScope } from "@/lib/ipc/query-keys";
 import {
@@ -482,13 +484,12 @@ export function ConstructionBillingPanel({
             <label htmlFor="new_wo_date" className="block text-sm font-medium">
               WO date
             </label>
-            <input
+            <DatePickerInput
               id="new_wo_date"
-              type="date"
-              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+              className="mt-1 min-h-11 w-full"
               value={woDraft.wo_date}
-              onChange={(event) =>
-                setWoDraft((draft) => ({ ...draft, wo_date: event.target.value }))
+              onValueChange={(date) =>
+                setWoDraft((draft) => ({ ...draft, wo_date: date }))
               }
             />
           </div>
@@ -633,11 +634,23 @@ export function ConstructionBillingPanel({
               >
                 Default SAC
               </label>
-              <input
-                id={`group_sac_${group.id}`}
-                className="mt-1 min-h-9 w-full rounded border border-input bg-background px-2 py-1"
-                {...register(`construction.groups.${index}.default_sac`)}
-              />
+              <div className="mt-1">
+                <HsnSearchInput
+                  id={`group_sac_${group.id}`}
+                  code={watchedConstruction?.groups?.[index]?.default_sac ?? ""}
+                  itemType="services"
+                  onTextChange={(text) =>
+                    setValue(`construction.groups.${index}.default_sac`, text, {
+                      shouldDirty: true,
+                    })
+                  }
+                  onSelect={({ code }) =>
+                    setValue(`construction.groups.${index}.default_sac`, code, {
+                      shouldDirty: true,
+                    })
+                  }
+                />
+              </div>
             </div>
             <div>
               <label
@@ -679,7 +692,7 @@ export function ConstructionBillingPanel({
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-xs">
+        <table data-slot="table" className="w-full border-collapse text-xs">
           <thead>
             <tr className="border-b border-border text-left">
               <th className="p-1">#</th>

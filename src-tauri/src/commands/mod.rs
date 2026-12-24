@@ -2,6 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
 pub(crate) mod auth;
+pub(crate) mod automation;
+pub(crate) mod edition;
+pub(crate) mod notifications;
+pub(crate) mod support;
+pub(crate) mod update;
 pub(crate) mod wally;
 
 use crate::services::reports::{Dashboard, ReportInput, ReportPage};
@@ -159,8 +164,9 @@ use crate::{
 };
 #[cfg(any(desktop, target_os = "android"))]
 use age::secrecy::{ExposeSecret, SecretString};
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use std::{path::PathBuf, sync::Arc};
-use tauri::Manager;
+
 #[cfg(any(desktop, target_os = "android"))]
 use tauri_plugin_dialog::DialogExt;
 #[cfg(target_os = "android")]
@@ -275,10 +281,7 @@ pub async fn get_business_settings(
     db: tauri::State<'_, Arc<Database>>,
 ) -> Result<BusinessSettingsDto, AppError> {
     let db = Arc::clone(&db);
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))?;
+    let data_dir = services::workspaces::data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         services::setup::get_business_settings(&db, &data_dir)
     })
@@ -294,10 +297,7 @@ pub async fn update_business_profile(
     input: UpdateBusinessProfileInput,
 ) -> Result<BusinessSettingsDto, AppError> {
     let db = Arc::clone(&db);
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))?;
+    let data_dir = services::workspaces::data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         services::setup::update_business_profile(&db, &data_dir, input)
     })
@@ -313,10 +313,7 @@ pub async fn upload_business_logo(
     bytes: Vec<u8>,
 ) -> Result<String, AppError> {
     let db = Arc::clone(&db);
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))?;
+    let data_dir = services::workspaces::data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         services::setup::upload_business_logo(&db, &data_dir, &bytes)
     })
@@ -597,14 +594,33 @@ pub async fn list_parties(
         .map_err(|_| AppError::internal("database_worker"))?
 }
 
+fn decode_csv_upload(contents_base64: &str, max_bytes: usize) -> Result<Vec<u8>, AppError> {
+    if contents_base64.len() > max_bytes.div_ceil(3) * 4 {
+        return Err(AppError {
+            code: "VALIDATION_ERROR".into(),
+            message: format!(
+                "CSV file must be between 1 byte and {} MiB.",
+                max_bytes / (1024 * 1024)
+            ),
+            fields: None,
+        });
+    }
+    STANDARD.decode(contents_base64).map_err(|_| AppError {
+        code: "VALIDATION_ERROR".into(),
+        message: "CSV upload is not valid base64.".into(),
+        fields: None,
+    })
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn preview_parties_csv_import(
     db: tauri::State<'_, Arc<Database>>,
-    bytes: Vec<u8>,
+    contents_base64: String,
 ) -> Result<PartyCsvPreviewResult, AppError> {
     let db = Arc::clone(&db);
     tauri::async_runtime::spawn_blocking(move || {
+        let bytes = decode_csv_upload(&contents_base64, services::parties::MAX_CSV_BYTES)?;
         services::parties::preview_parties_csv_import(&db, bytes)
     })
     .await
@@ -615,10 +631,11 @@ pub async fn preview_parties_csv_import(
 #[specta::specta]
 pub async fn commit_parties_csv_import(
     db: tauri::State<'_, Arc<Database>>,
-    bytes: Vec<u8>,
+    contents_base64: String,
 ) -> Result<PartyCsvCommitResult, AppError> {
     let db = Arc::clone(&db);
     tauri::async_runtime::spawn_blocking(move || {
+        let bytes = decode_csv_upload(&contents_base64, services::parties::MAX_CSV_BYTES)?;
         services::parties::commit_parties_csv_import(&db, bytes)
     })
     .await
@@ -697,6 +714,21 @@ pub async fn search_hsn_sac(
     let db = Arc::clone(&db);
     tauri::async_runtime::spawn_blocking(move || {
         services::catalog::search_hsn_sac(&db, search, item_type)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn search_hsn_options(
+    db: tauri::State<'_, Arc<Database>>,
+    search: String,
+    item_type: Option<String>,
+) -> Result<Vec<services::hsn_reference::HsnOptionDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::hsn_reference::search(&db, &search, item_type.as_deref())
     })
     .await
     .map_err(|_| AppError::internal("database_worker"))?
@@ -845,10 +877,11 @@ pub async fn list_items(
 #[specta::specta]
 pub async fn preview_items_csv_import(
     db: tauri::State<'_, Arc<Database>>,
-    bytes: Vec<u8>,
+    contents_base64: String,
 ) -> Result<ItemCsvPreviewResult, AppError> {
     let db = Arc::clone(&db);
     tauri::async_runtime::spawn_blocking(move || {
+        let bytes = decode_csv_upload(&contents_base64, services::catalog::MAX_CSV_BYTES)?;
         services::catalog::preview_items_csv_import(&db, bytes)
     })
     .await
@@ -859,10 +892,11 @@ pub async fn preview_items_csv_import(
 #[specta::specta]
 pub async fn commit_items_csv_import(
     db: tauri::State<'_, Arc<Database>>,
-    bytes: Vec<u8>,
+    contents_base64: String,
 ) -> Result<ItemCsvCommitResult, AppError> {
     let db = Arc::clone(&db);
     tauri::async_runtime::spawn_blocking(move || {
+        let bytes = decode_csv_upload(&contents_base64, services::catalog::MAX_CSV_BYTES)?;
         services::catalog::commit_items_csv_import(&db, bytes)
     })
     .await
@@ -1449,10 +1483,7 @@ pub async fn export_sales_invoice_pdf(
     input: ExportSalesInvoicePdfInput,
 ) -> Result<ExportedPdfResult, AppError> {
     let db = Arc::clone(&db);
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))?;
+    let data_dir = services::workspaces::data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         #[cfg(desktop)]
         let target_path = Some(pdf_save_path(&app, "Save invoice PDF", "Invoice.pdf")?);
@@ -1492,10 +1523,7 @@ pub async fn export_operational_report(
     excel: bool,
 ) -> Result<String, AppError> {
     let db = Arc::clone(&db);
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))?;
+    let data_dir = services::workspaces::data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         services::reports::export_operational_report(&db, &data_dir, input, excel)
     })
@@ -1655,10 +1683,7 @@ pub async fn export_party_ledger_pdf(
     input: ExportPartyLedgerPdfInput,
 ) -> Result<ExportedPdfResult, AppError> {
     let db = Arc::clone(&db);
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))?;
+    let data_dir = services::workspaces::data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         services::pdf_export::export_party_ledger_pdf(&db, &data_dir, input)
     })
@@ -1896,10 +1921,7 @@ pub async fn export_purchase_pdf(
     input: ExportPurchasePdfInput,
 ) -> Result<ExportedPdfResult, AppError> {
     let db = Arc::clone(&db);
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))?;
+    let data_dir = services::workspaces::data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         #[cfg(desktop)]
         let target_path = Some(pdf_save_path(&app, "Save purchase PDF", "Purchase.pdf")?);
@@ -2878,9 +2900,7 @@ pub async fn get_accounting_reconciliation(
 }
 
 fn backup_data_dir(app: &tauri::AppHandle) -> Result<PathBuf, AppError> {
-    app.path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))
+    services::workspaces::data_dir(app)
 }
 
 #[tauri::command]
@@ -2924,7 +2944,7 @@ pub async fn set_backup_settings(
 fn backup_picker(app: &tauri::AppHandle) -> tauri_plugin_dialog::FileDialogBuilder<tauri::Wry> {
     let picker = app.dialog().file();
     #[cfg(desktop)]
-    let picker = picker.add_filter("Billify backup", &["billify"]);
+    let picker = picker.add_filter("Gintee backup", &["billify"]);
     // Android document providers may not recognize the custom extension's MIME type.
     picker
 }
@@ -2992,18 +3012,21 @@ pub async fn export_gst_portal_json(
 pub async fn create_manual_backup(
     app: tauri::AppHandle,
     db: tauri::State<'_, Arc<Database>>,
+    runtime: tauri::State<'_, Arc<services::update::UpdateRuntime>>,
     password: Option<String>,
     caller: Option<String>,
 ) -> Result<Option<BackupAction>, AppError> {
     require_user_caller(caller.as_deref())?;
+    let runtime = Arc::clone(&runtime);
+    let _guard = services::update::WorkGuardToken::acquire(&runtime, "backup")?;
     let password = password.map(SecretString::from);
     let db = Arc::clone(&db);
     let data_dir = backup_data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         let Some(target) = backup_picker(&app)
-            .set_title("Save Billify backup")
+            .set_title("Save Gintee backup")
             .set_file_name(format!(
-                "Billify-{}.billify",
+                "Gintee-{}.billify",
                 chrono::Utc::now().format("%Y%m%d-%H%M%SZ")
             ))
             .blocking_save_file()
@@ -3047,17 +3070,20 @@ pub async fn create_manual_backup(
 pub async fn restore_backup(
     app: tauri::AppHandle,
     db: tauri::State<'_, Arc<Database>>,
+    runtime: tauri::State<'_, Arc<services::update::UpdateRuntime>>,
     password: Option<String>,
     caller: Option<String>,
 ) -> Result<Option<BackupAction>, AppError> {
     require_user_caller(caller.as_deref())?;
+    let runtime = Arc::clone(&runtime);
+    let _guard = services::update::WorkGuardToken::acquire(&runtime, "backup")?;
     let password = password.map(SecretString::from);
     let db = Arc::clone(&db);
     let data_dir = backup_data_dir(&app)?;
     let picker_app = app.clone();
     let staged = tauri::async_runtime::spawn_blocking(move || -> Result<bool, AppError> {
         let Some(source) = backup_picker(&picker_app)
-            .set_title("Open Billify backup")
+            .set_title("Open Gintee backup")
             .blocking_pick_file()
         else {
             return Ok(false);
@@ -3090,17 +3116,17 @@ pub async fn restore_backup(
     #[cfg(desktop)]
     let message = {
         app.request_restart();
-        "Restore staged. Billify is restarting to apply it."
+        "Restore staged. Gintee is restarting to apply it."
     };
     #[cfg(target_os = "android")]
     let message = {
-        let message = "Restore staged. Restart required: reopen Billify after it closes.";
+        let message = "Restore staged. Restart required: reopen Gintee after it closes.";
         // Show the instruction natively because shutdown can interrupt IPC delivery.
         app.dialog()
             .message(message)
             .title("Restart required")
             .buttons(tauri_plugin_dialog::MessageDialogButtons::OkCustom(
-                "Close Billify".into(),
+                "Close Gintee".into(),
             ))
             .show(move |confirmed| {
                 if confirmed {
@@ -3121,13 +3147,16 @@ pub async fn restore_backup(
 pub async fn export_all_data(
     app: tauri::AppHandle,
     db: tauri::State<'_, Arc<Database>>,
+    runtime: tauri::State<'_, Arc<services::update::UpdateRuntime>>,
 ) -> Result<Option<BackupAction>, AppError> {
+    let runtime = Arc::clone(&runtime);
+    let _guard = services::update::WorkGuardToken::acquire(&runtime, "export")?;
     let db = Arc::clone(&db);
     tauri::async_runtime::spawn_blocking(move || {
         let Some(target) = app
             .dialog()
             .file()
-            .set_title("Save Billify data export")
+            .set_title("Save Gintee data export")
             .add_filter("ZIP archive", &["zip"])
             .set_file_name(format!(
                 "{} billify-data.zip",
@@ -3238,7 +3267,7 @@ pub async fn pos_upi_qr(
 // ---------------------------------------------------------------------------
 
 #[cfg(desktop)]
-fn open_via_os_handler(target: &str) -> std::io::Result<()> {
+pub(crate) fn open_via_os_handler(target: &str) -> std::io::Result<()> {
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;
@@ -3264,6 +3293,13 @@ fn open_via_os_handler(target: &str) -> std::io::Result<()> {
             .arg(target)
             .spawn()
             .map(|_| ())
+    }
+    #[cfg(target_os = "android")]
+    {
+        // Android URLs are opened by the update installer plugin; the generic
+        // sharing handler has no Android intent bridge of its own.
+        let _ = target;
+        Ok(())
     }
 }
 
@@ -3336,6 +3372,8 @@ pub async fn open_external_url(url: String, caller: Option<String>) -> Result<()
 pub async fn reveal_exported_file(path: String, caller: Option<String>) -> Result<(), AppError> {
     require_user_caller(caller.as_deref())?;
     let canonical = services::sharing::validate_export_path(&path)?;
+    #[cfg(target_os = "android")]
+    let _ = &canonical;
     tauri::async_runtime::spawn_blocking(move || {
         #[cfg(desktop)]
         {
@@ -4119,10 +4157,7 @@ pub async fn export_ims_decisions(
 ) -> Result<String, AppError> {
     require_user_caller(caller.as_deref())?;
     let db = Arc::clone(&db);
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))?;
+    let data_dir = services::workspaces::data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         services::received_invoices::export_ims_decisions(&db, &data_dir, input)
     })
@@ -4138,10 +4173,7 @@ pub async fn export_gstr2b_report(
     input: ReconciliationInput,
 ) -> Result<String, AppError> {
     let db = Arc::clone(&db);
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))?;
+    let data_dir = services::workspaces::data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         services::received_invoices::export_gstr2b_report(&db, &data_dir, input)
     })
@@ -4157,10 +4189,7 @@ pub async fn export_purchase_register_template(
     input: ExportPurchaseRegisterInput,
 ) -> Result<String, AppError> {
     let db = Arc::clone(&db);
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))?;
+    let data_dir = services::workspaces::data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         services::received_invoices::export_purchase_register_template(&db, &data_dir, input)
     })
@@ -4269,10 +4298,7 @@ pub async fn export_gstr3b_csv(
 ) -> Result<String, AppError> {
     require_user_caller(caller.as_deref())?;
     let db = Arc::clone(&db);
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))?;
+    let data_dir = services::workspaces::data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         services::gstr_preparation::export_gstr3b_csv(&db, &data_dir, input)
     })
@@ -4290,10 +4316,7 @@ pub async fn export_gstr1_section_csvs(
 ) -> Result<Gstr1SectionExportDto, AppError> {
     require_user_caller(caller.as_deref())?;
     let db = Arc::clone(&db);
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))?;
+    let data_dir = services::workspaces::data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         services::gstr_preparation::export_gstr1_section_csvs(&db, &data_dir, input)
     })
@@ -4731,10 +4754,7 @@ pub async fn export_profitability_report(
 ) -> Result<String, AppError> {
     require_user_caller(caller.as_deref())?;
     let db = Arc::clone(&db);
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))?;
+    let data_dir = services::workspaces::data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         services::profitability::export_profitability_report(&db, &data_dir, input, excel)
     })
@@ -4753,10 +4773,7 @@ pub async fn export_top_slow_sellers(
 ) -> Result<String, AppError> {
     require_user_caller(caller.as_deref())?;
     let db = Arc::clone(&db);
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))?;
+    let data_dir = services::workspaces::data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         services::profitability::export_top_slow_sellers(&db, &data_dir, input, excel)
     })
@@ -4775,10 +4792,7 @@ pub async fn export_cash_credit_summary(
 ) -> Result<String, AppError> {
     require_user_caller(caller.as_deref())?;
     let db = Arc::clone(&db);
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))?;
+    let data_dir = services::workspaces::data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         services::profitability::export_cash_credit_summary(&db, &data_dir, input, excel)
     })
@@ -4797,10 +4811,7 @@ pub async fn export_payment_mode_summary(
 ) -> Result<String, AppError> {
     require_user_caller(caller.as_deref())?;
     let db = Arc::clone(&db);
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))?;
+    let data_dir = services::workspaces::data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         services::profitability::export_payment_mode_summary(&db, &data_dir, input, excel)
     })
@@ -4819,10 +4830,7 @@ pub async fn export_msme_payables_report(
 ) -> Result<String, AppError> {
     require_user_caller(caller.as_deref())?;
     let db = Arc::clone(&db);
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| AppError::internal("app_data_dir"))?;
+    let data_dir = services::workspaces::data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         services::profitability::export_msme_payables_report(&db, &data_dir, input, excel)
     })

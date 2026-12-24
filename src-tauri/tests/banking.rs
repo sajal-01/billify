@@ -3,7 +3,8 @@
 
 //! B10: bank reconciliation and post-dated cheques.
 
-use billify_lib::{
+use billing_core::gstin::compute_gstin_checksum;
+use gintee_lib::{
     db::{self, Database},
     services::{
         accounting::{CreateAccountInput, create_account},
@@ -22,7 +23,6 @@ use billify_lib::{
         setup::{CompleteSetupInput, complete_setup},
     },
 };
-use billing_core::gstin::compute_gstin_checksum;
 
 fn valid_gstin(state: &str, pan: &str) -> String {
     let prefix = format!("{state}{pan}1Z");
@@ -488,7 +488,7 @@ fn a_bank_account_name_resolves_for_receipts_on_hand_drafted_invoices() {
 // Task 2: statement import (CSV/XLSX), saved mapping, duplicate detection
 // ---------------------------------------------------------------------------
 
-use billify_lib::services::banking_statement::{
+use gintee_lib::services::banking_statement::{
     CommitStatementInput, ListStatementLinesInput, PreviewStatementInput,
     SaveStatementMappingInput, StatementColumnMapping, commit_statement_import,
     list_statement_lines, parse_statement_date, preview_statement_import, save_statement_mapping,
@@ -856,7 +856,7 @@ fn statement_date_formats_parse_correctly() {
 // Task 3: matching (incl. one-to-many), unmatch, drafts
 // ---------------------------------------------------------------------------
 
-use billify_lib::services::banking_reconcile::{
+use gintee_lib::services::banking_reconcile::{
     ConfirmMatchInput, CreateBankDraftInput, ListBankDraftsInput, MatchProposalsInput,
     confirm_match, create_bank_draft, discard_bank_draft, list_bank_drafts, list_match_proposals,
     post_bank_draft, unmatch_line,
@@ -1255,7 +1255,7 @@ fn draft_discard_leaves_no_ledger_effect_and_wrong_direction_is_refused() {
 // Task 4: reconciliation statement (book balance to bank balance)
 // ---------------------------------------------------------------------------
 
-use billify_lib::services::banking_reconcile::{
+use gintee_lib::services::banking_reconcile::{
     ReconciliationStatementInput, get_reconciliation_statement,
 };
 
@@ -1342,7 +1342,7 @@ fn reconciliation_statement_explains_books_only_and_statement_only_items() {
 // Task 5: PDC register, due reminders, bounce via existing reversal service
 // ---------------------------------------------------------------------------
 
-use billify_lib::services::{
+use gintee_lib::services::{
     banking_reconcile::{
         PdcRegisterInput, PdcRemindersInput, get_pdc_reminders, list_pdc_register,
     },

@@ -7,7 +7,8 @@
 //! ageing, slow/dead and reorder reports are read-only analyses over the
 //! append-only ledger and must never change weighted-average valuation.
 
-use billify_lib::{
+use billing_core::gstin::compute_gstin_checksum;
+use gintee_lib::{
     db::{self, Database},
     services::{
         catalog::{ItemInput, create_item, deactivate_item, search_hsn_sac},
@@ -30,7 +31,6 @@ use billify_lib::{
         },
     },
 };
-use billing_core::gstin::compute_gstin_checksum;
 
 fn valid_gstin(state: &str, pan: &str) -> String {
     let prefix = format!("{state}{pan}1Z");

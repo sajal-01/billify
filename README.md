@@ -1,32 +1,66 @@
-# Billify
+<p align="center">
+  <img src="src-tauri/icons/128x128.png" width="88" height="88" alt="" />
+</p>
 
-Billify is an offline-first desktop app for GST billing, inventory and bookkeeping for Indian businesses. It runs one active business per installation and stores business data locally.
+<h1 align="center">Gintee</h1>
 
-## What works today
+<p align="center"><strong>GST billing, inventory and bookkeeping for Indian businesses.</strong></p>
 
-- **Billing and purchases.** Issue GST and non-GST invoices, credit and debit notes, vendor bills and purchase returns. Prepare reverse-charge self-invoices from eligible posted vendor bills and bill construction work against projects and work orders. Create quotations, pro formas, delivery challans and purchase orders, and convert supported documents into a new draft. Print invoices in A4, A5 or thermal format.
-- **Counter billing.** Scan barcodes or search items, hold carts, and split a sale across cash, card, UPI and bank payments. Print thermal receipts and process returns through linked credit notes.
-- **Inventory.** Manage items, alternate units, barcodes, price lists, discounts, variants and multiple stock locations. Track batches, expiry dates and serial numbers, and review stock ageing and reorder reports. Record transfers and single-level production orders.
-- **Books and payments.** Allocate receipts and payments, review ageing and financial statements, reconcile imported bank statements, and track post-dated cheques. Track sales order fulfilment, commissions, cost centres and expenses. Recurring schedules create drafts for review, not issued invoices.
-- **GST preparation.** Review GSTR-1 pre-filing checks, GSTR-3B values by official V5.8 table/row/column labels and printable/CSV working reports, and export GSTR-1 section CSV files in the official V2.2 layout (direct portal JSON remains blocked until an official-tool-generated JSON is supplied). Reconcile purchase bills against mapped CSV/XLSX data, Purchase Register v2.4 files or the verified IMS Offline Utility download JSON. Flag possible matches and duplicates for review, record IMS accept/reject/pending decisions, export a reconciliation XLSX report, the Purchase Register v2.4 template and the verified IMS decision JSON, and export supported e-invoice and e-way bill files for manual portal use. Billify does not file returns or submit documents to the portal.
-- **Insight and GSTIN checks.** Profitability by bill, party, item and godown using the cost recorded at sale, top/slow sellers, cash-versus-credit and payment-mode summaries, MSME payables ageing with "Confirm with CA", and CSV/XLSX exports. Validate GSTINs offline, look up status on the GST portal, record verification status, and create or update parties from imported files (an optional user-configured licensed lookup provider is off by default).
-- **Local controls and recovery.** Set up user roles and approvals, review the audit log, and create or restore local backups. Save PDFs for manual sharing and prepare payment reminders without sending them automatically.
-- **Wally.** The in-app assistant can look up records, prepare drafts, record receipts/payments, adjust stock, convert documents and run multi-step jobs through the same Rust services as the screens, under the Agent mode you choose (Ask for approval, Approve for me, Full access). Sensitive writes are bound to an approval card and verified from committed records; delete, restore, backup, data export, users/roles, licences and mode/policy changes stay user-only in every mode. The full-screen chat includes a document preview panel and approvals inbox.
+<p align="center">
+  <a href="https://rootmantle.tech">Product website</a> ·
+  <a href="#run-locally">Run locally</a> ·
+  <a href="documentation/README.md">Read the docs</a>
+</p>
 
-See [Release status](documentation/RELEASE_STATUS.md) for supported workflows and limits, and [Performance notes](documentation/audit/12-perf.md) for recorded measurements.
+Gintee runs on your desktop, even when the internet goes down. Scan a sale, split the payment between cash and UPI, and print a receipt. At closing time, check what sold, what needs restocking and what customers still owe.
+
+**Your records stay local.** The Free edition keeps up to three businesses in separate workspaces on one device. Open one workspace at a time, with its own accounts, stock and books.
+
+## Project activity
+
+[![CI on main](https://github.com/sajal-01/billify/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sajal-01/billify/actions/workflows/ci.yml)
+[![GitHub stars](https://img.shields.io/github/stars/sajal-01/billify?style=flat&logo=github)](https://github.com/sajal-01/billify/stargazers)
+[![License options](https://img.shields.io/badge/license-AGPLv3%20%2F%20commercial-345044)](#license-and-security)
+· [Browse releases](https://github.com/sajal-01/billify/releases)
+
+## A day with Gintee
+
+| When you need to… | In Gintee |
+| --- | --- |
+| Receive a delivery | Record the supplier bill, assign stock to a location and track batches, expiry dates or serial numbers. |
+| Give a customer a price | Prepare a quotation and convert it to an invoice draft. Review the totals before you issue it. |
+| Keep the queue moving | Hold a cart, scan the next order and take cash, card, UPI or bank payments. Print a thermal receipt or an A4 or A5 invoice. |
+| Handle a return | Link a credit note to the original sale so you can trace the adjustment. |
+| Close the day | Match payments to invoices, reconcile a bank statement and review margins by item, customer or bill. |
+
+### Prepare for GST filing
+
+Run GSTR-1 checks, export section CSVs and review the GSTR-3B working reports. Match purchases against imported records and check duplicates before sharing the reconciliation with your accountant.
+
+Gintee also prepares [e-invoice and e-way bill files](documentation/EINVOICE.md). **You or your tax professional submit the files and file returns on the relevant portal.**
+
+### Protect your records
+
+Assign roles, set approvals and review the audit log. Keep a separate copy of your [business backups](documentation/DATA_SAFETY.md). Your recovery file restores account access only.
 
 ## Run locally
 
-Use Node.js 24, npm and the [Tauri development prerequisites](https://v2.tauri.app/start/prerequisites/) for your platform. From the repository root:
+Install Node.js 24, npm and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your platform. From the repository root:
 
 ```sh
 npm ci
 npm run tauri dev
 ```
 
-On first launch, choose **Create a local account** and complete business setup. An existing workspace retains its data. **Remember me** keeps you signed in locally for up to 30 days. To move business data to another installation, register an owner there and follow [Data & Backup](documentation/DATA_SAFETY.md).
+On first launch, choose **Create new account**, save the recovery-code file, and complete business setup. Existing accounts must save their own recovery file before opening the workspace after upgrading. **Remember me** keeps you signed in locally for up to 30 days.
 
-Run the same frontend and Rust checks as CI before submitting changes:
+To create another Free workspace, sign out and choose **Create new account**, then **Create a new workspace**. Gintee reopens into the new workspace (reopen it manually on mobile), where you can sign up. Use **Switch** on the auth screens to change workspaces, then sign in again.
+
+If you forget your username or password, select the correct workspace and choose **Recovery** on the sign-in screen and paste the complete line from the recovery file. Keep the file private: it can reset your local credentials and remains valid after a reset. It is not a backup of your business data. To move business data to another installation, register an owner there and follow [Data & Backup](documentation/DATA_SAFETY.md).
+
+### Development checks
+
+Run the frontend and Rust checks before submitting changes:
 
 ```sh
 npm run typecheck
@@ -39,21 +73,18 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 ```
 
-The interface uses React and TypeScript. Typed Tauri commands call Rust services that validate business records, calculate amounts and handle SQLite transactions. See [Architecture](documentation/ARCHITECTURE.md).
-
 ## Documentation
 
-| Guide | Use it for |
-| --- | --- |
-| [Documentation index](documentation/README.md) | Browse user and developer guides |
-| [Product overview](documentation/PRODUCT_OVERVIEW.md) | Understand the desktop workflows and how data is stored |
-| [Release status](documentation/RELEASE_STATUS.md) | Check what's available and what still requires manual work |
-| [Wally assistant](documentation/WALLY.md) | See what the assistant can draft and what requires your confirmation |
-| [Commercial documents](documentation/DOCUMENTS.md) | Understand document types, conversions and stock effects |
-| [Validation](documentation/VALIDATION.md) | Automated checks and installed-app verification |
+- [Product overview](documentation/PRODUCT_OVERVIEW.md) and [release status](documentation/RELEASE_STATUS.md)
+- [Document types](documentation/DOCUMENTS.md) and [reports](documentation/REPORTS.md)
+- [Documentation index](documentation/README.md), including data protection, compatibility, and support
 
-## License
+## License and security
 
-Billify is available under the [GNU AGPL v3.0](LICENSE), with the additional terms in [NOTICE](NOTICE), or under a separate [commercial agreement](documentation/COMMERCIAL-AGREEMENT.md). See the [distribution terms](documentation/DISTRIBUTION_TERMS.md) for details.
+Gintee is available under the [GNU AGPL v3.0](LICENSE), with the additional terms in [NOTICE](NOTICE), or under a separate [commercial agreement](documentation/COMMERCIAL-AGREEMENT.md). See the [distribution terms](documentation/DISTRIBUTION_TERMS.md) for details.
 
 For vulnerability reporting and desktop security, see [Security](SECURITY.md).
+
+## Important Disclaimer
+
+This information does not constitute professional advice or a formal recommendation. We recommend consulting a qualified tax professional before acting on it.

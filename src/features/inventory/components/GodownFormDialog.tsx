@@ -304,6 +304,7 @@ export function GodownFormDialog({
               Cancel
             </button>
             <button
+              aria-busy={isPending}
               type="submit"
               disabled={isSubmitting || isPending}
               className="min-h-11 min-w-11 rounded-md bg-primary px-4 text-primary-foreground"

@@ -114,7 +114,7 @@ export function DayBookTab({
             <button
               type="button"
               onClick={dateSort.onSort}
-              className="table-sort-trigger inline-flex min-h-11 items-center gap-1 rounded text-sm font-medium hover:bg-transparent"
+              className="table-sort-trigger"
             >
               Date
               <DateArrow className="size-3.5" aria-hidden="true" />

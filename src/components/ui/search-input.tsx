@@ -3,6 +3,7 @@
 
 import { Search } from "lucide-react";
 import type { ComponentProps } from "react";
+import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 export function SearchInput({
@@ -16,11 +17,11 @@ export function SearchInput({
         aria-hidden="true"
         className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
       />
-      <input
+      <Input
         type="search"
         data-slot="search-input"
         className={cn(
-          "min-h-9 w-full min-w-0 rounded-md border border-input bg-background py-2 pe-3 ps-10 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+          "ps-9",
           className,
         )}
         {...props}

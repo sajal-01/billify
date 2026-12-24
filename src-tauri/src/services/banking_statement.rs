@@ -26,7 +26,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use specta::Type;
 
-pub const MAX_STATEMENT_BYTES: usize = 5 * 1024 * 1024;
+pub const MAX_STATEMENT_BYTES: usize = super::tabular_import::MAX_IMPORT_BYTES;
 pub const MAX_STATEMENT_ROWS: usize = 5000;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type, PartialEq, Eq)]

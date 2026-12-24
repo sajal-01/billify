@@ -10,7 +10,12 @@
 use crate::services::AppError;
 use billing_core::parse_money;
 use sha2::{Digest, Sha256};
-use std::io::{Cursor, Read};
+use std::borrow::Cow;
+
+#[path = "tabular_xlsx.rs"]
+mod xlsx;
+
+pub(crate) const MAX_IMPORT_BYTES: usize = 10 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy)]
 pub struct TabularLimits {
@@ -42,20 +47,84 @@ pub fn check_size(bytes: &[u8], limits: TabularLimits) -> Result<(), AppError> {
     if bytes.is_empty() || bytes.len() > limits.max_bytes {
         return Err(AppError {
             code: "VALIDATION_ERROR".into(),
-            message: format!("{} file must be between 1 byte and 5 MB.", limits.label),
+            message: format!(
+                "{} file must be between 1 byte and {} MiB.",
+                limits.label,
+                limits.max_bytes / (1024 * 1024)
+            ),
             fields: None,
         });
     }
     Ok(())
 }
 
+fn csv_text(bytes: &[u8]) -> Result<Cow<'_, str>, AppError> {
+    if let [0xff, 0xfe, payload @ ..] | [0xfe, 0xff, payload @ ..] = bytes {
+        let invalid = || AppError {
+            code: "VALIDATION_ERROR".into(),
+            message: "CSV file contains invalid UTF-16.".into(),
+            fields: None,
+        };
+        let (pairs, remainder) = payload.as_chunks::<2>();
+        if !remainder.is_empty() {
+            return Err(invalid());
+        }
+        let decode = if bytes[0] == 0xff {
+            u16::from_le_bytes
+        } else {
+            u16::from_be_bytes
+        };
+        return char::decode_utf16(pairs.iter().copied().map(decode))
+            .collect::<Result<String, _>>()
+            .map(Cow::Owned)
+            .map_err(|_| invalid());
+    }
+    if let Ok(text) = std::str::from_utf8(bytes) {
+        return Ok(Cow::Borrowed(text.trim_start_matches('\u{FEFF}')));
+    }
+    // Windows-1252 differs from Latin-1 only in the C1 range.
+    const C1: [char; 32] = [
+        '€', '\u{81}', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\u{8d}', 'Ž',
+        '\u{8f}', '\u{90}', '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\u{9d}',
+        'ž', 'Ÿ',
+    ];
+    Ok(Cow::Owned(
+        bytes
+            .iter()
+            .map(|&byte| match byte {
+                0x80..=0x9f => C1[usize::from(byte - 0x80)],
+                _ => char::from(byte),
+            })
+            .collect(),
+    ))
+}
+
+fn csv_delimiter(text: &str) -> char {
+    let mut quoted = false;
+    let mut counts = [0; 3];
+    let separators = [',', ';', '\t'];
+    for ch in text.trim_start_matches(['\r', '\n']).chars() {
+        match ch {
+            '"' => quoted = !quoted,
+            '\r' | '\n' if !quoted => break,
+            _ if !quoted => {
+                if let Some(index) = separators.iter().position(|&separator| separator == ch) {
+                    counts[index] += 1;
+                }
+            }
+            _ => {}
+        }
+    }
+    let index = (0..separators.len())
+        .max_by_key(|&index| (counts[index], std::cmp::Reverse(index)))
+        .unwrap_or(0);
+    separators[index]
+}
+
 pub fn parse_csv(bytes: &[u8], limits: TabularLimits) -> Result<Vec<Vec<String>>, AppError> {
-    let text = std::str::from_utf8(bytes).map_err(|_| AppError {
-        code: "VALIDATION_ERROR".into(),
-        message: "CSV file must be valid UTF-8.".into(),
-        fields: None,
-    })?;
-    let text = text.strip_prefix('\u{FEFF}').unwrap_or(text);
+    check_size(bytes, limits)?;
+    let text = csv_text(bytes)?;
+    let delimiter = csv_delimiter(&text);
     let mut rows: Vec<Vec<String>> = Vec::new();
     let mut current_row: Vec<String> = Vec::new();
     let mut current_cell = String::new();
@@ -75,7 +144,7 @@ pub fn parse_csv(bytes: &[u8], limits: TabularLimits) -> Result<Vec<Vec<String>>
             }
         } else if c == '"' {
             in_quotes = true;
-        } else if c == ',' {
+        } else if c == delimiter {
             current_row.push(std::mem::take(&mut current_cell));
         } else if c == '\n' || c == '\r' {
             if c == '\r' && chars.peek() == Some(&'\n') {
@@ -98,6 +167,13 @@ pub fn parse_csv(bytes: &[u8], limits: TabularLimits) -> Result<Vec<Vec<String>>
             current_cell.push(c);
         }
     }
+    if in_quotes {
+        return Err(AppError {
+            code: "VALIDATION_ERROR".into(),
+            message: "CSV file contains an unterminated quoted field.".into(),
+            fields: None,
+        });
+    }
     if !current_cell.is_empty() || !current_row.is_empty() {
         current_row.push(current_cell);
         if !current_row.iter().all(|cell| cell.trim().is_empty()) {
@@ -114,307 +190,36 @@ pub fn parse_csv(bytes: &[u8], limits: TabularLimits) -> Result<Vec<Vec<String>>
     Ok(rows)
 }
 
-fn xml_unescape(input: &str) -> String {
-    input
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&apos;", "'")
-        .replace("&amp;", "&")
-}
-
-/// Extracts simple `<t>` / text runs from an XML fragment.
-fn xml_text(fragment: &str) -> String {
-    let Some(start) = fragment.find('>') else {
-        return String::new();
-    };
-    let rest = &fragment[start + 1..];
-    let end = rest.rfind('<').unwrap_or(rest.len());
-    xml_unescape(&rest[..end])
-}
-
-fn excel_serial_to_iso(serial: f64) -> Option<String> {
-    if !serial.is_finite() || serial < 1.0 || serial > 2_958_465.0 {
+fn excel_serial_to_iso(serial: f64, date_1904: bool) -> Option<String> {
+    let minimum = if date_1904 { 0.0 } else { 1.0 };
+    if !(minimum..=2_958_465.0).contains(&serial) {
         return None;
     }
-    // Excel 1900 date system: serial 1 = 1900-01-01, with the leap-year bug.
     let days = serial.trunc() as i64;
-    let base = chrono::NaiveDate::from_ymd_opt(1899, 12, 30)?;
-    let date = base + chrono::Duration::days(days);
-    Some(date.format("%Y-%m-%d").to_string())
+    let base = if date_1904 {
+        chrono::NaiveDate::from_ymd_opt(1904, 1, 1)?
+    } else if days < 60 {
+        chrono::NaiveDate::from_ymd_opt(1899, 12, 31)?
+    } else if days == 60 {
+        // Excel's fictitious 1900-02-29 is not a valid calendar date.
+        return None;
+    } else {
+        chrono::NaiveDate::from_ymd_opt(1899, 12, 30)?
+    };
+    let date = base.checked_add_signed(chrono::Duration::days(days))?;
+    (date <= chrono::NaiveDate::from_ymd_opt(9999, 12, 31)?).then(|| date.to_string())
 }
 
-/// Minimal XLSX reader: first worksheet, shared strings and inline strings.
-/// Rejects password-protected or malformed workbooks. No macros are executed;
-/// the file is only read as a ZIP of XML parts.
+/// Reads worksheets in workbook order, including hidden sheets and explicit blank rows.
 pub fn parse_xlsx(bytes: &[u8], limits: TabularLimits) -> Result<Vec<Vec<String>>, AppError> {
-    let cursor = Cursor::new(bytes);
-    let mut archive = zip::ZipArchive::new(cursor).map_err(|_| AppError {
-        code: "VALIDATION_ERROR".into(),
-        message: "Unable to read the XLSX workbook.".into(),
-        fields: None,
-    })?;
+    xlsx::read_xlsx(bytes, limits, true)
+}
 
-    let mut shared_strings: Vec<String> = Vec::new();
-    if let Ok(mut file) = archive.by_name("xl/sharedStrings.xml") {
-        let mut xml = String::new();
-        file.read_to_string(&mut xml)
-            .map_err(|_| AppError::internal("xlsx_shared_read"))?;
-        let mut idx = 0usize;
-        while let Some(pos) = xml[idx..].find("<si>") {
-            let start = idx + pos + 4;
-            let Some(end_rel) = xml[start..].find("</si>") else {
-                break;
-            };
-            let fragment = &xml[start..start + end_rel];
-            shared_strings.push(xml_text(fragment));
-            idx = start + end_rel + 5;
-        }
-    }
-
-    // Prefer a worksheet named "Purchase Register" (the official v2.4
-    // template puts "Read Me" first); otherwise pick the first worksheet in
-    // numeric suffix order.
-    let mut preferred_sheet: Option<String> = None;
-    let wb_xml = archive.by_name("xl/workbook.xml").ok().and_then(|mut f| {
-        let mut s = String::new();
-        f.read_to_string(&mut s).ok().map(|_| s)
-    });
-    let rels_xml = archive
-        .by_name("xl/_rels/workbook.xml.rels")
-        .ok()
-        .and_then(|mut f| {
-            let mut s = String::new();
-            f.read_to_string(&mut s).ok().map(|_| s)
-        });
-    if let (Some(wb_xml), Some(rels_xml)) = (wb_xml, rels_xml) {
-        {
-            let mut targets: Vec<(String, String)> = Vec::new();
-            let mut search = rels_xml.as_str();
-            while let Some(pos) = search.find("<Relationship") {
-                let rest = &search[pos..];
-                let end = rest.find('>').map(|e| e + 1).unwrap_or(rest.len());
-                let tag = &rest[..end];
-                let attr = |name: &str| -> Option<String> {
-                    let needle = format!("{name}=\"");
-                    let start = tag.find(&needle)? + needle.len();
-                    let tail = &tag[start..];
-                    let stop = tail.find('"')?;
-                    Some(tail[..stop].to_owned())
-                };
-                if let (Some(id), Some(target)) = (attr("Id"), attr("Target")) {
-                    targets.push((id, target));
-                }
-                search = &rest[end..];
-            }
-            let mut search = wb_xml.as_str();
-            while let Some(pos) = search.find("<sheet ") {
-                let rest = &search[pos..];
-                let end = rest.find('>').map(|e| e + 1).unwrap_or(rest.len());
-                let tag = &rest[..end];
-                let attr = |name: &str| -> Option<String> {
-                    let needle = format!("{name}=\"");
-                    let start = tag.find(&needle)? + needle.len();
-                    let tail = &tag[start..];
-                    let stop = tail.find('"')?;
-                    Some(tail[..stop].to_owned())
-                };
-                let name = attr("name");
-                let rid = attr("r:id");
-                if let (Some(name), Some(rid)) = (name, rid)
-                    && name.eq_ignore_ascii_case("Purchase Register")
-                    && let Some((_, target)) = targets.iter().find(|(id, _)| *id == rid)
-                {
-                    let path = if target.starts_with("xl/") {
-                        target.clone()
-                    } else if let Some(stripped) = target.strip_prefix('/') {
-                        stripped.to_owned()
-                    } else {
-                        format!("xl/{}", target.trim_start_matches("./"))
-                    };
-                    preferred_sheet = Some(path);
-                    break;
-                }
-                search = &rest[end..];
-            }
-        }
-    }
-    let sheet_name = if let Some(path) = preferred_sheet {
-        path
-    } else {
-        let mut sheet_names: Vec<(u32, String)> = (0..archive.len())
-            .filter_map(|i| {
-                let name = archive.by_index(i).ok()?.name().ok()?.into_owned();
-                if name.starts_with("xl/worksheets/sheet") && name.ends_with(".xml") {
-                    let num: u32 = name
-                        .trim_start_matches("xl/worksheets/sheet")
-                        .trim_end_matches(".xml")
-                        .parse()
-                        .unwrap_or(u32::MAX);
-                    Some((num, name))
-                } else {
-                    None
-                }
-            })
-            .collect();
-        sheet_names.sort_by_key(|(n, _)| *n);
-        match sheet_names.into_iter().next() {
-            Some((_, sheet_name)) => sheet_name,
-            None => {
-                return Err(AppError {
-                    code: "VALIDATION_ERROR".into(),
-                    message: "The XLSX workbook has no worksheet.".into(),
-                    fields: None,
-                });
-            }
-        }
-    };
-    let mut sheet_xml = String::new();
-    archive
-        .by_name(&sheet_name)
-        .map_err(|_| AppError {
-            code: "VALIDATION_ERROR".into(),
-            message: "The XLSX worksheet could not be read.".into(),
-            fields: None,
-        })?
-        .read_to_string(&mut sheet_xml)
-        .map_err(|_| AppError {
-            code: "VALIDATION_ERROR".into(),
-            message: "The XLSX worksheet could not be read.".into(),
-            fields: None,
-        })?;
-
-    let mut rows: Vec<Vec<String>> = Vec::new();
-    let mut pos = 0usize;
-    while let Some(row_rel) = sheet_xml[pos..].find("<row") {
-        let row_start = pos + row_rel;
-        let Some(open_end_rel) = sheet_xml[row_start..].find('>') else {
-            break;
-        };
-        let content_start = row_start + open_end_rel + 1;
-        let Some(close_rel) = sheet_xml[content_start..].find("</row>") else {
-            break;
-        };
-        let row_xml = &sheet_xml[content_start..content_start + close_rel];
-        pos = content_start + close_rel + 6;
-
-        let mut cells: Vec<String> = Vec::new();
-        let mut cpos = 0usize;
-        while let Some(c_rel) = row_xml[cpos..].find("<c") {
-            let c_start = cpos + c_rel;
-            let Some(attr_end_rel) = row_xml[c_start..].find('>') else {
-                break;
-            };
-            let attrs = &row_xml[c_start..c_start + attr_end_rel];
-            let self_closing = attrs.ends_with('/');
-            let cell_end_rel = if self_closing {
-                0
-            } else {
-                row_xml[c_start + attr_end_rel + 1..]
-                    .find("</c>")
-                    .unwrap_or(0)
-            };
-            let cell_inner = if self_closing {
-                ""
-            } else {
-                &row_xml[c_start + attr_end_rel + 1..c_start + attr_end_rel + 1 + cell_end_rel]
-            };
-            cpos = if self_closing {
-                c_start + attr_end_rel + 1
-            } else {
-                c_start + attr_end_rel + 1 + cell_end_rel + 4
-            };
-
-            // Column index from r="B3" (optional).
-            let col_idx = attrs
-                .split_whitespace()
-                .find_map(|part| part.strip_prefix("r=\""))
-                .and_then(|reference| {
-                    let letters: String = reference
-                        .trim_end_matches('"')
-                        .chars()
-                        .take_while(|c| c.is_ascii_alphabetic())
-                        .collect();
-                    if letters.is_empty() {
-                        return None;
-                    }
-                    let mut n: u32 = 0;
-                    for ch in letters.chars() {
-                        n = n
-                            .checked_mul(26)?
-                            .checked_add((ch.to_ascii_uppercase() as u32).checked_sub(64)?)?;
-                    }
-                    n.checked_sub(1)
-                });
-
-            let cell_type = attrs
-                .split_whitespace()
-                .find_map(|part| part.strip_prefix("t=\""))
-                .map(|t| t.trim_end_matches('"').to_owned());
-            let value = match cell_type.as_deref() {
-                Some("s") => {
-                    let v = xml_text(cell_inner);
-                    v.parse::<usize>()
-                        .ok()
-                        .and_then(|i| shared_strings.get(i).cloned())
-                        .unwrap_or_default()
-                }
-                Some("inlineStr") => {
-                    // First <t> inside <is>; take text up to its closing </t>.
-                    if let Some(t_start) = cell_inner.find("<t")
-                        && let Some(gt) = cell_inner[t_start..].find('>')
-                    {
-                        let body = &cell_inner[t_start + gt + 1..];
-                        let end = body.find("</t>").unwrap_or(body.len());
-                        xml_unescape(&body[..end])
-                    } else {
-                        String::new()
-                    }
-                }
-                Some("str") | Some("b") | Some("e") => xml_text(cell_inner),
-                _ => {
-                    let raw = xml_text(cell_inner);
-                    // A date cell stores a serial number with a date style; we
-                    // only convert when the number is a plausible serial and
-                    // looks like a date (whole number in Excel date range and
-                    // column expects a date downstream). Keep raw here; the
-                    // row mapper tries ISO/date formats and falls back to serial.
-                    raw
-                }
-            };
-            if let Some(idx) = col_idx {
-                let idx = idx as usize;
-                if idx < 4096 {
-                    if cells.len() <= idx {
-                        cells.resize(idx + 1, String::new());
-                    }
-                    cells[idx] = value;
-                } else {
-                    cells.push(value);
-                }
-            } else {
-                cells.push(value);
-            }
-        }
-        if !cells.iter().all(|cell| cell.trim().is_empty()) {
-            rows.push(cells);
-        }
-        if rows.len() > limits.max_rows + 1 {
-            return Err(AppError {
-                code: "VALIDATION_ERROR".into(),
-                message: format!("{} has more than {} rows.", limits.label, limits.max_rows),
-                fields: None,
-            });
-        }
-    }
-    if rows.is_empty() {
-        return Err(AppError {
-            code: "VALIDATION_ERROR".into(),
-            message: "The XLSX worksheet has no rows.".into(),
-            fields: None,
-        });
-    }
-    Ok(rows)
+pub(super) fn parse_xlsx_selected(
+    bytes: &[u8],
+    limits: TabularLimits,
+) -> Result<Vec<Vec<String>>, AppError> {
+    xlsx::read_xlsx(bytes, limits, false)
 }
 
 pub fn parse_tabular_rows(
@@ -425,7 +230,7 @@ pub fn parse_tabular_rows(
     check_size(bytes, limits)?;
     let kind = detect_kind(file_name, bytes);
     let rows = if kind == "xlsx" {
-        parse_xlsx(bytes, limits)?
+        parse_xlsx_selected(bytes, limits)?
     } else {
         parse_csv(bytes, limits)?
     };
@@ -465,10 +270,25 @@ pub fn parse_date(raw: &str) -> Option<String> {
     if v.is_empty() {
         return None;
     }
-    if let Ok(date) = chrono::NaiveDate::parse_from_str(v, "%Y-%m-%d") {
-        return Some(date.format("%Y-%m-%d").to_string());
-    }
-    for fmt in ["%d/%m/%Y", "%d-%m-%Y", "%Y/%m/%d", "%d/%m/%y", "%d-%m-%y"] {
+    for (separator, iso, long, short) in [
+        ('-', "%Y-%m-%d", "%d-%m-%Y", "%d-%m-%y"),
+        ('/', "%Y/%m/%d", "%d/%m/%Y", "%d/%m/%y"),
+    ] {
+        let Some((first, rest)) = v.split_once(separator) else {
+            continue;
+        };
+        let Some((_, last)) = rest.split_once(separator) else {
+            continue;
+        };
+        let fmt = if first.len() == 4 {
+            iso
+        } else if last.len() == 4 {
+            long
+        } else if last.len() == 2 {
+            short
+        } else {
+            continue;
+        };
         if let Ok(date) = chrono::NaiveDate::parse_from_str(v, fmt) {
             return Some(date.format("%Y-%m-%d").to_string());
         }
@@ -488,7 +308,7 @@ pub fn parse_date(raw: &str) -> Option<String> {
     // punctuation and is in a plausible range (1990..2100).
     if let Ok(serial) = v.parse::<f64>()
         && (32874.0..=73415.0).contains(&serial)
-        && let Some(iso) = excel_serial_to_iso(serial)
+        && let Some(iso) = excel_serial_to_iso(serial, false)
     {
         return Some(iso);
     }
@@ -557,7 +377,10 @@ pub fn header_signature(headers: &[String]) -> String {
 pub fn header_index(headers: &[String], needles: &[&str]) -> Option<u32> {
     for (idx, header) in headers.iter().enumerate() {
         let norm = normalize_header(header);
-        if needles.iter().any(|needle| norm.contains(needle)) {
+        if needles
+            .iter()
+            .any(|needle| norm == *needle || (needle.len() > 2 && norm.contains(needle)))
+        {
             return u32::try_from(idx).ok();
         }
     }

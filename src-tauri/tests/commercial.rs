@@ -5,7 +5,9 @@
 
 #![allow(clippy::field_reassign_with_default)]
 
-use billify_lib::{
+use billing_core::gstin::compute_gstin_checksum;
+use chrono::{Duration, Local};
+use gintee_lib::{
     db::{self, Database},
     services::{
         AppError,
@@ -38,8 +40,6 @@ use billify_lib::{
         setup::{CompleteSetupInput, complete_setup},
     },
 };
-use billing_core::gstin::compute_gstin_checksum;
-use chrono::{Duration, Local};
 use rusqlite::params;
 
 fn valid_gstin(state: &str, pan: &str) -> String {
@@ -729,8 +729,8 @@ fn proforma_advance_receipt_transfers_to_the_converted_invoice() {
     assert_eq!(issued_invoice.settled_amount, "100.00");
     assert_eq!(
         issued_invoice.balance_due,
-        billify_lib::billing_core::money_string(
-            billify_lib::billing_core::parse_money(&issued_invoice.grand_total).unwrap() - 10_000
+        gintee_lib::billing_core::money_string(
+            gintee_lib::billing_core::parse_money(&issued_invoice.grand_total).unwrap() - 10_000
         )
     );
     let allocated_invoice: Option<String> = {
@@ -883,7 +883,7 @@ fn challan_stock_follows_purpose_and_reverses_on_cancel() {
     assert_eq!(wac_after, opening_wac, "valuation is retained at party");
 
     // Cancelling reverses the challan's movements.
-    billify_lib::services::sales::cancel_sales_invoice(
+    gintee_lib::services::sales::cancel_sales_invoice(
         &fx.db,
         issued.id,
         "Goods not dispatched".into(),

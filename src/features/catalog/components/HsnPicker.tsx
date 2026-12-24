@@ -1,272 +1,349 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-import { useId, useState } from "react";
-import { Command } from "cmdk";
-import { ChevronDown } from "lucide-react";
+import { useId, useRef, useState, type Ref } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { SearchableCombobox } from "@/components/ui/searchable-combobox";
 import {
-  ADD_NEW_DROPDOWN_VALUE,
-  DROPDOWN_ADD_OPTION_CLASS,
-} from "@/components";
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { IpcError } from "@/lib/ipc";
 import {
   useCreateHsnSac,
-  useSearchHsnSac,
+  useSearchHsnOptions,
 } from "@/features/catalog/api/catalog-api";
 import { hsnCreateSchema } from "@/features/catalog/schemas/item-schema";
-import type { HsnSacDto, TaxRateDto } from "@/types/generated/bindings";
+import type {
+  HsnOptionDto,
+  HsnSacDto,
+  TaxRateDto,
+} from "@/types/generated/bindings";
 
-export type HsnPickerProps = {
-  value: string;
+const CUSTOM_OPTION = "add-custom";
+
+type HsnSearchInputProps = {
+  id: string;
+  code: string;
+  label?: string;
+  itemType: "goods" | "services";
+  onSelect: (option: HsnOptionDto) => void;
+  onAddCustom?: (search: string) => void;
+  onTextChange?: (text: string) => void;
+  errorId?: string;
+  disabled?: boolean;
+  inputRef?: Ref<HTMLInputElement>;
+};
+
+export function HsnSearchInput({
+  id,
+  code,
+  label = code,
+  itemType,
+  onSelect,
+  onAddCustom,
+  onTextChange,
+  errorId,
+  disabled,
+  inputRef,
+}: HsnSearchInputProps) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const search = disabled ? "" : (draft ?? "");
+  const { options, searching, failed } = useSearchHsnOptions(search, itemType);
+
+  const status = !search.trim()
+    ? "Type a code or description to search."
+    : searching
+      ? "Searching…"
+      : failed
+        ? "Unable to search. Try another code or description."
+        : !options.length
+          ? "No matching codes."
+          : undefined;
+
+  return (
+    <SearchableCombobox
+      value={code || undefined}
+      inputValue={draft ?? label}
+      onInputChange={(text) => {
+        setDraft(text);
+        onTextChange?.(text);
+      }}
+      onClose={() => setDraft(null)}
+      onSelect={(value) => {
+        if (value === CUSTOM_OPTION) {
+          onAddCustom?.(search.trim());
+        } else {
+          const option = options.find((result) => result.code === value);
+          if (option) onSelect(option);
+        }
+        setDraft(null);
+      }}
+      disabled={disabled}
+      status={status}
+      options={[
+        ...(onAddCustom
+          ? [
+              {
+                value: CUSTOM_OPTION,
+                label: (
+                  <span className="font-medium text-primary">
+                    + Add custom HSN/SAC
+                  </span>
+                ),
+              },
+            ]
+          : []),
+        ...options.map((option) => ({
+          value: option.code,
+          label: (
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <span className="font-mono font-semibold">{option.code}</span>
+              <span className="wrap-break-word">{option.description}</span>
+              {(option.old_rate || option.new_rate) && (
+                <div className="flex w-full flex-col gap-0.5 text-xs text-muted-foreground">
+                  {option.old_rate && (
+                    <span>Old GST Rate: {option.old_rate}</span>
+                  )}
+                  {option.new_rate && (
+                    <span>New GST Rate: {option.new_rate}</span>
+                  )}
+                </div>
+              )}
+            </div>
+          ),
+        })),
+      ]}
+      inputProps={{
+        id,
+        ref: inputRef,
+        placeholder: onTextChange
+          ? "Search or enter SAC"
+          : "Search by code or description…",
+        "aria-invalid": errorId ? true : undefined,
+        "aria-describedby": errorId,
+        onFocus: onTextChange
+          ? undefined
+          : (event) => event.currentTarget.select(),
+      }}
+    />
+  );
+}
+
+type HsnPickerProps = {
+  code: string;
+  label?: string;
   itemType: "goods" | "services";
   taxRates: TaxRateDto[];
-  onSelect: (hsn: HsnSacDto) => void;
+  onSelect: (hsn: HsnSacDto, rateBps: number[]) => void;
+  onSavingChange: (saving: boolean) => void;
   error?: string;
 };
 
 export function HsnPicker({
-  value,
+  code,
+  label,
   itemType,
   taxRates,
   onSelect,
+  onSavingChange,
   error,
 }: HsnPickerProps) {
-  const panelId = useId();
-  const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState("");
+  const id = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
   const [creating, setCreating] = useState(false);
-  const [lastCreated, setLastCreated] = useState<HsnSacDto | null>(null);
-
   const [newCode, setNewCode] = useState("");
   const [newDesc, setNewDesc] = useState("");
   const [newRateId, setNewRateId] = useState("");
   const [createErr, setCreateErr] = useState<string | null>(null);
-
-  const hsnQuery = useSearchHsnSac(search, itemType);
   const createHsn = useCreateHsnSac();
-  const options = hsnQuery.data ?? [];
-  const selected =
-    options.find((h) => h.id === value) ??
-    (lastCreated?.id === value ? lastCreated : undefined);
 
-  async function handleCreateHsn() {
+  async function saveHsn(
+    input: Parameters<typeof createHsn.mutateAsync>[0],
+    rateBps: number[],
+    fallback: string,
+  ) {
     setCreateErr(null);
+    onSavingChange(true);
+    try {
+      const created = await createHsn.mutateAsync(input);
+      onSelect(created, rateBps);
+      setCreating(false);
+      setNewCode("");
+      setNewDesc("");
+      setNewRateId("");
+    } catch (err) {
+      setCreateErr(err instanceof IpcError ? err.message : fallback);
+    } finally {
+      onSavingChange(false);
+    }
+  }
+
+  function selectOption(option: HsnOptionDto) {
+    setCreateErr(null);
+    if (option.hsn) {
+      onSelect(option.hsn, option.rate_bps);
+    } else {
+      void saveHsn(
+        {
+          code: option.code,
+          description: option.description,
+          item_type: "goods",
+          default_rate_id: null,
+        },
+        option.rate_bps,
+        "Unable to select this HSN code.",
+      );
+    }
+  }
+
+  function createCustomHsn() {
     const parsed = hsnCreateSchema.safeParse({
       code: newCode,
       description: newDesc,
       item_type: itemType,
-      default_rate_id: newRateId || "",
+      default_rate_id: newRateId,
     });
     if (!parsed.success) {
       setCreateErr(parsed.error.issues[0]?.message ?? "Invalid HSN/SAC.");
       return;
     }
-    try {
-      const created = await createHsn.mutateAsync({
-        code: parsed.data.code,
-        description: parsed.data.description,
-        item_type: parsed.data.item_type,
-        default_rate_id: parsed.data.default_rate_id || null,
-      });
-      setLastCreated(created);
-      onSelect(created);
-      setCreating(false);
-      setOpen(false);
-      setNewCode("");
-      setNewDesc("");
-      setNewRateId("");
-    } catch (err: unknown) {
-      setCreateErr(
-        err instanceof IpcError ? err.message : "Unable to add HSN/SAC.",
-      );
-    }
+    void saveHsn(
+      { ...parsed.data, default_rate_id: parsed.data.default_rate_id || null },
+      [],
+      "Unable to add HSN/SAC.",
+    );
   }
 
+  const customRateItems = [
+    { value: "", label: "None" },
+    ...taxRates.map((rate) => ({ value: rate.id, label: rate.description })),
+  ];
+
   return (
-    <div className="space-y-2">
-      <label htmlFor="hsn_picker_trigger" className="block text-sm font-medium">
+    <div className="flex min-w-0 flex-col gap-2">
+      <label htmlFor={id} className="text-sm font-medium">
         HSN / SAC
       </label>
-
-      <button
-        id="hsn_picker_trigger"
-        type="button"
-        aria-expanded={open}
-        aria-controls={open ? panelId : undefined}
-        onClick={() => {
-          if (open) {
-            setOpen(false);
-            setCreating(false);
-          } else {
-            setOpen(true);
-          }
+      <HsnSearchInput
+        key={itemType}
+        id={id}
+        inputRef={inputRef}
+        code={code}
+        label={label}
+        itemType={itemType}
+        disabled={createHsn.isPending}
+        errorId={error ? `${id}-error` : undefined}
+        onSelect={selectOption}
+        onAddCustom={(search) => {
+          setCreating(true);
+          setCreateErr(null);
+          if (!newCode && /^\d{4,8}$/.test(search)) setNewCode(search);
         }}
-        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-md border border-input bg-background py-2 ps-3 pe-4 text-left text-sm"
-      >
-        <span>
-          {selected
-            ? `${selected.code} — ${selected.description}`
-            : value
-              ? `Selected HSN (${value.slice(0, 8)}…)`
-              : "Search or select HSN/SAC code…"}
-        </span>
-        <ChevronDown
-          aria-hidden="true"
-          className="size-4 shrink-0 text-muted-foreground"
-        />
-      </button>
-
+      />
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <p id={`${id}-error`} role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}
-
-      {open && !creating && (
-        <div
-          id={panelId}
-          className="rounded-md border border-border bg-popover p-2"
-        >
-          <Command label="Search HSN/SAC" shouldFilter={false}>
-            <Command.Input
-              value={search}
-              onValueChange={setSearch}
-              placeholder="Type HSN/SAC code or description…"
-              aria-label="Search HSN or SAC code"
-            />
-            <Command.List className="max-h-48 overflow-auto">
-              <Command.Item
-                value={ADD_NEW_DROPDOWN_VALUE}
-                onSelect={() => {
-                  setCreating(true);
-                  setCreateErr(null);
-                  if (!newCode && /^\d{4,8}$/.test(search.trim())) {
-                    setNewCode(search.trim());
-                  }
-                }}
-                className={DROPDOWN_ADD_OPTION_CLASS}
-              >
-                + Add custom HSN/SAC
-              </Command.Item>
-              {options.length === 0 && (
-                <p className="m-0 p-2 text-xs text-muted-foreground">
-                  No matching HSN/SAC codes.
-                </p>
-              )}
-              {options.map((hsn) => (
-                <Command.Item
-                  key={hsn.id}
-                  value={`${hsn.code} ${hsn.description}`}
-                  onSelect={() => {
-                    onSelect(hsn);
-                    setOpen(false);
-                  }}
-                >
-                  <span className="mr-2 font-mono font-semibold">
-                    {hsn.code}
-                  </span>
-                  <span className="flex-1 truncate text-xs">
-                    {hsn.description}
-                  </span>
-                  {hsn.default_rate_bps != null && (
-                    <span className="ml-2 text-xs text-muted-foreground">
-                      {(hsn.default_rate_bps / 100).toFixed(
-                        hsn.default_rate_bps % 100 === 0 ? 0 : 2,
-                      )}
-                      %
-                    </span>
-                  )}
-                </Command.Item>
-              ))}
-            </Command.List>
-          </Command>
-        </div>
+      {createHsn.isPending && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Saving HSN/SAC…
+        </p>
       )}
-
-      {open && creating && (
-        <div
-          id={panelId}
-          className="space-y-3 rounded-md border border-border bg-muted/40 p-3"
+      {createErr && (
+        <p role="alert" className="text-sm text-destructive">
+          {createErr}
+        </p>
+      )}
+      {creating && (
+        <fieldset
+          disabled={createHsn.isPending}
+          className="flex flex-col gap-3 rounded-md border border-border p-3"
         >
-          <div className="flex items-center justify-between gap-2">
-            <p className="m-0 text-xs font-semibold">Add custom HSN/SAC</p>
-            <button
-              type="button"
-              onClick={() => setCreating(false)}
-              className="min-h-11 text-xs text-primary underline"
-            >
-              Search existing HSN
-            </button>
-          </div>
-          {createErr && (
-            <p role="alert" className="m-0 text-xs text-destructive">
-              {createErr}
-            </p>
-          )}
+          <legend className="px-1 text-sm font-medium">
+            Add custom HSN/SAC
+          </legend>
           <div className="grid gap-2 sm:grid-cols-3">
             <div>
               <label
-                htmlFor="new_hsn_code"
+                htmlFor={`${id}-custom-code`}
                 className="block text-xs font-medium"
               >
                 Code (4–8 digits) *
               </label>
-              <input
-                id="new_hsn_code"
-                type="text"
+              <Input
+                id={`${id}-custom-code`}
+                inputMode="numeric"
                 value={newCode}
-                onChange={(e) => setNewCode(e.target.value)}
-                className="mt-1 min-h-11 w-full rounded border border-input bg-background px-2 py-1 text-sm"
+                onChange={(event) => setNewCode(event.target.value)}
+                className="mt-1"
               />
             </div>
             <div>
               <label
-                htmlFor="new_hsn_desc"
+                htmlFor={`${id}-custom-description`}
                 className="block text-xs font-medium"
               >
                 Description *
               </label>
-              <input
-                id="new_hsn_desc"
-                type="text"
+              <Input
+                id={`${id}-custom-description`}
                 value={newDesc}
-                onChange={(e) => setNewDesc(e.target.value)}
-                className="mt-1 min-h-11 w-full rounded border border-input bg-background px-2 py-1 text-sm"
+                onChange={(event) => setNewDesc(event.target.value)}
+                className="mt-1"
               />
             </div>
             <div>
               <label
-                htmlFor="new_hsn_rate"
+                htmlFor={`${id}-custom-rate`}
                 className="block text-xs font-medium"
               >
                 Default rate
               </label>
-              <select
-                id="new_hsn_rate"
+              <Select
                 value={newRateId}
-                onChange={(e) => setNewRateId(e.target.value)}
-                className="mt-1 min-h-11 w-full rounded border border-input bg-background px-2 py-1 text-sm"
+                onValueChange={(value) => setNewRateId(value ?? "")}
+                items={customRateItems}
+                disabled={createHsn.isPending}
               >
-                <option value="">None</option>
-                {taxRates.map((tr) => (
-                  <option key={tr.id} value={tr.id}>
-                    {tr.description}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger id={`${id}-custom-rate`} className="mt-1 w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {customRateItems.map(({ value, label }) => (
+                      <SelectItem key={value} value={value}>
+                        {label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
             </div>
           </div>
-          <button
-            type="button"
-            disabled={createHsn.isPending}
-            onClick={() => {
-              void handleCreateHsn();
-            }}
-            className="min-h-11 bg-primary text-xs text-primary-foreground"
-          >
-            {createHsn.isPending ? "Saving HSN…" : "Save HSN/SAC"}
-          </button>
-        </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" onClick={createCustomHsn}>
+              Save HSN/SAC
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setCreating(false);
+                setCreateErr(null);
+                inputRef.current?.focus();
+              }}
+            >
+              Cancel
+            </Button>
+          </div>
+        </fieldset>
       )}
     </div>
   );

@@ -3,6 +3,7 @@
 
 import {
   act,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -82,6 +83,14 @@ beforeEach(() => {
     switch (command) {
       case "get_auth_session":
         return signedIn;
+      case "wally_conversation_create":
+        return {
+          id: "new-chat",
+          title: "New chat",
+          created_at: "2026-04-15T00:00:00Z",
+          updated_at: "2026-04-15T00:00:00Z",
+          messages: [],
+        };
       case "get_business_settings":
         return {
           profile: {
@@ -132,7 +141,7 @@ beforeEach(() => {
         };
         return {
           message:
-            "Restore staged. Restart required: reopen Billify after it closes.",
+            "Restore staged. Restart required: reopen Gintee after it closes.",
           restart_required: true,
         };
       case "export_all_data":
@@ -206,7 +215,9 @@ it("toggles dates within the dashboard's recent invoice list", async () => {
 it("updates system health backup status after a confirmed manual backup", async () => {
   const user = userEvent.setup();
   const router = mount();
-  await screen.findByRole("heading", { name: "Dashboard" });
+  await within(await screen.findByRole("main")).findByRole("heading", {
+    name: "Dashboard",
+  });
   expect(
     screen.queryByRole("region", { name: "Backup status" }),
   ).not.toBeInTheDocument();
@@ -370,7 +381,7 @@ it("validates backup settings and confirms restore before asking Rust to stage i
     "close and reopen it",
   );
   expect(
-    screen.getByText(/reopen Billify after it closes/),
+    screen.getByText(/reopen Gintee after it closes/),
   ).toBeInTheDocument();
   expect(invoke).toHaveBeenCalledWith(
     "restore_backup",
@@ -412,12 +423,12 @@ it("polls for backup status and reports a failed restore without blocking backup
       await vi.advanceTimersByTimeAsync(60_100);
     });
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Billify kept your original database",
+      "Gintee kept your original database",
     );
 
     await act(() => router.navigate("/settings/data-backup"));
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Billify kept your original database",
+      "Gintee kept your original database",
     );
     expect(
       screen.getByRole("button", { name: "Create manual backup" }),
@@ -496,12 +507,31 @@ it("recovers from IPC errors with explicit retry", async () => {
     await screen.findByText("Check failed"),
   ).toBeInTheDocument();
 });
+it("starts just one new chat with Mod+N when the sidebar is collapsed", async () => {
+  useUIStore.setState({ sidebarOpen: false });
+  const router = mount("/sales");
+  await screen.findByRole("button", { name: "Expand sidebar" });
+
+  fireEvent.keyDown(window, { key: "n" });
+  fireEvent.keyDown(window, { key: "n", ctrlKey: true, repeat: true });
+  expect(invoke).not.toHaveBeenCalledWith("wally_conversation_create", undefined, undefined);
+
+  fireEvent.keyDown(window, { key: "n", ctrlKey: true });
+  fireEvent.keyDown(window, { key: "n", ctrlKey: true });
+  await waitFor(() => {
+    expect(router.state.location.pathname).toBe("/wally");
+    expect(router.state.location.search).toBe("?chat=new-chat");
+  });
+  expect(vi.mocked(invoke).mock.calls.filter(([name]) => name === "wally_conversation_create")).toHaveLength(1);
+});
+
 it("navigates and changes theme and language through the keyboard palette", async () => {
   const user = userEvent.setup();
   const router = mount();
+  await screen.findByRole("button", { name: "Collapse sidebar" });
   await user.keyboard("{Control>}k{/Control}");
   const search = await screen.findByRole("combobox", {
-    name: "Search Billify",
+    name: "Search Gintee",
   });
   expect(search).toHaveFocus();
   await user.type(search, "sales");
@@ -514,7 +544,7 @@ it("navigates and changes theme and language through the keyboard palette", asyn
   ).toBeInTheDocument();
   await user.keyboard("{Control>}k{/Control}");
   await user.type(
-    screen.getByRole("combobox", { name: "Search Billify" }),
+    screen.getByRole("combobox", { name: "Search Gintee" }),
     "Theme: dark",
   );
   await user.keyboard("{Enter}");
@@ -566,7 +596,7 @@ it("keeps the compact rail and dismisses the secondary pane on Escape or destina
     const router = mount("/");
     const header = within(await screen.findByRole("banner"));
     const toggle = header.getByRole("button", {
-      name: /expand submenu sidebar/i,
+      name: /expand sidebar/i,
     });
     const rail = screen.getByRole("complementary", {
       name: "Primary navigation",
@@ -609,7 +639,7 @@ it("collapses and expands the secondary sidebar from the topbar", async () => {
   mount();
   const header = within(await screen.findByRole("banner"));
   const toggle = header.getByRole("button", {
-    name: "Collapse submenu sidebar",
+    name: "Collapse sidebar",
   });
   expect(toggle).toHaveAttribute("aria-expanded", "true");
   expect(
@@ -624,7 +654,7 @@ it("collapses and expands the secondary sidebar from the topbar", async () => {
   ).toBeInTheDocument();
 
   await user.click(toggle);
-  expect(header.getByRole("button", { name: "Expand submenu sidebar" })).toBe(
+  expect(header.getByRole("button", { name: "Expand sidebar" })).toBe(
     toggle,
   );
   expect(toggle).toHaveFocus();
@@ -693,7 +723,9 @@ it("shows business branding in the secondary sidebar and cycles and saves the th
 it("changes the theme between light, dark, and system from the account menu", async () => {
   const user = userEvent.setup();
   mount();
-  await screen.findByRole("heading", { name: "Dashboard" });
+  await within(await screen.findByRole("main")).findByRole("heading", {
+    name: "Dashboard",
+  });
   await user.click(screen.getByRole("button", { name: /You.*account menu/ }));
   (await screen.findByText("Theme")).focus();
   await user.keyboard("{ArrowRight}");
@@ -718,7 +750,7 @@ it("opens notifications from the topbar and the business profile from the sideba
   const user = userEvent.setup();
   const router = mount();
   await user.click(
-    await screen.findByRole("button", { name: /Notifications \(/ }),
+    await screen.findByRole("button", { name: "Notifications" }),
   );
   await user.click(
     screen.getByRole("link", { name: "View all notifications" }),
@@ -772,12 +804,12 @@ it("requires sign-in, preserves an existing workspace, and signs out from the ac
   });
   const router = mount("/sales/new");
   expect(
-    await screen.findByRole("heading", { name: "Sign in to Billify" }),
+    await screen.findByRole("heading", { name: "Sign in to Gintee" }),
   ).toBeInTheDocument();
   expect(router.state.location.pathname).toBe("/login");
   expect(
-    screen.queryByRole("link", { name: "Create a local account" }),
-  ).not.toBeInTheDocument();
+    screen.getByRole("link", { name: "Create new account" }),
+  ).toHaveAttribute("href", "/signup");
   expect(invoke).not.toHaveBeenCalledWith(
     "get_setup_status",
     undefined,
@@ -811,7 +843,9 @@ it("requires sign-in, preserves an existing workspace, and signs out from the ac
     undefined,
   );
   expect(
-    await screen.findByRole("heading", { name: "Dashboard" }),
+    await within(await screen.findByRole("main")).findByRole("heading", {
+      name: "Dashboard",
+    }),
   ).toBeInTheDocument();
   expect(router.state.location.pathname).toBe("/");
 
@@ -822,7 +856,7 @@ it("requires sign-in, preserves an existing workspace, and signs out from the ac
   expect(screen.getByRole("menuitem", { name: "Notifications" })).toBeEnabled();
   await user.click(screen.getByRole("menuitem", { name: "Log out" }));
   expect(
-    await screen.findByRole("heading", { name: "Sign in to Billify" }),
+    await screen.findByRole("heading", { name: "Sign in to Gintee" }),
   ).toBeInTheDocument();
   expect(router.state.location.pathname).toBe("/login");
   expect(useUIStore.getState().activeBusinessId).toBeNull();

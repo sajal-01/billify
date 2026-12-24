@@ -1,71 +1,104 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-import { useState } from "react";
+import { lazy, Suspense, useId, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { Maximize2, Sparkles } from "lucide-react";
+import { Maximize2, Sparkles, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
-import { WallyPanel } from "@/features/wally/components/WallyPanel";
-import { cn } from "@/lib/utils";
 
-/**
- * Floating entry point for Wally.
- *
- * Mounted once by the application shell, so it is available from every
- * authenticated screen without each page opting in. Hidden while the full-page
- * workspace is open to avoid two live transcripts.
- */
+const WallyPanel = lazy(() =>
+  import("@/features/wally/components/WallyPanel").then(({ WallyPanel }) => ({
+    default: WallyPanel,
+  })),
+);
+
 export function WallyLauncher() {
+  const { pathname } = useLocation();
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  const location = useLocation();
   const navigate = useNavigate();
+  const [chat, setChat] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const launcher = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
 
-  if (location.pathname.startsWith("/wally")) return null;
+  useLayoutEffect(() => {
+    if (open) closeButton.current?.focus();
+    else if (restoreFocus.current) {
+      restoreFocus.current = false;
+      launcher.current?.focus();
+    }
+  }, [open]);
 
-  return (
-    <>
+  // Keep the dock's state across navigation without mounting two live transcripts.
+  if (pathname === "/wally" || pathname.startsWith("/wally/")) return null;
+
+  if (!open) {
+    return (
       <Button
-        type="button"
+        ref={launcher}
         size="icon"
+        className="no-print fixed right-[max(1.25rem,env(safe-area-inset-right))] bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-40 size-12 rounded-full shadow-lg motion-safe:transition-transform motion-safe:hover:scale-105 motion-safe:active:scale-95"
         aria-label={t("wally.open")}
+        aria-expanded={false}
         title={t("wally.open")}
-        className={cn(
-          "no-print fixed right-5 bottom-5 z-40 size-12 rounded-full shadow-lg",
-          "transition-transform hover:scale-105 active:scale-95",
-        )}
         onClick={() => setOpen(true)}
       >
-        <Sparkles aria-hidden="true" className="size-5" />
+        <Sparkles aria-hidden="true" />
       </Button>
+    );
+  }
 
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent
-          side="right"
-          className="w-full max-w-full p-0 sm:w-[460px] sm:max-w-[460px]"
+  return (
+    <aside className="wally-sidebar no-print" aria-labelledby={panelId}>
+      <header className="secondary-sidebar-header wally-sidebar-header">
+        <h2 id={panelId} className="wally-sidebar-heading">
+          {t("wally.title")}
+        </h2>
+        <div className="secondary-sidebar-actions">
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={t("wally.expand")}
+            title={t("wally.expand")}
+            onClick={() =>
+              void navigate(
+                chat ? `/wally?${new URLSearchParams({ chat })}` : "/wally",
+              )
+            }
+          >
+            <Maximize2 aria-hidden="true" />
+          </Button>
+          <Button
+            ref={closeButton}
+            variant="ghost"
+            size="icon"
+            aria-label={t("wally.close", { defaultValue: "Close Wally" })}
+            onClick={() => {
+              restoreFocus.current = true;
+              setOpen(false);
+            }}
+          >
+            <X aria-hidden="true" />
+          </Button>
+        </div>
+      </header>
+      <div className="min-h-0 flex-1">
+        <Suspense
+          fallback={
+            <p className="p-3 text-sm text-muted-foreground" role="status">
+              {t("wally.loading", { defaultValue: "Loading Wally…" })}
+            </p>
+          }
         >
-          <SheetTitle className="sr-only">{t("wally.title")}</SheetTitle>
-          <div className="flex items-center justify-end border-b px-2 py-1">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="gap-1 text-xs"
-              onClick={() => {
-                setOpen(false);
-                void navigate("/wally");
-              }}
-            >
-              <Maximize2 aria-hidden="true" data-icon="inline-start" />
-              {t("wally.expand")}
-            </Button>
-          </div>
-          <div className="min-h-0 flex-1">
-            <WallyPanel />
-          </div>
-        </SheetContent>
-      </Sheet>
-    </>
+          <WallyPanel
+            initialConversationId={chat}
+            onConversationSelected={setChat}
+          />
+        </Suspense>
+      </div>
+    </aside>
   );
 }

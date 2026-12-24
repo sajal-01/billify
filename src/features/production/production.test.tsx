@@ -448,10 +448,6 @@ describe("Production UI workflows", () => {
     mountRoute("/production/boms/new");
 
     await screen.findByRole("heading", { name: "New Bill of Materials" });
-    expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute(
-      "href",
-      "/production",
-    );
     await user.click(screen.getAllByRole("button", { name: "Select item…" })[0]!);
     await user.click(await screen.findByText(/Control Panel \(FG-PNL\)/));
 
@@ -610,10 +606,6 @@ describe("Production UI workflows", () => {
       await screen.findByText("Cost estimated (fallback)"),
     ).toBeInTheDocument();
 
-    expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute(
-      "href",
-      "/production",
-    );
     expect(screen.getByRole("link", { name: "Edit draft" })).toHaveAttribute(
       "href",
       "/production/orders/po-1/edit",

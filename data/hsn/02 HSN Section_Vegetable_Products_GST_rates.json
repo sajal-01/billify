@@ -1,0 +1,541 @@
+[
+  {
+    "hsn": 601,
+    "new_rate": 0,
+    "old_rate": 0,
+    "rate_list": [0],
+    "items": "Bulbs, tubers, tuberous roots, corms,crowns and rhizomes, dormant, in growth or in flower; chicory plants and roots other than roots of heading 1212"
+  },
+  {
+    "hsn": 602,
+    "new_rate": 0,
+    "old_rate": 0,
+    "rate_list": [0],
+    "items": "Other live plants (including their roots),cuttings and slips; mushroom spawn"
+  },
+  {
+    "hsn": 603,
+    "new_rate": 0,
+    "old_rate": 0,
+    "rate_list": [0],
+    "items": "Cut flowers and flower buds of a kind suitable for bouquets or for ornamental purposes, fresh, dried, dyed, bleached,impregnated or otherwise prepared"
+  },
+  {
+    "hsn": 604,
+    "new_rate": 0,
+    "old_rate": 0,
+    "rate_list": [0],
+    "items": "Foliage, branches and other parts of plants, without flowers or flower buds,and grasses, mosses and lichens, being goods of a kind suitable for bouquets or for ornamental purposes, fresh,dried, dyed, bleached, impregnated or otherwise prepared"
+  },
+  {
+    "hsn": 701,
+    "new_rate": 0,
+    "old_rate": 0,
+    "rate_list": [0],
+    "items": "Potatoes, fresh or chilled"
+  },
+  {
+    "hsn": 702,
+    "new_rate": 0,
+    "old_rate": 0,
+    "rate_list": [0],
+    "items": "Tomatoes, fresh or chilled"
+  },
+  {
+    "hsn": 703,
+    "new_rate": 0,
+    "old_rate": 0,
+    "rate_list": [0],
+    "items": "Onions, shallots, garlic, leeks and other alliaceous vegetables, fresh or chilled"
+  },
+  {
+    "hsn": 704,
+    "new_rate": 0,
+    "old_rate": 0,
+    "rate_list": [0],
+    "items": "Cabbages, cauliflowers, kohlrabi, kale and similar edible brassicas, fresh or chilled"
+  },
+  {
+    "hsn": 705,
+    "new_rate": 0,
+    "old_rate": 0,
+    "rate_list": [0],
+    "items": "Lettuce (lactucasativa) and chicory (cichorium spp. ), fresh or chilled"
+  },
+  {
+    "hsn": 706,
+    "new_rate": 0,
+    "old_rate": 0,
+    "rate_list": [0],
+    "items": "Carrots, turnips, salad beetroot, salsify,celeriac, radishes and similar edible roots, fresh or chilled"
+  },
+  {
+    "hsn": 707,
+    "new_rate": 0,
+    "old_rate": 0,
+    "rate_list": [0],
+    "items": "Cucumbers or gherkins, fresh or chilled"
+  },
+  {
+    "hsn": 708,
+    "new_rate": 0,
+    "old_rate": 0,
+    "rate_list": [0],
+    "items": "Leguminous vegetables, shelled or unshelled, fresh or chilled"
+  },
+  {
+    "hsn": 709,
+    "new_rate": 0,
+    "old_rate": 0,
+    "rate_list": [0],
+    "items": "Other vegetables, fresh or chilled"
+  },
+  {
+    "hsn": 710,
+    "new_rate": 0,
+    "old_rate": 0,
+    "rate_list": [0],
+    "items": "Vegetables (uncooked or cooked by steaming or boiling in water), frozen"
+  },
+  {
+    "hsn": 711,
+    "new_rate": 0,
+    "old_rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "items": "Vegetables provisionally preserved, but unsuitable in that state for immediate consumption"
+  },
+  {
+    "hsn": 712,
+    "new_rate": 0,
+    "old_rate": 0,
+    "rate_list": [0],
+    "items": "Dried vegetables, whole, cut, sliced,broken or in powder, but not further prepared"
+  },
+  {
+    "hsn": 713,
+    "new_rate": "0% or 5% — Exempt when not pre-packaged and labelled; 5% when pre-packaged and labelled.",
+    "old_rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "items": "Dried leguminous vegetables, shelled, whether or not skinned or split"
+  },
+  {
+    "hsn": 714,
+    "new_rate": "0% or 5% — 5% only for frozen roots and tubers that are pre-packaged and labelled; exempt otherwise.",
+    "old_rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "items": "Manioc, arrowroot, salep, jerusalem artichokes, sweet potatoes and similar roots and tubers with high starch or inulin content, fresh, chilled, frozen or dried, whether or not sliced or in the form of pellets; sago pit"
+  },
+  {
+    "hsn": 801,
+    "new_rate": "0% or 5% — Exempt for coconuts (fresh or dried) and fresh Brazil nuts; 5% for desiccated coconut, cashew nuts and dried Brazil nuts.",
+    "old_rate": "0% or 5% or 12%",
+    "rate_list": [0, 5, 12],
+    "items": "Coconuts, brazil nuts and cashew nuts, fresh or dried, whether or not shelled or peeled"
+  },
+  {
+    "hsn": 802,
+    "new_rate": "0% or 5% — Exempt for fresh nuts and loose dried makhana; 5% for dried nuts and pre-packaged, labelled dried makhana.",
+    "old_rate": "0% or 5% or 12%",
+    "rate_list": [0, 5, 12],
+    "items": "Other nuts, fresh or dried, whether or not shelled or peeled"
+  },
+  {
+    "hsn": 803,
+    "new_rate": 0,
+    "old_rate": 0,
+    "rate_list": [0],
+    "items": "Bananas, including plantains, fresh or dried"
+  },
+  {
+    "hsn": 804,
+    "new_rate": "0% or 5% — Exempt when fresh; 5% when dried (including soft and hard dates and sliced dried mangoes).",
+    "old_rate": "0% or 5% or 12%",
+    "rate_list": [0, 5, 12],
+    "items": "Dates, figs, pineapples, avocados, guavas,mangoes, and mangosteens, fresh or dried"
+  },
+  {
+    "hsn": 805,
+    "new_rate": "0% or 5% — Exempt when fresh; 5% when dried.",
+    "old_rate": "0% or 12%",
+    "rate_list": [0, 5, 12],
+    "items": "Citrus fruit, fresh or dried"
+  },
+  {
+    "hsn": 806,
+    "new_rate": "0% or 5% — Exempt for fresh grapes; 5% for dried grapes and raisins.",
+    "old_rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "items": "Grapes, fresh or dried"
+  },
+  {
+    "hsn": 807,
+    "new_rate": 0,
+    "old_rate": 0,
+    "rate_list": [0],
+    "items": "Melons (including watermelons) and papaws (papayas), fresh"
+  },
+  {
+    "hsn": 808,
+    "new_rate": 0,
+    "old_rate": 0,
+    "rate_list": [0],
+    "items": "Apples, pears and quinces, fresh"
+  },
+  {
+    "hsn": 809,
+    "new_rate": 0,
+    "old_rate": 0,
+    "rate_list": [0],
+    "items": "Apricots, cherries, peaches (including nectarines), plums and soles, fresh"
+  },
+  {
+    "hsn": 810,
+    "new_rate": 0,
+    "old_rate": 0,
+    "rate_list": [0],
+    "items": "Other fruit, fresh"
+  },
+  {
+    "hsn": 811,
+    "new_rate": 5,
+    "old_rate": 5,
+    "rate_list": [5],
+    "items": "Fruit and nuts, uncooked or cooked by steaming or boiling in water, frozen,whether or not containing added sugar or other sweetening matter"
+  },
+  {
+    "hsn": 812,
+    "new_rate": 5,
+    "old_rate": 5,
+    "rate_list": [5],
+    "items": "Fruit and nuts provisionally preserved, but unsuitable in that state for immediate consumption"
+  },
+  {
+    "hsn": 813,
+    "new_rate": "0% or 5% — Exempt for dried tamarind; 5% for other dried fruit, dried singhada and mixtures of nuts or dried fruit.",
+    "old_rate": "0% or 12%",
+    "rate_list": [0, 5, 12],
+    "items": "Fruit, dried, other than that of headings 0801 to 0806; mixtures of nuts or dried fruits of this chapter"
+  },
+  {
+    "hsn": 814,
+    "new_rate": "0% or 5% — Exempt when fresh; 5% when frozen, dried or provisionally preserved.",
+    "old_rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "items": "Peel of citrus fruit or melons (including watermelons), fresh, frozen, dried or provisionally preserved in brine, in sulphur water or in other preservative solutions"
+  },
+  {
+    "hsn": 901,
+    "new_rate": "0% or 5% — Exempt for coffee not roasted; 5% for roasted coffee, coffee husks and skins, and coffee substitutes containing coffee.",
+    "old_rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "items": "Coffee, whether or not roasted or dacaffeinated; coffee husks and skins; coffee substitutes containing coffee in any proportion"
+  },
+  {
+    "hsn": 902,
+    "new_rate": "0% or 5% — Exempt for unprocessed green tea leaves; 5% for processed green and black tea.",
+    "old_rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "items": "Tea, whether or not flavoured"
+  },
+  {
+    "hsn": 903,
+    "new_rate": 5,
+    "old_rate": 5,
+    "rate_list": [5],
+    "items": "Mate"
+  },
+  {
+    "hsn": 904,
+    "new_rate": 5,
+    "old_rate": 5,
+    "rate_list": [5],
+    "items": "Pepper of the genus piper; dried or crushed or ground fruits of the genus capsicum or of the genus pimenta"
+  },
+  {
+    "hsn": 905,
+    "new_rate": 5,
+    "old_rate": 5,
+    "rate_list": [5],
+    "items": "Vanilla"
+  },
+  {
+    "hsn": 906,
+    "new_rate": 5,
+    "old_rate": 5,
+    "rate_list": [5],
+    "items": "Cinnamon and cinnamon-tree flowers"
+  },
+  {
+    "hsn": 907,
+    "new_rate": 5,
+    "old_rate": 5,
+    "rate_list": [5],
+    "items": "Cloves (whole fruit, cloves and stems)"
+  },
+  {
+    "hsn": 908,
+    "new_rate": 5,
+    "old_rate": 5,
+    "rate_list": [5],
+    "items": "Nutmeg, mace and cardamoms"
+  },
+  {
+    "hsn": 909,
+    "new_rate": "0% or 5% — Exempt when of seed quality; 5% for other seeds of anise, badian, fennel, coriander, cumin, caraway and juniper berries.",
+    "old_rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "items": "Seeds of anise, badian, fennel, coriander,cumin or caraway; juniper berries"
+  },
+  {
+    "hsn": 910,
+    "new_rate": "0% or 5% — Exempt for fresh ginger and fresh turmeric (unprocessed) and seed-quality seed; 5% for other ginger, turmeric, saffron and spices.",
+    "old_rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "items": "Ginger, saffron, turmeric (curcuma),thyme, bay leaves, curry and other spices"
+  },
+  {
+    "hsn": 1001,
+    "new_rate": "0% or 5% — Exempt for seed-quality grain or when not pre-packaged and labelled; 5% when pre-packaged and labelled.",
+    "old_rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "items": "Wheat and meslin"
+  },
+  {
+    "hsn": 1002,
+    "new_rate": "0% or 5% — Exempt for seed-quality grain or when not pre-packaged and labelled; 5% when pre-packaged and labelled.",
+    "old_rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "items": "Rye"
+  },
+  {
+    "hsn": 1003,
+    "new_rate": "0% or 5% — Exempt for seed-quality grain or when not pre-packaged and labelled; 5% when pre-packaged and labelled.",
+    "old_rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "items": "Barley"
+  },
+  {
+    "hsn": 1004,
+    "new_rate": "0% or 5% — Exempt for seed-quality grain or when not pre-packaged and labelled; 5% when pre-packaged and labelled.",
+    "old_rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "items": "Oats"
+  },
+  {
+    "hsn": 1005,
+    "new_rate": "0% or 5% — Exempt for seed-quality grain or when not pre-packaged and labelled; 5% when pre-packaged and labelled.",
+    "old_rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "items": "Maize (corn)"
+  },
+  {
+    "hsn": 1006,
+    "new_rate": "0% or 5% — Exempt for seed-quality grain or when not pre-packaged and labelled; 5% when pre-packaged and labelled.",
+    "old_rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "items": "Rice"
+  },
+  {
+    "hsn": 1007,
+    "new_rate": "0% or 5% — Exempt for seed-quality grain or when not pre-packaged and labelled; 5% when pre-packaged and labelled.",
+    "old_rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "items": "Grain sorghum"
+  },
+  {
+    "hsn": 1008,
+    "new_rate": "0% or 5% — Exempt for seed-quality grain or when not pre-packaged and labelled; 5% when pre-packaged and labelled.",
+    "old_rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "items": "Buckwheat millet and canary seeds;other cereals"
+  },
+  {
+    "hsn": 1101,
+    "new_rate": "0% or 5% — Exempt when not pre-packaged and labelled; 5% when pre-packaged and labelled.",
+    "old_rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "items": "Wheat or meslin flour"
+  },
+  {
+    "hsn": 1102,
+    "new_rate": "0% or 5% — Exempt when not pre-packaged and labelled; 5% when pre-packaged and labelled.",
+    "old_rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "items": "Cereal flours other than that of wheat or meslin"
+  },
+  {
+    "hsn": 1103,
+    "new_rate": "0% or 5% — Exempt when not pre-packaged and labelled; 5% when pre-packaged and labelled.",
+    "old_rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "items": "Cereal groats, meal and pellets"
+  },
+  {
+    "hsn": 1104,
+    "new_rate": "0% or 5% — Exempt for cereal grains that are only hulled; 5% for rolled, flaked, pearled, sliced or kibbled grains and cereal germ.",
+    "old_rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "items": "Cereal grains otherwise worked (for example, hulled, rolled, flaked, pearled, sliced, or kibbled), except rice of heading 1006; germ of cereals, whole, rolled, flaked or ground"
+  },
+  {
+    "hsn": 1105,
+    "new_rate": "0% or 5% — Exempt when not pre-packaged and labelled; 5% when pre-packaged and labelled.",
+    "old_rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "items": "Meal, powder, flakes, granules and pellets of potatoes"
+  },
+  {
+    "hsn": 1106,
+    "new_rate": "0% or 5% — Exempt when not pre-packaged and labelled, and for guar meal; 5% when pre-packaged and labelled.",
+    "old_rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "items": "Flour, meal and powder of the dried leguminous vegetables of heading 0713, of sago or of roots or tubers of heading 0714 or of the products of chapter 8"
+  },
+  {
+    "hsn": 1107,
+    "new_rate": 5,
+    "old_rate": 18,
+    "rate_list": [5, 18],
+    "items": "Malt, whether or not roasted"
+  },
+  {
+    "hsn": 1108,
+    "new_rate": 5,
+    "old_rate": 12,
+    "rate_list": [5, 12],
+    "items": "Starches; inulin"
+  },
+  {
+    "hsn": 1109,
+    "new_rate": 5,
+    "old_rate": 5,
+    "rate_list": [5],
+    "items": "Wheat gluten, whether or not dried"
+  },
+  {
+    "hsn": 1201,
+    "new_rate": "0% or 5% — Exempt when of seed quality; 5% otherwise.",
+    "old_rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "items": "Soya beans, whether or not broken"
+  },
+  {
+    "hsn": 1202,
+    "new_rate": "0% or 5% — Exempt when of seed quality; 5% otherwise.",
+    "old_rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "items": "Ground-nuts, not roasted or otherwise cooked, whether or not shelled or broken"
+  },
+  {
+    "hsn": 1203,
+    "new_rate": 5,
+    "old_rate": 5,
+    "rate_list": [5],
+    "items": "Copra"
+  },
+  {
+    "hsn": 1204,
+    "new_rate": "0% or 5% — Exempt when of seed quality; 5% otherwise.",
+    "old_rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "items": "Linseed, whether or not broken"
+  },
+  {
+    "hsn": 1205,
+    "new_rate": "0% or 5% — Exempt when of seed quality; 5% otherwise.",
+    "old_rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "items": "Rape or colza seeds, whether or not broken"
+  },
+  {
+    "hsn": 1206,
+    "new_rate": "0% or 5% — Exempt when of seed quality; 5% otherwise.",
+    "old_rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "items": "Sunflower seeds, whether or not broken"
+  },
+  {
+    "hsn": 1207,
+    "new_rate": "0% or 5% — Exempt when of seed quality; 5% otherwise.",
+    "old_rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "items": "Other oil seeds and oleaginous fruits whether or not broken"
+  },
+  {
+    "hsn": 1208,
+    "new_rate": 5,
+    "old_rate": 5,
+    "rate_list": [5],
+    "items": "Flours and meals of oil seeds or oleaginous fruits, other than those of mustard"
+  },
+  {
+    "hsn": 1209,
+    "new_rate": "0 — Exempt as sowing seed; 5% if the seeds are meant for any use other than sowing.",
+    "old_rate": 0,
+    "rate_list": [0, 5],
+    "items": "Seeds, fruit and spores, of a kind used for sowing"
+  },
+  {
+    "hsn": 1210,
+    "new_rate": "0% or 5% — Exempt for hop cones not ground, powdered or pelletised; 5% for ground, powdered or pelletised hop cones and lupulin.",
+    "old_rate": 0,
+    "rate_list": [0, 5],
+    "items": "Hop cones, fresh or dried, whether or not ground, powdered or in the form of pellets; lupulin"
+  },
+  {
+    "hsn": 1211,
+    "new_rate": "0% or 5% — Exempt (0%) when fresh or chilled; 5% when frozen or dried. Psyllium seeds (isabgol, 1211 90 13) are exempt (0%) in any form from 1 Nov 2026. Source: Notification 10/2025-Central Tax (Rate), S. No. 87 and S. No. 87A (inserted by Notification 03/2026-Central Tax (Rate)).",
+    "old_rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "items": "Plants and parts of plants (including seeds and fruits), of a kind used primarily in perfumery, in pharmacy or for insecticidal, fungicidal or similar purpose, fresh or dried, whether or not cut, crushed or powdered"
+  },
+  {
+    "hsn": 1212,
+    "new_rate": "0% or 5% — Exempt for fresh or chilled locust beans, seaweeds, sugar beet and sugar cane and seed-quality goods; 5% for the rest.",
+    "old_rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "items": "Locust beans, seaweeds and other algae, sugar beet and sugarcane, fresh, chilled, frozen or dried, whether or not ground; fruit stones and kernels and other vegetable products (including unroasted chicory roots of the variety ci-chorium intybus sativum) of a kind used primarily for human consumption, not elsewhere specified or included"
+  },
+  {
+    "hsn": 1213,
+    "new_rate": 0,
+    "old_rate": 0,
+    "rate_list": [0],
+    "items": "Cereal straw and husks, unprepared whether or not chopped, ground, pressed or in the form of pellets"
+  },
+  {
+    "hsn": 1214,
+    "new_rate": 0,
+    "old_rate": 0,
+    "rate_list": [0],
+    "items": "Swedes, mangolds, fodder roots, hay, lucerne (alfalfa), clover, sainfoin, forage kale, lupines, vetches and similar forage products, whether or not in the form of pellets"
+  },
+  {
+    "hsn": 1301,
+    "new_rate": "0% or 5% — Lac and shellac exempt; other natural gums, resins, gum-resins and oleoresins 5%.",
+    "old_rate": 5,
+    "rate_list": [0, 5],
+    "items": "Lac; natural gums, resins, gum:resins and oleoresins (for example, balsams)"
+  },
+  {
+    "hsn": 1302,
+    "new_rate": 5,
+    "old_rate": "5% or 18%",
+    "rate_list": [5, 18],
+    "items": "Vegetable saps and extracts; pectic substances, pectinates and pectates; agar:agar and other mucilages and thickeners, whether or not modified, derived from vegetable products"
+  },
+  {
+    "hsn": 1401,
+    "new_rate": "0% or 5% — Sal, siali and sisal leaves and sabai grass exempt; bamboos, rattans, canes and other plaiting materials 5%.",
+    "old_rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "items": "Vegetable materials of a kind used primarily for plaiting (for example, bamboos, rattans, reeds, rushes, osier, raffia, cleaned, bleached or dyed cereal straw, and lime bark)"
+  },
+  {
+    "hsn": 1404,
+    "new_rate": "0% or 5% — Betel leaves and unworked coconut shell exempt; other vegetable products 5% (jhadoo materials and puja-samagri rudraksha exempt).",
+    "old_rate": "0% or 5% or 18%",
+    "rate_list": [0, 5, 18],
+    "items": "Vegetable products not elsewhere specified or included"
+  }
+]

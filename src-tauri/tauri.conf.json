@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Billify",
-  "version": "0.1.0",
-  "identifier": "com.tectune.billify",
+  "productName": "Gintee",
+  "version": "0.1.1",
+  "identifier": "com.tectune.gintee",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -12,7 +12,8 @@
   "app": {
     "windows": [
       {
-        "title": "Billify",
+        "title": "Gintee",
+        "backgroundColor": "#090d16",
         "width": 1280,
         "height": 800,
         "minWidth": 320,
@@ -33,6 +34,28 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "createUpdaterArtifacts": false,
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    },
+    "android": {
+      "minSdkVersion": 24,
+      "versionCode": 101
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEZERjc3NUE2RDk0NzY4OUEKUldTYWFFZlpwblgzL2YwakZoZ1NRQU5NaXVTYXpCZ0kvb3loczdYRDFpMURDT0pSajhmNVhOZkoK",
+      "endpoints": [
+        "https://github.com/sajal-01/billify/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      },
+      "requireSignedVersion": true
+    }
   }
 }

@@ -354,7 +354,7 @@ export function Gstr2bImsTab({
           </div>
 
           <div className="overflow-x-auto rounded-md border">
-            <table className="w-full text-xs">
+            <table data-slot="table" className="w-full text-xs">
               <thead>
                 <tr className="border-b text-left">
                   <th className="p-2">{t("reports.gstr2b.bucket")}</th>

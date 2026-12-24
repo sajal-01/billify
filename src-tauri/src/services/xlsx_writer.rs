@@ -3,7 +3,7 @@
 
 //! Minimal multi-sheet XLSX writer built on the existing `zip` dependency.
 //!
-//! Billify writes reconciliation reports, the Purchase Register v2.4 layout and
+//! Gintee writes reconciliation reports, the Purchase Register v2.4 layout and
 //! profitability exports as real `.xlsx` workbooks. Cells are either inline
 //! text (XML-escaped) or raw numeric decimals; all money values are passed as
 //! decimal strings produced by `money_string`, so no floating point is used to

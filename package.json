@@ -1,7 +1,7 @@
 {
-  "name": "billify",
+  "name": "gintee",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "license": "AGPL-3.0-only OR LicenseRef-Billify-Commercial",
   "type": "module",
   "scripts": {
@@ -11,9 +11,25 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "vitest run --passWithNoTests",
+    "ci": "node scripts/test-suite.mjs release",
+    "test:release": "node scripts/test-suite.mjs release",
+    "test:patch": "node scripts/test-suite.mjs patch",
+    "test:fix": "node scripts/test-suite.mjs fix",
+    "import:hsn": "node scripts/import-hsn.mjs",
     "test:watch": "vitest",
     "preview": "vite preview",
-    "tauri": "tauri"
+    "tauri": "node scripts/tauri-cli.mjs",
+    "build:dev": "npm run build:development:desktop --",
+    "build:development:web": "node scripts/build-app.mjs development web",
+    "build:development:desktop": "node scripts/build-app.mjs development desktop",
+    "build:development:android": "node scripts/build-app.mjs development android",
+    "build:production:web": "node scripts/build-app.mjs production web",
+    "build:production:desktop": "node scripts/build-app.mjs production desktop",
+    "build:production:android": "node scripts/build-app.mjs production android",
+    "build:release:web": "node scripts/build-app.mjs release web",
+    "build:release:desktop": "node scripts/build-app.mjs release desktop",
+    "build:release:android": "node scripts/build-app.mjs release android",
+    "release:stage": "powershell.exe -NoProfile -File scripts/release.ps1 -BuildOnly"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -37,6 +53,9 @@
     "@fontsource/space-mono": "^5.3.1",
     "@gsap/react": "^2.1.2",
     "@hookform/resolvers": "^7.0.10",
+    "@shadcn/react": "^0.3.1",
+    "@tanstack/ai": "^1.15.0",
+    "@tanstack/ai-react": "^1.5.0",
     "@tanstack/react-query": "^5.108.4",
     "@tanstack/react-table": "^9.3.1",
     "@tanstack/react-virtual": "^3.14.31",
@@ -64,7 +83,6 @@
     "shadcn": "^4.23.1",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.1",
-    "tauri": "^0.15.0",
     "tw-animate-css": "^1.4.0",
     "zod": "^4.6.7",
     "zustand": "^5.1.0"
@@ -92,12 +110,5 @@
     "typescript-eslint": "^8.74.0",
     "vite": "^8.0.16",
     "vitest": "^5.1.2"
-  },
-  "allowScripts": {
-    "sharp@0.27.0": true,
-    "optipng-bin@7.0.1": true,
-    "pngquant-bin@6.0.1": true,
-    "zopflipng-bin@6.0.1": true,
-    "tauri": false
   }
 }

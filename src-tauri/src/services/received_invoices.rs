@@ -35,7 +35,8 @@ use sha2::{Digest, Sha256};
 use specta::Type;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-pub const MAX_RECEIVED_INVOICE_BYTES: usize = 5 * 1024 * 1024;
+pub const MAX_RECEIVED_INVOICE_BYTES: usize = super::tabular_import::MAX_IMPORT_BYTES;
+const MAX_IMS_JSON_BYTES: usize = 5 * 1024 * 1024;
 pub const MAX_RECEIVED_INVOICE_ROWS: usize = 5000;
 
 const LIMITS: TabularLimits = TabularLimits {
@@ -3133,7 +3134,7 @@ pub fn preview_ims_json_import(
     input: PreviewImsJsonInput,
 ) -> Result<ImsPreviewDto, AppError> {
     let (gstin, period) = check_ims_scope(&input.gstin, &input.tax_period)?;
-    let parsed = parse_ims_download(&input.bytes, MAX_RECEIVED_INVOICE_BYTES)?;
+    let parsed = parse_ims_download(&input.bytes, MAX_IMS_JSON_BYTES)?;
     let rtin = parsed.rtin.trim();
     if !rtin.is_empty() && rtin != gstin {
         return Err(field_err(
@@ -3214,7 +3215,7 @@ pub fn commit_ims_json_import(
     input: PreviewImsJsonInput,
 ) -> Result<CommitReceivedInvoiceResult, AppError> {
     let (gstin, period) = check_ims_scope(&input.gstin, &input.tax_period)?;
-    let parsed = parse_ims_download(&input.bytes, MAX_RECEIVED_INVOICE_BYTES)?;
+    let parsed = parse_ims_download(&input.bytes, MAX_IMS_JSON_BYTES)?;
     let rtin = parsed.rtin.trim();
     if !rtin.is_empty() && rtin != gstin {
         return Err(field_err(
@@ -3802,7 +3803,7 @@ pub const PURCHASE_REGISTER_V2_4_HEADERS: [&str; 11] = [
     "Cess (₹) ",
 ];
 
-/// Exports Billify's posted purchase register in the official
+/// Exports Gintee's posted purchase register in the official
 /// PurchaseRegister_Template_v2.4 layout (sheet `Purchase Register`, meta rows
 /// 1–2, header row 5, data from row 6, DD/MM/YYYY dates, numeric amounts).
 pub fn export_purchase_register_template(

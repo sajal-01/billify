@@ -19,3 +19,7 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Tauri resolves these in-app Android plugins and commands reflectively.
+-keep class com.tectune.gintee.AndroidPlatformPlugin { public *; }
+-keep class com.tectune.gintee.UpdateInstallerPlugin { public *; }

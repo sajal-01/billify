@@ -272,7 +272,7 @@ export function DocumentPreviewPane({
       ref={paneRef}
       role="region"
       aria-label={t("wally.preview.region", { title })}
-      className="flex h-full min-h-0 flex-col border-s bg-background"
+      className="flex h-full min-h-0 max-w-full flex-col border-s bg-background"
       style={{ width }}
       tabIndex={-1}
     >
@@ -515,7 +515,7 @@ export function PreviewPanelLayout({
             </div>
           </div>
         ) : (
-          <div className="relative flex h-full min-h-0 shrink-0">{panel}</div>
+          <div className="relative flex h-full min-h-0 max-w-[55%] shrink-0">{panel}</div>
         ))}
     </div>
   );

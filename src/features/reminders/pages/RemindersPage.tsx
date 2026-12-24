@@ -249,7 +249,7 @@ export function RemindersPage() {
                   {t(labelKey)} ({rows.length})
                 </h2>
                 <div className="overflow-x-auto rounded-md border">
-                  <table className="w-full text-sm">
+                  <table data-slot="table" className="w-full text-sm">
                     <thead>
                       <tr className="border-b text-left">
                         <th className="p-2">{t("reminders.party")}</th>

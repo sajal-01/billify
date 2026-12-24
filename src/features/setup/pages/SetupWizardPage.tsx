@@ -1,15 +1,38 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import { Questionnaire } from "@shadcn/react/questionnaire";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
-import { useState } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { useRef, useState } from "react";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useNavigate } from "react-router";
+import { AppChromeHeader } from "@/app/layout/AppChromeHeader";
+import { HeaderActions } from "@/app/layout/AppShell/AppShell";
 import { PhoneInput } from "@/components";
+import { FormDatePickerInput } from "@/components/ui/date-picker-input";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { ToastViewport } from "@/features/notifications/ToastViewport";
+import {
+  useUpdateStatus,
+  useUpdateStatusBridge,
+} from "@/features/updates/api/updates-api";
+import { UpdateRequiredScreen } from "@/features/updates/components/UpdateRequiredScreen";
+import { cn } from "@/lib/utils";
 import { IpcError } from "@/lib/ipc";
 import { useCompleteSetup, useStates } from "@/features/setup/api/setup-api";
 import {
+  isValidGstin,
   setupWizardSchema,
   type SetupWizardValues,
 } from "@/features/setup/schemas/setup-schema";
@@ -21,6 +44,14 @@ const STEPS = [
   "Financial year & numbering",
   "Review",
 ] as const;
+
+const ITEMS = STEPS.map((name) => ({ name }));
+
+const REGISTRATION_OPTIONS = [
+  { value: "regular", label: "Regular" },
+  { value: "composition", label: "Composition" },
+  { value: "unregistered", label: "Unregistered" },
+];
 
 const STEP_FIELDS: readonly (readonly (keyof SetupWizardValues)[])[] = [
   ["legal_name", "trade_name", "phone", "email"],
@@ -59,9 +90,34 @@ function optNull(v: string | undefined): string | null {
 }
 
 export function SetupWizardPage() {
+  useUpdateStatusBridge();
+  const updateStatus = useUpdateStatus();
+  if (updateStatus.data?.update_required === true) {
+    return (
+      <>
+        <UpdateRequiredScreen />
+        <ToastViewport />
+      </>
+    );
+  }
+
+  return (
+    <div className="flex min-h-full flex-col bg-background">
+      <AppChromeHeader>
+        <HeaderActions setup />
+      </AppChromeHeader>
+      <main className="mx-auto w-full max-w-2xl px-5 py-10 sm:px-6 sm:py-16">
+        <SetupQuestionnaire />
+      </main>
+    </div>
+  );
+}
+
+function SetupQuestionnaire() {
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const autoFilledPan = useRef<string | null>(null);
   const statesQuery = useStates();
   const completeSetup = useCompleteSetup();
 
@@ -70,11 +126,14 @@ export function SetupWizardPage() {
     handleSubmit,
     trigger,
     control,
+    getValues,
     setValue,
     setError,
     formState: { errors, isSubmitting },
   } = useForm<SetupWizardValues>({
     resolver: zodResolver(setupWizardSchema),
+    mode: "onBlur",
+    reValidateMode: "onBlur",
     defaultValues: {
       legal_name: "",
       trade_name: "",
@@ -113,20 +172,23 @@ export function SetupWizardPage() {
 
   const values = useWatch({ control });
   const regType = values.registration_type ?? "regular";
+  const gstinField = regType !== "unregistered" ? register("gstin") : null;
+  const panField = register("pan");
+  const stateOptions = statesQuery.data?.length
+    ? statesQuery.data.map(({ code, name }) => ({
+        value: code,
+        label: `${code} — ${name}`,
+      }))
+    : [{ value: "27", label: "27 — Maharashtra" }];
 
   async function handleNext() {
     setSubmitError(null);
     const fieldsToValidate = STEP_FIELDS[step];
     if (fieldsToValidate && fieldsToValidate.length > 0) {
-      const ok = await trigger([...fieldsToValidate]);
+      const ok = await trigger([...fieldsToValidate], { shouldFocus: true });
       if (!ok) return;
     }
-    setStep((s) => Math.min(s + 1, STEPS.length - 1));
-  }
-
-  function handleBack() {
-    setSubmitError(null);
-    setStep((s) => Math.max(s - 1, 0));
+    setStep((current) => (current === step ? step + 1 : current));
   }
 
   async function onSubmit(data: SetupWizardValues) {
@@ -173,7 +235,10 @@ export function SetupWizardPage() {
             const key = field as keyof SetupWizardValues;
             setError(key, { type: "server", message: msg });
             const idx = STEP_FIELDS.findIndex((list) => list.includes(key));
-            if (idx >= 0 && (firstStepWithError === null || idx < firstStepWithError)) {
+            if (
+              idx >= 0 &&
+              (firstStepWithError === null || idx < firstStepWithError)
+            ) {
               firstStepWithError = idx;
             }
           }
@@ -186,58 +251,91 @@ export function SetupWizardPage() {
   }
 
   return (
-    <section aria-label="Business setup wizard" className="mx-auto max-w-2xl space-y-6">
-      <header>
-        <h1>Business setup</h1>
-        <p className="text-sm text-muted-foreground">
-          Step {step + 1} of {STEPS.length}: {STEPS[step]}
-        </p>
-        <ol className="mt-3 flex flex-wrap gap-2" aria-label="Setup steps">
-          {STEPS.map((label, idx) => (
-            <li
-              key={label}
-              aria-current={idx === step ? "step" : undefined}
-              className={`rounded-md border px-3 py-1.5 text-xs font-medium ${
-                idx === step
-                  ? "border-accent bg-accent text-accent-foreground"
-                  : idx < step
-                    ? "border-border bg-muted text-foreground"
-                    : "border-border text-muted-foreground"
-              }`}
-            >
-              {idx + 1}. {label}
-            </li>
-          ))}
-        </ol>
-      </header>
+    <section aria-labelledby="setup-title" className="flex flex-col gap-6">
+      <h1 id="setup-title">Business setup</h1>
 
       {submitError && (
-        <div role="alert" className="rounded-md border border-destructive p-3 text-sm text-destructive">
+        <div
+          role="alert"
+          className="rounded-md border border-destructive p-3 text-sm text-destructive"
+        >
           {submitError}
         </div>
       )}
 
-      <form
-        onSubmit={(e) => {
-          void handleSubmit(onSubmit)(e);
+      <Questionnaire.Root
+        items={ITEMS}
+        item={STEPS[step]}
+        onItemChange={(name) => {
+          const index = ITEMS.findIndex((item) => item.name === name);
+          if (index >= 0 && !isSubmitting) {
+            setSubmitError(null);
+            setStep(index);
+          }
         }}
-        noValidate
-        className="space-y-4"
+        onKeyDown={(event) => {
+          if (
+            event.key !== "Enter" ||
+            !(event.ctrlKey || event.metaKey) ||
+            event.shiftKey ||
+            event.altKey ||
+            event.nativeEvent.isComposing
+          )
+            return;
+          event.preventDefault();
+          if (event.repeat || isSubmitting) return;
+          if (step < STEPS.length - 1) void handleNext();
+          else void handleSubmit(onSubmit)();
+        }}
+        className="flex min-w-0 flex-col gap-6"
       >
-        {step === 0 && (
+        <Questionnaire.Progress
+          aria-label="Setup progress"
+          render={(props, { current, total }) => (
+            <div
+              {...props}
+              className="flex flex-col gap-2 text-sm text-muted-foreground"
+            >
+              <div aria-hidden="true" className="flex gap-2">
+                {STEPS.map((label, index) => (
+                  <span
+                    key={label}
+                    className={cn(
+                      "h-1.5 flex-1 rounded-full",
+                      index < current ? "bg-primary" : "bg-border",
+                    )}
+                  />
+                ))}
+              </div>
+              Step {current} of {total}
+            </div>
+          )}
+        />
+        <Questionnaire.Item name={STEPS[0]} className="min-w-0 border-0 p-0">
+          <Questionnaire.Title className="mb-4 text-xl font-semibold">
+            {STEPS[0]}
+          </Questionnaire.Title>
           <div className="space-y-4">
             <div>
               <label htmlFor="legal_name" className="block text-sm font-medium">
                 Legal name *
               </label>
-              <input
+              <Input
                 id="legal_name"
+                aria-invalid={Boolean(errors.legal_name)}
+                aria-describedby={
+                  errors.legal_name ? "legal_name-error" : undefined
+                }
                 type="text"
-                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                className="mt-1 min-h-11 w-full"
                 {...register("legal_name")}
               />
               {errors.legal_name && (
-                <p role="alert" className="mt-1 text-sm text-destructive">
+                <p
+                  id="legal_name-error"
+                  role="alert"
+                  className="mt-1 text-sm text-destructive"
+                >
                   {errors.legal_name.message}
                 </p>
               )}
@@ -246,10 +344,10 @@ export function SetupWizardPage() {
               <label htmlFor="trade_name" className="block text-sm font-medium">
                 Trade name
               </label>
-              <input
+              <Input
                 id="trade_name"
                 type="text"
-                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                className="mt-1 min-h-11 w-full"
                 {...register("trade_name")}
               />
             </div>
@@ -260,46 +358,80 @@ export function SetupWizardPage() {
                 onChange={(next) =>
                   setValue("phone", next, {
                     shouldDirty: true,
-                    shouldValidate: true,
                   })
                 }
+                onBlur={() => void trigger("phone")}
                 error={errors.phone?.message}
               />
               <div>
                 <label htmlFor="email" className="block text-sm font-medium">
                   Email
                 </label>
-                <input
+                <Input
                   id="email"
+                  aria-invalid={Boolean(errors.email)}
+                  aria-describedby={errors.email ? "email-error" : undefined}
                   type="email"
-                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full"
                   {...register("email")}
                 />
                 {errors.email && (
-                  <p role="alert" className="mt-1 text-sm text-destructive">
+                  <p
+                    id="email-error"
+                    role="alert"
+                    className="mt-1 text-sm text-destructive"
+                  >
                     {errors.email.message}
                   </p>
                 )}
               </div>
             </div>
           </div>
-        )}
+        </Questionnaire.Item>
 
-        {step === 1 && (
+        <Questionnaire.Item name={STEPS[1]} className="min-w-0 border-0 p-0">
+          <Questionnaire.Title className="mb-4 text-xl font-semibold">
+            {STEPS[1]}
+          </Questionnaire.Title>
           <div className="space-y-4">
             <div>
-              <label htmlFor="registration_type" className="block text-sm font-medium">
+              <label
+                htmlFor="registration_type"
+                className="block text-sm font-medium"
+              >
                 GST registration type *
               </label>
-              <select
-                id="registration_type"
-                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
-                {...register("registration_type")}
-              >
-                <option value="regular">Regular</option>
-                <option value="composition">Composition</option>
-                <option value="unregistered">Unregistered</option>
-              </select>
+              <Controller
+                name="registration_type"
+                control={control}
+                render={({ field, fieldState }) => (
+                  <Select
+                    name={field.name}
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    items={REGISTRATION_OPTIONS}
+                  >
+                    <SelectTrigger
+                      id="registration_type"
+                      ref={field.ref}
+                      onBlur={field.onBlur}
+                      aria-invalid={fieldState.invalid || undefined}
+                      className="mt-1 min-h-11 w-full"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {REGISTRATION_OPTIONS.map(({ value, label }) => (
+                          <SelectItem key={value} value={value}>
+                            {label}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                )}
+              />
               {errors.registration_type && (
                 <p role="alert" className="mt-1 text-sm text-destructive">
                   {errors.registration_type.message}
@@ -310,42 +442,95 @@ export function SetupWizardPage() {
               <label htmlFor="state_code" className="block text-sm font-medium">
                 State / Union Territory *
               </label>
-              <select
-                id="state_code"
-                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
-                {...register("state_code")}
-              >
-                {statesQuery.data ? (
-                  statesQuery.data.map((st) => (
-                    <option key={st.code} value={st.code}>
-                      {st.code} — {st.name}
-                    </option>
-                  ))
-                ) : (
-                  <option value="27">27 — Maharashtra</option>
+              <Controller
+                name="state_code"
+                control={control}
+                render={({ field, fieldState }) => (
+                  <Select
+                    name={field.name}
+                    value={field.value}
+                    onValueChange={(stateCode) => {
+                      if (!stateCode) return;
+                      field.onChange(stateCode);
+                      if (
+                        regType !== "unregistered" &&
+                        getValues("gstin")?.trim()
+                      ) {
+                        void trigger("gstin");
+                      }
+                    }}
+                    items={stateOptions}
+                  >
+                    <SelectTrigger
+                      id="state_code"
+                      ref={field.ref}
+                      onBlur={field.onBlur}
+                      aria-invalid={fieldState.invalid || undefined}
+                      aria-describedby={
+                        fieldState.invalid ? "state-code-error" : undefined
+                      }
+                      className="mt-1 min-h-11 w-full"
+                    >
+                      <SelectValue className="whitespace-normal" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {stateOptions.map(({ value, label }) => (
+                          <SelectItem key={value} value={value}>
+                            {label}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
                 )}
-              </select>
+              />
               {errors.state_code && (
-                <p role="alert" className="mt-1 text-sm text-destructive">
+                <p
+                  id="state-code-error"
+                  role="alert"
+                  className="mt-1 text-sm text-destructive"
+                >
                   {errors.state_code.message}
                 </p>
               )}
             </div>
-            {regType !== "unregistered" && (
+            {gstinField && (
               <div>
                 <label htmlFor="gstin" className="block text-sm font-medium">
                   GSTIN *
                 </label>
-                <input
+                <Input
                   id="gstin"
+                  aria-invalid={Boolean(errors.gstin)}
+                  aria-describedby={errors.gstin ? "gstin-error" : undefined}
                   type="text"
                   maxLength={15}
                   placeholder="27AAPFU0939F1Z5"
-                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 uppercase"
-                  {...register("gstin")}
+                  className="mt-1 min-h-11 w-full uppercase"
+                  {...gstinField}
+                  onChange={(event) => {
+                    void gstinField.onChange(event);
+                    const gstin = event.currentTarget.value
+                      .trim()
+                      .toUpperCase();
+                    const pan = getValues("pan") ?? "";
+                    if (pan.trim() && pan !== autoFilledPan.current) return;
+
+                    const derivedPan = isValidGstin(gstin)
+                      ? gstin.slice(2, 12)
+                      : "";
+                    autoFilledPan.current = derivedPan || null;
+                    if (pan !== derivedPan)
+                      setValue("pan", derivedPan, { shouldDirty: true });
+                  }}
                 />
                 {errors.gstin && (
-                  <p role="alert" className="mt-1 text-sm text-destructive">
+                  <p
+                    id="gstin-error"
+                    role="alert"
+                    className="mt-1 text-sm text-destructive"
+                  >
                     {errors.gstin.message}
                   </p>
                 )}
@@ -355,33 +540,49 @@ export function SetupWizardPage() {
               <label htmlFor="pan" className="block text-sm font-medium">
                 PAN
               </label>
-              <input
+              <Input
                 id="pan"
+                aria-invalid={Boolean(errors.pan)}
+                aria-describedby={errors.pan ? "pan-error" : undefined}
                 type="text"
                 maxLength={10}
                 placeholder="AAPFU0939F"
-                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 uppercase"
-                {...register("pan")}
+                className="mt-1 min-h-11 w-full uppercase"
+                {...panField}
+                onChange={(event) => {
+                  autoFilledPan.current = null;
+                  void panField.onChange(event);
+                }}
               />
               {errors.pan && (
-                <p role="alert" className="mt-1 text-sm text-destructive">
+                <p
+                  id="pan-error"
+                  role="alert"
+                  className="mt-1 text-sm text-destructive"
+                >
                   {errors.pan.message}
                 </p>
               )}
             </div>
           </div>
-        )}
+        </Questionnaire.Item>
 
-        {step === 2 && (
+        <Questionnaire.Item name={STEPS[2]} className="min-w-0 border-0 p-0">
+          <Questionnaire.Title className="mb-4 text-xl font-semibold">
+            {STEPS[2]}
+          </Questionnaire.Title>
           <div className="space-y-4">
             <div>
-              <label htmlFor="address_line1" className="block text-sm font-medium">
+              <label
+                htmlFor="address_line1"
+                className="block text-sm font-medium"
+              >
                 Address line 1
               </label>
-              <input
+              <Input
                 id="address_line1"
                 type="text"
-                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                className="mt-1 min-h-11 w-full"
                 {...register("address_line1")}
               />
             </div>
@@ -390,10 +591,10 @@ export function SetupWizardPage() {
                 <label htmlFor="city" className="block text-sm font-medium">
                   City
                 </label>
-                <input
+                <Input
                   id="city"
                   type="text"
-                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full"
                   {...register("city")}
                 />
               </div>
@@ -401,15 +602,23 @@ export function SetupWizardPage() {
                 <label htmlFor="pincode" className="block text-sm font-medium">
                   Pincode
                 </label>
-                <input
+                <Input
                   id="pincode"
+                  aria-invalid={Boolean(errors.pincode)}
+                  aria-describedby={
+                    errors.pincode ? "pincode-error" : undefined
+                  }
                   type="text"
                   maxLength={6}
-                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full"
                   {...register("pincode")}
                 />
                 {errors.pincode && (
-                  <p role="alert" className="mt-1 text-sm text-destructive">
+                  <p
+                    id="pincode-error"
+                    role="alert"
+                    className="mt-1 text-sm text-destructive"
+                  >
                     {errors.pincode.message}
                   </p>
                 )}
@@ -417,61 +626,84 @@ export function SetupWizardPage() {
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label htmlFor="bank_name" className="block text-sm font-medium">
+                <label
+                  htmlFor="bank_name"
+                  className="block text-sm font-medium"
+                >
                   Bank name
                 </label>
-                <input
+                <Input
                   id="bank_name"
                   type="text"
-                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full"
                   {...register("bank_name")}
                 />
               </div>
               <div>
-                <label htmlFor="bank_account_no" className="block text-sm font-medium">
+                <label
+                  htmlFor="bank_account_no"
+                  className="block text-sm font-medium"
+                >
                   Account number
                 </label>
-                <input
+                <Input
                   id="bank_account_no"
                   type="text"
-                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full"
                   {...register("bank_account_no")}
                 />
               </div>
               <div>
-                <label htmlFor="bank_ifsc" className="block text-sm font-medium">
+                <label
+                  htmlFor="bank_ifsc"
+                  className="block text-sm font-medium"
+                >
                   IFSC
                 </label>
-                <input
+                <Input
                   id="bank_ifsc"
+                  aria-invalid={Boolean(errors.bank_ifsc)}
+                  aria-describedby={
+                    errors.bank_ifsc ? "bank_ifsc-error" : undefined
+                  }
                   type="text"
                   maxLength={11}
-                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 uppercase"
+                  className="mt-1 min-h-11 w-full uppercase"
                   {...register("bank_ifsc")}
                 />
                 {errors.bank_ifsc && (
-                  <p role="alert" className="mt-1 text-sm text-destructive">
+                  <p
+                    id="bank_ifsc-error"
+                    role="alert"
+                    className="mt-1 text-sm text-destructive"
+                  >
                     {errors.bank_ifsc.message}
                   </p>
                 )}
               </div>
               <div>
-                <label htmlFor="bank_upi_id" className="block text-sm font-medium">
+                <label
+                  htmlFor="bank_upi_id"
+                  className="block text-sm font-medium"
+                >
                   UPI ID
                 </label>
-                <input
+                <Input
                   id="bank_upi_id"
                   type="text"
-                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full"
                   {...register("bank_upi_id")}
                 />
               </div>
             </div>
             <div>
-              <label htmlFor="invoice_terms" className="block text-sm font-medium">
+              <label
+                htmlFor="invoice_terms"
+                className="block text-sm font-medium"
+              >
                 Invoice terms
               </label>
-              <textarea
+              <Textarea
                 id="invoice_terms"
                 rows={2}
                 className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
@@ -479,57 +711,88 @@ export function SetupWizardPage() {
               />
             </div>
           </div>
-        )}
+        </Questionnaire.Item>
 
-        {step === 3 && (
+        <Questionnaire.Item name={STEPS[3]} className="min-w-0 border-0 p-0">
+          <Questionnaire.Title className="mb-4 text-xl font-semibold">
+            {STEPS[3]}
+          </Questionnaire.Title>
           <div className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-3">
               <div>
                 <label htmlFor="fy_label" className="block text-sm font-medium">
                   Financial year *
                 </label>
-                <input
+                <Input
                   id="fy_label"
+                  aria-invalid={Boolean(errors.fy_label)}
+                  aria-describedby={
+                    errors.fy_label ? "fy_label-error" : undefined
+                  }
                   type="text"
-                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full"
                   {...register("fy_label")}
                 />
                 {errors.fy_label && (
-                  <p role="alert" className="mt-1 text-sm text-destructive">
+                  <p
+                    id="fy_label-error"
+                    role="alert"
+                    className="mt-1 text-sm text-destructive"
+                  >
                     {errors.fy_label.message}
                   </p>
                 )}
               </div>
               <div>
-                <label htmlFor="fy_start_date" className="block text-sm font-medium">
+                <label
+                  htmlFor="fy_start_date"
+                  className="block text-sm font-medium"
+                >
                   Start date *
                 </label>
-                <input
+                <FormDatePickerInput
                   id="fy_start_date"
-                  type="text"
-                  placeholder="2026-04-01"
-                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
-                  {...register("fy_start_date")}
+                  aria-invalid={Boolean(errors.fy_start_date)}
+                  aria-describedby={
+                    errors.fy_start_date ? "fy_start_date-error" : undefined
+                  }
+                  className="mt-1 min-h-11 w-full"
+                  control={control}
+                  name="fy_start_date"
                 />
                 {errors.fy_start_date && (
-                  <p role="alert" className="mt-1 text-sm text-destructive">
+                  <p
+                    id="fy_start_date-error"
+                    role="alert"
+                    className="mt-1 text-sm text-destructive"
+                  >
                     {errors.fy_start_date.message}
                   </p>
                 )}
               </div>
               <div>
-                <label htmlFor="fy_end_date" className="block text-sm font-medium">
+                <label
+                  htmlFor="fy_end_date"
+                  className="block text-sm font-medium"
+                >
                   End date *
                 </label>
-                <input
+                <FormDatePickerInput
                   id="fy_end_date"
-                  type="text"
-                  placeholder="2027-03-31"
-                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
-                  {...register("fy_end_date")}
+                  aria-invalid={Boolean(errors.fy_end_date)}
+                  aria-describedby={
+                    errors.fy_end_date ? "fy_end_date-error" : undefined
+                  }
+                  className="mt-1 min-h-11 w-full"
+                  control={control}
+                  name="fy_end_date"
                 />
                 {errors.fy_end_date && (
-                  <p role="alert" className="mt-1 text-sm text-destructive">
+                  <p
+                    id="fy_end_date-error"
+                    role="alert"
+                    className="mt-1 text-sm text-destructive"
+                  >
                     {errors.fy_end_date.message}
                   </p>
                 )}
@@ -548,13 +811,16 @@ export function SetupWizardPage() {
                 ] as const
               ).map(([fieldName, label]) => (
                 <div key={fieldName}>
-                  <label htmlFor={fieldName} className="block text-sm font-medium">
+                  <label
+                    htmlFor={fieldName}
+                    className="block text-sm font-medium"
+                  >
                     {label} *
                   </label>
-                  <input
+                  <Input
                     id={fieldName}
                     type="text"
-                    className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                    className="mt-1 min-h-11 w-full"
                     {...register(fieldName)}
                   />
                   {errors[fieldName] && (
@@ -566,11 +832,13 @@ export function SetupWizardPage() {
               ))}
             </div>
           </div>
-        )}
+        </Questionnaire.Item>
 
-        {step === 4 && (
+        <Questionnaire.Item name={STEPS[4]} className="min-w-0 border-0 p-0">
+          <Questionnaire.Title className="mb-4 text-xl font-semibold">
+            Review details
+          </Questionnaire.Title>
           <div className="diagnostic space-y-3" aria-label="Review setup">
-            <h2>Review details</h2>
             <dl className="grid gap-2 sm:grid-cols-2">
               <div>
                 <dt>Legal name</dt>
@@ -593,7 +861,8 @@ export function SetupWizardPage() {
               <div>
                 <dt>Financial year</dt>
                 <dd>
-                  {values.fy_label} ({values.fy_start_date} to {values.fy_end_date})
+                  {values.fy_label} ({values.fy_start_date} to{" "}
+                  {values.fy_end_date})
                 </dd>
               </div>
               <div>
@@ -602,43 +871,46 @@ export function SetupWizardPage() {
               </div>
             </dl>
           </div>
-        )}
+        </Questionnaire.Item>
 
-        <div className="flex items-center justify-between pt-2">
-          <button
-            type="button"
-            onClick={handleBack}
-            disabled={step === 0 || isSubmitting}
-            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2"
+        <div className="flex items-center gap-2 pt-2">
+          <Questionnaire.Previous
+            render={<Button variant="outline" className="min-h-11" />}
+            disabled={isSubmitting}
           >
-            <ArrowLeft aria-hidden="true" className="size-4" />
+            <ArrowLeft aria-hidden="true" data-icon="inline-start" />
             Back
-          </button>
+          </Questionnaire.Previous>
+          {/* React Hook Form validates these multi-field steps rather than a single answer per item. */}
           {step < STEPS.length - 1 ? (
-            <button
-              type="button"
-              onClick={() => {
+            <Questionnaire.Next
+              render={<Button className="ms-auto min-h-11" />}
+              onClick={(event) => {
+                event.preventDefault();
                 void handleNext();
               }}
-              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 bg-primary text-primary-foreground"
             >
               Next
-              <ArrowRight aria-hidden="true" className="size-4" />
-            </button>
+              <ArrowRight aria-hidden="true" data-icon="inline-end" />
+            </Questionnaire.Next>
           ) : (
-            <button
-              type="submit"
+            <Questionnaire.Submit
+              type="button"
+              render={<Button className="ms-auto min-h-11" />}
+              aria-busy={isSubmitting || completeSetup.isPending}
               disabled={isSubmitting || completeSetup.isPending}
-              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 bg-primary text-primary-foreground"
+              onClick={() => void handleSubmit(onSubmit)()}
             >
-              <Check aria-hidden="true" className="size-4" />
+              {!isSubmitting && !completeSetup.isPending && (
+                <Check aria-hidden="true" data-icon="inline-start" />
+              )}
               {isSubmitting || completeSetup.isPending
                 ? "Completing setup…"
                 : "Complete setup"}
-            </button>
+            </Questionnaire.Submit>
           )}
         </div>
-      </form>
+      </Questionnaire.Root>
     </section>
   );
 }

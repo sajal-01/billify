@@ -3,10 +3,12 @@
 
 import { useMemo } from "react";
 import type {
+  Control,
   FieldPath,
   UseFormRegister,
   UseFormSetValue,
 } from "react-hook-form";
+import { FormDatePickerInput } from "@/components/ui/date-picker-input";
 import { useUIStore } from "@/stores/ui-store";
 import {
   useBatchPickSuggestions,
@@ -36,6 +38,7 @@ export type BatchTrackingFieldsProps<T extends AnyLineForm> = {
   line: BatchTrackingLine | undefined;
   flags: BatchTrackingFlags | undefined;
   disabled?: boolean;
+  control: Control<T>;
   register: UseFormRegister<T>;
   setValue: UseFormSetValue<T>;
 };
@@ -50,6 +53,7 @@ export function BatchTrackingFields<T extends AnyLineForm>({
   line,
   flags,
   disabled,
+  control,
   register,
   setValue,
 }: BatchTrackingFieldsProps<T>) {
@@ -159,12 +163,12 @@ export function BatchTrackingFields<T extends AnyLineForm>({
             >
               Expiry date
             </label>
-            <input
+            <FormDatePickerInput
               id={`line_expiry_${index}`}
-              type="date"
+              control={control}
+              name={expiryPath}
               disabled={disabled}
-              className="mt-1 min-h-11 w-full rounded border border-input bg-background px-2 py-1 text-sm"
-              {...register(expiryPath)}
+              className="mt-1 min-h-11 w-full"
             />
           </div>
         </>

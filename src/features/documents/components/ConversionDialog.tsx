@@ -631,6 +631,7 @@ function ConversionDialogBody({
             Cancel
           </Button>
           <Button
+            aria-busy={isPending}
             type="button"
             disabled={!canConfirm}
             aria-disabled={!canConfirm}

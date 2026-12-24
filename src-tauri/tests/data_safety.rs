@@ -11,7 +11,12 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use billify_lib::{
+use billing_core::{
+    accounting::system_accounts::INVENTORY,
+    parse_money,
+    stock::{parse_quantity_thousandths, stock_valuation_paise},
+};
+use gintee_lib::{
     db::{self, Database},
     services::{
         catalog::{CreateHsnSacInput, ItemInput, create_hsn_sac, create_item},
@@ -35,11 +40,6 @@ use billify_lib::{
         },
         setup::{get_business_settings, upload_business_logo},
     },
-};
-use billing_core::{
-    accounting::system_accounts::INVENTORY,
-    parse_money,
-    stock::{parse_quantity_thousandths, stock_valuation_paise},
 };
 use operational_fixture::{AS_OF, FY_START, Fixture};
 use rusqlite::params;

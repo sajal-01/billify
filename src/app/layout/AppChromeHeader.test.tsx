@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, useLocation } from "react-router";
+import { MemoryRouter, useLocation, Route, Routes } from "react-router";
 import { expect, it, vi } from "vitest";
 import { AppChromeHeader } from "./AppChromeHeader";
 import { AppChromeHeaderContext } from "./AppChromeHeaderContext";
@@ -28,14 +28,14 @@ it("renders inline or in the frame slot without losing router actions", () => {
     expect(view.container).toContainElement(screen.getByText("Actions"));
     expect(
       screen.getByRole("button", {
-        name: "Collapse submenu sidebar",
+        name: "Collapse sidebar",
         expanded: true,
       }),
     ).toHaveAttribute("aria-controls", "workspace-secondary-sidebar");
     view.rerender(tree(slot, false));
     expect(
       screen.getByRole("button", {
-        name: "Expand submenu sidebar",
+        name: "Expand sidebar",
         expanded: false,
       }),
     ).toHaveAttribute("aria-controls", "workspace-secondary-sidebar");
@@ -53,11 +53,34 @@ it("renders inline or in the frame slot without losing router actions", () => {
   }
 });
 
+it("keeps the sidebar toggle keyboard-accessible in both states", async () => {
+  const user = userEvent.setup();
+  const onToggle = vi.fn();
+  const tree = (sidebarOpen: boolean) => (
+    <MemoryRouter>
+      <AppChromeHeader sidebarOpen={sidebarOpen} onToggle={onToggle} />
+    </MemoryRouter>
+  );
+  const view = render(tree(false));
+  const toggle = screen.getByRole("button", {
+    name: "Expand sidebar",
+    expanded: false,
+  });
+  toggle.focus();
+  await user.keyboard("{Enter}");
+  expect(onToggle).toHaveBeenCalledOnce();
+  view.rerender(tree(true));
+  expect(toggle).toHaveFocus();
+  expect(toggle).toHaveAccessibleName("Collapse sidebar");
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  expect(toggle.querySelector("svg")).toHaveAttribute("stroke-width", "2.5");
+});
+
 it.each([
   ["File", ["New window", "Open…"]],
   ["Edit", ["Undo", "Redo", "Cut", "Copy", "Paste"]],
   ["View", ["Zoom in", "Zoom out", "Actual size"]],
-  ["Help", ["Help topics", "About Billify"]],
+  ["Help", ["Help topics", "About Gintee"]],
 ] as const)(
   "shows hinted %s menu with disabled commands",
   async (label, items) => {
@@ -70,8 +93,8 @@ it.each([
     const trigger = screen.getByRole("button", { name: label });
     expect(trigger).toHaveAttribute("data-tip", `${label} menu`);
     trigger.focus();
-        await user.keyboard("{ArrowDown}");
-        await screen.findByRole("menu");
+    await user.keyboard("{ArrowDown}");
+    await screen.findByRole("menu");
     for (const name of items)
       expect(screen.getByRole("menuitem", { name })).toHaveAttribute(
         "aria-disabled",
@@ -81,3 +104,21 @@ it.each([
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   },
 );
+
+it("opens Support from the signed-in Help menu", async () => {
+  const user = userEvent.setup();
+  render(
+    <MemoryRouter>
+      <AppChromeHeader sidebarOpen onToggle={vi.fn()} />
+      <Routes>
+        <Route path="/" element={null} />
+        <Route path="/support" element={<h1>Feedback and Support</h1>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  await user.click(screen.getByRole("button", { name: "Help" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Support" }));
+  expect(
+    await screen.findByRole("heading", { name: "Feedback and Support" }),
+  ).toBeVisible();
+});

@@ -302,12 +302,9 @@ describe("RemindersPage", () => {
     });
     mount("/notifications");
     const user = userEvent.setup();
-    await waitFor(() =>
-      expect(
-        screen.getByRole("button", { name: /Notifications \(/ }),
-      ).toHaveAccessibleName(/Notifications \(([6-9]|\d{2,}) unread\)/),
-    );
-    const bell = screen.getByRole("button", { name: /Notifications \(/ });
+    const bell = await screen.findByRole("button", {
+      name: "Notifications (1 unread)",
+    });
     await user.click(bell);
     const pop = await screen.findByRole("dialog", { name: "Notifications" });
     expect(within(pop).getByText(/Bill due in 2 days/)).toBeInTheDocument();

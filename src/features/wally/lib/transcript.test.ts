@@ -18,14 +18,14 @@ const parts: Part[] = [
 ];
 
 describe("toTranscriptEntry", () => {
-  it("keeps visible text separate from reasoning and activity", () => {
+  it("omits reasoning and consolidates a tool call with its result", () => {
     const entry = toTranscriptEntry("m1", "assistant", parts, "2026-12-12T10:30:00Z");
     expect(entry.text).toBe("Hello world");
-    expect(entry.reasoning).toBe("Read the message.");
-    expect(entry.activity).toHaveLength(2);
+    expect(entry).not.toHaveProperty("reasoning");
+    expect(entry.activity).toHaveLength(1);
     expect(entry.activity[0]).toMatchObject({
       name: "inspect_record",
-      ok: true,
+      status: "success",
     });
   });
 
@@ -36,14 +36,14 @@ describe("toTranscriptEntry", () => {
       [{ type: "tool_result", name: "x", summary: "failed", ok: false }],
       "",
     );
-    expect(entry.activity[0].ok).toBe(false);
+    expect(entry.activity[0].status).toBe("error");
     expect(entry.text).toBe("");
   });
 
   it("handles an empty part list without throwing", () => {
     const entry = toTranscriptEntry("m3", "user", [], "");
     expect(entry.text).toBe("");
-    expect(entry.reasoning).toBe("");
+
     expect(entry.activity).toEqual([]);
     expect(entry.links).toEqual([]);
     expect(entry.documents).toEqual([]);
@@ -119,6 +119,9 @@ describe("toTranscriptEntry", () => {
           label: "QT-0001",
           href: "/sales/q-1?confirmIssue=1",
         },
+        { type: "deep_link", href: "/sales/q-1?confirmIssue=1", label: "Duplicate" },
+        { type: "deep_link", href: "//example.org", label: "External" },
+        { type: "deep_link", href: "/\\example.org", label: "External" },
       ],
       "",
     );

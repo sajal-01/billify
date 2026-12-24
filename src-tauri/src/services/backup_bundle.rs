@@ -305,7 +305,7 @@ fn read_body(
     if header.schema_version > max_schema {
         return Err(backup_error(
             "BACKUP_SCHEMA_TOO_NEW",
-            "This backup requires a newer version of Billify.",
+            "This backup requires a newer version of Gintee.",
         ));
     }
 

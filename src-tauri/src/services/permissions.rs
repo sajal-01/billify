@@ -155,8 +155,13 @@ pub const COMMAND_PERMISSIONS: &[(&str, Permission)] = &[
     // Session / auth (admitted before a role exists).
     ("get_auth_session", Permission::Session),
     ("auth_login", Permission::Session),
-    ("auth_signup", Permission::Session),
+    ("auth_prepare_recovery", Permission::Session),
+    ("auth_save_recovery", Permission::Session),
+    ("auth_verify_recovery", Permission::Session),
+    ("auth_reset_with_recovery", Permission::Session),
     ("auth_logout", Permission::Session),
+    ("local_workspaces", Permission::Session),
+    ("open_local_workspace", Permission::Session),
     // System.
     ("app_info", Permission::SystemRead),
     ("db_health", Permission::SystemRead),
@@ -164,6 +169,39 @@ pub const COMMAND_PERMISSIONS: &[(&str, Permission)] = &[
     ("get_setup_status", Permission::SystemRead),
     ("list_states", Permission::CatalogRead),
     ("complete_setup", Permission::SystemManage),
+    // R01: editions, notifications and OTA updates.
+    ("edition_get", Permission::SettingsRead),
+    #[cfg(any(billify_dev, test))]
+    ("edition_set", Permission::SettingsWrite),
+    ("notifications_list", Permission::SettingsRead),
+    ("notifications_push", Permission::SettingsRead),
+    ("notifications_mark_read", Permission::SettingsRead),
+    ("notifications_mark_all_read", Permission::SettingsRead),
+    ("notifications_dismiss", Permission::SettingsRead),
+    ("notifications_clear", Permission::SettingsRead),
+    ("notification_settings_get", Permission::SettingsRead),
+    ("notification_settings_set", Permission::SettingsWrite),
+    ("automation_status", Permission::SystemRead),
+    #[cfg(not(gintee_release))]
+    ("search_support_docs", Permission::SystemRead),
+    #[cfg(not(gintee_release))]
+    ("open_support_doc", Permission::SystemRead),
+    ("send_support_ticket", Permission::SystemRead),
+    ("automation_set_online", Permission::SystemManage),
+    ("automation_save_job", Permission::SystemManage),
+    ("automation_delete_job", Permission::SystemManage),
+    ("automation_activity", Permission::SystemManage),
+    ("update_download", Permission::SystemManage),
+    ("update_check", Permission::SystemManage),
+    ("update_auto_check", Permission::SystemManage),
+    ("update_status", Permission::SystemRead),
+    ("update_install", Permission::SystemManage),
+    ("update_cancel_auto_install", Permission::SystemManage),
+    ("update_set_work_guard", Permission::SystemRead),
+    #[cfg(any(billify_dev, test))]
+    ("update_set_endpoint_override", Permission::SystemManage),
+    #[cfg(any(billify_dev, test))]
+    ("update_get_endpoint_override", Permission::SystemManage),
     // Settings and templates.
     ("get_business_settings", Permission::SettingsRead),
     ("update_business_profile", Permission::SettingsWrite),
@@ -200,6 +238,7 @@ pub const COMMAND_PERMISSIONS: &[(&str, Permission)] = &[
     ("toggle_unit_active", Permission::CatalogWrite),
     ("list_tax_rates", Permission::CatalogRead),
     ("search_hsn_sac", Permission::CatalogRead),
+    ("search_hsn_options", Permission::CatalogRead),
     ("create_hsn_sac", Permission::CatalogWrite),
     ("find_item_by_barcode", Permission::CatalogRead),
     ("bulk_update_items", Permission::CatalogWrite),
@@ -419,6 +458,14 @@ pub const COMMAND_PERMISSIONS: &[(&str, Permission)] = &[
     ("wally_conversation_rename", Permission::WallyUse),
     ("wally_recent_activity", Permission::WallyUse),
     ("wally_chat_send", Permission::WallyUse),
+    ("wally_invoice_extract", Permission::PurchasesWrite),
+    ("wally_invoice_review", Permission::PurchasesWrite),
+    ("wally_invoice_discard", Permission::PurchasesWrite),
+    ("wally_dictation_save", Permission::WallyUse),
+    ("wally_dictation_discard", Permission::WallyUse),
+    ("wally_microphone_settings", Permission::WallyUse),
+    ("wally_preferences_get", Permission::WallyUse),
+    ("wally_preferences_set", Permission::WallyUse),
     ("wally_chat_cancel", Permission::WallyUse),
     ("wally_chat_poll", Permission::WallyUse),
     ("wally_chat_close", Permission::WallyUse),
@@ -427,6 +474,7 @@ pub const COMMAND_PERMISSIONS: &[(&str, Permission)] = &[
     ("wally_model_remove", Permission::WallyUse),
     ("wally_model_terms_accept", Permission::WallyUse),
     ("wally_model_requirement", Permission::WallyUse),
+    #[cfg(any(billify_dev, test))]
     ("wally_set_developer_mode", Permission::WallySettings),
     ("wally_conversation_mode_get", Permission::WallyUse),
     ("wally_conversation_mode_set", Permission::WallyUse),
@@ -626,40 +674,55 @@ mod tests {
     /// Extract effective command names from the `collect_commands![...]`
     /// block in `lib.rs` without pulling in a regex crate.
     fn registered_commands() -> Vec<String> {
+        // The command list is assembled by the `with_dev_commands!` macro:
+        // developer-only entries live in its cfg(billify_dev) branch, common entries
+        // in the macro call inside `bindings()`.
         let source = include_str!("../lib.rs");
-        let start = source
-            .find("collect_commands![")
-            .expect("collect_commands! block missing from lib.rs")
-            + "collect_commands![".len();
-        let rest = &source[start..];
-        let end = rest
-            .find("])")
-            .expect("collect_commands! block is not terminated");
-        let block = &rest[..end];
-
+        let macro_start = source
+            .find("macro_rules! with_dev_commands")
+            .expect("command registration macro missing from lib.rs");
+        let macro_end = source
+            .find("fn bindings(")
+            .expect("bindings function missing from lib.rs");
+        let call_start = source
+            .find("with_dev_commands![")
+            .expect("command macro call missing from lib.rs");
+        let call_end = source[call_start..]
+            .find("];")
+            .map(|offset| call_start + offset)
+            .expect("command macro call is not terminated");
         let mut commands = Vec::new();
         let needle = "commands::";
-        let mut cursor = 0;
-        while let Some(relative) = block[cursor..].find(needle) {
-            let mut index = cursor + relative + needle.len();
-            let mut last_segment = String::new();
-            while index < block.len() {
-                let ch = block.as_bytes()[index];
-                if ch.is_ascii_alphanumeric() || ch == b'_' {
-                    last_segment.push(ch as char);
-                    index += 1;
-                } else if block.as_bytes()[index..].starts_with(b"::") {
-                    last_segment.clear();
-                    index += 2;
-                } else {
-                    break;
+        for block in [
+            &source[macro_start..macro_end],
+            &source[call_start..call_end],
+        ] {
+            let mut cursor = 0;
+            while let Some(relative) = block[cursor..].find(needle) {
+                let mut index = cursor + relative + needle.len();
+                let mut last_segment = String::new();
+                while index < block.len() {
+                    let ch = block.as_bytes()[index];
+                    if ch.is_ascii_alphanumeric() || ch == b'_' {
+                        last_segment.push(ch as char);
+                        index += 1;
+                    } else if block.as_bytes()[index..].starts_with(b"::") {
+                        last_segment.clear();
+                        index += 2;
+                    } else {
+                        break;
+                    }
                 }
+                if !last_segment.is_empty() {
+                    commands.push(last_segment);
+                }
+                cursor = index;
             }
-            if !last_segment.is_empty() {
-                commands.push(last_segment);
-            }
-            cursor = index;
         }
+        assert!(
+            !commands.is_empty(),
+            "failed to parse any commands from lib.rs"
+        );
         commands
     }
 

@@ -4,6 +4,9 @@ version = "0.1.0"
 edition = "2024"
 license = "AGPL-3.0-only OR LicenseRef-Billify-Commercial"
 
+[features]
+test-support = []
+
 [dependencies]
 agent-core = { path = "../agent-core" }
 serde = { version = "1", features = ["derive"] }
@@ -11,4 +14,6 @@ serde_json = { version = "1.0.154", features = ["arbitrary_precision"] }
 specta = { version = "=2.0.0-rc.28", features = ["derive"] }
 tracing = "=0.1.44"
 
-[dev-dependencies]
+[target.'cfg(any(all(windows, target_arch = "x86_64"), all(target_os = "android", target_pointer_width = "64")))'.dependencies]
+libloading = "=0.9.1"
+chrono = "=0.4.45"

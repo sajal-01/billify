@@ -24,8 +24,11 @@ export type TranscriptEntry = {
   key: string;
   role: "user" | "assistant";
   text: string;
-  reasoning: string;
-  activity: { name: string; summary: string; ok: boolean }[];
+  activity: {
+    name: string;
+    summary: string;
+    status: "running" | "success" | "error";
+  }[];
   /** Documents the user can open (created drafts, conversions, issue requests). */
   links: { label: string; href: string }[];
   /** Typed previewable documents created by Rust from tool results. */
@@ -48,7 +51,7 @@ export function toTranscriptEntry(
   createdAt: string,
 ): TranscriptEntry {
   let text = "";
-  let reasoning = "";
+
   const activity: TranscriptEntry["activity"] = [];
   const links: TranscriptEntry["links"] = [];
   const documents: DocumentRef[] = [];
@@ -59,16 +62,33 @@ export function toTranscriptEntry(
         text += part.text;
         break;
       case "reasoning":
-        reasoning += part.text;
         break;
       case "tool_call":
-        activity.push({ name: part.name, summary: part.summary, ok: true });
+        activity.push({
+          name: part.name,
+          summary: part.summary,
+          status: "running",
+        });
         break;
-      case "tool_result":
-        activity.push({ name: part.name, summary: part.summary, ok: part.ok });
+      case "tool_result": {
+        const last = activity[activity.length - 1];
+        if (last?.name === part.name && last.status === "running")
+          activity.pop();
+        activity.push({
+          name: part.name,
+          summary: part.summary,
+          status: part.ok ? "success" : "error",
+        });
         break;
+      }
       case "deep_link":
-        links.push({ label: part.label, href: part.href });
+        if (
+          /^\/(?!\/)/.test(part.href) &&
+          !/[\\\s]/.test(part.href) &&
+          !links.some((link) => link.href === part.href)
+        ) {
+          links.push({ label: part.label, href: part.href });
+        }
         break;
       case "document_ref":
         documents.push({
@@ -95,7 +115,7 @@ export function toTranscriptEntry(
     key,
     role,
     text,
-    reasoning,
+
     activity,
     links,
     documents,

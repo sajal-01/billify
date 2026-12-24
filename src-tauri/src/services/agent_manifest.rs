@@ -79,7 +79,31 @@ pub const COMMAND_COVERAGE: &[CommandCoverage] = &[
         screen: "Auth",
     },
     CommandCoverage {
-        command: "auth_signup",
+        command: "auth_prepare_recovery",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "services::auth",
+        screen: "Auth",
+    },
+    CommandCoverage {
+        command: "auth_save_recovery",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "services::auth",
+        screen: "Auth",
+    },
+    CommandCoverage {
+        command: "auth_verify_recovery",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "services::auth",
+        screen: "Auth",
+    },
+    CommandCoverage {
+        command: "auth_reset_with_recovery",
         class: CoverageClass::UserOnly,
         action_key: None,
         default_mode: "never",
@@ -92,6 +116,22 @@ pub const COMMAND_COVERAGE: &[CommandCoverage] = &[
         action_key: None,
         default_mode: "never",
         service: "services::auth",
+        screen: "Auth",
+    },
+    CommandCoverage {
+        command: "local_workspaces",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "services::workspaces",
+        screen: "Auth",
+    },
+    CommandCoverage {
+        command: "open_local_workspace",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "services::workspaces",
         screen: "Auth",
     },
     CommandCoverage {
@@ -157,6 +197,30 @@ pub const COMMAND_COVERAGE: &[CommandCoverage] = &[
         default_mode: "ask",
         service: "services::setup",
         screen: "Settings",
+    },
+    CommandCoverage {
+        command: "search_support_docs",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "commands::support",
+        screen: "Support",
+    },
+    CommandCoverage {
+        command: "open_support_doc",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "commands::support",
+        screen: "Support",
+    },
+    CommandCoverage {
+        command: "send_support_ticket",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "commands::support",
+        screen: "Support",
     },
     CommandCoverage {
         command: "calc_invoice_preview",
@@ -444,6 +508,14 @@ pub const COMMAND_COVERAGE: &[CommandCoverage] = &[
         action_key: Some("search_hsn_sac"),
         default_mode: "ask",
         service: "services::catalog",
+        screen: "Catalog",
+    },
+    CommandCoverage {
+        command: "search_hsn_options",
+        class: CoverageClass::Read,
+        action_key: Some("search_hsn_options"),
+        default_mode: "ask",
+        service: "services::hsn_reference",
         screen: "Catalog",
     },
     CommandCoverage {
@@ -2583,6 +2655,70 @@ pub const COMMAND_COVERAGE: &[CommandCoverage] = &[
         screen: "Parties",
     },
     CommandCoverage {
+        command: "wally_invoice_extract",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "services::wally_storage",
+        screen: "Wally > Supplier invoice",
+    },
+    CommandCoverage {
+        command: "wally_invoice_review",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "services::wally_storage",
+        screen: "Purchases > New vendor bill",
+    },
+    CommandCoverage {
+        command: "wally_invoice_discard",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "services::wally_storage",
+        screen: "Wally > Supplier invoice",
+    },
+    CommandCoverage {
+        command: "wally_dictation_save",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "services::wally_storage",
+        screen: "Wally > Dictation",
+    },
+    CommandCoverage {
+        command: "wally_dictation_discard",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "services::wally_storage",
+        screen: "Wally > Dictation",
+    },
+    CommandCoverage {
+        command: "wally_microphone_settings",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "commands::wally",
+        screen: "Wally > Dictation",
+    },
+    CommandCoverage {
+        command: "wally_preferences_get",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "services::wally_storage",
+        screen: "Wally > Preferences",
+    },
+    CommandCoverage {
+        command: "wally_preferences_set",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "services::wally_storage",
+        screen: "Wally > Preferences",
+    },
+    CommandCoverage {
         command: "wally_conversation_mode_get",
         class: CoverageClass::Read,
         action_key: Some("wally.mode.get"),
@@ -2886,6 +3022,7 @@ pub const COMMAND_COVERAGE: &[CommandCoverage] = &[
         service: "commands::wally",
         screen: "Wally",
     },
+    #[cfg(any(billify_dev, test))]
     CommandCoverage {
         command: "wally_set_developer_mode",
         class: CoverageClass::UserOnly,
@@ -2893,6 +3030,201 @@ pub const COMMAND_COVERAGE: &[CommandCoverage] = &[
         default_mode: "never",
         service: "commands::wally",
         screen: "Wally",
+    },
+    CommandCoverage {
+        command: "edition_get",
+        class: CoverageClass::Read,
+        action_key: Some("edition.get"),
+        default_mode: "ask",
+        service: "services::edition",
+        screen: "Account menu / Settings",
+    },
+    #[cfg(any(billify_dev, test))]
+    CommandCoverage {
+        command: "edition_set",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "services::edition",
+        screen: "Settings (dev builds)",
+    },
+    CommandCoverage {
+        command: "notifications_list",
+        class: CoverageClass::Read,
+        action_key: Some("notifications.list"),
+        default_mode: "ask",
+        service: "services::notifications",
+        screen: "Notifications",
+    },
+    CommandCoverage {
+        command: "notifications_push",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "services::notifications",
+        screen: "Notifications",
+    },
+    CommandCoverage {
+        command: "notifications_mark_read",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "services::notifications",
+        screen: "Notifications",
+    },
+    CommandCoverage {
+        command: "notifications_mark_all_read",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "services::notifications",
+        screen: "Notifications",
+    },
+    CommandCoverage {
+        command: "notifications_dismiss",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "services::notifications",
+        screen: "Notifications",
+    },
+    CommandCoverage {
+        command: "notifications_clear",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "services::notifications",
+        screen: "Notifications",
+    },
+    CommandCoverage {
+        command: "notification_settings_get",
+        class: CoverageClass::Read,
+        action_key: Some("notification_settings.get"),
+        default_mode: "ask",
+        service: "services::notifications",
+        screen: "Settings / Notifications",
+    },
+    CommandCoverage {
+        command: "notification_settings_set",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "services::notifications",
+        screen: "Settings / Notifications",
+    },
+    CommandCoverage {
+        command: "update_check",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "commands::update",
+        screen: "Header / Settings / Updates",
+    },
+    CommandCoverage {
+        command: "automation_status",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "commands::update",
+        screen: "Cloud background scheduler",
+    },
+    CommandCoverage {
+        command: "automation_set_online",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "commands::update",
+        screen: "Cloud background scheduler",
+    },
+    CommandCoverage {
+        command: "automation_save_job",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "commands::update",
+        screen: "Cloud background scheduler",
+    },
+    CommandCoverage {
+        command: "automation_delete_job",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "commands::update",
+        screen: "Cloud background scheduler",
+    },
+    CommandCoverage {
+        command: "automation_activity",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "commands::update",
+        screen: "Cloud background scheduler",
+    },
+    CommandCoverage {
+        command: "update_download",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "commands::update",
+        screen: "Cloud background scheduler",
+    },
+    CommandCoverage {
+        command: "update_auto_check",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "commands::update",
+        screen: "Cloud background scheduler",
+    },
+    CommandCoverage {
+        command: "update_status",
+        class: CoverageClass::Read,
+        action_key: Some("update.status"),
+        default_mode: "ask",
+        service: "commands::update",
+        screen: "Header / Settings / Updates",
+    },
+    CommandCoverage {
+        command: "update_install",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "commands::update",
+        screen: "Header / Settings / Updates",
+    },
+    CommandCoverage {
+        command: "update_cancel_auto_install",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "commands::update",
+        screen: "Header / Settings / Updates",
+    },
+    CommandCoverage {
+        command: "update_set_work_guard",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "commands::update",
+        screen: "App shell",
+    },
+    #[cfg(any(billify_dev, test))]
+    CommandCoverage {
+        command: "update_set_endpoint_override",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "commands::update",
+        screen: "Settings / Updates (dev builds)",
+    },
+    #[cfg(any(billify_dev, test))]
+    CommandCoverage {
+        command: "update_get_endpoint_override",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "commands::update",
+        screen: "Settings / Updates (dev builds)",
     },
 ];
 
@@ -2946,39 +3278,52 @@ mod tests {
     use std::collections::HashSet;
 
     fn registered_commands() -> Vec<String> {
+        // Inspect development, profile-specific, and shared registrations even
+        // when the current build profile does not include all three.
         let source = include_str!("../lib.rs");
-        let start = source
-            .find("collect_commands![")
-            .expect("collect_commands! block missing from lib.rs")
-            + "collect_commands![".len();
-        let rest = &source[start..];
-        let end = rest
-            .find("])")
-            .expect("collect_commands! block is not terminated");
-        let block = &rest[..end];
+        let macro_start = source
+            .find("macro_rules! with_dev_commands")
+            .expect("command registration macro missing from lib.rs");
+        let macro_end = source
+            .find("fn bindings(")
+            .expect("bindings function missing from lib.rs");
+        let call_start = source
+            .find("let all = profile_commands![")
+            .expect("shared commands missing from lib.rs");
+        let call_end = source[call_start..]
+            .find("];")
+            .map(|offset| call_start + offset)
+            .expect("command macro call is not terminated");
         let mut commands = Vec::new();
         let needle = "commands::";
-        let mut cursor = 0;
-        while let Some(relative) = block[cursor..].find(needle) {
-            let mut index = cursor + relative + needle.len();
-            let mut last_segment = String::new();
-            while index < block.len() {
-                let ch = block.as_bytes()[index];
-                if ch.is_ascii_alphanumeric() || ch == b'_' {
-                    last_segment.push(ch as char);
-                    index += 1;
-                } else if block.as_bytes()[index..].starts_with(b"::") {
-                    last_segment.clear();
-                    index += 2;
-                } else {
-                    break;
+        for block in [
+            &source[macro_start..macro_end],
+            &source[macro_end..call_start],
+            &source[call_start..call_end],
+        ] {
+            let mut cursor = 0;
+            while let Some(relative) = block[cursor..].find(needle) {
+                let mut index = cursor + relative + needle.len();
+                let mut last_segment = String::new();
+                while index < block.len() {
+                    let ch = block.as_bytes()[index];
+                    if ch.is_ascii_alphanumeric() || ch == b'_' {
+                        last_segment.push(ch as char);
+                        index += 1;
+                    } else if block.as_bytes()[index..].starts_with(b"::") {
+                        last_segment.clear();
+                        index += 2;
+                    } else {
+                        break;
+                    }
                 }
+                if !last_segment.is_empty() {
+                    commands.push(last_segment);
+                }
+                cursor = index;
             }
-            if !last_segment.is_empty() {
-                commands.push(last_segment);
-            }
-            cursor = index;
         }
+        assert!(!commands.is_empty(), "no commands found in lib.rs");
         commands
     }
 

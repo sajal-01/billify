@@ -493,7 +493,7 @@ describe("PaymentsPage, RecordReceiptDialog, and PartyLedgerPanel", () => {
           file_name: "LEDGER-Acme-Traders.pdf",
           relative_path: "exports/LEDGER-Acme-Traders.pdf",
           export_path:
-            "C:/Users/demo/AppData/Roaming/Billify/exports/LEDGER-Acme-Traders.pdf",
+            "C:/Users/demo/AppData/Roaming/Gintee/exports/LEDGER-Acme-Traders.pdf",
           size_bytes: 12000,
         };
       }

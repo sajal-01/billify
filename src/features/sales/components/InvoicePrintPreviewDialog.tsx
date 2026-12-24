@@ -1028,6 +1028,7 @@ export function InvoicePrintPreviewDialog({
               </button>
               {editMode && docId && (
                 <button
+                  aria-busy={saveDocConfig.isPending}
                   type="button"
                   disabled={isBrandingLoading || saveDocConfig.isPending}
                   onClick={() => {

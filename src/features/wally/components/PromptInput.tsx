@@ -21,14 +21,14 @@ export function PromptInput({
     <form
       data-slot="prompt-input"
       className={cn(
-        "relative mx-auto w-full max-w-3xl rounded-[1.75rem] bg-card/85 shadow-xl ring-1 ring-black/5 backdrop-blur-xl dark:ring-white/10",
+        "relative mx-auto w-full max-w-3xl rounded-[1.75rem] border border-border bg-card shadow-sm",
         className,
       )}
       {...props}
     >
       <InputGroup
         className={cn(
-          "rounded-[1.75rem] border-border/70 bg-transparent",
+          "rounded-[1.75rem] border-border/70 bg-transparent! opacity-100! dark:bg-input/30!",
           groupClassName,
         )}
       >

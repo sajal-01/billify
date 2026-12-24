@@ -1,0 +1,373 @@
+[
+  {
+    "HSN": 9001,
+    "New GST Rate": "5% or 18% — 5% for contact lenses and spectacle lenses; 18% for other optical elements, fibres and polarising sheets.",
+    "Old GST Rate": "12% or 18%",
+    "rate_list": [5, 18, 12],
+    "Description": "Optical fibres and optical fibre bundles; optical fibre cables other than those of heading 8544; sheets and plates of polarising material; lenses (including contact lenses), prisms, mirrors and other optical elements, of any material, unmounted, other than such elements of glass not optically worked"
+  },
+  {
+    "HSN": 9002,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Lenses, prisms, mirrors and other optical elements, of any material, mounted, being parts of or fittings for instruments or apparatus, other than such elements of glass not optically worked"
+  },
+  {
+    "HSN": 9003,
+    "New GST Rate": 5,
+    "Old GST Rate": 12,
+    "rate_list": [5, 12],
+    "Description": "Frames and mountings for spectacles, goggles or the like, and parts thereof"
+  },
+  {
+    "HSN": 9004,
+    "New GST Rate": "5% or 18% — 5% for corrective spectacles or goggles, including corrective sunglasses; 18% for non-corrective eyewear.",
+    "Old GST Rate": "12% or 18%",
+    "rate_list": [5, 18, 12],
+    "Description": "Spectacles, goggles and the like, corrective, protective or other"
+  },
+  {
+    "HSN": 9005,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Binoculars, monoculars, other optical telescopes, and mountings therefor; other astronomical instruments and mountings therefor, but not including instruments for radio-astronom"
+  },
+  {
+    "HSN": 9006,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Photographic (other than cinematographic) cameras; photographic flashlight apparatus and flash bulbs other than discharge lamps of heading 8539"
+  },
+  {
+    "HSN": 9007,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Cinematographic cameras and projectors, whether or not incorporating sound recording or reproducing apparatus"
+  },
+  {
+    "HSN": 9008,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Image projectors, other than cinematographic; photographic (other than cinematographic) enlargers and reducers"
+  },
+  {
+    "HSN": 9010,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Apparatus and equipment for photographic (including cinematographic) laboratories not specified or included elsewhere in this chapter; negatoscopes; projection screens"
+  },
+  {
+    "HSN": 9011,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Compound optical microscopes, including those for photomicro-graphy, cinephotomicrography or microprojection"
+  },
+  {
+    "HSN": 9012,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Microscopes other than optical microscopes; diffraction apparatus"
+  },
+  {
+    "HSN": 9013,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Lasers, other than laser diodes; other optical appliances and instruments, not specified or included elsewhere in this Chapter"
+  },
+  {
+    "HSN": 9014,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Direction finding compasses; other navigational instruments and appliances"
+  },
+  {
+    "HSN": 9015,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Surveying (including photogrammetrical surveying), hydrographic, oceanographic, hydrological, meteorological or geophysical instruments and appliances, excluding compasses; rangefinders"
+  },
+  {
+    "HSN": 9016,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Balances of a sensitivity of 5 cg or better, with or without weights"
+  },
+  {
+    "HSN": 9017,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Drawing, marking-out or mathematical calculating instruments (for example, drafting machines, pantographs, protractors, drawing sets, slide rules, disc calculators); instruments for measuring length, for use in the hand (for example, measuring rods and tapes, micrometers, callipers), not specified or included elsewhere in this chapter"
+  },
+  {
+    "HSN": 9018,
+    "New GST Rate": 5,
+    "Old GST Rate": "5% or 12% or 18%",
+    "rate_list": [5, 12, 18],
+    "Description": "Instruments and appliances used in medical, surgical, dental or veterinary sciences, including scientigraphic apparatus, other electromedical apparatus and sight-testing instrument"
+  },
+  {
+    "HSN": 9019,
+    "New GST Rate": 5,
+    "Old GST Rate": 12,
+    "rate_list": [5, 12],
+    "Description": "Mechano-therapy appliances; massage apparatus; psychological aptitude-testing apparatus; ozone therapy, oxygen therapy, aerosol therapy, artificial respiration or other therapeutic respiration apparatus"
+  },
+  {
+    "HSN": 9020,
+    "New GST Rate": "5 — 5% in the supplied Gazette entry; the press-release diving-equipment exemption needs the missing Gazette text.",
+    "Old GST Rate": 12,
+    "rate_list": [5, 12],
+    "Description": "Other breathing appliances and gas masks, excluding protective masks having neither mechanical parts nor replaceable filters"
+  },
+  {
+    "HSN": 9021,
+    "New GST Rate": "0% or 5% — Exempt for hearing aids; 5% for other orthopaedic and assistive appliances and separately supplied hearing-aid parts.",
+    "Old GST Rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "Description": "Orthopaedic appliances, including crutches, surgical belts and trusses; splints and other fracture appliances; artificial parts of the body; hearing aids and other appliances which are worn or carried, or implanted in the body, to compensate for a defect or disability; intraocular lens"
+  },
+  {
+    "HSN": 9022,
+    "New GST Rate": "5% or 18% — 5% for medical, surgical, dental or veterinary X-ray and radiation apparatus; 18% for other uses and for CT apparatus, tubes and parts unless medical.",
+    "Old GST Rate": "12% or 18%",
+    "rate_list": [5, 18, 12],
+    "Description": "Apparatus based on the use of X-rays or of alpha, beta, gamma or other ionising radiations, other than those for medical, surgical, dental or veterinary uses, including radiography or radiotherapy apparatus, X-ray tubes and other X-ray generators, high tension generators, control panels and desks, screens, examination or treatment tables, chairs and the light"
+  },
+  {
+    "HSN": 9023,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Instruments, apparatus and models, designed for demonstrational purposes (for example, in education or exhibitions), unsuitable for other uses"
+  },
+  {
+    "HSN": 9024,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Machines and appliances for testing the hardness, strength, compressibility, elasticity or other mechanical properties of materials (for example, metals, wood, textiles, paper, plastics)"
+  },
+  {
+    "HSN": 9025,
+    "New GST Rate": "5% or 18% — 5% for clinical thermometers; 18% for other thermometers and instruments, with 5% when for medical or veterinary use.",
+    "Old GST Rate": 18,
+    "rate_list": [5, 18],
+    "Description": "Hydrometers and similar floating instruments, thermometers, pyrometers, barometers, hygrometers and psychrometers, recording or not, and any combination of these instruments"
+  },
+  {
+    "HSN": 9026,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Instruments and apparatus for measuring or checking the flow, level, pressure or other variables of liquids or gases (for example, flow meters, level gauges, manometers, heat meters), excluding instruments and apparatus of heading 9014, 9015, 9028 or 9032"
+  },
+  {
+    "HSN": 9027,
+    "New GST Rate": "18 — 18% generally; 5% for instruments for medical, surgical, dental or veterinary use. Source: Notification 9/2025-Central Tax (Rate), Schedule I, S. No. 489.",
+    "Old GST Rate": 18,
+    "rate_list": [18, 5],
+    "Description": "Instruments and apparatus for physical or chemical analysis (for example, polarimeters, refractometers, spectrometers, gas or smoke analysis apparatus); instruments and apparatus for measuring or checking viscosity, porosity, expansion, surface tension or the like; instruments and apparatus for measuring or checking quantities of heat, sound or light (including exposure meters); microtomes"
+  },
+  {
+    "HSN": 9028,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Gas, liquid or electricity supply or production meters, including calibrating meters therefor"
+  },
+  {
+    "HSN": 9029,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Revolution counters, production counters, taximeters, mileometers, pedometers and the like; speed indicators and tachometers, other than those of heading 9014 or 9015; stroboscopes"
+  },
+  {
+    "HSN": 9030,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Oscilloscopes, spectrum analysers and other instruments and apparatus for measuring or checking electrical quantities, excluding meters of heading 9028; instruments and apparatus for measuring or detecting alpha, beta, gamma, x-ray, cosmic or other ionising radiations"
+  },
+  {
+    "HSN": 9031,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Measuring or checking instruments, appliances and machines, not specified or included elsewhere in this chapter; profile projectors"
+  },
+  {
+    "HSN": 9032,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Automatic regulating or controlling instruments and apparatus"
+  },
+  {
+    "HSN": 9033,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Parts and accessories (not specified or included elsewhere in this chapter) for machines, appliances, instruments or apparatus of chapter 90"
+  },
+  {
+    "HSN": 9101,
+    "New GST Rate": "18 — 5% for braille watches or clocks and watches specially adapted for disabled users; 18% otherwise. Source: Notification 9/2025-Central Tax (Rate), Schedule I, S. No. 478, List 1.",
+    "Old GST Rate": 18,
+    "rate_list": [18, 5],
+    "Description": "Wrist-watches, pocket-watches and other watches, including stop-watches, with case of precious metal or of metal clad with precious metal"
+  },
+  {
+    "HSN": 9102,
+    "New GST Rate": "18 — 5% for braille watches or clocks and watches specially adapted for disabled users; 18% otherwise. Source: Notification 9/2025-Central Tax (Rate), Schedule I, S. No. 478, List 1.",
+    "Old GST Rate": 18,
+    "rate_list": [18, 5],
+    "Description": "Wrist-watches, pocket-watches and other watches, including stop watches, other than those of heading"
+  },
+  {
+    "HSN": 9103,
+    "New GST Rate": "18 — 5% for braille watches or clocks and watches specially adapted for disabled users; 18% otherwise. Source: Notification 9/2025-Central Tax (Rate), Schedule I, S. No. 478, List 1.",
+    "Old GST Rate": 18,
+    "rate_list": [18, 5],
+    "Description": "Clocks with watch movements, excluding clocks of heading 9104"
+  },
+  {
+    "HSN": 9104,
+    "New GST Rate": "18 — 5% when supplied as integral parts of vessels under 8901, 8902 or 8904-8907; 18% otherwise.",
+    "Old GST Rate": 18,
+    "rate_list": [18, 5],
+    "Description": "Instrument panel clocks and clocks of a similar type for vehicles, aircraft, spacecraft or vessels"
+  },
+  {
+    "HSN": 9105,
+    "New GST Rate": "18 — 5% for braille watches or clocks and watches specially adapted for disabled users; 18% otherwise. Source: Notification 9/2025-Central Tax (Rate), Schedule I, S. No. 478, List 1.",
+    "Old GST Rate": 18,
+    "rate_list": [18, 5],
+    "Description": "Other clocks"
+  },
+  {
+    "HSN": 9106,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Time of day recording apparatus and apparatus for measuring, recording or otherwise indicating intervals of time, with clock or watch movement or with synchronous motor (for example, timeregisters, time-recorders)"
+  },
+  {
+    "HSN": 9107,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Time switches with clock or watch movement or with synchronous motor"
+  },
+  {
+    "HSN": 9108,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Watch movements, complete and assembled"
+  },
+  {
+    "HSN": 9109,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Clock movements, complete and assembled"
+  },
+  {
+    "HSN": 9110,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Complete watch or clock movements, unassembled or partly assembled (movement sets); incomplete watch or clock movements, assembled; rough watch or clock movements"
+  },
+  {
+    "HSN": 9111,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Watch cases and parts thereof"
+  },
+  {
+    "HSN": 9112,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Clock cases and cases of a similar type for other goods of this chapter, and parts thereof"
+  },
+  {
+    "HSN": 9113,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Watch straps, watch bands and watch bracelets, and parts thereof"
+  },
+  {
+    "HSN": 9114,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Other clock or watch parts"
+  },
+  {
+    "HSN": 9201,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Pianos, including automatic pianos; harpsi-chords and other keyboard stringed instruments"
+  },
+  {
+    "HSN": 9202,
+    "New GST Rate": "0% or 18% — 18% generally; listed indigenous handmade instruments, such as sitar, sarangi and veena, are exempt (0%). Source: Notification 10/2025-Central Tax (Rate), Annexure II.",
+    "Old GST Rate": 18,
+    "rate_list": [0, 18],
+    "Description": "Other string musical instruments (for example, guitars, violins, harps)"
+  },
+  {
+    "HSN": 9205,
+    "New GST Rate": "0% or 18% — 18% generally; listed indigenous handmade instruments, such as bansuri, shehnai and harmonium, are exempt (0%). Source: Notification 10/2025-Central Tax (Rate), Annexure II.",
+    "Old GST Rate": 18,
+    "rate_list": [0, 18],
+    "Description": "Wind musical instruments (for example, keyboard pipe organs, accordions, clarinets, trumpets, bagpipes) other than fairground organs and |mechanical street organs"
+  },
+  {
+    "HSN": 9206,
+    "New GST Rate": "0% or 18% — 18% generally; listed indigenous handmade instruments, such as tabla, dholak and mridangam, are exempt (0%). Source: Notification 10/2025-Central Tax (Rate), Annexure II.",
+    "Old GST Rate": 18,
+    "rate_list": [0, 18],
+    "Description": "Percussion musical instruments (for example, drums, xylophones, cymbols, castanets, maracas)"
+  },
+  {
+    "HSN": 9207,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Musical instruments, the sound of which is produced, or must be amplified, electrically (for example, organs, guitars, accordions)"
+  },
+  {
+    "HSN": 9208,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Musical boxes, fairground organs, mechanical street organs, mechanical singing birds, musical saws and other musical instruments not falling within any other heading of this chapter; decoy calls of all kinds; whistles, call horns and other mouth-blown sound signalling instruments"
+  },
+  {
+    "HSN": 9209,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Parts (for example, mechanisms for musical boxes) and accessories (for example, cards, discs and rolls for mechanical instruments) of musical instruments; metronomes, tuning forks and pitch pipes of all kinds"
+  }
+]

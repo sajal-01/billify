@@ -242,7 +242,7 @@ export function ProductionOrderDetailPage() {
       aria-label="Production order detail"
       className="po-detail-reveal space-y-4"
     >
-      <PageActions backTo="/production">
+      <PageActions>
         {order && (
           <>
             {order.status !== "cancelled" && (

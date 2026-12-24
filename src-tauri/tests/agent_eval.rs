@@ -14,7 +14,8 @@ use agent_core::{
     ModelInfo, Part, Role, TokenUsage, ToolCallProposal,
 };
 use ai_runtime::{Cancellation, ChunkSink, ModelEngine};
-use billify_lib::{
+use billing_core::gstin::compute_gstin_checksum;
+use gintee_lib::{
     db::{self, Database},
     services::{
         agent, agent_router,
@@ -30,7 +31,6 @@ use billify_lib::{
         setup::{CompleteSetupInput, complete_setup},
     },
 };
-use billing_core::gstin::compute_gstin_checksum;
 use serde_json::{Value, json};
 use std::sync::{
     Arc, Mutex,
@@ -1249,7 +1249,7 @@ fn edge_scenarios() -> Vec<Scenario> {
 fn run_scenario(fx: &Fixture, scenario: &Scenario) -> Result<(), String> {
     let conversation = agent::create_conversation(&fx.db).map_err(|e| e.message)?;
     if scenario.mode != "ask" {
-        billify_lib::services::agent_policy::set_conversation_mode(
+        gintee_lib::services::agent_policy::set_conversation_mode(
             &fx.db,
             &conversation.id,
             scenario.mode,

@@ -6,7 +6,8 @@
 //! The precedence must be exact and date-filtered, a typed price must always
 //! win, and an existing single-discount invoice must calculate identically.
 
-use billify_lib::{
+use billing_core::gstin::compute_gstin_checksum;
+use gintee_lib::{
     db::{self, Database},
     services::{
         catalog::{ItemInput, create_item, search_hsn_sac},
@@ -25,7 +26,6 @@ use billify_lib::{
         setup::{CompleteSetupInput, complete_setup},
     },
 };
-use billing_core::gstin::compute_gstin_checksum;
 
 fn valid_gstin(state: &str, pan: &str) -> String {
     let prefix = format!("{state}{pan}1Z");
@@ -153,7 +153,7 @@ fn seed() -> Seed {
     }
 }
 
-fn resolve(s: &Seed, qty: &str, date: &str) -> billify_lib::services::pricing::ResolvePriceResult {
+fn resolve(s: &Seed, qty: &str, date: &str) -> gintee_lib::services::pricing::ResolvePriceResult {
     resolve_prices(
         &s.db,
         ResolvePricesInput {
@@ -175,7 +175,7 @@ fn draft(
     s: &Seed,
     unit_price: Option<&str>,
     discount: PreviewDiscount,
-    scheme_steps: Option<Vec<billify_lib::services::sales::DiscountStepInput>>,
+    scheme_steps: Option<Vec<gintee_lib::services::sales::DiscountStepInput>>,
 ) -> String {
     create_sales_draft(
         &s.db,
@@ -393,8 +393,8 @@ fn compound_discount_from_the_editor_is_stored_and_replayed() {
         &s,
         Some("100.00"),
         PreviewDiscount::Compound(vec![
-            billify_lib::services::gst_preview::PreviewDiscountStep::PercentBps(1000),
-            billify_lib::services::gst_preview::PreviewDiscountStep::PercentBps(500),
+            gintee_lib::services::gst_preview::PreviewDiscountStep::PercentBps(1000),
+            gintee_lib::services::gst_preview::PreviewDiscountStep::PercentBps(500),
         ]),
         None,
     );
@@ -417,7 +417,7 @@ fn scheme_steps_are_combined_with_a_typed_discount() {
         &s,
         Some("100.00"),
         PreviewDiscount::PercentBps(500),
-        Some(vec![billify_lib::services::sales::DiscountStepInput {
+        Some(vec![gintee_lib::services::sales::DiscountStepInput {
             kind: "percent_bps".into(),
             value: 1000,
         }]),

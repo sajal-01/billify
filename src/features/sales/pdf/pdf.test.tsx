@@ -634,7 +634,7 @@ describe("InvoicePrintPreviewDialog UI flow", () => {
           file_name: "INV-26-27-0001-a5-duplicate.pdf",
           relative_path: "exports/INV-26-27-0001-a5-duplicate.pdf",
           export_path:
-            "C:/Users/demo/AppData/Roaming/Billify/exports/INV-26-27-0001-a5-duplicate.pdf",
+            "C:/Users/demo/AppData/Roaming/Gintee/exports/INV-26-27-0001-a5-duplicate.pdf",
           size_bytes: 14200,
         };
       }

@@ -1,10 +1,12 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
+  "bundle": { "targets": ["nsis"] },
   "app": {
     "windows": [
       {
         "label": "main",
-        "title": "Billify",
+        "title": "Gintee",
+        "backgroundColor": "#090d16",
         "width": 1280,
         "height": 800,
         "minWidth": 320,
