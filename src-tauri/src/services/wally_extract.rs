@@ -71,7 +71,7 @@ pub(super) fn extract(file_name: &str, bytes: &[u8]) -> Result<ExtractedInvoice,
             }
             "xlsx" if is_zip(bytes) => {
                 check_xlsx(bytes)?;
-                tabular::parse_xlsx(bytes, TABULAR_LIMITS)?
+                tabular::parse_xlsx_selected(bytes, TABULAR_LIMITS)?
             }
             "docx" if is_zip(bytes) => docx_rows(bytes)?,
             "pdf" if bytes.starts_with(b"%PDF-") => pdf_rows(bytes)?,

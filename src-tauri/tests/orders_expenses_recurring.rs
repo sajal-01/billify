@@ -4,6 +4,9 @@
 //! B14: sales orders with partial fulfilment, salesman commission report,
 //! cost centres, expense vouchers and recurring invoice drafts.
 
+use billing_core::{
+    accounting::system_accounts as accounts, gstin::compute_gstin_checksum, parse_money,
+};
 use gintee_lib::{
     db::{self, Database},
     services::{
@@ -36,9 +39,6 @@ use gintee_lib::{
         },
         setup::{CompleteSetupInput, complete_setup},
     },
-};
-use billing_core::{
-    accounting::system_accounts as accounts, gstin::compute_gstin_checksum, parse_money,
 };
 
 fn valid_gstin(state: &str, pan: &str) -> String {
@@ -861,9 +861,8 @@ fn recurring_invoices_create_drafts_once_and_drafts_never_post() {
     let first = generate_due_recurring_invoices(&s.db, "2026-07-01").unwrap();
     assert_eq!(first.generated_count, 1);
     assert!(first.errors.is_empty());
-    let draft =
-        gintee_lib::services::sales::get_sales_invoice(&s.db, first.invoice_ids[0].clone())
-            .unwrap();
+    let draft = gintee_lib::services::sales::get_sales_invoice(&s.db, first.invoice_ids[0].clone())
+        .unwrap();
     assert_eq!(draft.status, "draft");
     assert_eq!(draft.doc_type, "sales_invoice");
     assert_eq!(draft.party_id, s.party_id);

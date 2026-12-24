@@ -7,12 +7,12 @@
 //! Source IDs, dates, amounts and ledger relationships are reproducible; the posting
 //! service deliberately supplies its usual journal/audit UUIDs and audit timestamps.
 
+use billing_core::gstin::compute_gstin_checksum;
+use chrono::{Days, NaiveDate};
 use gintee_lib::{
     db,
     services::accounting::{post_sales_journal_tx, sync_party_opening_journal_tx},
 };
-use billing_core::gstin::compute_gstin_checksum;
-use chrono::{Days, NaiveDate};
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 
 const DEVICE: &str = "00000000-0000-7000-8000-000000000001";

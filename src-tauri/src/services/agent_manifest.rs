@@ -199,6 +199,30 @@ pub const COMMAND_COVERAGE: &[CommandCoverage] = &[
         screen: "Settings",
     },
     CommandCoverage {
+        command: "search_support_docs",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "commands::support",
+        screen: "Support",
+    },
+    CommandCoverage {
+        command: "open_support_doc",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "commands::support",
+        screen: "Support",
+    },
+    CommandCoverage {
+        command: "send_support_ticket",
+        class: CoverageClass::UserOnly,
+        action_key: None,
+        default_mode: "never",
+        service: "commands::support",
+        screen: "Support",
+    },
+    CommandCoverage {
         command: "calc_invoice_preview",
         class: CoverageClass::Read,
         action_key: Some("sales.preview.calculate"),
@@ -484,6 +508,14 @@ pub const COMMAND_COVERAGE: &[CommandCoverage] = &[
         action_key: Some("search_hsn_sac"),
         default_mode: "ask",
         service: "services::catalog",
+        screen: "Catalog",
+    },
+    CommandCoverage {
+        command: "search_hsn_options",
+        class: CoverageClass::Read,
+        action_key: Some("search_hsn_options"),
+        default_mode: "ask",
+        service: "services::hsn_reference",
         screen: "Catalog",
     },
     CommandCoverage {
@@ -3246,9 +3278,8 @@ mod tests {
     use std::collections::HashSet;
 
     fn registered_commands() -> Vec<String> {
-        // The command list is assembled by the `with_dev_commands!` macro:
-        // developer-only entries live in its cfg(billify_dev) branch, common entries
-        // in the macro call inside `bindings()`.
+        // Inspect development, profile-specific, and shared registrations even
+        // when the current build profile does not include all three.
         let source = include_str!("../lib.rs");
         let macro_start = source
             .find("macro_rules! with_dev_commands")
@@ -3257,8 +3288,8 @@ mod tests {
             .find("fn bindings(")
             .expect("bindings function missing from lib.rs");
         let call_start = source
-            .find("with_dev_commands![")
-            .expect("command macro call missing from lib.rs");
+            .find("let all = profile_commands![")
+            .expect("shared commands missing from lib.rs");
         let call_end = source[call_start..]
             .find("];")
             .map(|offset| call_start + offset)
@@ -3267,6 +3298,7 @@ mod tests {
         let needle = "commands::";
         for block in [
             &source[macro_start..macro_end],
+            &source[macro_end..call_start],
             &source[call_start..call_end],
         ] {
             let mut cursor = 0;

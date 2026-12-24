@@ -14,6 +14,7 @@ use agent_core::{
     ModelInfo, Part, Role, TokenUsage, ToolCallProposal,
 };
 use ai_runtime::{Cancellation, ChunkSink, ModelEngine};
+use billing_core::gstin::compute_gstin_checksum;
 use gintee_lib::{
     db::{self, Database},
     services::{
@@ -30,7 +31,6 @@ use gintee_lib::{
         setup::{CompleteSetupInput, complete_setup},
     },
 };
-use billing_core::gstin::compute_gstin_checksum;
 use serde_json::{Value, json};
 use std::sync::{
     Arc, Mutex,

@@ -5,6 +5,8 @@
 
 #![allow(clippy::field_reassign_with_default)]
 
+use billing_core::gstin::compute_gstin_checksum;
+use chrono::{Duration, Local};
 use gintee_lib::{
     db::{self, Database},
     services::{
@@ -38,8 +40,6 @@ use gintee_lib::{
         setup::{CompleteSetupInput, complete_setup},
     },
 };
-use billing_core::gstin::compute_gstin_checksum;
-use chrono::{Duration, Local};
 use rusqlite::params;
 
 fn valid_gstin(state: &str, pan: &str) -> String {

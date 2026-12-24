@@ -25,8 +25,7 @@ fn pre_update_backup_is_created_and_verified() {
         gintee_lib::services::data_safety::pre_update_backup(&database, temp.path()).unwrap();
     assert!(target.exists());
     assert!(std::fs::metadata(&target).unwrap().len() > 0);
-    let activity =
-        gintee_lib::services::data_safety::get_backup_activity(&database, true).unwrap();
+    let activity = gintee_lib::services::data_safety::get_backup_activity(&database, true).unwrap();
     assert!(activity.iter().any(|row| row.action == "create"));
 }
 
@@ -146,15 +145,21 @@ fn policy_matrix_is_enforced_for_every_flag() {
 fn user_only_commands_include_new_r01_mutations() {
     use gintee_lib::services::agent_manifest::{CoverageClass, coverage_for};
     for command in [
-        "edition_set",
         "update_install",
         "notification_settings_set",
         "update_cancel_auto_install",
-        "update_set_endpoint_override",
         "notifications_push",
     ] {
         let row = coverage_for(command).unwrap_or_else(|| panic!("missing coverage for {command}"));
         assert_eq!(row.class, CoverageClass::UserOnly, "{command}");
+    }
+    for command in ["edition_set", "update_set_endpoint_override"] {
+        let expected = cfg!(billify_dev).then_some(CoverageClass::UserOnly);
+        assert_eq!(
+            coverage_for(command).map(|row| row.class),
+            expected,
+            "{command}"
+        );
     }
 }
 

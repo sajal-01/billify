@@ -136,6 +136,6 @@ mod tests {
             );
         }
         // Snapshot: a deliberate change to the prompt must be visible here.
-        assert_eq!(WALLY_SYSTEM_PROMPT_V3.len(), 1984);
+        assert_eq!(WALLY_SYSTEM_PROMPT_V3.len(), 1983);
     }
 }

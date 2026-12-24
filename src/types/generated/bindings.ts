@@ -51,8 +51,8 @@ export const commands = {
 	restoreParty: (id: string, caller: string | null, options?: InvokeOptions) => typedError<PartyDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("restore_party", { id, caller }, options)),
 	getParty: (id: string, options?: InvokeOptions) => typedError<PartyDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_party", { id }, options)),
 	listParties: (input: ListPartiesInput_Deserialize, options?: InvokeOptions) => typedError<ListPartiesResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("list_parties", { input }, options)),
-	previewPartiesCsvImport: (bytes: number[], options?: InvokeOptions) => typedError<PartyCsvPreviewResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("preview_parties_csv_import", { bytes }, options)),
-	commitPartiesCsvImport: (bytes: number[], options?: InvokeOptions) => typedError<PartyCsvCommitResult, AppError_Serialize>(__TAURI_INVOKE("commit_parties_csv_import", { bytes }, options)),
+	previewPartiesCsvImport: (contentsBase64: string, options?: InvokeOptions) => typedError<PartyCsvPreviewResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("preview_parties_csv_import", { contentsBase64 }, options)),
+	commitPartiesCsvImport: (contentsBase64: string, options?: InvokeOptions) => typedError<PartyCsvCommitResult, AppError_Serialize>(__TAURI_INVOKE("commit_parties_csv_import", { contentsBase64 }, options)),
 	exportPartiesCsv: (input: ListPartiesInput_Deserialize, options?: InvokeOptions) => typedError<string, AppError_Serialize>(__TAURI_INVOKE("export_parties_csv", { input }, options)),
 	listUnits: (activeOnly: boolean, options?: InvokeOptions) => typedError<UnitDto[], AppError_Serialize>(__TAURI_INVOKE("list_units", { activeOnly }, options)),
 	createUnit: (input: CreateUnitInput, options?: InvokeOptions) => typedError<UnitDto, AppError_Serialize>(__TAURI_INVOKE("create_unit", { input }, options)),
@@ -71,8 +71,8 @@ export const commands = {
 	restoreItem: (id: string, caller: string | null, options?: InvokeOptions) => typedError<ItemDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("restore_item", { id, caller }, options)),
 	getItem: (id: string, options?: InvokeOptions) => typedError<ItemDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("get_item", { id }, options)),
 	listItems: (input: ListItemsInput_Deserialize, options?: InvokeOptions) => typedError<ListItemsResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("list_items", { input }, options)),
-	previewItemsCsvImport: (bytes: number[], options?: InvokeOptions) => typedError<ItemCsvPreviewResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("preview_items_csv_import", { bytes }, options)),
-	commitItemsCsvImport: (bytes: number[], options?: InvokeOptions) => typedError<ItemCsvCommitResult, AppError_Serialize>(__TAURI_INVOKE("commit_items_csv_import", { bytes }, options)),
+	previewItemsCsvImport: (contentsBase64: string, options?: InvokeOptions) => typedError<ItemCsvPreviewResult_Serialize, AppError_Serialize>(__TAURI_INVOKE("preview_items_csv_import", { contentsBase64 }, options)),
+	commitItemsCsvImport: (contentsBase64: string, options?: InvokeOptions) => typedError<ItemCsvCommitResult, AppError_Serialize>(__TAURI_INVOKE("commit_items_csv_import", { contentsBase64 }, options)),
 	exportItemsCsv: (input: ListItemsInput_Deserialize, options?: InvokeOptions) => typedError<string, AppError_Serialize>(__TAURI_INVOKE("export_items_csv", { input }, options)),
 	createSalesDraft: (input: SalesInvoiceInput_Deserialize, options?: InvokeOptions) => typedError<SalesInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_sales_draft", { input }, options)),
 	updateSalesDraft: (id: string, input: SalesInvoiceInput_Deserialize, options?: InvokeOptions) => typedError<SalesInvoiceDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("update_sales_draft", { id, input }, options)),
@@ -437,7 +437,6 @@ export const commands = {
 	notificationSettingsGet: (options?: InvokeOptions) => typedError<NotificationSettings, AppError_Serialize>(__TAURI_INVOKE("notification_settings_get", undefined, options)),
 	notificationSettingsSet: (settings: NotificationSettings, caller: string | null, options?: InvokeOptions) => typedError<NotificationSettings, AppError_Serialize>(__TAURI_INVOKE("notification_settings_set", { settings, caller }, options)),
 	automationStatus: (options?: InvokeOptions) => typedError<AutomationStatus_Serialize, AppError_Serialize>(__TAURI_INVOKE("automation_status", undefined, options)),
-
 	sendSupportTicket: (input: SupportTicket, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("send_support_ticket", { input }, options)),
 	automationSetOnline: (online: boolean, options?: InvokeOptions) => typedError<AutomationStatus_Serialize, AppError_Serialize>(__TAURI_INVOKE("automation_set_online", { online }, options)),
 	automationSaveJob: (input: ScheduleInput_Deserialize, options?: InvokeOptions) => typedError<AutomationStatus_Serialize, AppError_Serialize>(__TAURI_INVOKE("automation_save_job", { input }, options)),
@@ -3833,7 +3832,7 @@ export type HsnOptionDto_Deserialize = {
 	old_rate?: string | null,
 	new_rate?: string | null,
 	rate_bps: number[],
-	score: number,
+	score: number | null,
 };
 
 export type HsnOptionDto_Serialize = {
@@ -3843,7 +3842,7 @@ export type HsnOptionDto_Serialize = {
 	old_rate: string | null,
 	new_rate: string | null,
 	rate_bps: number[],
-	score: number,
+	score: number | null,
 };
 
 export type HsnRateHistoryDto = {
@@ -10011,8 +10010,6 @@ export type SupplierFollowupDto_Serialize = {
 	itc_book_total: string,
 	reasons: string[],
 };
-
-
 
 export type SupportTicket = {
 	email: string,

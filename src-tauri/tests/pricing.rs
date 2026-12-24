@@ -6,6 +6,7 @@
 //! The precedence must be exact and date-filtered, a typed price must always
 //! win, and an existing single-discount invoice must calculate identically.
 
+use billing_core::gstin::compute_gstin_checksum;
 use gintee_lib::{
     db::{self, Database},
     services::{
@@ -25,7 +26,6 @@ use gintee_lib::{
         setup::{CompleteSetupInput, complete_setup},
     },
 };
-use billing_core::gstin::compute_gstin_checksum;
 
 fn valid_gstin(state: &str, pan: &str) -> String {
     let prefix = format!("{state}{pan}1Z");

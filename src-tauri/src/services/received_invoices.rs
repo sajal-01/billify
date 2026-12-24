@@ -35,7 +35,8 @@ use sha2::{Digest, Sha256};
 use specta::Type;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-pub const MAX_RECEIVED_INVOICE_BYTES: usize = 5 * 1024 * 1024;
+pub const MAX_RECEIVED_INVOICE_BYTES: usize = super::tabular_import::MAX_IMPORT_BYTES;
+const MAX_IMS_JSON_BYTES: usize = 5 * 1024 * 1024;
 pub const MAX_RECEIVED_INVOICE_ROWS: usize = 5000;
 
 const LIMITS: TabularLimits = TabularLimits {
@@ -3133,7 +3134,7 @@ pub fn preview_ims_json_import(
     input: PreviewImsJsonInput,
 ) -> Result<ImsPreviewDto, AppError> {
     let (gstin, period) = check_ims_scope(&input.gstin, &input.tax_period)?;
-    let parsed = parse_ims_download(&input.bytes, MAX_RECEIVED_INVOICE_BYTES)?;
+    let parsed = parse_ims_download(&input.bytes, MAX_IMS_JSON_BYTES)?;
     let rtin = parsed.rtin.trim();
     if !rtin.is_empty() && rtin != gstin {
         return Err(field_err(
@@ -3214,7 +3215,7 @@ pub fn commit_ims_json_import(
     input: PreviewImsJsonInput,
 ) -> Result<CommitReceivedInvoiceResult, AppError> {
     let (gstin, period) = check_ims_scope(&input.gstin, &input.tax_period)?;
-    let parsed = parse_ims_download(&input.bytes, MAX_RECEIVED_INVOICE_BYTES)?;
+    let parsed = parse_ims_download(&input.bytes, MAX_IMS_JSON_BYTES)?;
     let rtin = parsed.rtin.trim();
     if !rtin.is_empty() && rtin != gstin {
         return Err(field_err(

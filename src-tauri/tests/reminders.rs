@@ -3,6 +3,7 @@
 
 //! B09: sharing URLs, payment reminders and due-bill notifications.
 
+use billing_core::gstin::compute_gstin_checksum;
 use gintee_lib::{
     db::{self, Database},
     services::{
@@ -27,7 +28,6 @@ use gintee_lib::{
         },
     },
 };
-use billing_core::gstin::compute_gstin_checksum;
 
 const AS_OF: &str = "2026-05-20";
 

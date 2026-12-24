@@ -435,14 +435,18 @@ describe("CatalogPage, ItemForm, CSV Import, and ItemPicker", () => {
       await screen.findByText("Imported 1 items from CSV."),
     ).toBeInTheDocument();
 
-    const numberArrayCalls = vi.mocked(invoke).mock.calls
-      .filter(([command, args]) =>
-        (command === "preview_items_csv_import" ||
-          command === "commit_items_csv_import") &&
-        Array.isArray(args && "bytes" in args ? args.bytes : undefined),
-      )
-      .map(([command]) => command);
-    expect(numberArrayCalls, "file bytes must not travel as JSON arrays").toEqual([]);
+    const importCalls = vi.mocked(invoke).mock.calls.filter(
+      ([command]) =>
+        command === "preview_items_csv_import" ||
+        command === "commit_items_csv_import",
+    );
+    const badUpload = { contentsBase64: btoa("name\nBolt\n") };
+    const goodUpload = { contentsBase64: btoa("name\nLaptop\n") };
+    expect(importCalls).toEqual([
+      ["preview_items_csv_import", badUpload, undefined],
+      ["preview_items_csv_import", goodUpload, undefined],
+      ["commit_items_csv_import", goodUpload, undefined],
+    ]);
   });
 
   it("renders reusable ItemPicker combobox exported from components", async () => {

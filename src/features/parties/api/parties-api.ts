@@ -142,16 +142,16 @@ export function useRestoreParty(scope: QueryScope | null) {
 
 export function usePreviewPartiesCsv() {
   return useMutation({
-    mutationFn: (bytes: number[]) =>
-      unwrapCommand(commands.previewPartiesCsvImport(bytes)),
+    mutationFn: (contentsBase64: string) =>
+      unwrapCommand(commands.previewPartiesCsvImport(contentsBase64)),
   });
 }
 
 export function useCommitPartiesCsv(scope: QueryScope | null) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (bytes: number[]) =>
-      unwrapCommand(commands.commitPartiesCsvImport(bytes)),
+    mutationFn: (contentsBase64: string) =>
+      unwrapCommand(commands.commitPartiesCsvImport(contentsBase64)),
     onSuccess: () => {
       if (scope) {
         void queryClient.invalidateQueries({ queryKey: partiesKeys.scope(scope) });

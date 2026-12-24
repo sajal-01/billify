@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::collections::{BTreeMap, HashSet};
 
-const MAX_CSV_BYTES: usize = 5 * 1024 * 1024; // 5 MiB
+pub(crate) const MAX_CSV_BYTES: usize = super::tabular_import::MAX_IMPORT_BYTES;
 
 #[derive(Debug, Clone, Serialize, Type)]
 pub struct PartyDto {
@@ -1069,7 +1069,10 @@ fn parse_csv(bytes: &[u8]) -> Result<Vec<Vec<String>>, AppError> {
     if bytes.is_empty() || bytes.len() > MAX_CSV_BYTES {
         return Err(AppError {
             code: "VALIDATION_ERROR".into(),
-            message: "CSV file must be between 1 byte and 5 MB.".into(),
+            message: format!(
+                "CSV file must be between 1 byte and {} MiB.",
+                MAX_CSV_BYTES / (1024 * 1024)
+            ),
             fields: None,
         });
     }

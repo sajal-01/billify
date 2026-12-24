@@ -5,6 +5,7 @@
 //! top/slow sellers, cash vs credit, payment modes, MSME payables ageing,
 //! CSV/XLSX exports and the 50,000-line performance budget.
 
+use billing_core::gstin::compute_gstin_checksum;
 use gintee_lib::{
     db::{self, Database},
     services::{
@@ -30,7 +31,6 @@ use gintee_lib::{
         setup::{CompleteSetupInput, complete_setup},
     },
 };
-use billing_core::gstin::compute_gstin_checksum;
 
 fn valid_gstin(state: &str, pan: &str) -> String {
     let prefix = format!("{state}{pan}1Z");

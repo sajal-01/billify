@@ -7,6 +7,7 @@
 //! normalised received-invoice record and the matching buckets. No official
 //! GSTR-2B or IMS portal file format is parsed (B12b is blocked on samples).
 
+use billing_core::gstin::compute_gstin_checksum;
 use gintee_lib::{
     db::{self, Database},
     services::{
@@ -32,7 +33,6 @@ use gintee_lib::{
         setup::{CompleteSetupInput, complete_setup},
     },
 };
-use billing_core::gstin::compute_gstin_checksum;
 
 fn valid_gstin(state: &str, pan: &str) -> String {
     let prefix = format!("{state}{pan}1Z");

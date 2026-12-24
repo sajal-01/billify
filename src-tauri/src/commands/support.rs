@@ -14,7 +14,7 @@ use crate::services::{AppError, automation::Automation};
 const INDEX: &str = include_str!(concat!(env!("OUT_DIR"), "/support-index.tsv"));
 #[cfg(not(gintee_release))]
 const REPOSITORY_DOCS: &str = "https://github.com/sajal-01/billify/blob/main/documentation/";
-const SUPPORT_RECIPIENT_ENV: &str = "GINTEE_SUPPORT_EMAIL";
+const SUPPORT_RECIPIENT_ENV: &str = "APP_TECH_SUPPORT_EMAIL";
 
 #[cfg(not(gintee_release))]
 #[derive(Serialize, Type)]
@@ -245,9 +245,9 @@ pub async fn send_support_ticket(
     {
         return Err(offline());
     }
-    let key = setting("RESEND_API_KEY")
+    let key = setting("MAIL_SERVER_API_KEY")
         .ok_or_else(|| error("SUPPORT_CONFIG", "Support email is not configured."))?;
-    let from = setting("RESEND_FROM_EMAIL")
+    let from = setting("MAIL_SERVER_SENDER_EMAIL")
         .filter(|email| valid_email(email))
         .ok_or_else(|| error("SUPPORT_CONFIG", "Support email is not configured."))?;
     let recipient = setting(SUPPORT_RECIPIENT_ENV)

@@ -1,6 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+use billing_core::gstin::compute_gstin_checksum;
 use gintee_lib::{
     db::{self, Database},
     services::{
@@ -16,9 +17,18 @@ use gintee_lib::{
         setup::{CompleteSetupInput, complete_setup},
     },
 };
-use billing_core::gstin::compute_gstin_checksum;
 use rusqlite::Connection;
-use std::{collections::BTreeSet, sync::Arc, thread};
+use std::{collections::BTreeSet, path::Path, sync::Arc, thread};
+
+fn schema_version(conn: &Connection) -> u32 {
+    conn.pragma_query_value(None, "user_version", |r| r.get(0))
+        .unwrap()
+}
+
+fn fresh_schema_version(dir: &Path) -> u32 {
+    let fresh = db::open(&dir.join("fresh.sqlite")).unwrap();
+    schema_version(&fresh.0.lock().unwrap())
+}
 
 fn valid_gstin(state: &str, pan: &str) -> String {
     let prefix = format!("{state}{pan}1Z");
@@ -356,10 +366,6 @@ fn upgrade_from_v9_preserves_issued_sales_and_freezes_new_addresses() {
     let backup =
         Connection::open_with_flags(&backups[0], rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
             .unwrap();
-    let schema = |conn: &Connection| {
-        conn.pragma_query_value(None, "user_version", |r| r.get::<_, u32>(0))
-            .unwrap()
-    };
     let legacy_state = |conn: &Connection| {
         conn.query_row(
             "SELECT status, doc_number, grand_total_paise FROM sales_invoices WHERE id = ?1",
@@ -374,7 +380,7 @@ fn upgrade_from_v9_preserves_issued_sales_and_freezes_new_addresses() {
         )
         .unwrap()
     };
-    assert_eq!(schema(&backup), 9);
+    assert_eq!(schema_version(&backup), 9);
     assert_eq!(
         legacy_state(&backup),
         ("issued".into(), "INV-0001".into(), 26600)
@@ -386,7 +392,7 @@ fn upgrade_from_v9_preserves_issued_sales_and_freezes_new_addresses() {
 
     {
         let conn = upgraded.0.lock().unwrap();
-        assert_eq!(schema(&conn), 44);
+        assert_eq!(schema_version(&conn), fresh_schema_version(temp.path()));
         assert_eq!(legacy_state(&conn), legacy_state(&backup));
         assert_eq!(
             conn.query_row("SELECT count(*) FROM einvoice_address_snapshots", [], |r| r
@@ -842,10 +848,7 @@ fn upgrade_from_schema_v3_with_data_preserves_master_data_and_takes_backup() {
     );
     {
         let conn = upgraded.0.lock().unwrap();
-        let ver: u32 = conn
-            .query_row("PRAGMA user_version", [], |r| r.get(0))
-            .unwrap();
-        assert_eq!(ver, 44);
+        assert_eq!(schema_version(&conn), fresh_schema_version(temp.path()));
         let dev: String = conn
             .query_row(
                 "SELECT device_id FROM device_info WHERE singleton=1",

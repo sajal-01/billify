@@ -638,10 +638,14 @@ async fn open_release_url(app: &AppHandle, url: &str) -> Result<(), AppError> {
 
 #[cfg(target_os = "android")]
 pub(super) fn open_android_browser(app: &AppHandle, url: &str) -> Result<(), AppError> {
-    let installer = app.try_state::<AndroidInstaller<tauri::Wry>>()
+    let installer = app
+        .try_state::<AndroidInstaller<tauri::Wry>>()
         .ok_or_else(|| AppError::internal("android_browser"))?;
-    installer.0.run_mobile_plugin::<serde_json::Value>("openUrl", serde_json::json!({ "url": url }))
-        .map(|_| ()).map_err(|_| AppError::internal("android_browser"))
+    installer
+        .0
+        .run_mobile_plugin::<serde_json::Value>("openUrl", serde_json::json!({ "url": url }))
+        .map(|_| ())
+        .map_err(|_| AppError::internal("android_browser"))
 }
 
 // ---------------------------------------------------------------------------

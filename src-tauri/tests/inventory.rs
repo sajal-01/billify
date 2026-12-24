@@ -1,6 +1,10 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+use billing_core::{
+    gstin::compute_gstin_checksum,
+    stock::{StockDirection, parse_quantity_thousandths},
+};
 use gintee_lib::{
     db::{self, Database},
     services::{
@@ -27,10 +31,6 @@ use gintee_lib::{
         },
         setup::{CompleteSetupInput, complete_setup},
     },
-};
-use billing_core::{
-    gstin::compute_gstin_checksum,
-    stock::{StockDirection, parse_quantity_thousandths},
 };
 use std::{sync::Arc, thread};
 

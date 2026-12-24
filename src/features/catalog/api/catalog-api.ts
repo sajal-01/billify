@@ -207,16 +207,16 @@ export function useRestoreItem(scope: QueryScope | null) {
 
 export function usePreviewItemsCsv() {
   return useMutation({
-    mutationFn: (bytes: number[]) =>
-      unwrapCommand(commands.previewItemsCsvImport(bytes)),
+    mutationFn: (contentsBase64: string) =>
+      unwrapCommand(commands.previewItemsCsvImport(contentsBase64)),
   });
 }
 
 export function useCommitItemsCsv(scope: QueryScope | null) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (bytes: number[]) =>
-      unwrapCommand(commands.commitItemsCsvImport(bytes)),
+    mutationFn: (contentsBase64: string) =>
+      unwrapCommand(commands.commitItemsCsvImport(contentsBase64)),
     onSuccess: () => {
       if (scope) {
         void queryClient.invalidateQueries({ queryKey: catalogKeys.scope(scope) });

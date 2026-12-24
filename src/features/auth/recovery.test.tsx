@@ -1,7 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { invoke } from "@tauri-apps/api/core";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -110,10 +110,10 @@ it("keeps signup visible without allowing another public owner account", async (
   );
   expect(screen.getByText(/This workspace already has an owner/)).toBeVisible();
   const header = screen.getByRole("banner");
-  expect(header).toHaveTextContent("Gintee");
-  expect(screen.getByRole("main")).not.toContainElement(
-    screen.getByRole("img", { name: "Gintee logo" }),
-  );
+  expect(within(header).getByRole("img", { name: "Gintee" })).toBeVisible();
+  expect(
+    within(screen.getByRole("main")).queryByRole("img", { name: "Gintee" }),
+  ).not.toBeInTheDocument();
   expect(screen.queryByLabelText("Username")).not.toBeInTheDocument();
   await user.click(screen.getByRole("link", { name: "Back to sign in" }));
   expect(

@@ -753,7 +753,8 @@ fn android_model_blocked(message: &str) -> AppError {
 struct AndroidTurn(Arc<ModelManager>);
 
 #[cfg(target_os = "android")]
-static ANDROID_TURN_ACTIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static ANDROID_TURN_ACTIVE: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
 
 #[cfg(target_os = "android")]
 impl AndroidTurn {
@@ -839,7 +840,9 @@ pub async fn wally_model_download(
                 None,
             )?;
             if !requirement.enough_disk && !requirement.installed {
-                return Err(android_model_blocked("Free up storage before downloading this AI model."));
+                return Err(android_model_blocked(
+                    "Free up storage before downloading this AI model.",
+                ));
             }
             Ok(())
         })

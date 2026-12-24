@@ -750,7 +750,7 @@ it("opens notifications from the topbar and the business profile from the sideba
   const user = userEvent.setup();
   const router = mount();
   await user.click(
-    await screen.findByRole("button", { name: /Notifications \(/ }),
+    await screen.findByRole("button", { name: "Notifications" }),
   );
   await user.click(
     screen.getByRole("link", { name: "View all notifications" }),

@@ -10,6 +10,7 @@
 #![allow(clippy::field_reassign_with_default)]
 
 use agent_core::{OutcomeStatus, ToolCallProposal};
+use billing_core::gstin::compute_gstin_checksum;
 use gintee_lib::{
     db::{self, Database},
     services::{
@@ -31,7 +32,6 @@ use gintee_lib::{
         setup::{CompleteSetupInput, complete_setup},
     },
 };
-use billing_core::gstin::compute_gstin_checksum;
 use rusqlite::params;
 use serde_json::{Value, json};
 

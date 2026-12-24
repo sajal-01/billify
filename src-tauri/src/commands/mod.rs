@@ -164,6 +164,7 @@ use crate::{
 };
 #[cfg(any(desktop, target_os = "android"))]
 use age::secrecy::{ExposeSecret, SecretString};
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use std::{path::PathBuf, sync::Arc};
 
 #[cfg(any(desktop, target_os = "android"))]
@@ -593,14 +594,33 @@ pub async fn list_parties(
         .map_err(|_| AppError::internal("database_worker"))?
 }
 
+fn decode_csv_upload(contents_base64: &str, max_bytes: usize) -> Result<Vec<u8>, AppError> {
+    if contents_base64.len() > max_bytes.div_ceil(3) * 4 {
+        return Err(AppError {
+            code: "VALIDATION_ERROR".into(),
+            message: format!(
+                "CSV file must be between 1 byte and {} MiB.",
+                max_bytes / (1024 * 1024)
+            ),
+            fields: None,
+        });
+    }
+    STANDARD.decode(contents_base64).map_err(|_| AppError {
+        code: "VALIDATION_ERROR".into(),
+        message: "CSV upload is not valid base64.".into(),
+        fields: None,
+    })
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn preview_parties_csv_import(
     db: tauri::State<'_, Arc<Database>>,
-    bytes: Vec<u8>,
+    contents_base64: String,
 ) -> Result<PartyCsvPreviewResult, AppError> {
     let db = Arc::clone(&db);
     tauri::async_runtime::spawn_blocking(move || {
+        let bytes = decode_csv_upload(&contents_base64, services::parties::MAX_CSV_BYTES)?;
         services::parties::preview_parties_csv_import(&db, bytes)
     })
     .await
@@ -611,10 +631,11 @@ pub async fn preview_parties_csv_import(
 #[specta::specta]
 pub async fn commit_parties_csv_import(
     db: tauri::State<'_, Arc<Database>>,
-    bytes: Vec<u8>,
+    contents_base64: String,
 ) -> Result<PartyCsvCommitResult, AppError> {
     let db = Arc::clone(&db);
     tauri::async_runtime::spawn_blocking(move || {
+        let bytes = decode_csv_upload(&contents_base64, services::parties::MAX_CSV_BYTES)?;
         services::parties::commit_parties_csv_import(&db, bytes)
     })
     .await
@@ -856,10 +877,11 @@ pub async fn list_items(
 #[specta::specta]
 pub async fn preview_items_csv_import(
     db: tauri::State<'_, Arc<Database>>,
-    bytes: Vec<u8>,
+    contents_base64: String,
 ) -> Result<ItemCsvPreviewResult, AppError> {
     let db = Arc::clone(&db);
     tauri::async_runtime::spawn_blocking(move || {
+        let bytes = decode_csv_upload(&contents_base64, services::catalog::MAX_CSV_BYTES)?;
         services::catalog::preview_items_csv_import(&db, bytes)
     })
     .await
@@ -870,10 +892,11 @@ pub async fn preview_items_csv_import(
 #[specta::specta]
 pub async fn commit_items_csv_import(
     db: tauri::State<'_, Arc<Database>>,
-    bytes: Vec<u8>,
+    contents_base64: String,
 ) -> Result<ItemCsvCommitResult, AppError> {
     let db = Arc::clone(&db);
     tauri::async_runtime::spawn_blocking(move || {
+        let bytes = decode_csv_upload(&contents_base64, services::catalog::MAX_CSV_BYTES)?;
         services::catalog::commit_items_csv_import(&db, bytes)
     })
     .await

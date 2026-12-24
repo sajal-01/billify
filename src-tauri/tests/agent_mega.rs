@@ -9,6 +9,7 @@
 use agent_core::{
     ActionClass, AgentMode, ModeDecision, OutcomeStatus, ToolCallProposal, decide_agent_action,
 };
+use billing_core::gstin::compute_gstin_checksum;
 use gintee_lib::{
     db::{self, Database},
     services::{
@@ -32,7 +33,6 @@ use gintee_lib::{
         setup::{CompleteSetupInput, complete_setup},
     },
 };
-use billing_core::gstin::compute_gstin_checksum;
 use serde_json::{Value, json};
 
 const DOC_DATE: &str = "2026-12-14";
