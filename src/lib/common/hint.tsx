@@ -123,7 +123,7 @@ function attach(
 ) {
   const labelText = labelEl.appendChild(document.createTextNode(""));
   const keysText = keysEl.appendChild(document.createTextNode(""));
-  const pillH = pill.offsetHeight || 36; // fixed height (h-9), measured once
+  let pillHeight: number | undefined;
 
   const widths = new Map<string, number>();
   let vw = window.innerWidth;
@@ -180,6 +180,8 @@ function attach(
       if (widths.size >= WIDTH_CACHE_MAX) widths.clear();
       widths.set(cacheKey, w);
     }
+
+    const pillH = (pillHeight ??= pill.offsetHeight);
 
     // 4) place: always below; flips above only if the window bottom would clip it
     const gap = touch ? TOUCH_GAP : GAP;
@@ -275,12 +277,19 @@ function attach(
   function onResize() {
     vw = window.innerWidth;
     vh = window.innerHeight;
+    invalidateMeasurements();
+  }
+  function invalidateMeasurements() {
     widths.clear();
+    pillHeight = undefined;
     hide();
   }
-  function onFontsLoaded() {
-    widths.clear();
-  }
+
+  const themeObserver = new MutationObserver(invalidateMeasurements);
+  themeObserver.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["class", "style"],
+  });
 
   document.addEventListener("pointerover", onOver, passive);
   document.addEventListener("pointerout", onOut, passive);
@@ -295,9 +304,10 @@ function attach(
   window.addEventListener("scroll", hide, { capture: true, passive: true });
   window.addEventListener("resize", onResize, passive);
   window.addEventListener("blur", hide);
-  document.fonts?.addEventListener("loadingdone", onFontsLoaded);
+  document.fonts?.addEventListener("loadingdone", invalidateMeasurements);
 
   return () => {
+    themeObserver.disconnect();
     stopTracking();
     window.clearTimeout(hideTimer);
     document.removeEventListener("pointerover", onOver);
@@ -313,7 +323,7 @@ function attach(
     window.removeEventListener("scroll", hide, true);
     window.removeEventListener("resize", onResize);
     window.removeEventListener("blur", hide);
-    document.fonts?.removeEventListener("loadingdone", onFontsLoaded);
+    document.fonts?.removeEventListener("loadingdone", invalidateMeasurements);
     hide();
     labelText.remove();
     keysText.remove();
@@ -342,12 +352,12 @@ export function HintHost({ showKeysOnTouch = false }: HintHostProps) {
     <div
       ref={pillRef}
       aria-hidden="true"
-      className="pointer-events-none invisible fixed left-0 top-0 z-[9999] flex h-9 max-w-[calc(100vw-1rem)] select-none items-center gap-2.5 whitespace-nowrap rounded-full bg-neutral-900 pl-4 pr-1.5 text-sm font-medium text-white shadow-lg will-change-transform data-open:visible data-nokeys:pr-4"
+      className="pointer-events-none invisible fixed left-0 top-0 z-[9999] flex h-9 max-w-[calc(100vw-1rem)] select-none items-center gap-2.5 whitespace-nowrap rounded-lg border border-border bg-popover ps-3 pe-1.5 text-sm font-medium text-popover-foreground shadow-md will-change-transform data-open:visible data-nokeys:pe-3"
     >
       <span ref={labelRef} className="min-w-0 truncate" />
       <span
         ref={keysRef}
-        className="h-6 shrink-0 rounded-full bg-white/20 px-2.5 text-sm font-medium leading-6"
+        className="h-6 shrink-0 rounded-sm bg-muted px-2 font-mono text-xs font-medium leading-6 text-muted-foreground"
       />
     </div>,
     document.body,

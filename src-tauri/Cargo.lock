@@ -473,55 +473,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32637268377fc7b10a8c6d51de3e7fba1ce5dd371a96e342b34e6078db558e7f"
 
 [[package]]
-name = "billify"
-version = "0.1.0"
-dependencies = [
- "age",
- "agent-core",
- "ai-runtime",
- "argon2",
- "base64 0.22.1",
- "billing-core",
- "chrono",
- "getrandom 0.4.3",
- "jsonschema",
- "lopdf",
- "minisign-verify",
- "proptest",
- "quick-xml",
- "reqwest",
- "rusqlite",
- "rusqlite_migration",
- "semver",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "specta",
- "specta-typescript",
- "sysinfo",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-fs",
- "tauri-plugin-os",
- "tauri-plugin-process",
- "tauri-plugin-single-instance",
- "tauri-plugin-updater",
- "tauri-specta",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
- "tracing-appender",
- "tracing-subscriber",
- "url",
- "uuid",
- "windows",
- "windows-sys 0.61.2",
- "zip",
-]
-
-[[package]]
 name = "billing-core"
 version = "0.1.0"
 dependencies = [
@@ -2062,6 +2013,55 @@ checksum = "f0d8a4362ccb29cb0b265253fb0a2728f592895ee6854fd9bc13f2ffda266ff1"
 dependencies = [
  "opaque-debug",
  "polyval",
+]
+
+[[package]]
+name = "gintee"
+version = "0.1.0"
+dependencies = [
+ "age",
+ "agent-core",
+ "ai-runtime",
+ "argon2",
+ "base64 0.22.1",
+ "billing-core",
+ "chrono",
+ "getrandom 0.4.3",
+ "jsonschema",
+ "lopdf",
+ "minisign-verify",
+ "proptest",
+ "quick-xml",
+ "reqwest",
+ "rusqlite",
+ "rusqlite_migration",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "specta",
+ "specta-typescript",
+ "sysinfo",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-fs",
+ "tauri-plugin-os",
+ "tauri-plugin-process",
+ "tauri-plugin-single-instance",
+ "tauri-plugin-updater",
+ "tauri-specta",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "tracing-appender",
+ "tracing-subscriber",
+ "url",
+ "uuid",
+ "windows",
+ "windows-sys 0.61.2",
+ "zip",
 ]
 
 [[package]]

@@ -2,44 +2,46 @@
   <img src="src-tauri/icons/128x128.png" width="88" height="88" alt="" />
 </p>
 
-<h1 align="center">Billify</h1>
+<h1 align="center">Gintee</h1>
 
-<p align="center"><strong>Run the counter. Track your stock. Keep your books.</strong></p>
+<p align="center"><strong>GST billing, inventory and bookkeeping for Indian businesses.</strong></p>
 
 <p align="center">
-  <a href="https://rootmantle.tech">Visit rootmantle.tech</a> ·
+  <a href="https://rootmantle.tech">Product website</a> ·
   <a href="#run-locally">Run locally</a> ·
   <a href="documentation/README.md">Read the docs</a>
 </p>
 
-Billify is an **offline-first desktop app for GST billing, inventory and bookkeeping** for businesses. The Free edition supports up to three separate local workspaces, one open at a time, with independent business and account databases.
+Gintee runs on your desktop, even when the internet goes down. Scan a sale, split the payment between cash and UPI, and print a receipt. At closing time, check what sold, what needs restocking and what customers still owe.
 
-## From the counter to the books
+**Your records stay local.** The Free edition keeps up to three businesses in separate workspaces on one device. Open one workspace at a time, with its own accounts, stock and books.
 
-| Workflow | What you can do |
+## Project activity
+
+[![CI on main](https://github.com/sajal-01/billify/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sajal-01/billify/actions/workflows/ci.yml)
+[![GitHub stars](https://img.shields.io/github/stars/sajal-01/billify?style=flat&logo=github)](https://github.com/sajal-01/billify/stargazers)
+[![License options](https://img.shields.io/badge/license-AGPLv3%20%2F%20commercial-345044)](#license-and-security)
+· [Browse releases](https://github.com/sajal-01/billify/releases)
+
+## A day with Gintee
+
+| When you need to… | In Gintee |
 | --- | --- |
-| **Billing and purchases** | Issue GST and non-GST invoices, credit and debit notes, vendor bills and purchase returns. Prepare eligible reverse-charge self-invoices, bill construction work against projects and work orders, create quotations, pro formas, delivery challans and purchase orders, and convert supported documents into drafts. Print in A4, A5 or thermal format. |
-| **Counter sales** | Scan barcodes, hold carts, split payments across cash, card, UPI and bank, print thermal receipts, and process returns through linked credit notes. |
-| **Stock and production** | Manage alternate units, variants, barcodes, price lists and discounts. Track batches, expiry, serial numbers and stock across locations; record transfers and single-level production orders. Review stock ageing and reorder reports. |
-| **Accounts and payments** | Allocate receipts and payments, reconcile imported bank statements, and track post-dated cheques, expenses, commissions and cost centres. Review financial statements, ageing and sales order fulfilment. Recurring schedules create drafts for review, not issued invoices. |
-| **Reports and GSTIN checks** | Review profitability by bill, party, item or godown using the cost recorded at sale. See top and slow sellers, payment summaries and MSME payables ageing (with a reminder to confirm with your CA); export reports to CSV or XLSX. Validate GSTINs offline, check status on the GST portal, and create or update parties from imported files. Optional licensed lookup is off by default. |
-| **Local controls and recovery** | Set up roles and approvals, review the audit log, and create or restore local backups. Save PDFs and prepare payment reminders for manual sharing. |
+| Receive a delivery | Record the supplier bill, assign stock to a location and track batches, expiry dates or serial numbers. |
+| Give a customer a price | Prepare a quotation and convert it to an invoice draft. Review the totals before you issue it. |
+| Keep the queue moving | Hold a cart, scan the next order and take cash, card, UPI or bank payments. Print a thermal receipt or an A4 or A5 invoice. |
+| Handle a return | Link a credit note to the original sale so you can trace the adjustment. |
+| Close the day | Match payments to invoices, reconcile a bank statement and review margins by item, customer or bill. |
 
-### GST preparation, with filing left to you
+### Prepare for GST filing
 
-Run GSTR-1 pre-filing checks, export official V2.2 section CSVs and review GSTR-3B working reports using official V5.8 table labels. Reconcile purchases against CSV/XLSX imports, Purchase Register v2.4 files or verified IMS Offline Utility download JSON. Review possible matches and duplicates, record IMS decisions, and export reconciliation reports, the purchase register template and verified IMS decision JSON.
+Run GSTR-1 checks, export section CSVs and review the GSTR-3B working reports. Match purchases against imported records and check duplicates before sharing the reconciliation with your accountant.
 
-Billify exports supported e-invoice and e-way bill files for manual portal use. **It does not submit documents or file returns.** Direct GSTR-1 portal JSON remains blocked pending a sample generated by the official tool. See [Release status](documentation/RELEASE_STATUS.md) for the full list of supported workflows and limits.
+Gintee also prepares [e-invoice and e-way bill files](documentation/EINVOICE.md). **You or your tax professional submit the files and file returns on the relevant portal.**
 
-### Meet Wally, the in-app assistant
+### Protect your records
 
-Wally can look up records, prepare drafts, record receipts and payments, adjust stock, convert documents and run multi-step jobs through the same Rust services as the regular screens. The full-screen chat includes document previews and an approvals inbox. You choose the agent mode: **Ask for approval**, **Approve for me** or **Full access**.
-
-Sensitive writes are tied to approval cards and verified against committed records. Deletion, backup and restore, data export, account and role management, licence changes, and agent policy changes stay user-only in every mode. See [Wally’s capabilities and limits](documentation/WALLY.md).
-
-### Editions and updates
-
-One binary runs in **Free (offline)** or **Cloud** mode. Billify starts with network access disabled. If the owner enables it, the connectivity indicator uses a periodic HTTPS reachability check while the app is open. Both editions offer manual checks for signed full-package updates in Settings; Cloud also has a version chip and update panel in the header. The notification center keeps system items and lets you turn toasts on or off and choose their position. The developer edition switch is available only in `dev` channel builds. See the [release guide](documentation/RELEASING.md).
+Assign roles, set approvals and review the audit log. Keep a separate copy of your [business backups](documentation/DATA_SAFETY.md). Your recovery file restores account access only.
 
 ## Run locally
 
@@ -52,13 +54,11 @@ npm run tauri dev
 
 On first launch, choose **Create new account**, save the recovery-code file, and complete business setup. Existing accounts must save their own recovery file before opening the workspace after upgrading. **Remember me** keeps you signed in locally for up to 30 days.
 
-To create another Free workspace, sign out and choose **Create new account**, then **Create a new workspace**. Billify reopens into the new workspace (reopen it manually on mobile), where you can sign up. Use **Switch** on the auth screens to change workspaces, then sign in again.
+To create another Free workspace, sign out and choose **Create new account**, then **Create a new workspace**. Gintee reopens into the new workspace (reopen it manually on mobile), where you can sign up. Use **Switch** on the auth screens to change workspaces, then sign in again.
 
 If you forget your username or password, select the correct workspace and choose **Recovery** on the sign-in screen and paste the complete line from the recovery file. Keep the file private: it can reset your local credentials and remains valid after a reset. It is not a backup of your business data. To move business data to another installation, register an owner there and follow [Data & Backup](documentation/DATA_SAFETY.md).
 
 ### Development checks
-
-The interface uses React and TypeScript. Typed Tauri commands call Rust services that validate records, calculate amounts and handle SQLite transactions. See [Architecture](documentation/ARCHITECTURE.md) and [Performance notes](documentation/audit/12-perf.md).
 
 Run the frontend and Rust checks before submitting changes:
 
@@ -75,18 +75,16 @@ cargo test --workspace --locked
 
 ## Documentation
 
-| Guide | Use it for |
-| --- | --- |
-| [Documentation index](documentation/README.md) | Browse user and developer guides |
-| [Product overview](documentation/PRODUCT_OVERVIEW.md) | Understand the desktop workflows and how data is stored |
-| [Commercial documents](documentation/DOCUMENTS.md) | Understand document types, conversions and stock effects |
-| [Release status](documentation/RELEASE_STATUS.md) | Check what's available and what still requires manual work |
-| [Release guide](documentation/RELEASING.md) | Build, verify and publish signed updates |
-| [Native Wally release gate](documentation/WALLY-RELEASE-GATE.md) | Build and verify the packaged offline assistant |
-| [Validation](documentation/VALIDATION.md) | Run automated checks and verify the installed app |
+- [Product overview](documentation/PRODUCT_OVERVIEW.md) and [release status](documentation/RELEASE_STATUS.md)
+- [Document types](documentation/DOCUMENTS.md) and [reports](documentation/REPORTS.md)
+- [Documentation index](documentation/README.md), including data protection, compatibility, and support
 
 ## License and security
 
-Billify is available under the [GNU AGPL v3.0](LICENSE), with the additional terms in [NOTICE](NOTICE), or under a separate [commercial agreement](documentation/COMMERCIAL-AGREEMENT.md). See the [distribution terms](documentation/DISTRIBUTION_TERMS.md) for details.
+Gintee is available under the [GNU AGPL v3.0](LICENSE), with the additional terms in [NOTICE](NOTICE), or under a separate [commercial agreement](documentation/COMMERCIAL-AGREEMENT.md). See the [distribution terms](documentation/DISTRIBUTION_TERMS.md) for details.
 
 For vulnerability reporting and desktop security, see [Security](SECURITY.md).
+
+## Important Disclaimer
+
+This information does not constitute professional advice or a formal recommendation. We recommend consulting a qualified tax professional before acting on it.

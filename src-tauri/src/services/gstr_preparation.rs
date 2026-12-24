@@ -3219,7 +3219,7 @@ pub fn export_gstr1_section_csvs(
         period: input.period,
         directory: out_dir.to_string_lossy().into_owned(),
         files,
-        message: "GSTR-1 section CSV files follow the official V2.2 template CSV layout for import into the Returns Offline Tool. Advance files (at, atadj) are header-only because Billify has no advance-receipt ledger. Direct portal JSON remains blocked until an official-tool-generated JSON is supplied.".into(),
+        message: "GSTR-1 section CSV files follow the official V2.2 template CSV layout for import into the Returns Offline Tool. Advance files (at, atadj) are header-only because Gintee has no advance-receipt ledger. Direct portal JSON remains blocked until an official-tool-generated JSON is supplied.".into(),
     })
 }
 

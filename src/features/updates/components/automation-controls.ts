@@ -34,7 +34,7 @@ export function useAutomationStatus(enabled: boolean) {
         typeof result.online !== "boolean" ||
         !Array.isArray(result.jobs)
       ) {
-        throw new Error("Billify's local network settings are unavailable.");
+        throw new Error("Gintee's local network settings are unavailable.");
       }
       return result;
     },

@@ -1,7 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import {
   TableSelectAll,
   TableSelectRow,
@@ -10,6 +10,7 @@ import {
 import { PageHeader } from "@/components/common/PageHeader";
 import { TablePagination } from "@/components/common/TablePagination";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
+import { SortableTableHeading } from "@/components/ui/sortable-table-heading";
 import { SearchInput } from "@/components/ui/search-input";
 import {
   useMemo,
@@ -395,34 +396,15 @@ export function PurchasesPage() {
                       {sortableColumns.map(([column, label, width]) => {
                         const direction =
                           sortBy === column ? sortDir : undefined;
-                        const Icon =
-                          direction === "asc"
-                            ? ArrowUp
-                            : direction === "desc"
-                              ? ArrowDown
-                              : ArrowUpDown;
                         return (
-                          <th
+                          <SortableTableHeading
                             key={column}
-                            scope="col"
                             className={`px-2 whitespace-nowrap ${width}`}
-                            aria-sort={
-                              direction &&
-                              (direction === "asc" ? "ascending" : "descending")
-                            }
+                            direction={direction}
+                            onSort={() => updateSort(column, true)}
                           >
-                            <button
-                              type="button"
-                              className="table-sort-trigger inline-flex min-h-11 items-center gap-1 rounded border-0 bg-transparent px-1 text-left text-inherit uppercase hover:bg-transparent focus-visible:outline-2 focus-visible:outline-ring"
-                              onClick={() => updateSort(column, true)}
-                            >
-                              {label}
-                              <Icon
-                                aria-hidden="true"
-                                className="size-3.5 shrink-0"
-                              />
-                            </button>
-                          </th>
+                            {label}
+                          </SortableTableHeading>
                         );
                       })}
                       <th scope="col" className="w-20 px-3">

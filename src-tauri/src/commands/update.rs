@@ -225,6 +225,10 @@ async fn check_inner(
     pending: Arc<PendingUpdates>,
     edition: Edition,
 ) -> Result<UpdateStatusDto, AppError> {
+    #[cfg(target_os = "android")]
+    if !android_sideload_updates(&app).await {
+        return Ok(runtime.status(edition));
+    }
     if matches!(
         runtime.current_phase(),
         UpdatePhase::Checking
@@ -590,7 +594,7 @@ async fn perform_install_inner(
         match install_android_apk(app, &path).await {
             Ok(outcome) if outcome.needs_permission => {
                 runtime.set_error(
-                    "Allow Billify to install apps, then tap Install again.",
+                    "Allow Gintee to install apps, then tap Install again.",
                     true,
                 );
                 emit_status(app, runtime, edition);
@@ -629,13 +633,15 @@ async fn open_release_url(app: &AppHandle, url: &str) -> Result<(), AppError> {
             fields: None,
         });
     }
-    #[cfg(target_os = "android")]
-    if let Some(installer) = app.try_state::<AndroidInstaller<tauri::Wry>>() {
-        let _ = installer
-            .0
-            .run_mobile_plugin::<serde_json::Value>("openUrl", serde_json::json!({ "url": url }));
-    }
-    Ok(())
+    open_android_browser(app, url)
+}
+
+#[cfg(target_os = "android")]
+pub(super) fn open_android_browser(app: &AppHandle, url: &str) -> Result<(), AppError> {
+    let installer = app.try_state::<AndroidInstaller<tauri::Wry>>()
+        .ok_or_else(|| AppError::internal("android_browser"))?;
+    installer.0.run_mobile_plugin::<serde_json::Value>("openUrl", serde_json::json!({ "url": url }))
+        .map(|_| ()).map_err(|_| AppError::internal("android_browser"))
 }
 
 // ---------------------------------------------------------------------------
@@ -857,11 +863,32 @@ pub fn android_plugin<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
     tauri::plugin::Builder::new("billify-update-installer")
         .setup(|app, api| {
             let handle =
-                api.register_android_plugin("com.tectune.billify", "UpdateInstallerPlugin")?;
+                api.register_android_plugin("com.tectune.gintee", "UpdateInstallerPlugin")?;
             app.manage(AndroidInstaller(handle));
             Ok(())
         })
         .build()
+}
+
+#[cfg(target_os = "android")]
+async fn android_sideload_updates(app: &AppHandle) -> bool {
+    #[derive(serde::Deserialize)]
+    struct Policy {
+        enabled: bool,
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        app.try_state::<AndroidInstaller<tauri::Wry>>()
+            .and_then(|installer| {
+                installer
+                    .0
+                    .run_mobile_plugin::<Policy>("allowsSideloadUpdates", ())
+                    .ok()
+            })
+            .is_some_and(|policy| policy.enabled)
+    })
+    .await
+    .unwrap_or(false)
 }
 
 #[cfg(target_os = "android")]
@@ -986,7 +1013,7 @@ async fn download_android(
         .map_err(|_| AppError::internal("android_cache_dir"))?
         .join("updates");
     std::fs::create_dir_all(&cache).map_err(|_| AppError::internal("android_updates_dir"))?;
-    let path = cache.join(format!("billify-{}-android.apk", manifest.version));
+    let path = cache.join(format!("gintee-{}-android.apk", manifest.version));
     runtime.set_downloading(0, Some(android.size_bytes), Some(0));
     emit_status(&app, &runtime, edition);
 

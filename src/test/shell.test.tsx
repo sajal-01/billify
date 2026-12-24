@@ -141,7 +141,7 @@ beforeEach(() => {
         };
         return {
           message:
-            "Restore staged. Restart required: reopen Billify after it closes.",
+            "Restore staged. Restart required: reopen Gintee after it closes.",
           restart_required: true,
         };
       case "export_all_data":
@@ -381,7 +381,7 @@ it("validates backup settings and confirms restore before asking Rust to stage i
     "close and reopen it",
   );
   expect(
-    screen.getByText(/reopen Billify after it closes/),
+    screen.getByText(/reopen Gintee after it closes/),
   ).toBeInTheDocument();
   expect(invoke).toHaveBeenCalledWith(
     "restore_backup",
@@ -423,12 +423,12 @@ it("polls for backup status and reports a failed restore without blocking backup
       await vi.advanceTimersByTimeAsync(60_100);
     });
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Billify kept your original database",
+      "Gintee kept your original database",
     );
 
     await act(() => router.navigate("/settings/data-backup"));
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Billify kept your original database",
+      "Gintee kept your original database",
     );
     expect(
       screen.getByRole("button", { name: "Create manual backup" }),
@@ -531,7 +531,7 @@ it("navigates and changes theme and language through the keyboard palette", asyn
   await screen.findByRole("button", { name: "Collapse sidebar" });
   await user.keyboard("{Control>}k{/Control}");
   const search = await screen.findByRole("combobox", {
-    name: "Search Billify",
+    name: "Search Gintee",
   });
   expect(search).toHaveFocus();
   await user.type(search, "sales");
@@ -544,7 +544,7 @@ it("navigates and changes theme and language through the keyboard palette", asyn
   ).toBeInTheDocument();
   await user.keyboard("{Control>}k{/Control}");
   await user.type(
-    screen.getByRole("combobox", { name: "Search Billify" }),
+    screen.getByRole("combobox", { name: "Search Gintee" }),
     "Theme: dark",
   );
   await user.keyboard("{Enter}");
@@ -804,7 +804,7 @@ it("requires sign-in, preserves an existing workspace, and signs out from the ac
   });
   const router = mount("/sales/new");
   expect(
-    await screen.findByRole("heading", { name: "Sign in to Billify" }),
+    await screen.findByRole("heading", { name: "Sign in to Gintee" }),
   ).toBeInTheDocument();
   expect(router.state.location.pathname).toBe("/login");
   expect(
@@ -856,7 +856,7 @@ it("requires sign-in, preserves an existing workspace, and signs out from the ac
   expect(screen.getByRole("menuitem", { name: "Notifications" })).toBeEnabled();
   await user.click(screen.getByRole("menuitem", { name: "Log out" }));
   expect(
-    await screen.findByRole("heading", { name: "Sign in to Billify" }),
+    await screen.findByRole("heading", { name: "Sign in to Gintee" }),
   ).toBeInTheDocument();
   expect(router.state.location.pathname).toBe("/login");
   expect(useUIStore.getState().activeBusinessId).toBeNull();

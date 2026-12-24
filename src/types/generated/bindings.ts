@@ -59,6 +59,7 @@ export const commands = {
 	toggleUnitActive: (code: string, isActive: boolean, options?: InvokeOptions) => typedError<UnitDto, AppError_Serialize>(__TAURI_INVOKE("toggle_unit_active", { code, isActive }, options)),
 	listTaxRates: (options?: InvokeOptions) => typedError<TaxRateDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("list_tax_rates", undefined, options)),
 	searchHsnSac: (search: string | null, itemType: string | null, options?: InvokeOptions) => typedError<HsnSacDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("search_hsn_sac", { search, itemType }, options)),
+	searchHsnOptions: (search: string, itemType: string | null, options?: InvokeOptions) => typedError<HsnOptionDto_Serialize[], AppError_Serialize>(__TAURI_INVOKE("search_hsn_options", { search, itemType }, options)),
 	createHsnSac: (input: CreateHsnSacInput_Deserialize, options?: InvokeOptions) => typedError<HsnSacDto_Serialize, AppError_Serialize>(__TAURI_INVOKE("create_hsn_sac", { input }, options)),
 	findItemByBarcode: (barcode: string, options?: InvokeOptions) => typedError<ItemDto_Serialize | null, AppError_Serialize>(__TAURI_INVOKE("find_item_by_barcode", { barcode }, options)),
 	bulkUpdateItems: (input: BulkUpdateItemsInput_Deserialize, options?: InvokeOptions) => typedError<BulkUpdateItemsResult, AppError_Serialize>(__TAURI_INVOKE("bulk_update_items", { input }, options)),
@@ -436,6 +437,8 @@ export const commands = {
 	notificationSettingsGet: (options?: InvokeOptions) => typedError<NotificationSettings, AppError_Serialize>(__TAURI_INVOKE("notification_settings_get", undefined, options)),
 	notificationSettingsSet: (settings: NotificationSettings, caller: string | null, options?: InvokeOptions) => typedError<NotificationSettings, AppError_Serialize>(__TAURI_INVOKE("notification_settings_set", { settings, caller }, options)),
 	automationStatus: (options?: InvokeOptions) => typedError<AutomationStatus_Serialize, AppError_Serialize>(__TAURI_INVOKE("automation_status", undefined, options)),
+
+	sendSupportTicket: (input: SupportTicket, options?: InvokeOptions) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("send_support_ticket", { input }, options)),
 	automationSetOnline: (online: boolean, options?: InvokeOptions) => typedError<AutomationStatus_Serialize, AppError_Serialize>(__TAURI_INVOKE("automation_set_online", { online }, options)),
 	automationSaveJob: (input: ScheduleInput_Deserialize, options?: InvokeOptions) => typedError<AutomationStatus_Serialize, AppError_Serialize>(__TAURI_INVOKE("automation_save_job", { input }, options)),
 	automationDeleteJob: (id: string, options?: InvokeOptions) => typedError<AutomationStatus_Serialize, AppError_Serialize>(__TAURI_INVOKE("automation_delete_job", { id }, options)),
@@ -3819,6 +3822,28 @@ export type HoldCartInput_Serialize = {
 	item_count: number,
 	running_total: string,
 	cart_json: string,
+};
+
+export type HsnOptionDto = HsnOptionDto_Serialize | HsnOptionDto_Deserialize;
+
+export type HsnOptionDto_Deserialize = {
+	code: string,
+	description: string,
+	hsn?: HsnSacDto_Deserialize | null,
+	old_rate?: string | null,
+	new_rate?: string | null,
+	rate_bps: number[],
+	score: number,
+};
+
+export type HsnOptionDto_Serialize = {
+	code: string,
+	description: string,
+	hsn: HsnSacDto_Serialize | null,
+	old_rate: string | null,
+	new_rate: string | null,
+	rate_bps: number[],
+	score: number,
 };
 
 export type HsnRateHistoryDto = {
@@ -8290,6 +8315,7 @@ export type Requirement_Deserialize = {
 	terms_accepted: boolean,
 	installed: boolean,
 	partial_bytes?: string | null,
+	device_limit?: string | null,
 };
 
 export type Requirement_Serialize = {
@@ -8300,6 +8326,7 @@ export type Requirement_Serialize = {
 	terms_accepted: boolean,
 	installed: boolean,
 	partial_bytes: string | null,
+	device_limit?: string,
 };
 
 export type ResolvePriceResult = ResolvePriceResult_Serialize | ResolvePriceResult_Deserialize;
@@ -9983,6 +10010,15 @@ export type SupplierFollowupDto_Serialize = {
 	itc_2b_total: string,
 	itc_book_total: string,
 	reasons: string[],
+};
+
+
+
+export type SupportTicket = {
+	email: string,
+	subject: string,
+	description: string,
+	request_id: string,
 };
 
 export type SystemStats = {

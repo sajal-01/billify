@@ -167,6 +167,7 @@ export function ProductionOrderEditorPage() {
       <PageActions>
         {(!isEditing || !orderQuery.isPending) && (
           <Button
+                aria-busy={createDraft.isPending || updateDraft.isPending}
                 type="submit" form="production-order-editor"
                 disabled={
                   isSubmitting ||

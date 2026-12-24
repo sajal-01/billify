@@ -1,6 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import { DatePickerInput } from "@/components/ui/date-picker-input";
 import {
   TableSelectAll,
   TableSelectRow,
@@ -397,12 +398,11 @@ export function ItemStockLedgerPage() {
                   >
                     Expiry date
                   </label>
-                  <input
+                  <DatePickerInput
                     id="rescue_batch_expiry"
-                    type="date"
                     value={rescueBatchExpiry}
-                    onChange={(e) => setRescueBatchExpiry(e.target.value)}
-                    className="mt-1 min-h-11 w-full rounded border border-input bg-background px-2 text-sm"
+                    onValueChange={setRescueBatchExpiry}
+                    className="mt-1 min-h-11 w-full"
                   />
                   <button
                     type="button"

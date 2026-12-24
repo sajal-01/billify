@@ -323,7 +323,7 @@ function Activity() {
           Operational activity
         </h3>
         <p className="m-0 text-sm text-muted-foreground">
-          The last 7 days of Billify automation activity.
+          The last 7 days of Gintee automation activity.
         </p>
       </div>
       {activity.isPending && (
@@ -398,8 +398,8 @@ export function AutomationSettings() {
             Schedules
           </h3>
           <p className="m-0 text-sm text-muted-foreground">
-            Scheduled jobs run only while Billify is open. Automatic update
-            checks are opt-in and need Billify network access, which you can
+            Scheduled jobs run only while Gintee is open. Automatic update
+            checks are opt-in and need Gintee network access, which you can
             manage from the Wi-Fi button in the header.
           </p>
         </div>

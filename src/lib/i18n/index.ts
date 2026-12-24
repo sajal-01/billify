@@ -112,7 +112,7 @@ void i18n.use(initReactI18next).init({
         },
         wally: {
           title: "Wally",
-          subtitle: "Your Billify assistant",
+          subtitle: "Your Gintee assistant",
           open: "Ask Wally",
           expand: "Open full view",
           history: "History",
@@ -175,7 +175,7 @@ void i18n.use(initReactI18next).init({
               local:
                 "The model runs on this device. Your conversations are not uploaded.",
               verify:
-                "Billify verifies the file checksum before it is used.",
+                "Gintee verifies the file checksum before it is used.",
             },
             termsAccept: "Accept and continue",
             termsCancel: "Not now",
@@ -195,19 +195,19 @@ void i18n.use(initReactI18next).init({
               title: "Prepare a P&L",
               hint: "Turns your figures into a working statement.",
               prompt:
-                "Help me prepare a profit and loss statement for this month. Tell me exactly which figures to read from Billify (sales, COGS, expenses) and then format them into a P&L. I will paste the numbers.",
+                "Help me prepare a profit and loss statement for this month. Tell me exactly which figures to read from Gintee (sales, COGS, expenses) and then format them into a P&L. I will paste the numbers.",
             },
             dues: {
               title: "Overdue receivables",
               hint: "Find customers past 14 days.",
               prompt:
-                "I want the list of customers with dues pending over 14 days. Tell me which Billify report gives me party-wise outstanding and ageing, and what columns to copy so you can summarise who to chase first.",
+                "I want the list of customers with dues pending over 14 days. Tell me which Gintee report gives me party-wise outstanding and ageing, and what columns to copy so you can summarise who to chase first.",
             },
             lowStock: {
               title: "Low stock action",
               hint: "Decide what to reorder and why.",
               prompt:
-                "Help me decide what to reorder. Explain how Billify's low-stock view and reorder levels work, and give me a short checklist to turn that list into purchase orders.",
+                "Help me decide what to reorder. Explain how Gintee's low-stock view and reorder levels work, and give me a short checklist to turn that list into purchase orders.",
             },
           },
           agentMode: {
@@ -310,9 +310,9 @@ void i18n.use(initReactI18next).init({
           warning:
             "Your backups are overdue. Create a backup to protect your data.",
           restartPending:
-            "Restore is staged. If Billify does not restart automatically, close and reopen it before making any changes.",
+            "Restore is staged. If Gintee does not restart automatically, close and reopen it before making any changes.",
           restoreFailed:
-            "The restore was not applied. Billify kept your original database, and you can continue using it.",
+            "The restore was not applied. Gintee kept your original database, and you can continue using it.",
           settingsTitle: "Automatic backup settings",
           retention: "Automatic backups to keep",
           warningDays: "Warn after this many days without a backup",
@@ -322,11 +322,11 @@ void i18n.use(initReactI18next).init({
           saveError: "Unable to save backup settings.",
           actionsTitle: "Backup, restore, and export",
           saveLocation:
-            "If a save dialog is unavailable, Billify saves manual backups in its own backup folder.",
+            "If a save dialog is unavailable, Gintee saves manual backups in its own backup folder.",
           restoreFolder:
-            "If a file picker is unavailable, place the backup in Billify’s restore folder before continuing.",
+            "If a file picker is unavailable, place the backup in Gintee’s restore folder before continuing.",
           exportLocation:
-            "Choose where to save an unencrypted ZIP of your data. You can’t restore Billify from this export.",
+            "Choose where to save an unencrypted ZIP of your data. You can’t restore Gintee from this export.",
           create: "Create manual backup",
           restore: "Restore backup",
           export: "Export all data",
@@ -339,7 +339,7 @@ void i18n.use(initReactI18next).init({
           passwordMismatch: "The passwords do not match.",
           passwordTooLong: "Use a password of at most 1,024 UTF-8 bytes.",
           restoreWarning:
-            "Restoring replaces the current database. Billify keeps a safety copy of the current database and applies the restore when the app restarts.",
+            "Restoring replaces the current database. Gintee keeps a safety copy of the current database and applies the restore when the app restarts.",
           restorePassword:
             "Backup password (leave blank for an unencrypted backup)",
           confirmReplace:
@@ -588,9 +588,9 @@ void i18n.use(initReactI18next).init({
         },
         sharing: {
           title: "Share document",
-          subtitle: "Send to {{name}}. Billify prepares the PDF and message on this device.",
+          subtitle: "Send to {{name}}. Gintee prepares the PDF and message on this device.",
           attachNotice:
-            "Billify saves the PDF on this device. Attach the saved file yourself in WhatsApp or your email app — Billify cannot attach it for you and never sends a message on its own.",
+            "Gintee saves the PDF on this device. Attach the saved file yourself in WhatsApp or your email app — Gintee cannot attach it for you and never sends a message on its own.",
           stepSave: "1. Save the PDF, then show it in the folder if needed.",
           savePdf: "Save PDF",
           saving: "Saving…",
@@ -617,7 +617,7 @@ void i18n.use(initReactI18next).init({
         reminders: {
           title: "Payment reminders",
           subtitle:
-            "Overdue bills by age bucket. Share a reminder in WhatsApp or email; Billify never sends automatically.",
+            "Overdue bills by age bucket. Share a reminder in WhatsApp or email; Gintee never sends automatically.",
           loading: "Loading payment reminders…",
           errorLoad: "Unable to load payment reminders.",
           empty: "No overdue bills right now.",
@@ -1159,7 +1159,7 @@ void i18n.use(initReactI18next).init({
           subtitle:
             "Everything that happened across your business, newest first.",
           inbox: "Inbox",
-          sendNew: "Send new notification",
+          ...(__BILLIFY_DEV__ ? { sendNew: "Send new notification" } : {}),
           categories: {
             sales: "Sales",
             payments: "Payments",
@@ -1171,7 +1171,7 @@ void i18n.use(initReactI18next).init({
           settings: {
             title: "Notifications",
             description:
-              "Choose how Billify alerts you on this device. Alerts still appear in the notification center when toasts are off.",
+              "Choose how Gintee alerts you on this device. Alerts still appear in the notification center when toasts are off.",
             showToasts: "Show toast notifications",
             showToastsHint:
               "Toast notifications appear over the app and dismiss themselves.",
@@ -1184,9 +1184,11 @@ void i18n.use(initReactI18next).init({
               "top-right": "Top right",
               "bottom-right": "Bottom right",
             },
-            test: "Show test notification",
-            testTitle: "Test notification",
-            testBody: "This is how notifications appear on this device.",
+            ...(__BILLIFY_DEV__ ? {
+              test: "Show test notification",
+              testTitle: "Test notification",
+              testBody: "This is how notifications appear on this device.",
+            } : {}),
             saved: "Notification settings saved.",
             saveFailed: "Unable to save notification settings.",
             loadFailed: "Unable to load notification settings.",
@@ -1202,7 +1204,7 @@ void i18n.use(initReactI18next).init({
           title: "Software update",
           panelTitle: "Update",
           description:
-            "Check for a new version of Billify. Updates are verified before they are installed.",
+            "Check for a new version of Gintee. Updates are verified before they are installed.",
           currentVersion: "Current version",
           lastChecked: "Last checked",
           neverChecked: "Never",
@@ -1259,7 +1261,7 @@ void i18n.use(initReactI18next).init({
           },
           updateRequired: {
             title: "Update required",
-            body: "This version of Billify is no longer supported. Install the update to continue using Billify. You can still back up or export your data first.",
+            body: "This version of Gintee is no longer supported. Install the update to continue using Gintee. You can still back up or export your data first.",
             backupLink: "Backup or export data",
             installNow: "Install now",
             installFailed: "The update could not be installed.",
@@ -1574,9 +1576,9 @@ void i18n.use(initReactI18next).init({
           warning:
             "समय पर बैकअप नहीं लिया गया है। डेटा सुरक्षित रखने के लिए बैकअप बनाएँ।",
           restartPending:
-            "डेटा बहाल करने की तैयारी पूरी है। अगर Billify अपने आप फिर से शुरू नहीं होता है, तो बदलाव करने से पहले उसे बंद करके फिर खोलें।",
+            "डेटा बहाल करने की तैयारी पूरी है। अगर Gintee अपने आप फिर से शुरू नहीं होता है, तो बदलाव करने से पहले उसे बंद करके फिर खोलें।",
           restoreFailed:
-            "डेटा बहाल नहीं हो सका। Billify ने आपका मूल डेटाबेस नहीं बदला है और आप उसका इस्तेमाल जारी रख सकते हैं।",
+            "डेटा बहाल नहीं हो सका। Gintee ने आपका मूल डेटाबेस नहीं बदला है और आप उसका इस्तेमाल जारी रख सकते हैं।",
           settingsTitle: "स्वचालित बैकअप की सेटिंग्स",
           retention: "रखे जाने वाले स्वचालित बैकअप की संख्या",
           warningDays: "बैकअप के बिना इतने दिनों के बाद चेतावनी दें",
@@ -1586,11 +1588,11 @@ void i18n.use(initReactI18next).init({
           saveError: "बैकअप सेटिंग्स सहेजी नहीं जा सकीं।",
           actionsTitle: "बैकअप, डेटा बहाली और निर्यात",
           saveLocation:
-            "अगर फ़ाइल सहेजने का विकल्प उपलब्ध नहीं है, तो Billify मैन्युअल बैकअप अपने बैकअप फ़ोल्डर में सहेजता है।",
+            "अगर फ़ाइल सहेजने का विकल्प उपलब्ध नहीं है, तो Gintee मैन्युअल बैकअप अपने बैकअप फ़ोल्डर में सहेजता है।",
           restoreFolder:
-            "अगर फ़ाइल चुनने का विकल्प उपलब्ध नहीं है, तो आगे बढ़ने से पहले बैकअप को Billify के डेटा बहाली फ़ोल्डर में रखें।",
+            "अगर फ़ाइल चुनने का विकल्प उपलब्ध नहीं है, तो आगे बढ़ने से पहले बैकअप को Gintee के डेटा बहाली फ़ोल्डर में रखें।",
           exportLocation:
-            "अपने डेटा की बिना एन्क्रिप्शन वाली ZIP फ़ाइल सहेजने की जगह चुनें। इस निर्यात से Billify का डेटा बहाल नहीं किया जा सकता।",
+            "अपने डेटा की बिना एन्क्रिप्शन वाली ZIP फ़ाइल सहेजने की जगह चुनें। इस निर्यात से Gintee का डेटा बहाल नहीं किया जा सकता।",
           create: "मैन्युअल बैकअप बनाएँ",
           restore: "बैकअप से बहाल करें",
           export: "पूरा डेटा निर्यात करें",
@@ -1603,7 +1605,7 @@ void i18n.use(initReactI18next).init({
           passwordMismatch: "दोनों पासवर्ड मेल नहीं खाते।",
           passwordTooLong: "पासवर्ड अधिकतम 1,024 UTF-8 बाइट का होना चाहिए।",
           restoreWarning:
-            "बैकअप से बहाल करने पर मौजूदा डेटाबेस बदल जाएगा। Billify मौजूदा डेटाबेस की सुरक्षा प्रति रखता है और ऐप फिर से शुरू होने पर बैकअप से डेटा बहाल करता है।",
+            "बैकअप से बहाल करने पर मौजूदा डेटाबेस बदल जाएगा। Gintee मौजूदा डेटाबेस की सुरक्षा प्रति रखता है और ऐप फिर से शुरू होने पर बैकअप से डेटा बहाल करता है।",
           restorePassword:
             "बैकअप पासवर्ड (बिना एन्क्रिप्शन वाले बैकअप के लिए खाली छोड़ें)",
           confirmReplace: "मैं समझता हूँ कि बहाल करने पर मौजूदा डेटाबेस बदल जाएगा।",
@@ -1815,9 +1817,9 @@ void i18n.use(initReactI18next).init({
         },
         sharing: {
           title: "दस्तावेज़ साझा करें",
-          subtitle: "{{name}} को भेजें। Billify इसी डिवाइस पर PDF और संदेश तैयार करता है।",
+          subtitle: "{{name}} को भेजें। Gintee इसी डिवाइस पर PDF और संदेश तैयार करता है।",
           attachNotice:
-            "Billify PDF को इसी डिवाइस पर सहेजता है। WhatsApp या ईमेल ऐप में सहेजी गई फ़ाइल स्वयं अटैच करें — Billify उसे अटैच नहीं कर सकता और कभी स्वयं संदेश नहीं भेजता।",
+            "Gintee PDF को इसी डिवाइस पर सहेजता है। WhatsApp या ईमेल ऐप में सहेजी गई फ़ाइल स्वयं अटैच करें — Gintee उसे अटैच नहीं कर सकता और कभी स्वयं संदेश नहीं भेजता।",
           stepSave: "1. PDF सहेजें, ज़रूरत हो तो फ़ोल्डर में दिखाएँ।",
           savePdf: "PDF सहेजें",
           saving: "सहेजा जा रहा है…",
@@ -1844,7 +1846,7 @@ void i18n.use(initReactI18next).init({
         reminders: {
           title: "भुगतान अनुस्मारक",
           subtitle:
-            "आयु-वर्ग के अनुसार अतिदेय बिल। WhatsApp या ईमेल में अनुस्मारक साझा करें; Billify स्वयं कुछ नहीं भेजता।",
+            "आयु-वर्ग के अनुसार अतिदेय बिल। WhatsApp या ईमेल में अनुस्मारक साझा करें; Gintee स्वयं कुछ नहीं भेजता।",
           loading: "भुगतान अनुस्मारक लोड हो रहे हैं…",
           errorLoad: "भुगतान अनुस्मारक लोड नहीं हो सके।",
           empty: "अभी कोई अतिदेय बिल नहीं है।",
@@ -2385,7 +2387,7 @@ void i18n.use(initReactI18next).init({
           subtitle:
             "आपके व्यवसाय में हुई हर बात, नवीनतम पहले।",
           inbox: "इनबॉक्स",
-          sendNew: "नई सूचना भेजें",
+          ...(__BILLIFY_DEV__ ? { sendNew: "नई सूचना भेजें" } : {}),
           categories: {
             sales: "बिक्री",
             payments: "भुगतान",
@@ -2397,7 +2399,7 @@ void i18n.use(initReactI18next).init({
           settings: {
             title: "सूचनाएँ",
             description:
-              "चुनें कि Billify इस डिवाइस पर आपको कैसे सूचित करे। टोस्ट बंद होने पर भी सूचनाएँ सूचना केंद्र में दिखती रहेंगी।",
+              "चुनें कि Gintee इस डिवाइस पर आपको कैसे सूचित करे। टोस्ट बंद होने पर भी सूचनाएँ सूचना केंद्र में दिखती रहेंगी।",
             showToasts: "टोस्ट सूचनाएँ दिखाएँ",
             showToastsHint:
               "टोस्ट सूचनाएँ ऐप के ऊपर दिखती हैं और अपने आप बंद हो जाती हैं।",
@@ -2410,9 +2412,11 @@ void i18n.use(initReactI18next).init({
               "top-right": "ऊपर दाएँ",
               "bottom-right": "नीचे दाएँ",
             },
-            test: "परीक्षण सूचना दिखाएँ",
-            testTitle: "परीक्षण सूचना",
-            testBody: "इस डिवाइस पर सूचनाएँ ऐसी दिखती हैं।",
+            ...(__BILLIFY_DEV__ ? {
+              test: "परीक्षण सूचना दिखाएँ",
+              testTitle: "परीक्षण सूचना",
+              testBody: "इस डिवाइस पर सूचनाएँ ऐसी दिखती हैं।",
+            } : {}),
             saved: "सूचना सेटिंग्स सहेजी गईं।",
             saveFailed: "सूचना सेटिंग्स सहेजी नहीं जा सकीं।",
             loadFailed: "सूचना सेटिंग्स लोड नहीं हो सकीं।",
@@ -2428,7 +2432,7 @@ void i18n.use(initReactI18next).init({
           title: "सॉफ़्टवेयर अपडेट",
           panelTitle: "अपडेट",
           description:
-            "Billify का नया संस्करण जाँचें। स्थापित करने से पहले अपडेट सत्यापित किया जाता है।",
+            "Gintee का नया संस्करण जाँचें। स्थापित करने से पहले अपडेट सत्यापित किया जाता है।",
           currentVersion: "वर्तमान संस्करण",
           lastChecked: "अंतिम जाँच",
           neverChecked: "कभी नहीं",
@@ -2485,7 +2489,7 @@ void i18n.use(initReactI18next).init({
           },
           updateRequired: {
             title: "अपडेट आवश्यक है",
-            body: "Billify का यह संस्करण अब समर्थित नहीं है। Billify का उपयोग जारी रखने के लिए अपडेट स्थापित करें। आप पहले अपना डेटा बैकअप या निर्यात कर सकते हैं।",
+            body: "Gintee का यह संस्करण अब समर्थित नहीं है। Gintee का उपयोग जारी रखने के लिए अपडेट स्थापित करें। आप पहले अपना डेटा बैकअप या निर्यात कर सकते हैं।",
             backupLink: "डेटा बैकअप या निर्यात करें",
             installNow: "अभी स्थापित करें",
             installFailed: "अपडेट स्थापित नहीं हो सका।",

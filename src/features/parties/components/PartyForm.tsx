@@ -1002,6 +1002,7 @@ export function PartyForm({
           </button>
         )}
         <button
+          aria-busy={isSubmitting || createParty.isPending || updateParty.isPending}
           type="submit"
           disabled={
             isSubmitting || createParty.isPending || updateParty.isPending

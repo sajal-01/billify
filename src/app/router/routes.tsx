@@ -41,6 +41,7 @@ import { NotificationsPage } from "@/features/notifications/NotificationsPage";
 // keeps the previous page mounted until the chunk resolves.
 import { ReportsPage } from "@/features/reports/pages/ReportsPage";
 import { ExpensesPage } from "@/features/operations/pages/ExpensesPage";
+
 import { SettingsPage } from "@/features/settings/pages/SettingsPage";
 import { SystemHealthPage } from "@/features/system-health/SystemHealthPage";
 
@@ -136,6 +137,7 @@ const ProductionOrderDetailPage = lazy(() =>
     default: m.ProductionOrderDetailPage,
   })),
 );
+const SupportPage = lazy(() => import("@/features/support/SupportPage").then((m) => ({ default: m.SupportPage })));
 const WallyPage = lazy(() =>
   import("@/features/wally/pages/WallyPage").then((m) => ({
     default: m.WallyPage,
@@ -322,6 +324,7 @@ export const routes: RouteObject[] = [
           { path: "banking", element: lazyElement(BankingPage) },
           { path: "reports", element: readyElement(<ReportsPage />) },
           { path: "expenses", element: readyElement(<ExpensesPage />) },
+          { path: "support", element: lazyElement(SupportPage) },
           { path: "settings", element: readyElement(<SettingsPage />) },
           {
             path: "settings/data-backup",

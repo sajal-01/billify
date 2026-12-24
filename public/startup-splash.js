@@ -1,15 +1,13 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
-/* global document, window, MutationObserver, performance */
+/* global document, window, MutationObserver */
 
 // Kept out of the React bundle so a slow entry chunk cannot delay the spinner.
 (() => {
   const splash = document.getElementById("startup-splash");
   const root = document.getElementById("root");
   const spinner = splash.querySelector(".startup-splash-spinner");
-  const shine = splash.querySelector(".startup-splash-shine");
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const startedAt = performance.now();
   const duration = 5000;
   let still = motion.matches;
   let timelineDone = false;
@@ -46,13 +44,6 @@
     if (!motion.matches || still) return;
     still = true;
     splash.setAttribute("data-settled", "");
-    if (!timelineDone) {
-      // Skip the motion without starting the slow-load spinner early.
-      slowTimer = window.setTimeout(
-        finishTimeline,
-        Math.max(0, duration - (performance.now() - startedAt)),
-      );
-    }
     update();
   }
 
@@ -64,13 +55,8 @@
   motion.addEventListener("change", onMotionChange);
   splash.addEventListener("animationend", (event) => {
     if (
-      event.target === shine &&
-      event.animationName === "billify-splash-shine"
-    ) {
-      finishTimeline();
-    } else if (
       event.target === splash &&
-      event.animationName === "billify-splash-dismiss"
+      event.animationName === "gintee-splash-dismiss"
     ) {
       unmount();
     }
@@ -78,9 +64,9 @@
 
   if (still) {
     splash.setAttribute("data-settled", "");
-    slowTimer = window.setTimeout(finishTimeline, duration);
   } else {
     splash.setAttribute("data-animate", "");
   }
+  slowTimer = window.setTimeout(finishTimeline, duration);
   update();
 })();

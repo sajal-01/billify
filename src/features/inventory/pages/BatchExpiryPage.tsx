@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "@/components/common/PageHeader";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
+import { SearchInput } from "@/components/ui/search-input";
 import { Button } from "@/components/ui/button";
 import { useUIStore } from "@/stores/ui-store";
 import { formatDate } from "@/lib/format";
@@ -188,7 +189,7 @@ export function BatchExpiryPage() {
           )}
 
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table data-slot="table" className="w-full text-sm">
               <caption className="sr-only">
                 Batches expiring within {windowDays} days
               </caption>
@@ -282,13 +283,12 @@ export function BatchExpiryPage() {
               >
                 Serial number
               </label>
-              <input
+              <SearchInput
                 id="serial_search"
-                type="search"
                 value={serialSearch}
                 onChange={(e) => setSerialSearch(e.target.value)}
                 placeholder="Type part of a serial number"
-                className="mt-1 min-h-11 w-64 rounded border border-input bg-background px-3 text-sm"
+                wrapperClassName="mt-1 w-64 max-w-full"
               />
             </div>
             <div>
@@ -313,7 +313,7 @@ export function BatchExpiryPage() {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table data-slot="table" className="w-full text-sm">
               <caption className="sr-only">Serial register</caption>
               <thead>
                 <tr className="border-b text-left">

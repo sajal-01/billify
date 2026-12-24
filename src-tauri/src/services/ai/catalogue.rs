@@ -43,6 +43,7 @@ impl ModelArtifact {
     ///
     /// A development override carries a complete URL with an empty revision.
     pub fn url(&self) -> String {
+        #[cfg(billify_dev)]
         if self.revision.is_empty() {
             return self.repo.to_string();
         }
@@ -96,6 +97,12 @@ pub fn artifact(tier: ModelTier) -> ModelArtifact {
 /// downloader, resume and verification against a small fixture. It is ignored
 /// in a release build, and a release build also ignores it at compile time so
 /// no shipped binary can be redirected by an environment variable.
+#[cfg(not(billify_dev))]
+pub fn artifact_for(tier: ModelTier, _: OverrideOptions) -> ModelArtifact {
+    artifact(tier)
+}
+
+#[cfg(billify_dev)]
 pub fn artifact_for(tier: ModelTier, override_options: OverrideOptions) -> ModelArtifact {
     if !override_options.allowed {
         return artifact(tier);
@@ -138,12 +145,14 @@ pub fn artifact_for(tier: ModelTier, override_options: OverrideOptions) -> Model
 /// production-channel binaries ignore the variables entirely.
 #[derive(Debug, Clone, Copy)]
 pub struct OverrideOptions {
+    #[cfg(any(billify_dev, test))]
     pub allowed: bool,
 }
 
 impl OverrideOptions {
     pub const fn development() -> Self {
         Self {
+            #[cfg(any(billify_dev, test))]
             allowed: cfg!(billify_dev),
         }
     }

@@ -22,7 +22,6 @@ function mountSplash(reducedMotion = false) {
   document.body.append(host);
   const splash = document.getElementById("startup-splash")!;
   const root = document.getElementById("root")!;
-  const shine = splash.querySelector(".startup-splash-shine")!;
   const spinner = splash.querySelector<HTMLElement>(".startup-splash-spinner")!;
   const endAnimation = (target: Element, animationName: string) => {
     target.dispatchEvent(
@@ -31,7 +30,7 @@ function mountSplash(reducedMotion = false) {
       }),
     );
   };
-  return { splash, root, spinner, motion, shine, endAnimation };
+  return { splash, root, spinner, motion, endAnimation };
 }
 
 afterEach(() => {
@@ -40,26 +39,28 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("waits for the shine when the first screen was ready before the controller loaded", () => {
-  const { splash, root, spinner, shine, endAnimation } = mountSplash();
+it("waits for the logo when the first screen was ready before the controller loaded", async () => {
+  const { splash, root, spinner, endAnimation } = mountSplash();
   render(<StartupReady />);
   runController();
   expect(spinner.hidden).toBe(true);
   expect(splash.hasAttribute("data-dismiss")).toBe(false);
 
-  endAnimation(shine, "billify-splash-shine");
+  vi.advanceTimersByTime(5000);
+  await Promise.resolve();
   expect(spinner.hidden).toBe(true);
   expect(splash.hasAttribute("data-dismiss")).toBe(true);
-  endAnimation(splash, "billify-splash-dismiss");
+  endAnimation(splash, "gintee-splash-dismiss");
   expect(splash.isConnected).toBe(false);
   expect(root.hasAttribute("inert")).toBe(false);
 });
 
 it("shows the 12 ticks only while waiting for a slow startup", async () => {
-  const { splash, spinner, shine, endAnimation } = mountSplash();
+  const { splash, spinner, endAnimation } = mountSplash();
   runController();
   expect(spinner.hidden).toBe(true);
-  endAnimation(shine, "billify-splash-shine");
+  vi.advanceTimersByTime(5000);
+  await Promise.resolve();
   expect(spinner.hidden).toBe(false);
   expect(spinner.querySelectorAll(".ld-ticks i")).toHaveLength(12);
 
@@ -67,7 +68,7 @@ it("shows the 12 ticks only while waiting for a slow startup", async () => {
   await Promise.resolve();
   expect(spinner.hidden).toBe(true);
   expect(splash.hasAttribute("data-dismiss")).toBe(true);
-  endAnimation(splash, "billify-splash-dismiss");
+  endAnimation(splash, "gintee-splash-dismiss");
 });
 
 it("skips choreography and dismisses immediately on a fast reduced-motion startup", async () => {
@@ -92,11 +93,12 @@ it("waits five seconds before showing the reduced-motion loading indicator", asy
   expect(splash.isConnected).toBe(false);
 });
 
-it("stops an in-progress handoff if reduced motion is enabled", () => {
-  const { splash, motion, shine, endAnimation } = mountSplash();
+it("stops an in-progress handoff if reduced motion is enabled", async () => {
+  const { splash, motion } = mountSplash();
   render(<StartupReady />);
   runController();
-  endAnimation(shine, "billify-splash-shine");
+  vi.advanceTimersByTime(5000);
+  await Promise.resolve();
   expect(splash.hasAttribute("data-dismiss")).toBe(true);
   motion.matches = true;
   motion.dispatchEvent(new Event("change"));

@@ -184,6 +184,7 @@ function ModelRow({
 
   const needsTerms = !model.terms_accepted;
   const diskProblem = requirement !== null && !requirement.enough_disk;
+  const deviceLimit = requirement?.device_limit;
 
   return (
     <li
@@ -243,7 +244,7 @@ function ModelRow({
         <Button
           size="sm"
           variant={selected ? "secondary" : "outline"}
-          disabled={anyBusy || selected || !installed}
+          disabled={anyBusy || selected || !installed || Boolean(deviceLimit)}
           title={!installed ? t("wally.models.selectNeedsDownload") : undefined}
           onClick={() => onSelect(model.tier)}
         >
@@ -269,7 +270,7 @@ function ModelRow({
           >
             {t("wally.models.remove")}
           </Button>
-        ) : needsTerms ? (
+        ) : deviceLimit ? null : needsTerms ? (
           <Button size="sm" variant="ghost" onClick={() => setTermsOpen(true)}>
             {t("wally.models.reviewTerms")}
           </Button>
@@ -286,7 +287,13 @@ function ModelRow({
         )}
       </div>
 
-      {needsTerms && termsOpen && (
+      {deviceLimit && (
+        <p className="m-0 text-xs text-muted-foreground" role="status">
+          {deviceLimit}
+        </p>
+      )}
+
+      {!deviceLimit && needsTerms && termsOpen && (
         <div className="flex flex-col gap-2 rounded-md border bg-muted/40 p-2.5">
           <p className="m-0 text-xs font-medium">{t("wally.models.termsTitle")}</p>
           <ul className="m-0 flex list-disc flex-col gap-1 ps-4 text-[11px] text-muted-foreground">
@@ -312,7 +319,7 @@ function ModelRow({
         </div>
       )}
 
-      {diskProblem && requirement && (
+      {!deviceLimit && diskProblem && requirement && (
         <p className="m-0 flex items-start gap-1.5 text-[11px] text-destructive">
           <CircleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
           <span>

@@ -11,9 +11,7 @@ pub use billing_core;
 use std::sync::Arc;
 use tauri::Manager;
 
-/// Adds the developer-only commands to the Specta/Tauri command list only
-/// when the `dev` channel cfg is active. The common token list is forwarded
-/// unchanged so both lists stay identical apart from the dev entries.
+/// Add profile-specific commands to the runtime without exporting them in the shared client.
 macro_rules! with_dev_commands {
     ($include_dev:expr; $($common:tt)*) => {{
         match $include_dev {
@@ -31,7 +29,22 @@ macro_rules! with_dev_commands {
 }
 
 fn bindings(include_dev: bool) -> tauri_specta::Builder<tauri::Wry> {
-    let all = with_dev_commands![include_dev;
+    macro_rules! profile_commands {
+        ($($common:tt)*) => {{
+            #[cfg(not(gintee_release))]
+            if include_dev {
+                with_dev_commands![include_dev; $($common)*
+                    commands::support::search_support_docs,
+                    commands::support::open_support_doc,
+                ]
+            } else {
+                tauri_specta::collect_commands![$($common)*]
+            }
+            #[cfg(gintee_release)]
+            with_dev_commands![include_dev; $($common)*]
+        }};
+    }
+    let all = profile_commands![
         commands::auth::get_auth_session,
         commands::auth::auth_login,
         commands::auth::auth_prepare_recovery,
@@ -85,6 +98,7 @@ fn bindings(include_dev: bool) -> tauri_specta::Builder<tauri::Wry> {
         commands::toggle_unit_active,
         commands::list_tax_rates,
         commands::search_hsn_sac,
+        commands::search_hsn_options,
         commands::create_hsn_sac,
         commands::find_item_by_barcode,
         commands::bulk_update_items,
@@ -408,6 +422,7 @@ fn bindings(include_dev: bool) -> tauri_specta::Builder<tauri::Wry> {
         commands::notifications::notification_settings_get,
         commands::notifications::notification_settings_set,
         commands::automation::automation_status,
+        commands::support::send_support_ticket,
         commands::automation::automation_set_online,
         commands::automation::automation_save_job,
         commands::automation::automation_delete_job,
@@ -438,7 +453,7 @@ fn bindings(include_dev: bool) -> tauri_specta::Builder<tauri::Wry> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let runtime_bindings = bindings(true);
-    #[cfg(all(desktop, debug_assertions))]
+    #[cfg(all(desktop, debug_assertions, billify_dev))]
     export_bindings().expect("Failed to export IPC bindings");
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -446,7 +461,8 @@ pub fn run() {
     #[cfg(target_os = "android")]
     let builder = builder
         .plugin(tauri_plugin_fs::init())
-        .plugin(commands::update::android_plugin());
+        .plugin(commands::update::android_plugin())
+        .plugin(services::ai::capabilities::android_plugin());
     #[cfg(desktop)]
     let builder = builder
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -463,6 +479,17 @@ pub fn run() {
         ))
         .setup(|app| {
             let root = app.path().app_data_dir()?;
+            // Preserve the previous desktop installation's workspaces in place.
+            #[cfg(desktop)]
+            let root = root
+                .parent()
+                .map(|parent| parent.join("com.tectune.billify"))
+                .filter(|legacy| {
+                    !root.join("workspaces.sqlite").exists()
+                        && legacy.join("workspaces.sqlite").is_file()
+                })
+                .unwrap_or(root);
+            let install_root = root.clone();
             let (database, auth, log_guard, workspaces) = tauri::async_runtime::block_on(
                 tauri::async_runtime::spawn_blocking(move || -> db::DbResult<_> {
                     let workspaces = services::workspaces::Workspaces::open(&root)?;
@@ -511,6 +538,12 @@ pub fn run() {
             app.manage(Arc::clone(&database));
             app.manage(Arc::new(auth));
             app.manage(log_guard);
+            #[cfg(target_os = "android")]
+            let manager = services::ai::ModelManager::with_android(
+                services::ai::download::models_dir(&worker_path),
+                app.handle().clone(),
+            );
+            #[cfg(not(target_os = "android"))]
             let manager = app.path().resource_dir().map_or_else(
                 |_| crate::services::ai::ModelManager::new(),
                 |resources| {
@@ -545,9 +578,8 @@ pub fn run() {
             app.manage(Arc::new(commands::wally::DownloadRegistry::new()));
             // R01: install identity (UUID v4, app data, never sent in R01),
             // update state machine and pending download handles.
-            let install_id =
-                crate::services::update::load_or_create_install_id(&app.path().app_data_dir()?)
-                    .map_err(|_| std::io::Error::other("Install ID initialization failed"))?;
+            let install_id = crate::services::update::load_or_create_install_id(&install_root)
+                .map_err(|_| std::io::Error::other("Install ID initialization failed"))?;
             app.manage(crate::services::update::InstallId(install_id));
             let update_runtime = Arc::new(crate::services::update::UpdateRuntime::new());
             let pending_updates = Arc::new(commands::update::PendingUpdates::new());
@@ -610,7 +642,7 @@ pub fn run() {
     });
 }
 
-#[cfg(any(all(desktop, debug_assertions), test))]
+#[cfg(any(all(desktop, debug_assertions, billify_dev), test))]
 fn export_bindings() -> Result<(), Box<dyn std::error::Error>> {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -626,7 +658,7 @@ fn export_bindings() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-#[cfg(any(all(desktop, debug_assertions), test))]
+#[cfg(any(all(desktop, debug_assertions, billify_dev), test))]
 fn normalize_bindings(generated: &str) -> Result<String, std::io::Error> {
     const EXPECTED: &str = "error: e as any";
     if generated.matches(EXPECTED).count() != 1 {
@@ -692,16 +724,26 @@ mod tests {
             );
         }
         assert_dev_commands(&generated, false);
+        assert_support_commands(&generated, false);
     }
 
     #[test]
-    fn runtime_command_bindings_match_build_channel() {
+    fn runtime_command_bindings_match_app_profile() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("bindings.ts");
         super::bindings(true)
             .export(specta_typescript::Typescript::default(), &path)
             .unwrap();
-        assert_dev_commands(&std::fs::read_to_string(path).unwrap(), cfg!(billify_dev));
+        let generated = std::fs::read_to_string(path).unwrap();
+        assert_dev_commands(&generated, cfg!(billify_dev));
+        assert_support_commands(&generated, !cfg!(gintee_release));
+    }
+
+    fn assert_support_commands(generated: &str, expected: bool) {
+        for command in ["search_support_docs", "open_support_doc"] {
+            assert_eq!(generated.contains(command), expected, "command {command}");
+        }
+        assert!(generated.contains("send_support_ticket"));
     }
 
     fn assert_dev_commands(generated: &str, expected: bool) {

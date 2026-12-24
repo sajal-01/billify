@@ -132,6 +132,7 @@ export function RecoveryKitScreen({
           }
         />
         <Button
+          aria-busy={pending}
           type="button"
           disabled={pending || logout.isPending}
           onClick={() => void download()}

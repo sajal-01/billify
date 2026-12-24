@@ -10,7 +10,7 @@
 #![allow(clippy::field_reassign_with_default)]
 
 use agent_core::{OutcomeStatus, ToolCallProposal};
-use billify_lib::{
+use gintee_lib::{
     db::{self, Database},
     services::{
         agent_documents,

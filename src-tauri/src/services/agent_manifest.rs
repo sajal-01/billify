@@ -2990,6 +2990,7 @@ pub const COMMAND_COVERAGE: &[CommandCoverage] = &[
         service: "commands::wally",
         screen: "Wally",
     },
+    #[cfg(any(billify_dev, test))]
     CommandCoverage {
         command: "wally_set_developer_mode",
         class: CoverageClass::UserOnly,
@@ -3006,6 +3007,7 @@ pub const COMMAND_COVERAGE: &[CommandCoverage] = &[
         service: "services::edition",
         screen: "Account menu / Settings",
     },
+    #[cfg(any(billify_dev, test))]
     CommandCoverage {
         command: "edition_set",
         class: CoverageClass::UserOnly,
@@ -3174,6 +3176,7 @@ pub const COMMAND_COVERAGE: &[CommandCoverage] = &[
         service: "commands::update",
         screen: "App shell",
     },
+    #[cfg(any(billify_dev, test))]
     CommandCoverage {
         command: "update_set_endpoint_override",
         class: CoverageClass::UserOnly,
@@ -3182,6 +3185,7 @@ pub const COMMAND_COVERAGE: &[CommandCoverage] = &[
         service: "commands::update",
         screen: "Settings / Updates (dev builds)",
     },
+    #[cfg(any(billify_dev, test))]
     CommandCoverage {
         command: "update_get_endpoint_override",
         class: CoverageClass::UserOnly,

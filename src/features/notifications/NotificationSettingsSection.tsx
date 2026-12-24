@@ -26,11 +26,32 @@ function isPosition(value: string): value is ToastPosition {
   return (toastPositions as readonly string[]).includes(value);
 }
 
+function TestNotificationButton() {
+  const { t } = useTranslation(undefined, i18nProps);
+  const toast = useToast();
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      onClick={() =>
+        toast.info({
+          title: t("notifications.settings.testTitle"),
+          body: t("notifications.settings.testBody"),
+          persist: false,
+        })
+      }
+    >
+      <BellRing aria-hidden="true" />
+      {t("notifications.settings.test")}
+    </Button>
+  );
+}
+
 export function NotificationSettingsSection() {
   const { t } = useTranslation(undefined, i18nProps);
   useNotificationSettingsSync();
   const saveMutation = useSaveNotificationSettings();
-  const toast = useToast();
+
   const settings = useToastStore((state) => state.settings);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -113,20 +134,7 @@ export function NotificationSettingsSection() {
         </select>
       </div>
 
-      <Button
-        type="button"
-        variant="outline"
-        onClick={() =>
-          toast.info({
-            title: t("notifications.settings.testTitle"),
-            body: t("notifications.settings.testBody"),
-            kind: "test",
-          })
-        }
-      >
-        <BellRing aria-hidden="true" />
-        {t("notifications.settings.test")}
-      </Button>
+      {__BILLIFY_DEV__ && <TestNotificationButton />}
 
       {message && (
         <p role="status" className="m-0 text-sm text-success">

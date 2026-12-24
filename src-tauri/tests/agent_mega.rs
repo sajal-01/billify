@@ -9,7 +9,7 @@
 use agent_core::{
     ActionClass, AgentMode, ModeDecision, OutcomeStatus, ToolCallProposal, decide_agent_action,
 };
-use billify_lib::{
+use gintee_lib::{
     db::{self, Database},
     services::{
         agent_approvals,
@@ -170,7 +170,7 @@ fn fixture() -> Fixture {
     )
     .unwrap();
 
-    let conversation_id = billify_lib::services::agent::create_conversation(&db)
+    let conversation_id = gintee_lib::services::agent::create_conversation(&db)
         .unwrap()
         .id;
     Fixture {
@@ -218,7 +218,7 @@ fn draft_input(fx: &Fixture) -> SalesInvoiceInput {
             quantity: "2".into(),
             unit_code: None,
             unit_price: Some("100.00".into()),
-            discount: billify_lib::services::gst_preview::PreviewDiscount::None,
+            discount: gintee_lib::services::gst_preview::PreviewDiscount::None,
             tax_inclusive: None,
             treatment: None,
             is_optional: None,
@@ -242,7 +242,7 @@ fn call_authorized(
     fx: &Fixture,
     tool: &str,
     arguments: Value,
-) -> billify_lib::services::agent_tools::ToolObservation {
+) -> gintee_lib::services::agent_tools::ToolObservation {
     execute_authorized(
         &fx.db,
         &ToolCallProposal {
@@ -582,7 +582,7 @@ fn approving_an_issue_executes_once_and_verifies_committed_records() {
     assert_eq!(movements_after, 1, "retry must not post twice");
 
     // Same operation key with a different payload is refused.
-    let conflict = billify_lib::services::agent_execution::execute_action(
+    let conflict = gintee_lib::services::agent_execution::execute_action(
         &fx.db,
         "sales.invoice.issue",
         &json!({
@@ -590,7 +590,7 @@ fn approving_an_issue_executes_once_and_verifies_committed_records() {
             "expected_version": 1,
             "operation_key": "op-issue-1",
         }),
-        &billify_lib::services::agent_execution::ExecutionContext {
+        &gintee_lib::services::agent_execution::ExecutionContext {
             session_id: SESSION,
             mode: "full",
         },
@@ -882,9 +882,9 @@ fn agent_payment_and_manual_payment_commit_identically() {
         observation.outcome.as_ref().map(|o| o.status),
         Some(OutcomeStatus::Committed)
     );
-    let agent = billify_lib::services::payments::list_payments(
+    let agent = gintee_lib::services::payments::list_payments(
         &fx.db,
-        billify_lib::services::payments::ListPaymentsInput {
+        gintee_lib::services::payments::ListPaymentsInput {
             financial_year_id: None,
             party_id: Some(fx.party_id.clone()),
             payment_type: Some("receipt".into()),
@@ -1008,7 +1008,7 @@ fn untrusted_record_text_stays_data_in_tool_results() {
 fn windows_native_billing_release_gate() {
     use agent_core::{ChatChunk, Part};
     use ai_runtime::{Cancellation, LiteRtEngine, ModelEngine};
-    use billify_lib::services::agent;
+    use gintee_lib::services::agent;
     use std::{
         path::PathBuf,
         sync::{Arc, Mutex},

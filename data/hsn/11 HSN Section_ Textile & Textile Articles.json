@@ -1,1 +1,1065 @@
-[{"HSN":5001,"New GST Rate":0,"Old GST Rate":0,"Description":"Silk-worm cocoons suitable for reeling"},{"HSN":5002,"New GST Rate":0,"Old GST Rate":0,"Description":"Raw silk (not thrown)"},{"HSN":5003,"New GST Rate":0,"Old GST Rate":"0% or 5%","Description":"Silk waste (including cocoons unsuitable for reeling, yarn waste and garnetted stock)"},{"HSN":5004,"New GST Rate":5,"Old GST Rate":5,"Description":"Silk yarn (other than yarn spun from silk waste) not put up for retail sale"},{"HSN":5005,"New GST Rate":5,"Old GST Rate":5,"Description":"Yarn spun from silk waste, not put up for retail sale"},{"HSN":5006,"New GST Rate":"5% or 18% — Silk yarn put up for retail sale 5%; silk-worm gut 18% (not covered by the 5% silk yarn entry).","Old GST Rate":5,"Description":"Silk yarn and yarn spun from silk waste, put up for retail sale; silk-worm gut"},{"HSN":5007,"New GST Rate":"5 — Exempt for Khadi fabric sold through KVIC or KVIC-certified institutions/outlets; 5% otherwise.","Old GST Rate":5,"Description":"Woven fabrics of silk or of silk waste"},{"HSN":5101,"New GST Rate":0,"Old GST Rate":0,"Description":"Wool, not carded or combed"},{"HSN":5102,"New GST Rate":0,"Old GST Rate":0,"Description":"Fine or coarse animal hair, not carded or combed"},{"HSN":5103,"New GST Rate":0,"Old GST Rate":0,"Description":"Waste of wool or of fine or coarse animal hair, including yarn waste but excluding garnetted stock"},{"HSN":5104,"New GST Rate":5,"Old GST Rate":5,"Description":"Garnetted stock of wool or of fine or coarse animal hair"},{"HSN":5105,"New GST Rate":5,"Old GST Rate":5,"Description":"Wool and fine or coarse animal hair, carded or combed (including combed wool in fragments)"},{"HSN":5106,"New GST Rate":5,"Old GST Rate":5,"Description":"Yarn of carded wool, not put up for retail sale"},{"HSN":5107,"New GST Rate":5,"Old GST Rate":5,"Description":"Yarn of combed wool, not put up for retail sale"},{"HSN":5108,"New GST Rate":5,"Old GST Rate":5,"Description":"Yarn of fine animal hair (carded or combed), not put up for retail sale"},{"HSN":5109,"New GST Rate":5,"Old GST Rate":5,"Description":"Yarn of wool or fine animal hair, put up for retail sale"},{"HSN":5110,"New GST Rate":5,"Old GST Rate":5,"Description":"Yarn of coarse animal hair or of horse hair (including gimped horsehair yarn), whether or not put up for retail sale"},{"HSN":5111,"New GST Rate":"5 — Exempt (0%) for khadi fabric sold through KVIC or KVIC-certified institutions/outlets; 5% otherwise. Source: Notification 10/2025-Central Tax (Rate), S. No. 145.","Old GST Rate":5,"Description":"Woven fabrics of carded wool or of carded fine animal hair"},{"HSN":5112,"New GST Rate":"5 — Exempt (0%) for khadi fabric sold through KVIC or KVIC-certified institutions/outlets; 5% otherwise. Source: Notification 10/2025-Central Tax (Rate), S. No. 145.","Old GST Rate":5,"Description":"Woven fabrics of combed wool or of combed fine animal hair"},{"HSN":5113,"New GST Rate":"5 — Exempt (0%) for khadi fabric sold through KVIC or KVIC-certified institutions/outlets; 5% otherwise. Source: Notification 10/2025-Central Tax (Rate), S. No. 145.","Old GST Rate":5,"Description":"Woven fabrics of coarse animal hair or of horse hair"},{"HSN":5201,"New GST Rate":5,"Old GST Rate":5,"Description":"Cotton, not carded or combed"},{"HSN":5202,"New GST Rate":5,"Old GST Rate":5,"Description":"Cotton waste (including yarn waste and garnetted stock)"},{"HSN":5203,"New GST Rate":5,"Old GST Rate":5,"Description":"Cotton, carded or combed"},{"HSN":5204,"New GST Rate":5,"Old GST Rate":5,"Description":"Cotton sewing thread, whether or not put up for retail sale"},{"HSN":5205,"New GST Rate":5,"Old GST Rate":5,"Description":"Cotton yarn (other than sewing thread), containing 85% or more by weight of cotton, not put up for retail sale"},{"HSN":5206,"New GST Rate":5,"Old GST Rate":5,"Description":"Cotton yarn (other than sewing thread), containing less than 85% by weight of cotton, not put up for retail sale"},{"HSN":5207,"New GST Rate":5,"Old GST Rate":5,"Description":"Cotton yarn (other than sewing thread) put up for retail sale"},{"HSN":5208,"New GST Rate":5,"Old GST Rate":"5% or 12%","Description":"Woven fabrics of cotton, containing 85% or more by weight of cotton, weighing not more than 200 g/m2"},{"HSN":5209,"New GST Rate":5,"Old GST Rate":5,"Description":"Woven fabrics of cotton, containing 85% or more by weight of cotton, weighing more than 200 g/m2"},{"HSN":5210,"New GST Rate":5,"Old GST Rate":"5% or 12%","Description":"Woven fabrics of cotton, containing less than 85% by weight of cotton, mixed mainly or solely with man-made fibres, weighing not more than 200 g/m"},{"HSN":5211,"New GST Rate":5,"Old GST Rate":5,"Description":"Woven fabrics of cotton, containing less than 85% by weight of cotton, mixed mainly or solely with man-made fibres, weighing more than 200 g/m2"},{"HSN":5212,"New GST Rate":5,"Old GST Rate":5,"Description":"Other woven fabrics of cotton"},{"HSN":5301,"New GST Rate":5,"Old GST Rate":5,"Description":"Flax, raw or processed but not spun; flax tow and waste (including yarn waste and garnetted stock)"},{"HSN":5302,"New GST Rate":5,"Old GST Rate":5,"Description":"True hemp (cannabis sativa l ), raw or processed but not spun; tow and waste of true hemp (including yarn waste and garnetted stock)"},{"HSN":5303,"New GST Rate":"0% or 5% — Exempt for jute fibre, raw or processed but not spun; 5% for other bast fibres, tow and waste.","Old GST Rate":"0% or 5%","Description":"Jute and other textile bast fibres (excluding flax, true hemp and ramie),raw or processed but not spun; tow and waste of these fibres(including yarn waste and garnetted stock)"},{"HSN":5305,"New GST Rate":"0% or 5% — Exempt for coir fibre and loose coir pith compost; 5% for abaca, ramie, other fibres and other coir pith products.","Old GST Rate":"0% or 5%","Description":"Coconut, abaca (manila hemp or musa textiles nee), ramie and other vegetable textile fibres, not elsewhere specified or included, raw or processed but not spun; tow, noils and waste of these fibres (including yarn waste and garneted stock)"},{"HSN":5306,"New GST Rate":5,"Old GST Rate":"0% or 5%","Description":"Flax yarn: All goods [other than coconut coir fibre] including yarn of flax, jute, other textile bast fibres, other vegetable textile fibres; paper yarn, including coir pith compost, other than pre-packaged and labelled"},{"HSN":5307,"New GST Rate":5,"Old GST Rate":"0% or 5%","Description":"Yarn of jute or of other textile bast fibres of heading 5303 [other than coconut coir fibre] including yarn of flax, jute, other textile bast fibres, other vegetable textile fibres; paper yarn, including coir pith compost, other than pre-packaged and labelled"},{"HSN":5308,"New GST Rate":5,"Old GST Rate":"0% or 5%","Description":"Yarn of other vegetable textile fibres;paper yarn: All goods [other than coconut coir fibre] including yarn of flax, jute, other textile bast fibres, other vegetable textile fibres; paper yarn, including coir pith compost, other than pre-packaged and labelled"},{"HSN":5309,"New GST Rate":5,"Old GST Rate":5,"Description":"Woven fabrics of flax"},{"HSN":5310,"New GST Rate":5,"Old GST Rate":5,"Description":"Woven fabrics of jute or of other textile base fibres of heading 5303"},{"HSN":5311,"New GST Rate":5,"Old GST Rate":5,"Description":"Woven fabrics of other vegetable textile fibres;"},{"HSN":5401,"New GST Rate":5,"Old GST Rate":12,"Description":"Sewing thread of man-made filaments, whether or not put up for retail sale"},{"HSN":5402,"New GST Rate":5,"Old GST Rate":"12% or 18%","Description":"Synthetic filament yarn (other than sewing thread), not put up for retail sale, including synthetic monofilament of less than 67 decitex"},{"HSN":5403,"New GST Rate":5,"Old GST Rate":"12% or 18%","Description":"Artificial filament yarn (other than sewing thread), not put for retail sale, including artificial mono filament of less than 67 decitex"},{"HSN":5404,"New GST Rate":5,"Old GST Rate":"12% or 18%","Description":"Synthetic monofilament of 67 decitex or more and of which no crosssectional dimension exceeds 1 mm; strip and the like (for example, artificial straw) of synthetictextile materials of an apparent width not exceeding 5 mm"},{"HSN":5405,"New GST Rate":5,"Old GST Rate":"12% or 18%","Description":"Artificial monofilament of 67 decitex or more and of which no cross-sectional dimension exceeds 1 mm; strip and the like (for example, artificial straw) of artificial textile materials of an apparent width not exceeding 5 mm"},{"HSN":5406,"New GST Rate":5,"Old GST Rate":"12% or 18%","Description":"Man-made filament yarn (other than sewing thread), put up for retail sale"},{"HSN":5407,"New GST Rate":5,"Old GST Rate":5,"Description":"Woven fabrics of synthetic filament yarn, including woven fabrics obtained from materials of heading 5404"},{"HSN":5408,"New GST Rate":5,"Old GST Rate":5,"Description":"Woven fabrics of artificial filament yarn, including woven fabrics obtained from materials of heading 5405"},{"HSN":5501,"New GST Rate":5,"Old GST Rate":18,"Description":"Wool, not carded or combed : synthetic filament tow"},{"HSN":5502,"New GST Rate":5,"Old GST Rate":18,"Description":"Artificial filament tow"},{"HSN":5503,"New GST Rate":5,"Old GST Rate":18,"Description":"Synthetic staple fibres, not carded, combed or otherwise processed for spinning"},{"HSN":5504,"New GST Rate":5,"Old GST Rate":18,"Description":"Artificial staple fibres, not carded, combed or otherwise processed for spinning"},{"HSN":5505,"New GST Rate":5,"Old GST Rate":18,"Description":"Waste (including noils, yarn waste and garnetted stock) of man-made fibres"},{"HSN":5506,"New GST Rate":5,"Old GST Rate":18,"Description":"Synthetic staple fibres, carded combed or otherwise processed for spinning"},{"HSN":5507,"New GST Rate":5,"Old GST Rate":18,"Description":"Artificial staple fibres, carded, combed or otherwise processed for spinning"},{"HSN":5508,"New GST Rate":5,"Old GST Rate":12,"Description":"Sewing thread of man-made staple fibres, whether or not put up for retail sale"},{"HSN":5509,"New GST Rate":5,"Old GST Rate":"12% or 18%","Description":"Yarn (other than sewing thread) of synthetic staple fibres, not put up for retail sale"},{"HSN":5510,"New GST Rate":5,"Old GST Rate":12,"Description":"Yarn (other than sewing thread) of artificial staple fibres, not put up for retail sale"},{"HSN":5511,"New GST Rate":5,"Old GST Rate":12,"Description":"Yarn (other than sewing thread) of man-made staple fibres, put up for retail sale"},{"HSN":5512,"New GST Rate":"5 — 5% generally; 0% (exempt) for Khadi fabric sold through KVIC or KVIC-certified institutions or outlets.","Old GST Rate":5,"Description":"Woven fabrics of synthetic staple fibres, containing 85% or more by weight of synthetic staple fibres"},{"HSN":5513,"New GST Rate":"5 — 5% generally; 0% (exempt) for Khadi fabric sold through KVIC or KVIC-certified institutions or outlets.","Old GST Rate":5,"Description":"Woven fabrics of synthetic staple fibres, containing less than 85% by weight of such fibres, mixed mainly or solely with cotton, of a weight not exceeding 170 g/m2"},{"HSN":5514,"New GST Rate":"5 — 5% generally; 0% (exempt) for Khadi fabric sold through KVIC or KVIC-certified institutions or outlets.","Old GST Rate":5,"Description":"Woven fabrics of synthetic staple fibres, containing less than 85% by weight of such fibres, mixed mainly or solely with cotton, of a weight exceeding 170 g/m2"},{"HSN":5515,"New GST Rate":"5 — 5% generally; 0% (exempt) for Khadi fabric sold through KVIC or KVIC-certified institutions or outlets.","Old GST Rate":5,"Description":"Other woven fabrics of synthetic staple fibres"},{"HSN":5516,"New GST Rate":"5 — 5% generally; 0% (exempt) for Khadi fabric sold through KVIC or KVIC-certified institutions or outlets.","Old GST Rate":5,"Description":"Woven fabrics of artificial staple fibres"},{"HSN":5601,"New GST Rate":"0% or 5% or 18% — Wadding and articles of wadding 5%; cigarette filter rods 18%; sanitary towels and tampons (now 9619) exempt.","Old GST Rate":"12% or 18%","Description":"Wadding of textile materials and articles thereof; textile fibres, not exceeding 5 mm in length (flock), textile dust and mill neps"},{"HSN":5602,"New GST Rate":5,"Old GST Rate":12,"Description":"Felt, whether or not impregnated, coated, covered or laminated"},{"HSN":5603,"New GST Rate":5,"Old GST Rate":"12% or 18%","Description":"Nonwovens, whether or not impregnated, coated, covered or laminated"},{"HSN":5604,"New GST Rate":5,"Old GST Rate":"12% or 18%","Description":"Rubber thread and cord, textile covered; textile yarn, and strip and the like of heading 5404 or 5405, impregnated, coated, covered or sheathed with rubber or plastics"},{"HSN":5605,"New GST Rate":5,"Old GST Rate":"5% or 12%","Description":"Metallised yarn, whether or not gimped being textile yarn, or strip or the like of heading 5404 or 5405, combined with metal in the form of thread, strip or powder or covered with metal"},{"HSN":5606,"New GST Rate":5,"Old GST Rate":12,"Description":"Gimped yarn, and strip and the like of heading 5404 or 5405, gimped (other than those of heading 5605 and gimped horsehair yarn); chenille yarn (including flock chenille yarn); loop wale-yarn"},{"HSN":5607,"New GST Rate":5,"Old GST Rate":"5% or 12% or 18%","Description":"Twine, cordage, ropes and cables, whether or not plaited or braided and whether or not impregnated, coated, covered or sheathed with rubber or plastics"},{"HSN":5608,"New GST Rate":5,"Old GST Rate":5,"Description":"Knotted netting of twine, cordage or rope; made up fishing nets and other made up nets, of textile materials"},{"HSN":5609,"New GST Rate":5,"Old GST Rate":"5% or 12%","Description":"Articles of yarn, strip or the like of heading 5404 or 5405, twine, cordage,rope or cables, not elsewhere specified or included"},{"HSN":5701,"New GST Rate":5,"Old GST Rate":12,"Description":"Carpets and other textile floor coverings, knotted, whether or not made up"},{"HSN":5702,"New GST Rate":5,"Old GST Rate":"5% or 12%","Description":"Carpets and other textile floor coverings,woven, not tufted or flocked, whether or not made up, including “kelem”, “schumacks”, “karamanie” and similar hand-woven rugs"},{"HSN":5703,"New GST Rate":5,"Old GST Rate":"5% or 12%","Description":"Carpets and other textile floor coverings, tufted, whether or not made up"},{"HSN":5704,"New GST Rate":5,"Old GST Rate":12,"Description":"Carpets and other textile floor coverings, of felt, not tufted or flocked, whether or not made up"},{"HSN":5705,"New GST Rate":5,"Old GST Rate":"5% or 12%","Description":"Other carpets and other textile floor coverings, whether or not made up"},{"HSN":5801,"New GST Rate":5,"Old GST Rate":5,"Description":"Woven pile fabrics and chenille fabrics, other than fabrics of heading 5802 or 5806"},{"HSN":5802,"New GST Rate":5,"Old GST Rate":12,"Description":"Terry towelling and similar woven terry fabrics, other than narrow fabrics of heading 5806; tufted textile fabrics, other than products of heading 5703"},{"HSN":5803,"New GST Rate":5,"Old GST Rate":12,"Description":"Gauze, other than narrow fabrics of heading 5806"},{"HSN":5804,"New GST Rate":5,"Old GST Rate":12,"Description":"Tulles and other net fabrics, not including woven, knitted or crocheted fabrics; lace in the piece, in strips or in motifs, other than fabrics of headings 6002 to 6006"},{"HSN":5805,"New GST Rate":5,"Old GST Rate":12,"Description":"Hand-woven tapestries of the type gobelins, flanders, aubusson, beauvais and the like, and needle-worked tapestries (for example, petit point, cross stitch), whether or not made up"},{"HSN":5806,"New GST Rate":5,"Old GST Rate":5,"Description":"Narrow woven fabrics other than goods of heading 5807; narrow fabrics consisting of warp without weft assembled by means of an adhesive (bolducs)"},{"HSN":5807,"New GST Rate":5,"Old GST Rate":12,"Description":"Labels, badges and similar articles of textile materials, in the piece, in strips or cut to shape or size, not embroidered"},{"HSN":5808,"New GST Rate":5,"Old GST Rate":"5% or 12%","Description":"Braids in the piece; ornamental trimmings in the piece, without embroidery, other than knitted or crocheted; tassels, pompons and similar articles"},{"HSN":5809,"New GST Rate":5,"Old GST Rate":"5% or 12%","Description":"Woven fabrics of metal thread and woven fabrics of metallised yarn of heading 5605, of a kind used in apparel, as furnishing fabrics or for similar purposes, not elsewhere specified or included"},{"HSN":5810,"New GST Rate":5,"Old GST Rate":"5% or 12%","Description":"Embroidery in the piece, in strips or in motifs"},{"HSN":5811,"New GST Rate":5,"Old GST Rate":12,"Description":"Quilted textile products in the piece, composed of one or more layers of textile materials assembled with padding by stitching or otherwise, other than embroidery of heading 5810"},{"HSN":5901,"New GST Rate":5,"Old GST Rate":12,"Description":"Textile fabrics coated with gum or amylaceous substances, of a kind used for the outer covers of books or the like; tracing cloth; prepared painting canvas; buckram and similar stiffened textile fabrics of a kind used for hat foundations"},{"HSN":5902,"New GST Rate":5,"Old GST Rate":12,"Description":"Tyre cord fabric of high tenacity yarn of nylon or other polyamides, polyesters or viscose rayon"},{"HSN":5903,"New GST Rate":5,"Old GST Rate":12,"Description":"Textile fabrics, impregnated, coated, covered or laminated with plastics, other than those of heading 5902"},{"HSN":5904,"New GST Rate":5,"Old GST Rate":12,"Description":"Linoleum, whether or not cut to shape; floor coverings consisting of a coating or covering applied on a textile backing, whether or not cut to shape"},{"HSN":5905,"New GST Rate":5,"Old GST Rate":12,"Description":"Textile wall coverings"},{"HSN":5906,"New GST Rate":5,"Old GST Rate":12,"Description":"Rubberised textile fabrics, other than those of heading 5902"},{"HSN":5907,"New GST Rate":5,"Old GST Rate":12,"Description":"Textile fabrics otherwise impregnated, coated or covered; painted canvas being theatrical scenery, studio back-cloths or the like"},{"HSN":5908,"New GST Rate":"0% or 5% — Exempt for wicks for diya (puja samagri); 5% for other textile wicks and gas mantles.","Old GST Rate":12,"Description":"Textile wicks, woven, plaited or knitted, for lamps, stoves, lighters, candles or the like; incandescent gas mantles and tubular knitted gas mantle fabric therefor, whether or not impregnated"},{"HSN":5909,"New GST Rate":5,"Old GST Rate":12,"Description":"Textile hose piping and similar textile tubing, with or without lining, armour or accessories of other materials"},{"HSN":5910,"New GST Rate":5,"Old GST Rate":12,"Description":"Transmission or conveyor belts or belting, of textile material, whether or not impregnated, coated, covered or laminated with plastics, or reinforced with metal or other material"},{"HSN":5911,"New GST Rate":5,"Old GST Rate":12,"Description":"Textile products and articles, for technical uses, specified in note 7 to this chapter"},{"HSN":6001,"New GST Rate":5,"Old GST Rate":5,"Description":"Pile fabrics, including “long pile” fabrics and terry fabrics, knitted or crocheted"},{"HSN":6002,"New GST Rate":5,"Old GST Rate":5,"Description":"Knitted or crocheted fabrics of a width not exceeding 30 cm, containing by weight 5% or more of elastomeric yarn or rubber thread, other than those of heading 6001"},{"HSN":6003,"New GST Rate":5,"Old GST Rate":5,"Description":"Knitted or crocheted fabrics of a width not exceeding 30 cm, other than those of heading 6001 or 6002"},{"HSN":6004,"New GST Rate":5,"Old GST Rate":5,"Description":"Knitted or crocheted fabrics of a width exceeding 30 cm, containing by weight 5% or more of elastomeric yarn or rubber thread, other than those of heading 6001"},{"HSN":6005,"New GST Rate":5,"Old GST Rate":"5% or 12%","Description":"Warp knit fabrics (including those made on galloon knitting machines), other than those of headings 6001 to 6004"},{"HSN":6006,"New GST Rate":5,"Old GST Rate":5,"Description":"Other knitted or crocheted fabrics"},{"HSN":6101,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Men’s or boys’ overcoats, carcoats, capes, cloaks, anoraks (including skijackets), wind-cheaters, windjackets and similar articles, knitted or crocheted, other than those of heading 6103"},{"HSN":6102,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Women’s or girls’ overcoats, car-coats, capes, cloaks, anoraks (including skijackets), wind-cheaters, windjackets and similar articles, knitted or crocheted, other than those of heading 6104"},{"HSN":6103,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Men's or boys' suits, ensembles, jackets, blazers, trousers, biband brace overalls, breeches and shorts (other than swim wear), knitted or crocheted"},{"HSN":6104,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Women’s or girls’ suits, ensembles, jackets, blazers, dresses, skirts, divided skirts, trousers, bib and brace overalls, breeches and shorts (other than swim wear), knitted or crocheted"},{"HSN":6105,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Men’s or boys’ shirts, knitted or crocheted"},{"HSN":6106,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Women’s or girls’ blouses, shirts and shirt-blouses, knitted or crocheted"},{"HSN":6107,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Men’S Or Boys’ Underpants, Briefs, Nightshirts, Pyjamas, Bathrobes, Dressing Gowns And Similar Articles, Knitted Or Crocheted"},{"HSN":6108,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Women’S Or Girls’ Slips, Petticoats, Briefs, Panties, Night Dresses, Pyjamas, Negligees, Bathrobes, Dressing Gowns And Similar Articles, Knitted Or Crocheted"},{"HSN":6109,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"T-Shirts, Singlets And Other Vests, Knitted Or Crocheted"},{"HSN":6110,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Jerseys, Pullovers, Cardigans, Waistcoats And Similar Articles, Knitted Or Crocheted"},{"HSN":6111,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Babies’ Garments And Clothing Accessories, Knitted Or Crocheted"},{"HSN":6112,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Track Suits, Ski Suits And Swimwear, Knitted Or Crocheted"},{"HSN":6113,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Garments, Made Up Of Knitted Or Crocheted Fabrics Of Heading 5903, 5906 Or 5907"},{"HSN":6114,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Other Garments, Knitted Or Crocheted"},{"HSN":6115,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Pantyhose, Tights, Stockings,Socks And Other Hosiery, Including Graduated Compression Hosiery (For Example, Stockings For Varicose Veins) And Footwear Without Applied Soles, Knitted Or Crocheted"},{"HSN":6116,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Gloves, Mittens And Mitts, Knitted Or Crocheted"},{"HSN":6117,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece and 18% above; handmade or hand-embroidered shawls supplied as handicraft goods are 5%. Source: Notification 13/2025-Central Tax (Rate).","Old GST Rate":"5% or 12%","Description":"Other Made Up Clothing Accessories, Knitted Or Crocheted; Knitted Or Crocheted Parts Of Garments Or Of Clothing Accessories"},{"HSN":6201,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Men’S Or Boys’ Overcoats,Car-Coats, Cloaks, Anoraks (Including Ski-Jackets), Windcheaters, Wind-Jackets And Similar Articles Other Than Those Of Heading 6203"},{"HSN":6202,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Women’S Or Girls’ Overcoats, Car-Coats, Capes, Cloaks, Anoraks (Including Skijackets), Wind-Cheaters, Wind-Jackets And Similar Articles, Other Than Those Of Heading 6204"},{"HSN":6203,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Men’S Or Boys’ Suits, Ensembles, Jackets, Blazers, Trousers, Bib And Brace Oveb Ralls, Breeches And Shorts (Other Than Swimwear)"},{"HSN":6204,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Women’S Or Girls’ Suits, Ensembles, Jackets, Blazers, Dresses, Skirts, Divided Skirts, Trousers, Bib And Brace Overalls, Breeches And Shorts (Other Than Swimwear)"},{"HSN":6205,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Men’S Or Boys’ Shirts"},{"HSN":6206,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Women’S Or Girls’ Blouses, Shirts And Shirt-Blouses"},{"HSN":6207,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Men’S Or Boys’ Singlets And Other Vests, Underpants, Briefs, Nightshirts, Pyjamas, Bathrobes, Dressing Gowns And Similar Articles"},{"HSN":6208,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Women’S Or Girls’ Singlets And Other Vests, Slips, Petticoats, Briefs, Panties, Nightdresses, Pyjamas, Negliges, Bathrobes, Dressing Gowns And Similar Articles"},{"HSN":6209,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Babies’ Garments And Clothing Accessories"},{"HSN":6210,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Garments, Made Up Of Fabrics Of Heading 5602, 5603, 5903, 5906 Or 5907"},{"HSN":6211,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Track Suits, Ski Suits And Swimwear; Other Garments"},{"HSN":6212,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Brassieres, Girdles, Corsets, Braces, Suspenders, Garters And Similar Articles And Parts Thereof, Whether Or Not Knitted Or Crocheted"},{"HSN":6213,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Handkerchiefs"},{"HSN":6214,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece and 18% above; handmade or hand-embroidered shawls supplied as handicraft goods are 5%. Source: Notification 13/2025-Central Tax (Rate).","Old GST Rate":"5% or 12%","Description":"Shawls, Scarves, Mufflers, Mantillas, Veils And The Like"},{"HSN":6215,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Ties, Bow Ties And Cravats"},{"HSN":6216,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Gloves, Mittens And Mitts"},{"HSN":6217,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Other Made Up Clothing Accessories; Parts Of Garments Or Of Clothing Accessories, Other Than Those Of Heading 6212"},{"HSN":6301,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Blankets and travelling rugs"},{"HSN":6302,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Bed linen, table linen, toilet linen and kitchen linen"},{"HSN":6303,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Curtains (including drapes) and interior blinds; curtain or bed valances"},{"HSN":6304,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Other furnishing articles, excluding those of heading 9404"},{"HSN":6305,"New GST Rate":"5% or 18% — FIBCs and PE/PP strip packing bags are 18%; other sacks and bags are 5% up to ₹2,500 per piece and 18% above that.","Old GST Rate":"5% or 12% or 18%","Description":"Sacks and bags, of a kind used for the packing of goods"},{"HSN":6306,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Tarpaulins, awnings and sunblinds; tents (including temporary canopies and similar articles); sails for boats, sailboards or landcraft; camping goods"},{"HSN":6307,"New GST Rate":"5% or 18% — 5% up to ₹2,500 per piece and 18% above; an Indian National Flag is exempt.","Old GST Rate":"5% or 12%","Description":"Other made up articles, including dress patterns"},{"HSN":6308,"New GST Rate":"5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.","Old GST Rate":"5% or 12%","Description":"Sets consisting of woven fabric and yarn, whether or not with accessories, for making up into rugs, tapestries, embroidered table cloths or serviettes, or similar textile articles, put up in packings for retail sale"},{"HSN":6309,"New GST Rate":5,"Old GST Rate":5,"Description":"Worn clothing and other worn articles"},{"HSN":6310,"New GST Rate":5,"Old GST Rate":"5% or 12%","Description":"Used or new rags, scrap twine, cordage, rope and cables and worn out articles of twine, cordage, rope or cables, of textile materials"}]
+[
+  {
+    "HSN": 5001,
+    "New GST Rate": 0,
+    "Old GST Rate": 0,
+    "rate_list": [0],
+    "Description": "Silk-worm cocoons suitable for reeling"
+  },
+  {
+    "HSN": 5002,
+    "New GST Rate": 0,
+    "Old GST Rate": 0,
+    "rate_list": [0],
+    "Description": "Raw silk (not thrown)"
+  },
+  {
+    "HSN": 5003,
+    "New GST Rate": 0,
+    "Old GST Rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "Description": "Silk waste (including cocoons unsuitable for reeling, yarn waste and garnetted stock)"
+  },
+  {
+    "HSN": 5004,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Silk yarn (other than yarn spun from silk waste) not put up for retail sale"
+  },
+  {
+    "HSN": 5005,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Yarn spun from silk waste, not put up for retail sale"
+  },
+  {
+    "HSN": 5006,
+    "New GST Rate": "5% or 18% — Silk yarn put up for retail sale 5%; silk-worm gut 18% (not covered by the 5% silk yarn entry).",
+    "Old GST Rate": 5,
+    "rate_list": [5, 18],
+    "Description": "Silk yarn and yarn spun from silk waste, put up for retail sale; silk-worm gut"
+  },
+  {
+    "HSN": 5007,
+    "New GST Rate": "5 — Exempt for Khadi fabric sold through KVIC or KVIC-certified institutions/outlets; 5% otherwise.",
+    "Old GST Rate": 5,
+    "rate_list": [5, 0],
+    "Description": "Woven fabrics of silk or of silk waste"
+  },
+  {
+    "HSN": 5101,
+    "New GST Rate": 0,
+    "Old GST Rate": 0,
+    "rate_list": [0],
+    "Description": "Wool, not carded or combed"
+  },
+  {
+    "HSN": 5102,
+    "New GST Rate": 0,
+    "Old GST Rate": 0,
+    "rate_list": [0],
+    "Description": "Fine or coarse animal hair, not carded or combed"
+  },
+  {
+    "HSN": 5103,
+    "New GST Rate": 0,
+    "Old GST Rate": 0,
+    "rate_list": [0],
+    "Description": "Waste of wool or of fine or coarse animal hair, including yarn waste but excluding garnetted stock"
+  },
+  {
+    "HSN": 5104,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Garnetted stock of wool or of fine or coarse animal hair"
+  },
+  {
+    "HSN": 5105,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Wool and fine or coarse animal hair, carded or combed (including combed wool in fragments)"
+  },
+  {
+    "HSN": 5106,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Yarn of carded wool, not put up for retail sale"
+  },
+  {
+    "HSN": 5107,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Yarn of combed wool, not put up for retail sale"
+  },
+  {
+    "HSN": 5108,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Yarn of fine animal hair (carded or combed), not put up for retail sale"
+  },
+  {
+    "HSN": 5109,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Yarn of wool or fine animal hair, put up for retail sale"
+  },
+  {
+    "HSN": 5110,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Yarn of coarse animal hair or of horse hair (including gimped horsehair yarn), whether or not put up for retail sale"
+  },
+  {
+    "HSN": 5111,
+    "New GST Rate": "5 — Exempt (0%) for khadi fabric sold through KVIC or KVIC-certified institutions/outlets; 5% otherwise. Source: Notification 10/2025-Central Tax (Rate), S. No. 145.",
+    "Old GST Rate": 5,
+    "rate_list": [5, 0],
+    "Description": "Woven fabrics of carded wool or of carded fine animal hair"
+  },
+  {
+    "HSN": 5112,
+    "New GST Rate": "5 — Exempt (0%) for khadi fabric sold through KVIC or KVIC-certified institutions/outlets; 5% otherwise. Source: Notification 10/2025-Central Tax (Rate), S. No. 145.",
+    "Old GST Rate": 5,
+    "rate_list": [5, 0],
+    "Description": "Woven fabrics of combed wool or of combed fine animal hair"
+  },
+  {
+    "HSN": 5113,
+    "New GST Rate": "5 — Exempt (0%) for khadi fabric sold through KVIC or KVIC-certified institutions/outlets; 5% otherwise. Source: Notification 10/2025-Central Tax (Rate), S. No. 145.",
+    "Old GST Rate": 5,
+    "rate_list": [5, 0],
+    "Description": "Woven fabrics of coarse animal hair or of horse hair"
+  },
+  {
+    "HSN": 5201,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Cotton, not carded or combed"
+  },
+  {
+    "HSN": 5202,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Cotton waste (including yarn waste and garnetted stock)"
+  },
+  {
+    "HSN": 5203,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Cotton, carded or combed"
+  },
+  {
+    "HSN": 5204,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Cotton sewing thread, whether or not put up for retail sale"
+  },
+  {
+    "HSN": 5205,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Cotton yarn (other than sewing thread), containing 85% or more by weight of cotton, not put up for retail sale"
+  },
+  {
+    "HSN": 5206,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Cotton yarn (other than sewing thread), containing less than 85% by weight of cotton, not put up for retail sale"
+  },
+  {
+    "HSN": 5207,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Cotton yarn (other than sewing thread) put up for retail sale"
+  },
+  {
+    "HSN": 5208,
+    "New GST Rate": 5,
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 12],
+    "Description": "Woven fabrics of cotton, containing 85% or more by weight of cotton, weighing not more than 200 g/m2"
+  },
+  {
+    "HSN": 5209,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Woven fabrics of cotton, containing 85% or more by weight of cotton, weighing more than 200 g/m2"
+  },
+  {
+    "HSN": 5210,
+    "New GST Rate": 5,
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 12],
+    "Description": "Woven fabrics of cotton, containing less than 85% by weight of cotton, mixed mainly or solely with man-made fibres, weighing not more than 200 g/m"
+  },
+  {
+    "HSN": 5211,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Woven fabrics of cotton, containing less than 85% by weight of cotton, mixed mainly or solely with man-made fibres, weighing more than 200 g/m2"
+  },
+  {
+    "HSN": 5212,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Other woven fabrics of cotton"
+  },
+  {
+    "HSN": 5301,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Flax, raw or processed but not spun; flax tow and waste (including yarn waste and garnetted stock)"
+  },
+  {
+    "HSN": 5302,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "True hemp (cannabis sativa l ), raw or processed but not spun; tow and waste of true hemp (including yarn waste and garnetted stock)"
+  },
+  {
+    "HSN": 5303,
+    "New GST Rate": "0% or 5% — Exempt for jute fibre, raw or processed but not spun; 5% for other bast fibres, tow and waste.",
+    "Old GST Rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "Description": "Jute and other textile bast fibres (excluding flax, true hemp and ramie),raw or processed but not spun; tow and waste of these fibres(including yarn waste and garnetted stock)"
+  },
+  {
+    "HSN": 5305,
+    "New GST Rate": "0% or 5% — Exempt for coir fibre and loose coir pith compost; 5% for abaca, ramie, other fibres and other coir pith products.",
+    "Old GST Rate": "0% or 5%",
+    "rate_list": [0, 5],
+    "Description": "Coconut, abaca (manila hemp or musa textiles nee), ramie and other vegetable textile fibres, not elsewhere specified or included, raw or processed but not spun; tow, noils and waste of these fibres (including yarn waste and garnetted stock)"
+  },
+  {
+    "HSN": 5306,
+    "New GST Rate": 5,
+    "Old GST Rate": "0% or 5%",
+    "rate_list": [5, 0],
+    "Description": "Flax yarn: All goods [other than coconut coir fibre] including yarn of flax, jute, other textile bast fibres, other vegetable textile fibres; paper yarn, including coir pith compost, other than pre-packaged and labelled"
+  },
+  {
+    "HSN": 5307,
+    "New GST Rate": 5,
+    "Old GST Rate": "0% or 5%",
+    "rate_list": [5, 0],
+    "Description": "Yarn of jute or of other textile bast fibres of heading 5303 [other than coconut coir fibre] including yarn of flax, jute, other textile bast fibres, other vegetable textile fibres; paper yarn, including coir pith compost, other than pre-packaged and labelled"
+  },
+  {
+    "HSN": 5308,
+    "New GST Rate": 5,
+    "Old GST Rate": "0% or 5%",
+    "rate_list": [5, 0],
+    "Description": "Yarn of other vegetable textile fibres;paper yarn: All goods [other than coconut coir fibre] including yarn of flax, jute, other textile bast fibres, other vegetable textile fibres; paper yarn, including coir pith compost, other than pre-packaged and labelled"
+  },
+  {
+    "HSN": 5309,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Woven fabrics of flax"
+  },
+  {
+    "HSN": 5310,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "Description": "Woven fabrics of jute or of other textile base fibres of heading 5303"
+  },
+  {
+    "HSN": 5311,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Woven fabrics of other vegetable textile fibres;"
+  },
+  {
+    "HSN": 5401,
+    "New GST Rate": 5,
+    "Old GST Rate": 12,
+    "rate_list": [5, 12],
+    "Description": "Sewing thread of man-made filaments, whether or not put up for retail sale"
+  },
+  {
+    "HSN": 5402,
+    "New GST Rate": 5,
+    "Old GST Rate": "12% or 18%",
+    "rate_list": [5, 12, 18],
+    "Description": "Synthetic filament yarn (other than sewing thread), not put up for retail sale, including synthetic monofilament of less than 67 decitex"
+  },
+  {
+    "HSN": 5403,
+    "New GST Rate": 5,
+    "Old GST Rate": "12% or 18%",
+    "rate_list": [5, 12, 18],
+    "Description": "Artificial filament yarn (other than sewing thread), not put for retail sale, including artificial mono filament of less than 67 decitex"
+  },
+  {
+    "HSN": 5404,
+    "New GST Rate": 5,
+    "Old GST Rate": "12% or 18%",
+    "rate_list": [5, 12, 18],
+    "Description": "Synthetic monofilament of 67 decitex or more and of which no crosssectional dimension exceeds 1 mm; strip and the like (for example, artificial straw) of synthetictextile materials of an apparent width not exceeding 5 mm"
+  },
+  {
+    "HSN": 5405,
+    "New GST Rate": 5,
+    "Old GST Rate": "12% or 18%",
+    "rate_list": [5, 12, 18],
+    "Description": "Artificial monofilament of 67 decitex or more and of which no cross-sectional dimension exceeds 1 mm; strip and the like (for example, artificial straw) of artificial textile materials of an apparent width not exceeding 5 mm"
+  },
+  {
+    "HSN": 5406,
+    "New GST Rate": 5,
+    "Old GST Rate": "12% or 18%",
+    "rate_list": [5, 12, 18],
+    "Description": "Man-made filament yarn (other than sewing thread), put up for retail sale"
+  },
+  {
+    "HSN": 5407,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Woven fabrics of synthetic filament yarn, including woven fabrics obtained from materials of heading 5404"
+  },
+  {
+    "HSN": 5408,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Woven fabrics of artificial filament yarn, including woven fabrics obtained from materials of heading 5405"
+  },
+  {
+    "HSN": 5501,
+    "New GST Rate": 5,
+    "Old GST Rate": 18,
+    "rate_list": [5, 18],
+    "Description": "Wool, not carded or combed : synthetic filament tow"
+  },
+  {
+    "HSN": 5502,
+    "New GST Rate": 5,
+    "Old GST Rate": 18,
+    "rate_list": [5, 18],
+    "Description": "Artificial filament tow"
+  },
+  {
+    "HSN": 5503,
+    "New GST Rate": 5,
+    "Old GST Rate": 18,
+    "rate_list": [5, 18],
+    "Description": "Synthetic staple fibres, not carded, combed or otherwise processed for spinning"
+  },
+  {
+    "HSN": 5504,
+    "New GST Rate": 5,
+    "Old GST Rate": 18,
+    "rate_list": [5, 18],
+    "Description": "Artificial staple fibres, not carded, combed or otherwise processed for spinning"
+  },
+  {
+    "HSN": 5505,
+    "New GST Rate": 5,
+    "Old GST Rate": 18,
+    "rate_list": [5, 18],
+    "Description": "Waste (including noils, yarn waste and garnetted stock) of man-made fibres"
+  },
+  {
+    "HSN": 5506,
+    "New GST Rate": 5,
+    "Old GST Rate": 18,
+    "rate_list": [5, 18],
+    "Description": "Synthetic staple fibres, carded combed or otherwise processed for spinning"
+  },
+  {
+    "HSN": 5507,
+    "New GST Rate": 5,
+    "Old GST Rate": 18,
+    "rate_list": [5, 18],
+    "Description": "Artificial staple fibres, carded, combed or otherwise processed for spinning"
+  },
+  {
+    "HSN": 5508,
+    "New GST Rate": 5,
+    "Old GST Rate": 12,
+    "rate_list": [5, 12],
+    "Description": "Sewing thread of man-made staple fibres, whether or not put up for retail sale"
+  },
+  {
+    "HSN": 5509,
+    "New GST Rate": 5,
+    "Old GST Rate": "12% or 18%",
+    "rate_list": [5, 12, 18],
+    "Description": "Yarn (other than sewing thread) of synthetic staple fibres, not put up for retail sale"
+  },
+  {
+    "HSN": 5510,
+    "New GST Rate": 5,
+    "Old GST Rate": "12% or 18%",
+    "rate_list": [5, 12, 18],
+    "Description": "Yarn (other than sewing thread) of artificial staple fibres, not put up for retail sale"
+  },
+  {
+    "HSN": 5511,
+    "New GST Rate": 5,
+    "Old GST Rate": "12% or 18%",
+    "rate_list": [5, 12, 18],
+    "Description": "Yarn (other than sewing thread) of man-made staple fibres, put up for retail sale"
+  },
+  {
+    "HSN": 5512,
+    "New GST Rate": "5 — 5% generally; 0% (exempt) for Khadi fabric sold through KVIC or KVIC-certified institutions or outlets.",
+    "Old GST Rate": 5,
+    "rate_list": [5, 0],
+    "Description": "Woven fabrics of synthetic staple fibres, containing 85% or more by weight of synthetic staple fibres"
+  },
+  {
+    "HSN": 5513,
+    "New GST Rate": "5 — 5% generally; 0% (exempt) for Khadi fabric sold through KVIC or KVIC-certified institutions or outlets.",
+    "Old GST Rate": 5,
+    "rate_list": [5, 0],
+    "Description": "Woven fabrics of synthetic staple fibres, containing less than 85% by weight of such fibres, mixed mainly or solely with cotton, of a weight not exceeding 170 g/m2"
+  },
+  {
+    "HSN": 5514,
+    "New GST Rate": "5 — 5% generally; 0% (exempt) for Khadi fabric sold through KVIC or KVIC-certified institutions or outlets.",
+    "Old GST Rate": 5,
+    "rate_list": [5, 0],
+    "Description": "Woven fabrics of synthetic staple fibres, containing less than 85% by weight of such fibres, mixed mainly or solely with cotton, of a weight exceeding 170 g/m2"
+  },
+  {
+    "HSN": 5515,
+    "New GST Rate": "5 — 5% generally; 0% (exempt) for Khadi fabric sold through KVIC or KVIC-certified institutions or outlets.",
+    "Old GST Rate": 5,
+    "rate_list": [5, 0],
+    "Description": "Other woven fabrics of synthetic staple fibres"
+  },
+  {
+    "HSN": 5516,
+    "New GST Rate": "5 — 5% generally; 0% (exempt) for Khadi fabric sold through KVIC or KVIC-certified institutions or outlets.",
+    "Old GST Rate": 5,
+    "rate_list": [5, 0],
+    "Description": "Woven fabrics of artificial staple fibres"
+  },
+  {
+    "HSN": 5601,
+    "New GST Rate": "0% or 5% or 18% — Wadding and articles of wadding 5%; cigarette filter rods 18%; sanitary towels and tampons (now 9619) exempt.",
+    "Old GST Rate": "12% or 18%",
+    "rate_list": [0, 5, 18, 12],
+    "Description": "Wadding of textile materials and articles thereof; textile fibres, not exceeding 5 mm in length (flock), textile dust and mill neps"
+  },
+  {
+    "HSN": 5602,
+    "New GST Rate": 5,
+    "Old GST Rate": 12,
+    "rate_list": [5, 12],
+    "Description": "Felt, whether or not impregnated, coated, covered or laminated"
+  },
+  {
+    "HSN": 5603,
+    "New GST Rate": 5,
+    "Old GST Rate": "12% or 18%",
+    "rate_list": [5, 12, 18],
+    "Description": "Nonwovens, whether or not impregnated, coated, covered or laminated"
+  },
+  {
+    "HSN": 5604,
+    "New GST Rate": 5,
+    "Old GST Rate": "12% or 18%",
+    "rate_list": [5, 12, 18],
+    "Description": "Rubber thread and cord, textile covered; textile yarn, and strip and the like of heading 5404 or 5405, impregnated, coated, covered or sheathed with rubber or plastics"
+  },
+  {
+    "HSN": 5605,
+    "New GST Rate": 5,
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 12],
+    "Description": "Metallised yarn, whether or not gimped being textile yarn, or strip or the like of heading 5404 or 5405, combined with metal in the form of thread, strip or powder or covered with metal"
+  },
+  {
+    "HSN": 5606,
+    "New GST Rate": 5,
+    "Old GST Rate": 12,
+    "rate_list": [5, 12],
+    "Description": "Gimped yarn, and strip and the like of heading 5404 or 5405, gimped (other than those of heading 5605 and gimped horsehair yarn); chenille yarn (including flock chenille yarn); loop wale-yarn"
+  },
+  {
+    "HSN": 5607,
+    "New GST Rate": 5,
+    "Old GST Rate": "5% or 12% or 18%",
+    "rate_list": [5, 12, 18],
+    "Description": "Twine, cordage, ropes and cables, whether or not plaited or braided and whether or not impregnated, coated, covered or sheathed with rubber or plastics"
+  },
+  {
+    "HSN": 5608,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Knotted netting of twine, cordage or rope; made up fishing nets and other made up nets, of textile materials"
+  },
+  {
+    "HSN": 5609,
+    "New GST Rate": 5,
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 12],
+    "Description": "Articles of yarn, strip or the like of heading 5404 or 5405, twine, cordage,rope or cables, not elsewhere specified or included"
+  },
+  {
+    "HSN": 5701,
+    "New GST Rate": 5,
+    "Old GST Rate": 12,
+    "rate_list": [5, 12],
+    "Description": "Carpets and other textile floor coverings, knotted, whether or not made up"
+  },
+  {
+    "HSN": 5702,
+    "New GST Rate": 5,
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 12],
+    "Description": "Carpets and other textile floor coverings,woven, not tufted or flocked, whether or not made up, including “kelem”, “schumacks”, “karamanie” and similar hand-woven rugs"
+  },
+  {
+    "HSN": 5703,
+    "New GST Rate": 5,
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 12],
+    "Description": "Carpets and other textile floor coverings, tufted, whether or not made up"
+  },
+  {
+    "HSN": 5704,
+    "New GST Rate": 5,
+    "Old GST Rate": 12,
+    "rate_list": [5, 12],
+    "Description": "Carpets and other textile floor coverings, of felt, not tufted or flocked, whether or not made up"
+  },
+  {
+    "HSN": 5705,
+    "New GST Rate": 5,
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 12],
+    "Description": "Other carpets and other textile floor coverings, whether or not made up"
+  },
+  {
+    "HSN": 5801,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Woven pile fabrics and chenille fabrics, other than fabrics of heading 5802 or 5806"
+  },
+  {
+    "HSN": 5802,
+    "New GST Rate": 5,
+    "Old GST Rate": 12,
+    "rate_list": [5, 12],
+    "Description": "Terry towelling and similar woven terry fabrics, other than narrow fabrics of heading 5806; tufted textile fabrics, other than products of heading 5703"
+  },
+  {
+    "HSN": 5803,
+    "New GST Rate": 5,
+    "Old GST Rate": 12,
+    "rate_list": [5, 12],
+    "Description": "Gauze, other than narrow fabrics of heading 5806"
+  },
+  {
+    "HSN": 5804,
+    "New GST Rate": 5,
+    "Old GST Rate": 12,
+    "rate_list": [5, 12],
+    "Description": "Tulles and other net fabrics, not including woven, knitted or crocheted fabrics; lace in the piece, in strips or in motifs, other than fabrics of headings 6002 to 6006"
+  },
+  {
+    "HSN": 5805,
+    "New GST Rate": 5,
+    "Old GST Rate": 12,
+    "rate_list": [5, 12],
+    "Description": "Hand-woven tapestries of the type gobelins, flanders, aubusson, beauvais and the like, and needle-worked tapestries (for example, petit point, cross stitch), whether or not made up"
+  },
+  {
+    "HSN": 5806,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Narrow woven fabrics other than goods of heading 5807; narrow fabrics consisting of warp without weft assembled by means of an adhesive (bolducs)"
+  },
+  {
+    "HSN": 5807,
+    "New GST Rate": 5,
+    "Old GST Rate": 12,
+    "rate_list": [5, 12],
+    "Description": "Labels, badges and similar articles of textile materials, in the piece, in strips or cut to shape or size, not embroidered"
+  },
+  {
+    "HSN": 5808,
+    "New GST Rate": 5,
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 12],
+    "Description": "Braids in the piece; ornamental trimmings in the piece, without embroidery, other than knitted or crocheted; tassels, pompons and similar articles"
+  },
+  {
+    "HSN": 5809,
+    "New GST Rate": 5,
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 12],
+    "Description": "Woven fabrics of metal thread and woven fabrics of metallised yarn of heading 5605, of a kind used in apparel, as furnishing fabrics or for similar purposes, not elsewhere specified or included"
+  },
+  {
+    "HSN": 5810,
+    "New GST Rate": 5,
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 12],
+    "Description": "Embroidery in the piece, in strips or in motifs"
+  },
+  {
+    "HSN": 5811,
+    "New GST Rate": 5,
+    "Old GST Rate": 12,
+    "rate_list": [5, 12],
+    "Description": "Quilted textile products in the piece, composed of one or more layers of textile materials assembled with padding by stitching or otherwise, other than embroidery of heading 5810"
+  },
+  {
+    "HSN": 5901,
+    "New GST Rate": 5,
+    "Old GST Rate": 12,
+    "rate_list": [5, 12],
+    "Description": "Textile fabrics coated with gum or amylaceous substances, of a kind used for the outer covers of books or the like; tracing cloth; prepared painting canvas; buckram and similar stiffened textile fabrics of a kind used for hat foundations"
+  },
+  {
+    "HSN": 5902,
+    "New GST Rate": 5,
+    "Old GST Rate": 12,
+    "rate_list": [5, 12],
+    "Description": "Tyre cord fabric of high tenacity yarn of nylon or other polyamides, polyesters or viscose rayon"
+  },
+  {
+    "HSN": 5903,
+    "New GST Rate": 5,
+    "Old GST Rate": 12,
+    "rate_list": [5, 12],
+    "Description": "Textile fabrics, impregnated, coated, covered or laminated with plastics, other than those of heading 5902"
+  },
+  {
+    "HSN": 5904,
+    "New GST Rate": 5,
+    "Old GST Rate": 12,
+    "rate_list": [5, 12],
+    "Description": "Linoleum, whether or not cut to shape; floor coverings consisting of a coating or covering applied on a textile backing, whether or not cut to shape"
+  },
+  {
+    "HSN": 5905,
+    "New GST Rate": 5,
+    "Old GST Rate": 12,
+    "rate_list": [5, 12],
+    "Description": "Textile wall coverings"
+  },
+  {
+    "HSN": 5906,
+    "New GST Rate": 5,
+    "Old GST Rate": 12,
+    "rate_list": [5, 12],
+    "Description": "Rubberised textile fabrics, other than those of heading 5902"
+  },
+  {
+    "HSN": 5907,
+    "New GST Rate": 5,
+    "Old GST Rate": 12,
+    "rate_list": [5, 12],
+    "Description": "Textile fabrics otherwise impregnated, coated or covered; painted canvas being theatrical scenery, studio back-cloths or the like"
+  },
+  {
+    "HSN": 5908,
+    "New GST Rate": "0% or 5% — Exempt for wicks for diya (puja samagri); 5% for other textile wicks and gas mantles.",
+    "Old GST Rate": 12,
+    "rate_list": [0, 5, 12],
+    "Description": "Textile wicks, woven, plaited or knitted, for lamps, stoves, lighters, candles or the like; incandescent gas mantles and tubular knitted gas mantle fabric therefor, whether or not impregnated"
+  },
+  {
+    "HSN": 5909,
+    "New GST Rate": 5,
+    "Old GST Rate": 12,
+    "rate_list": [5, 12],
+    "Description": "Textile hose piping and similar textile tubing, with or without lining, armour or accessories of other materials"
+  },
+  {
+    "HSN": 5910,
+    "New GST Rate": 5,
+    "Old GST Rate": 12,
+    "rate_list": [5, 12],
+    "Description": "Transmission or conveyor belts or belting, of textile material, whether or not impregnated, coated, covered or laminated with plastics, or reinforced with metal or other material"
+  },
+  {
+    "HSN": 5911,
+    "New GST Rate": 5,
+    "Old GST Rate": 12,
+    "rate_list": [5, 12],
+    "Description": "Textile products and articles, for technical uses, specified in note 7 to this chapter"
+  },
+  {
+    "HSN": 6001,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Pile fabrics, including “long pile” fabrics and terry fabrics, knitted or crocheted"
+  },
+  {
+    "HSN": 6002,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Knitted or crocheted fabrics of a width not exceeding 30 cm, containing by weight 5% or more of elastomeric yarn or rubber thread, other than those of heading 6001"
+  },
+  {
+    "HSN": 6003,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Knitted or crocheted fabrics of a width not exceeding 30 cm, other than those of heading 6001 or 6002"
+  },
+  {
+    "HSN": 6004,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Knitted or crocheted fabrics of a width exceeding 30 cm, containing by weight 5% or more of elastomeric yarn or rubber thread, other than those of heading 6001"
+  },
+  {
+    "HSN": 6005,
+    "New GST Rate": 5,
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 12],
+    "Description": "Warp knit fabrics (including those made on galloon knitting machines), other than those of headings 6001 to 6004"
+  },
+  {
+    "HSN": 6006,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Other knitted or crocheted fabrics"
+  },
+  {
+    "HSN": 6101,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Men’s or boys’ overcoats, carcoats, capes, cloaks, anoraks (including skijackets), wind-cheaters, windjackets and similar articles, knitted or crocheted, other than those of heading 6103"
+  },
+  {
+    "HSN": 6102,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Women’s or girls’ overcoats, car-coats, capes, cloaks, anoraks (including skijackets), wind-cheaters, wind-jackets and similar articles, knitted or crocheted, other than those of heading 6104"
+  },
+  {
+    "HSN": 6103,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Men's or boys' suits, ensembles, jackets, blazers, trousers, biband brace overalls, breeches and shorts (other than swim wear), knitted or crocheted"
+  },
+  {
+    "HSN": 6104,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Women’s or girls’ suits, ensembles, jackets, blazers, dresses, skirts, divided skirts, trousers, bib and brace overalls, breeches and shorts (other than swim wear), knitted or crocheted"
+  },
+  {
+    "HSN": 6105,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Men’s or boys’ shirts, knitted or crocheted"
+  },
+  {
+    "HSN": 6106,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Women’s or girls’ blouses, shirts and shirt-blouses, knitted or crocheted"
+  },
+  {
+    "HSN": 6107,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Men’S Or Boys’ Underpants, Briefs, Nightshirts, Pyjamas, Bathrobes, Dressing Gowns And Similar Articles, Knitted Or Crocheted"
+  },
+  {
+    "HSN": 6108,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Women’S Or Girls’ Slips, Petticoats, Briefs, Panties, Night Dresses, Pyjamas, Negliges, Bathrobes, Dressing Gowns And Similar Articles, Knitted Or Crocheted"
+  },
+  {
+    "HSN": 6109,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "T-Shirts, Singlets And Other Vests, Knitted Or Crocheted"
+  },
+  {
+    "HSN": 6110,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Jerseys, Pullovers, Cardigans, Waistcoats And Similar Articles, Knitted Or Crocheted"
+  },
+  {
+    "HSN": 6111,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Babies’ Garments And Clothing Accessories, Knitted Or Crocheted"
+  },
+  {
+    "HSN": 6112,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Track Suits, Ski Suits And Swimwear, Knitted Or Crocheted"
+  },
+  {
+    "HSN": 6113,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Garments, Made Up Of Knitted Or Crocheted Fabrics Of Heading 5903, 5906 Or 5907"
+  },
+  {
+    "HSN": 6114,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Other Garments, Knitted Or Crocheted"
+  },
+  {
+    "HSN": 6115,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Pantyhose, Tights, Stockings,Socks And Other Hosiery, Including Graduated Compression Hosiery (For Example, Stockings For Varicose Veins) And Footwear Without Applied Soles, Knitted Or Crocheted"
+  },
+  {
+    "HSN": 6116,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Gloves, Mittens And Mitts, Knitted Or Crocheted"
+  },
+  {
+    "HSN": 6117,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece and 18% above; handmade or hand-embroidered shawls supplied as handicraft goods are 5%. Source: Notification 13/2025-Central Tax (Rate).",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Other Made Up Clothing Accessories, Knitted Or Crocheted; Knitted Or Crocheted Parts Of Garments Or Of Clothing Accessories"
+  },
+  {
+    "HSN": 6201,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Men’S Or Boys’ Overcoats,Car-Coats, Cloaks, Anoraks (Including Ski-Jackets), Windcheaters, Wind-Jackets And Similar Articles Other Than Those Of Heading 6203"
+  },
+  {
+    "HSN": 6202,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Women’S Or Girls’ Overcoats, Car-Coats, Capes, Cloaks, Anoraks (Including Skijackets), Wind-Cheaters, Wind-Jackets And Similar Articles, Other Than Those Of Heading 6204"
+  },
+  {
+    "HSN": 6203,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Men’S Or Boys’ Suits, Ensembles, Jackets, Blazers, Trousers, Bib And Brace Oveb Ralls, Breeches And Shorts (Other Than Swimwear)"
+  },
+  {
+    "HSN": 6204,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Women’S Or Girls’ Suits, Ensembles, Jackets, Blazers, Dresses, Skirts, Divided Skirts, Trousers, Bib And Brace Overalls, Breeches And Shorts (Other Than Swimwear)"
+  },
+  {
+    "HSN": 6205,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Men’S Or Boys’ Shirts"
+  },
+  {
+    "HSN": 6206,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Women’S Or Girls’ Blouses, Shirts And Shirt-Blouses"
+  },
+  {
+    "HSN": 6207,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Men’S Or Boys’ Singlets And Other Vests, Underpants, Briefs, Nightshirts, Pyjamas, Bathrobes, Dressing Gowns And Similar Articles"
+  },
+  {
+    "HSN": 6208,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Women’S Or Girls’ Singlets And Other Vests, Slips, Petticoats, Briefs, Panties, Nightdresses, Pyjamas, Negliges, Bathrobes, Dressing Gowns And Similar Articles"
+  },
+  {
+    "HSN": 6209,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Babies’ Garments And Clothing Accessories"
+  },
+  {
+    "HSN": 6210,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Garments, Made Up Of Fabrics Of Heading 5602, 5603, 5903, 5906 Or 5907"
+  },
+  {
+    "HSN": 6211,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Track Suits, Ski Suits And Swimwear; Other Garments"
+  },
+  {
+    "HSN": 6212,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Brassieres, Girdles, Corsets, Braces, Suspenders, Garters And Similar Articles And Parts Thereof, Whether Or Not Knitted Or Crocheted"
+  },
+  {
+    "HSN": 6213,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Handkerchiefs"
+  },
+  {
+    "HSN": 6214,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece and 18% above; handmade or hand-embroidered shawls supplied as handicraft goods are 5%. Source: Notification 13/2025-Central Tax (Rate).",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Shawls, Scarves, Mufflers, Mantillas, Veils And The Like"
+  },
+  {
+    "HSN": 6215,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Ties, Bow Ties And Cravats"
+  },
+  {
+    "HSN": 6216,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Gloves, Mittens And Mitts"
+  },
+  {
+    "HSN": 6217,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Other Made Up Clothing Accessories; Parts Of Garments Or Of Clothing Accessories, Other Than Those Of Heading 6212"
+  },
+  {
+    "HSN": 6301,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Blankets and travelling rugs"
+  },
+  {
+    "HSN": 6302,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Bed linen, table linen, toilet linen and kitchen linen"
+  },
+  {
+    "HSN": 6303,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Curtains (including drapes) and interior blinds; curtain or bed valances"
+  },
+  {
+    "HSN": 6304,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Other furnishing articles, excluding those of heading 9404"
+  },
+  {
+    "HSN": 6305,
+    "New GST Rate": "5% or 18% — FIBCs and PE/PP strip packing bags are 18%; other sacks and bags are 5% up to ₹2,500 per piece and 18% above that.",
+    "Old GST Rate": "5% or 12% or 18%",
+    "rate_list": [5, 18, 12],
+    "Description": "Sacks and bags, of a kind used for the packing of goods"
+  },
+  {
+    "HSN": 6306,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Tarpaulins, awnings and sunblinds; tents (including temporary canopies and similar articles); sails for boats, sailboards or landcraft; camping goods"
+  },
+  {
+    "HSN": 6307,
+    "New GST Rate": "5% or 18% — 5% up to ₹2,500 per piece and 18% above; an Indian National Flag is exempt.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Other made up articles, including dress patterns"
+  },
+  {
+    "HSN": 6308,
+    "New GST Rate": "5% or 18% — 5% when the sale value is up to ₹2,500 per piece; 18% above that.",
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 18, 12],
+    "Description": "Sets consisting of woven fabric and yarn, whether or not with accessories, for making up into rugs, tapestries, embroidered table cloths or serviettes, or similar textile articles, put up in packings for retail sale"
+  },
+  {
+    "HSN": 6309,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Worn clothing and other worn articles"
+  },
+  {
+    "HSN": 6310,
+    "New GST Rate": 5,
+    "Old GST Rate": "5% or 12%",
+    "rate_list": [5, 12],
+    "Description": "Used or new rags, scrap twine, cordage, rope and cables and worn out articles of twine, cordage, rope or cables, of textile materials"
+  }
+]

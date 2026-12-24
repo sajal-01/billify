@@ -160,6 +160,7 @@ export function RcmSelfInvoicePanel({ bill }: { bill: PurchaseBillDto }) {
               </Button>
               {exportApplicable ? (
                 <Button
+                  aria-busy={exportJson.isPending}
                   type="button"
                   className="min-h-11"
                   disabled={exportJson.isPending}
@@ -331,7 +332,7 @@ export function RcmSelfInvoicePanel({ bill }: { bill: PurchaseBillDto }) {
                 </div>
               </header>
 
-              <table className="w-full border-collapse text-left text-xs">
+              <table data-slot="table" className="w-full border-collapse text-left text-xs">
                 <thead>
                   <tr className="border-b border-slate-300">
                     <th className="py-1">#</th>

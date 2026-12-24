@@ -5,7 +5,7 @@
 //! GSTR-3B summary (ITC from B12a where imported), books-versus-return
 //! differences, and the blocked GSTR-1 export adapter.
 
-use billify_lib::{
+use gintee_lib::{
     db::{self, Database},
     services::{
         catalog::{ItemInput, create_item, search_hsn_sac},
@@ -407,7 +407,7 @@ fn totals_equal_sales_register_and_journals_and_non_posting_documents_are_exclud
     )
     .unwrap();
     // Convert the quotation into a proforma draft: still non-posting.
-    billify_lib::services::documents::convert_document(
+    gintee_lib::services::documents::convert_document(
         &s.db,
         ConvertDocumentInput {
             source_doc_type: "quotation".into(),
@@ -1186,7 +1186,7 @@ fn gstr1_section_csv_export_matches_official_headers_and_uses_config_threshold()
     let docs_csv = read_section("docs");
     assert!(docs_csv.contains("Invoices for outward supply,INV-0001,INV-0003,3,0"));
     assert!(docs_csv.contains("Credit Note,CN-0001,CN-0001,1,0"));
-    // at/atadj are header-only because Billify has no advance-receipt ledger.
+    // at/atadj are header-only because Gintee has no advance-receipt ledger.
     assert_eq!(read_section("at").lines().count(), 1);
     assert_eq!(read_section("atadj").lines().count(), 1);
     // hsn(b2b): HSN 8471 at 18% with both invoice and credit note netted.

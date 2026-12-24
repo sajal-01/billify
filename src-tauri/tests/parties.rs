@@ -1,7 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-use billify_lib::{
+use gintee_lib::{
     db,
     services::parties::{
         ListPartiesInput, PartyInput, commit_parties_csv_import, create_party, deactivate_party,

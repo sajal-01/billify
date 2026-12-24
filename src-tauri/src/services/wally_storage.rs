@@ -225,7 +225,7 @@ fn open(dir: &Path, file: &str, schema: &str, disposable: bool) -> Result<Connec
             _ => {
                 return Err(invalid(
                     "WALLY_STORE_VERSION",
-                    "This Wally data store needs a newer version of Billify.",
+                    "This Wally data store needs a newer version of Gintee.",
                 ));
             }
         }

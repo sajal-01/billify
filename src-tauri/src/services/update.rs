@@ -342,7 +342,7 @@ impl UpdateRuntime {
         let Ok(state) = self.state.lock() else {
             return UpdateStatusDto {
                 state: UpdatePhase::Error {
-                    message: "The update state is unavailable. Restart Billify.".into(),
+                    message: "The update state is unavailable. Restart Gintee.".into(),
                     retry: true,
                 },
                 current_version: current_version(),
@@ -751,7 +751,7 @@ pub fn parse_manifest(
     let billify = root
         .get("billify")
         .and_then(serde_json::Value::as_object)
-        .ok_or_else(|| invalid("The update manifest has no Billify block."))?;
+        .ok_or_else(|| invalid("The update manifest has no Gintee block."))?;
 
     let channel = billify
         .get("channel")
@@ -1173,7 +1173,7 @@ mod tests {
             "pub_date": "2026-12-18T10:00:00Z",
             "platforms": {
                 "windows-x86_64": {
-                    "url": "https://github.com/OWNER/billify-releases/releases/download/v1.2.4/Billify_1.2.4_x64-setup.exe",
+                    "url": "https://github.com/OWNER/billify-releases/releases/download/v1.2.4/Gintee_1.2.4_x64-setup.exe",
                     "signature": "dGVzdC1zaWduYXR1cmU="
                 }
             },

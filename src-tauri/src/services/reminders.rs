@@ -233,7 +233,7 @@ pub struct MarkRemindedInput {
     pub reminded_on: String,
 }
 
-/// Records that the user says they shared a reminder. Billify never infers
+/// Records that the user says they shared a reminder. Gintee never infers
 /// that a message was sent; only this explicit user action sets the date.
 pub fn mark_party_reminded(
     db: &Database,

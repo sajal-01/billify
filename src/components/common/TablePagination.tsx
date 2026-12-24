@@ -1,6 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export function TablePagination({
@@ -16,16 +17,21 @@ export function TablePagination({
   onPageChange: (offset: number) => void;
   disabled?: boolean;
 }) {
-  const start = total === 0 ? 0 : offset + 1;
   const end = Math.min(offset + pageSize, total);
+  const start = offset < end ? offset + 1 : 0;
 
   return (
     <nav
       aria-label="Table pagination"
-      className="flex flex-wrap items-center justify-between gap-2 pt-2"
+      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t py-2"
     >
-      <p className="m-0 text-sm text-muted-foreground" aria-live="polite">
-        Showing {start}–{end} of {total}
+      <p
+        className="m-0 text-sm text-muted-foreground tabular-nums"
+        aria-live="polite"
+      >
+        {start === 0
+          ? `Showing 0 of ${total}`
+          : `Showing ${start}–${end} of ${total}`}
       </p>
       <div className="flex items-center gap-2">
         <Button
@@ -34,6 +40,11 @@ export function TablePagination({
           disabled={disabled || offset <= 0}
           onClick={() => onPageChange(Math.max(0, offset - pageSize))}
         >
+          <ChevronLeft
+            aria-hidden="true"
+            data-icon="inline-start"
+            className="rtl:rotate-180"
+          />
           Previous
         </Button>
         <Button
@@ -43,6 +54,11 @@ export function TablePagination({
           onClick={() => onPageChange(offset + pageSize)}
         >
           Next
+          <ChevronRight
+            aria-hidden="true"
+            data-icon="inline-end"
+            className="rtl:rotate-180"
+          />
         </Button>
       </div>
     </nav>

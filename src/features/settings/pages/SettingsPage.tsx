@@ -847,6 +847,7 @@ export function SettingsPage() {
 
             <PageActions>
               <Button
+                aria-busy={isSubmitting || updateProfile.isPending}
                 type="submit"
                 disabled={isSubmitting || updateProfile.isPending}
                 className="min-h-11 min-w-11"
@@ -1204,6 +1205,7 @@ export function SettingsPage() {
             </div>
             <PageActions>
               <Button
+                aria-busy={updateSeries.isPending}
                 type="button"
                 onClick={() => {
                   void onSaveSeries();

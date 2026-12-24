@@ -1,7 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-use billify_lib::{
+use gintee_lib::{
     db,
     services::catalog::{
         CreateHsnSacInput, ItemInput, ListItemsInput, commit_items_csv_import, create_hsn_sac,

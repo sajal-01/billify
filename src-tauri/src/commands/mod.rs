@@ -5,6 +5,7 @@ pub(crate) mod auth;
 pub(crate) mod automation;
 pub(crate) mod edition;
 pub(crate) mod notifications;
+pub(crate) mod support;
 pub(crate) mod update;
 pub(crate) mod wally;
 
@@ -692,6 +693,21 @@ pub async fn search_hsn_sac(
     let db = Arc::clone(&db);
     tauri::async_runtime::spawn_blocking(move || {
         services::catalog::search_hsn_sac(&db, search, item_type)
+    })
+    .await
+    .map_err(|_| AppError::internal("database_worker"))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn search_hsn_options(
+    db: tauri::State<'_, Arc<Database>>,
+    search: String,
+    item_type: Option<String>,
+) -> Result<Vec<services::hsn_reference::HsnOptionDto>, AppError> {
+    let db = Arc::clone(&db);
+    tauri::async_runtime::spawn_blocking(move || {
+        services::hsn_reference::search(&db, &search, item_type.as_deref())
     })
     .await
     .map_err(|_| AppError::internal("database_worker"))?
@@ -2905,7 +2921,7 @@ pub async fn set_backup_settings(
 fn backup_picker(app: &tauri::AppHandle) -> tauri_plugin_dialog::FileDialogBuilder<tauri::Wry> {
     let picker = app.dialog().file();
     #[cfg(desktop)]
-    let picker = picker.add_filter("Billify backup", &["billify"]);
+    let picker = picker.add_filter("Gintee backup", &["billify"]);
     // Android document providers may not recognize the custom extension's MIME type.
     picker
 }
@@ -2985,9 +3001,9 @@ pub async fn create_manual_backup(
     let data_dir = backup_data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         let Some(target) = backup_picker(&app)
-            .set_title("Save Billify backup")
+            .set_title("Save Gintee backup")
             .set_file_name(format!(
-                "Billify-{}.billify",
+                "Gintee-{}.billify",
                 chrono::Utc::now().format("%Y%m%d-%H%M%SZ")
             ))
             .blocking_save_file()
@@ -3044,7 +3060,7 @@ pub async fn restore_backup(
     let picker_app = app.clone();
     let staged = tauri::async_runtime::spawn_blocking(move || -> Result<bool, AppError> {
         let Some(source) = backup_picker(&picker_app)
-            .set_title("Open Billify backup")
+            .set_title("Open Gintee backup")
             .blocking_pick_file()
         else {
             return Ok(false);
@@ -3077,17 +3093,17 @@ pub async fn restore_backup(
     #[cfg(desktop)]
     let message = {
         app.request_restart();
-        "Restore staged. Billify is restarting to apply it."
+        "Restore staged. Gintee is restarting to apply it."
     };
     #[cfg(target_os = "android")]
     let message = {
-        let message = "Restore staged. Restart required: reopen Billify after it closes.";
+        let message = "Restore staged. Restart required: reopen Gintee after it closes.";
         // Show the instruction natively because shutdown can interrupt IPC delivery.
         app.dialog()
             .message(message)
             .title("Restart required")
             .buttons(tauri_plugin_dialog::MessageDialogButtons::OkCustom(
-                "Close Billify".into(),
+                "Close Gintee".into(),
             ))
             .show(move |confirmed| {
                 if confirmed {
@@ -3117,7 +3133,7 @@ pub async fn export_all_data(
         let Some(target) = app
             .dialog()
             .file()
-            .set_title("Save Billify data export")
+            .set_title("Save Gintee data export")
             .add_filter("ZIP archive", &["zip"])
             .set_file_name(format!(
                 "{} billify-data.zip",

@@ -35,40 +35,50 @@
   overflow-x: auto;
   scrollbar-width: none;
 }
-.app-chrome-header > button,
-.app-chrome-menus > button {
-  flex: none;
+/* Standalone chrome can grow for touch; Windows' titlebar must stay compact. */
+.app-chrome-header {
+  --chrome-action-size: 2rem;
+}
+@media (pointer: coarse) {
+  .app-chrome-header:not(.app-chrome-slot > *) {
+    --chrome-action-size: 2.75rem;
+  }
+}
+.app-chrome-slot .app-chrome-header {
+  --chrome-action-size: 1.75rem;
+}
+.app-chrome-header .chrome-action {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  min-height: 1.6rem;
-  padding-inline: 0.35rem;
+  min-height: var(--chrome-action-size);
+  min-width: var(--chrome-action-size);
+  height: var(--chrome-action-size);
+  padding: 0 0.5rem;
   border: 0;
-  border-radius: 0.25rem;
+  border-radius: var(--radius-md);
+  color: var(--chrome-fg);
   background: transparent;
-  font-size: 0.8rem;
+  font-size: var(--text-sm);
+  font-weight: 500;
 }
-.app-chrome-header > .app-chrome-sidebar-toggle {
-  inline-size: 2rem;
-  margin-inline-start: calc((var(--primary-rail-width, 4.25rem) - 2rem) / 2 - 0.35rem);
-  padding-inline: 0;
-  color: #5461FD;
+.app-chrome-header .chrome-action-icon {
+  width: var(--chrome-action-size);
+  padding: 0;
 }
-.app-chrome-header :is(.app-chrome-menus, .topbar-actions) > button:focus-visible,
-.app-chrome-header > button:focus-visible {
-  outline: 2px solid var(--chrome-fg);
+.app-chrome-header .app-chrome-sidebar-toggle {
+  margin-inline-start: max(0px, calc((var(--primary-rail-width, 4.25rem) - var(--chrome-action-size)) / 2 - 0.35rem));
+}
+.app-chrome-header .chrome-action:focus-visible {
+  outline: 2px solid var(--sidebar-ring);
   outline-offset: -2px;
 }
-.app-chrome-header > button:hover,
-.app-chrome-menus > button:hover,
-.app-chrome-header .topbar-actions > button:hover {
-  background: var(--chrome-hover, var(--muted));
+.app-chrome-header .chrome-action:hover {
+  background: var(--chrome-hover);
 }
-.app-chrome-header button[aria-expanded="true"] {
-  background: var(--chrome-selected, var(--accent));
-}
-.app-chrome-header > .app-chrome-sidebar-toggle[aria-expanded="true"] {
-  background: transparent;
+.app-chrome-header .chrome-action[aria-expanded="true"] {
+  background: var(--chrome-selected);
 }
 .app-chrome-spacer {
   align-self: stretch;
@@ -86,11 +96,6 @@
   align-items: center;
   flex: none;
 }
-.app-chrome-header .topbar-actions button {
-  block-size: 1.5rem;
-  min-block-size: 0;
-  margin-block: 0.25rem;
-}
 @media (max-width: 30rem) {
   /* Keep actions on the first row; give every menu trigger a visible target. */
   .app-chrome-header:not(.app-chrome-slot > *) {
@@ -100,8 +105,4 @@
     order: 1;
     flex-basis: 100%;
   }
-}
-.app-chrome-menu {
-  background: var(--chrome-menu, var(--popover));
-  color: var(--chrome-fg, var(--popover-foreground));
 }

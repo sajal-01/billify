@@ -196,7 +196,7 @@ fn save_recovery_file(app: &tauri::AppHandle, codes: &str) -> Result<bool, AppEr
     let Some(target) = app
         .dialog()
         .file()
-        .set_title("Save Billify recovery codes")
+        .set_title("Save Gintee recovery codes")
         .set_file_name("billify-recovery-codes.txt")
         .add_filter("Text file", &["txt"])
         .blocking_save_file()

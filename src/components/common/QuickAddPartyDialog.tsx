@@ -179,6 +179,7 @@ export function QuickAddPartyDialog({
                 Cancel
               </button>
               <button
+                aria-busy={saving}
                 type="submit"
                 disabled={saving}
                 className="min-h-11 min-w-11 bg-primary text-primary-foreground"

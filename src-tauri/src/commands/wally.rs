@@ -318,7 +318,7 @@ pub async fn wally_microphone_settings() -> Result<(), AppError> {
     {
         Err(AppError {
             code: "WALLY_MICROPHONE_SETTINGS_UNSUPPORTED".into(),
-            message: "Open your device's privacy or app permissions settings and check microphone access for Billify.".into(),
+            message: "Open your device's privacy or app permissions settings and check microphone access for Gintee.".into(),
             fields: None,
         })
     }
@@ -418,6 +418,8 @@ pub async fn wally_chat_send(
     text: String,
     effort: Option<agent_core::ChatEffort>,
 ) -> Result<ChatStart, AppError> {
+    #[cfg(target_os = "android")]
+    let turn = AndroidTurn::acquire(Arc::clone(&models))?;
     let db_arc = Arc::clone(&db);
     let models_arc = Arc::clone(&models);
     let (auth, stores) = (Arc::clone(&auth), Arc::clone(&stores));
@@ -427,6 +429,10 @@ pub async fn wally_chat_send(
         let text = text.clone();
         move || {
             let settings = agent::get_settings(&db)?;
+            #[cfg(target_os = "android")]
+            if let Some(reason) = models_arc.android_limit(settings.model_tier, true) {
+                return Err(android_model_blocked(reason));
+            }
             let engine = models_arc.active_engine(&db, settings.engine, settings.model_tier)?;
             if !engine.capability().tools {
                 let reason = match engine.probe() {
@@ -462,6 +468,8 @@ pub async fn wally_chat_send(
     std::thread::Builder::new()
         .name("wally-chat".into())
         .spawn(move || {
+            #[cfg(target_os = "android")]
+            let _turn = turn;
             // Buffer first, then emit. Polling is the delivery path the UI
             // relies on; the event is a best-effort accelerator that needs the
             // window's event permission.
@@ -543,6 +551,8 @@ pub async fn wally_chat_send(
                 })
             });
 
+            #[cfg(target_os = "android")]
+            drop(engine);
             let mut failure: Option<ChatFailure> = None;
             match outcome {
                 Ok((message, usage)) => {
@@ -730,6 +740,42 @@ pub async fn wally_model_terms_accept(
         .map_err(|_| AppError::internal("wally_terms_worker"))?
 }
 
+#[cfg(target_os = "android")]
+fn android_model_blocked(message: &str) -> AppError {
+    AppError {
+        code: "AI_UNAVAILABLE".into(),
+        message: message.into(),
+        fields: None,
+    }
+}
+
+#[cfg(target_os = "android")]
+struct AndroidTurn(Arc<ModelManager>);
+
+#[cfg(target_os = "android")]
+static ANDROID_TURN_ACTIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+#[cfg(target_os = "android")]
+impl AndroidTurn {
+    fn acquire(models: Arc<ModelManager>) -> Result<Self, AppError> {
+        use std::sync::atomic::Ordering;
+        ANDROID_TURN_ACTIVE
+            .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
+            .map_err(|_| {
+                android_model_blocked("Wally is already processing a request on this device.")
+            })?;
+        Ok(Self(models))
+    }
+}
+
+#[cfg(target_os = "android")]
+impl Drop for AndroidTurn {
+    fn drop(&mut self) {
+        self.0.release_model();
+        ANDROID_TURN_ACTIVE.store(false, std::sync::atomic::Ordering::Release);
+    }
+}
+
 /// Download requirement summary, so the UI explains the button state before the
 /// user commits to a multi-gigabyte transfer.
 #[tauri::command]
@@ -742,6 +788,18 @@ pub async fn wally_model_requirement(
     let db = Arc::clone(&db);
     tauri::async_runtime::spawn_blocking(move || {
         let dir = app_data_dir(&app)?;
+        #[cfg(target_os = "android")]
+        {
+            let models = app.state::<Arc<ModelManager>>();
+            return crate::services::ai::download::requirement_for_device(
+                &db,
+                tier,
+                &dir,
+                models.free_disk_bytes(),
+                models.android_limit(tier, false),
+            );
+        }
+        #[cfg(not(target_os = "android"))]
         crate::services::ai::download::requirement(&db, tier, &dir)
     })
     .await
@@ -762,6 +820,32 @@ pub async fn wally_model_download(
 ) -> Result<(), AppError> {
     let app_data = app_data_dir(&app)?;
     let db_arc = Arc::clone(&db);
+
+    #[cfg(target_os = "android")]
+    {
+        let app = app.clone();
+        let dir = app_data.clone();
+        let db = Arc::clone(&db_arc);
+        tauri::async_runtime::spawn_blocking(move || {
+            let models = app.state::<Arc<ModelManager>>();
+            if let Some(reason) = models.android_limit(tier, false) {
+                return Err(android_model_blocked(reason));
+            }
+            let requirement = crate::services::ai::download::requirement_for_device(
+                &db,
+                tier,
+                &dir,
+                models.free_disk_bytes(),
+                None,
+            )?;
+            if !requirement.enough_disk && !requirement.installed {
+                return Err(android_model_blocked("Free up storage before downloading this AI model."));
+            }
+            Ok(())
+        })
+        .await
+        .map_err(|_| AppError::internal("wally_requirement_worker"))??;
+    }
 
     // Fail fast on the command thread so the UI gets a typed error, not an
     // event it has to correlate.

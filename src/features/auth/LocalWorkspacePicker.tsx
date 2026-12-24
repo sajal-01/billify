@@ -80,7 +80,7 @@ export function LocalWorkspacePicker({ create = false }: { create?: boolean }) {
             Create a new workspace
           </Button>
           <p className="text-sm text-muted-foreground">
-            Billify will restart into a separate workspace where you can create
+            Gintee will restart into a separate workspace where you can create
             a new owner account. Free includes up to three local workspaces.
           </p>
         </>
@@ -92,7 +92,7 @@ export function LocalWorkspacePicker({ create = false }: { create?: boolean }) {
       )}
       {switching && (
         <p className="text-sm text-muted-foreground" role="status">
-          Switching workspaces. Reopen Billify if it closes.
+          Switching workspaces. Reopen Gintee if it closes.
         </p>
       )}
       <AuthError message={error} />

@@ -306,7 +306,7 @@ fn map_code(code: &str, message: &str) -> AgentError {
 fn sidecar_gone() -> AgentError {
     AgentError::with_hint(
         AgentErrorCode::AiUnavailable,
-        "The model process stopped. Restart Billify to start it again.",
+        "The model process stopped. Restart Gintee to start it again.",
     )
 }
 

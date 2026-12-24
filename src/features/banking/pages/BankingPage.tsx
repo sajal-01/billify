@@ -1,6 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import { DatePickerInput } from "@/components/ui/date-picker-input";
 import { useRef, useState, type ChangeEvent } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTranslation } from "react-i18next";
@@ -129,7 +130,7 @@ export function BankAccountsTab() {
       )}
 
       <div className="overflow-x-auto rounded-md border">
-        <table className="w-full text-sm">
+        <table data-slot="table" className="w-full text-sm">
           <thead>
             <tr className="border-b text-left">
               <th className="p-2">{t("banking.name")}</th>
@@ -615,16 +616,15 @@ export function BankReconciliationTab() {
           <label htmlFor="recon_asof" className="block text-xs font-medium">
             {t("banking.asOfDate")}
           </label>
-          <Input
+          <DatePickerInput
             id="recon_asof"
-            type="date"
             value={asOf}
-            onChange={(e) => setAsOf(e.target.value)}
+            onValueChange={setAsOf}
           />
         </div>
       </div>
       {data && (
-        <table className="w-full max-w-xl text-sm">
+        <table data-slot="table" className="w-full max-w-xl text-sm">
           <tbody>
             <tr className="border-b">
               <td className="p-2">{t("banking.bookBalance")}</td>
@@ -740,7 +740,7 @@ export function BankPdcTab() {
         </select>
       </div>
       <div className="overflow-x-auto rounded-md border">
-        <table className="w-full text-sm">
+        <table data-slot="table" className="w-full text-sm">
           <thead>
             <tr className="border-b text-left">
               <th className="p-2">{t("banking.pdcDoc")}</th>
@@ -1040,7 +1040,7 @@ export function BankStatementImportTab() {
             ))}
           </div>
           <div className="max-h-72 overflow-auto rounded border">
-            <table className="w-full text-xs">
+            <table data-slot="table" className="w-full text-xs">
               <thead>
                 <tr className="border-b bg-muted">
                   <th className="p-2">{t("banking.row")}</th>
@@ -1094,7 +1094,7 @@ export function BankStatementImportTab() {
       <div className="space-y-2">
         <h2 className="m-0 text-base font-semibold">{t("banking.statementLines")}</h2>
         <div className="overflow-x-auto rounded-md border">
-          <table className="w-full text-sm">
+          <table data-slot="table" className="w-full text-sm">
             <thead>
               <tr className="border-b text-left">
                 <th className="p-2">{t("banking.colDate")}</th>

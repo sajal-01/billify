@@ -119,14 +119,22 @@
   --chrome-fg: var(--sidebar-foreground);
   --chrome-hover: var(--sidebar-accent);
   --chrome-selected: color-mix(in oklch, var(--sidebar-accent) 86%, var(--sidebar-foreground));
-  --chrome-menu: var(--popover);
+
   --workspace-bg: var(--background);
   --header-border: var(--sidebar-border);
   --success: oklch(0.527 0.137 150);
   --success-foreground: oklch(1 0 0);
   --warning: oklch(0.769 0.165 70);
   --warning-foreground: oklch(0.208 0.04 266);
+  --ui-control-height: 2.5rem;
+  --ui-calendar-cell: clamp(1.75rem, 10vw, 2.5rem);
   color-scheme: light;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --ui-control-height: 2.75rem;
+  }
 }
 
 .dark {
@@ -182,7 +190,7 @@
   html {
     @apply font-sans;
   }
-  input[type="checkbox"] {
+  input:is([type="checkbox"], [type="radio"], [type="range"]) {
     accent-color: var(--primary);
   }
   h1,
@@ -219,56 +227,131 @@
   }
 }
 
-/* Keep the chevron inset consistently, regardless of each field's padding utilities. */
-select:not([multiple], [size]:not([size="1"])) {
-  appearance: none;
-  padding-inline-end: 2.25rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23665473' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 0.75rem center;
-  background-size: 1rem;
-}
-.dark select:not([multiple], [size]:not([size="1"])) {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23bda9cc' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-}
-select:dir(rtl):not([multiple], [size]:not([size="1"])) {
-  background-position: left 0.75rem center;
-}
-@media (forced-colors: active) {
-  select:not([multiple], [size]:not([size="1"])) {
-    appearance: auto;
-    padding-inline-end: revert-layer;
+@layer components {
+  /* Shared primitives and the existing native fields use the same control surface. */
+  :where(.ui-field, select:not(.rdp-dropdown), input[class~="border-input"], textarea[class~="border-input"]) {
+    border: 1px solid var(--input);
+    border-radius: var(--radius-md);
+    background-color: var(--background);
+    color: var(--foreground);
+    padding-inline: 0.75rem;
+    font-size: var(--text-sm);
   }
-  select:not([multiple], [size]:not([size="1"])),
-  .dark select:not([multiple], [size]:not([size="1"])) {
-    background-image: none;
+  :where(.ui-field, select:not(.rdp-dropdown), input[class~="border-input"]):where(:not(textarea)) {
+    min-block-size: var(--ui-control-height);
   }
-}
-
-@layer utilities {
-  @media (hover: hover) {
-    .table-sort-trigger:not(.dark *):hover {
-      color: var(--primary);
+  :where(.ui-field, select, input, textarea, .table-sort-trigger):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+  }
+  :where(.ui-field, select, input, textarea)[aria-invalid="true"] {
+    border-color: var(--destructive);
+  }
+  :where(.ui-field, select, input, textarea)[aria-invalid="true"]:focus-visible {
+    outline-color: var(--destructive);
+  }
+  :where(.ui-field, select, input, textarea):disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+  :where(.ui-field, input, textarea)::placeholder {
+    color: var(--muted-foreground);
+  }
+  @media (pointer: coarse) {
+    :where(input.ui-field, textarea.ui-field, input[class~="border-input"], textarea[class~="border-input"], select:not(.rdp-dropdown)) {
+      font-size: var(--text-base);
     }
   }
-}
-
-@layer components {
-  button,
+  :where(button.ui-field):is([aria-expanded="true"], :hover):not(:disabled) {
+    background-color: var(--muted);
+  }
+  button[aria-busy="true"] {
+    cursor: progress;
+    opacity: 0.8;
+  }
+  button[aria-busy="true"]::before {
+    content: "";
+    display: inline-block;
+    flex: none;
+    vertical-align: -0.125em;
+    inline-size: 1em;
+    block-size: 1em;
+    border: 2px solid currentColor;
+    border-inline-end-color: transparent;
+    border-radius: 50%;
+  }
+  button[aria-busy="true"]:not([data-slot="button"])::before {
+    margin-inline-end: 0.5em;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    button[aria-busy="true"]::before {
+      animation: ui-button-spin 750ms linear infinite;
+    }
+  }
+  @keyframes ui-button-spin {
+    to { transform: rotate(1turn); }
+  }
+  button[aria-busy="true"] > svg[aria-hidden="true"]:first-child {
+    display: none;
+  }
+  .table-sort-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-block-size: var(--ui-control-height);
+    min-inline-size: 0;
+    padding: 0 0.375rem;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: inherit;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .table-sort-trigger:hover,
+  :where(th[aria-sort]) > .table-sort-trigger {
+    background-color: var(--accent);
+    color: var(--accent-foreground);
+  }
+  @media screen {
+    :where(table[data-slot="table"], .table-scroll > table) > :where(thead) {
+      background-color: var(--muted);
+      color: var(--muted-foreground);
+    }
+    :where(table[data-slot="table"], .table-scroll > table) > :where(thead) > :where(tr) > :where(th) {
+      padding: 0.5rem 0.75rem;
+      border-block-end: 1px solid var(--border);
+      text-align: start;
+      font-weight: 600;
+    }
+    :where(table[data-slot="table"], .table-scroll > table) > :where(tbody, tfoot) > :where(tr) > :where(td) {
+      padding: 0.5rem 0.75rem;
+      vertical-align: middle;
+    }
+    :where(table[data-slot="table"], .table-scroll > table) > :where(tbody) > :where(tr:not(:last-child)) {
+      border-block-end: 1px solid var(--border);
+    }
+    @media (hover: hover) {
+      :where(table[data-slot="table"], .table-scroll > table) > :where(tbody) > :where(tr:hover) {
+        background-color: color-mix(in oklch, var(--muted) 65%, transparent);
+      }
+    }
+  }
+  button:where(:not([data-slot="button"], [data-slot="switch"], .ui-field, .table-sort-trigger)),
   .sidebar a,
   [cmdk-item] {
     min-height: 44px;
     min-width: 44px;
   }
-  button {
+  button:where(:not(.ui-field, [data-slot="switch"])) {
     cursor: pointer;
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
     padding: 0.5rem 0.75rem;
   }
   button:disabled {
-    cursor: wait;
-    opacity: 0.6;
+    cursor: not-allowed;
+    opacity: 0.5;
   }
   [role="tablist"],
   [role="tab"] {
@@ -913,23 +996,7 @@ select:dir(rtl):not([multiple], [size]:not([size="1"])) {
     }
   }
 
-  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-    .table-sort-trigger:not(.dark *):hover {
-      animation: table-sort-enter 300ms ease-out both;
-    }
-  }
-  @keyframes table-sort-enter {
-    0%,
-    100% {
-      transform: translateY(0);
-    }
-    40% {
-      transform: translateY(-2px);
-    }
-    75% {
-      transform: translateY(0.5px);
-    }
-  }
+
   .page-scroll:focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: -2px;

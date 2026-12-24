@@ -835,7 +835,7 @@ fn active_scope_ids(db: &Database) -> Result<(String, String), AppError> {
         )
         .map_err(|_| AppError {
             code: "NO_ACTIVE_FINANCIAL_YEAR".into(),
-            message: "Choose an active financial year in Billify first.".into(),
+            message: "Choose an active financial year in Gintee first.".into(),
             fields: None,
         })?;
     let business: String = conn
@@ -1818,7 +1818,7 @@ fn reports_dashboard(db: &Database) -> ToolRunResult {
         )
         .map_err(|_| AppError {
             code: "NO_ACTIVE_FINANCIAL_YEAR".into(),
-            message: "Choose an active financial year in Billify first.".into(),
+            message: "Choose an active financial year in Gintee first.".into(),
             fields: None,
         })?;
     drop(conn);

@@ -157,6 +157,7 @@ export function BomEditorPage() {
       <PageActions>
         {(!isEditing || (!bomQuery.isPending && !bomQuery.isError)) && (
           <Button
+              aria-busy={createBom.isPending || updateBom.isPending}
               type="submit" form="bom-editor"
               disabled={
                 isSubmitting || createBom.isPending || updateBom.isPending

@@ -5,6 +5,9 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, configure } from "@testing-library/react";
 import { afterEach } from "vitest";
 
+// Tests can override this without losing the default when restoring globals.
+Reflect.set(globalThis, "__BILLIFY_DEV__", false);
+
 // Heavy editor/route trees can take longer than the 1 s Testing Library
 // default when the suite runs in parallel. Five seconds stays well inside the
 // vitest test timeout and removes load-only flakiness.

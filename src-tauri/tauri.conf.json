@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Billify",
-  "version": "0.1.0",
-  "identifier": "com.tectune.billify",
+  "productName": "Gintee",
+  "version": "0.1.1",
+  "identifier": "com.tectune.gintee",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Billify",
+        "title": "Gintee",
         "backgroundColor": "#090d16",
         "width": 1280,
         "height": 800,
@@ -42,7 +42,8 @@
       }
     },
     "android": {
-      "versionCode": 100
+      "minSdkVersion": 24,
+      "versionCode": 101
     }
   },
   "plugins": {
@@ -57,4 +58,4 @@
       "requireSignedVersion": true
     }
   }
-} 
+}

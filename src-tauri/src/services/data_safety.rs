@@ -554,7 +554,7 @@ pub fn stage_restore(
     if pending.exists() {
         return Err(problem(
             "RESTORE_PENDING",
-            "A restore is already staged. Restart Billify to apply it.",
+            "A restore is already staged. Restart Gintee to apply it.",
         ));
     }
     let work = workspace(dir)?;
@@ -587,7 +587,7 @@ pub fn stage_restore(
     if pending.exists() {
         return Err(problem(
             "RESTORE_PENDING",
-            "A restore is already staged. Restart Billify to apply it.",
+            "A restore is already staged. Restart Gintee to apply it.",
         ));
     }
     fs::rename(stage.path(), pending).map_err(internal("restore_stage_publish"))?;

@@ -387,6 +387,7 @@ export function PurchaseConversionDialog({
               Cancel
             </Button>
             <Button
+              aria-busy={submitting}
               type="button"
               disabled={submitting}
               onClick={handleSubmit}
@@ -1123,6 +1124,7 @@ export function PurchaseBillDetailPage() {
               Cancel
             </Button>
             <Button
+              aria-busy={transitionMutation.isPending}
               type="button"
               disabled={transitionMutation.isPending}
               onClick={() => {

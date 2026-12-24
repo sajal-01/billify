@@ -91,7 +91,7 @@ export function RecoverAccountPage() {
       description={
         editing
           ? "Keep or change your username and choose a new password. Your business data and recovery file will stay the same."
-          : "Open your saved Billify recovery file and paste the complete line of 12 comma-separated codes in its original order."
+          : "Open your saved Gintee recovery file and paste the complete line of 12 comma-separated codes in its original order."
       }
     >
       {!verified && <LocalWorkspacePicker />}
@@ -199,7 +199,7 @@ export function RecoverAccountPage() {
             Recover my account
           </Button>
         ) : (
-          <Button type="submit" disabled={pending}>
+          <Button aria-busy={pending} type="submit" disabled={pending}>
             {pending ? "Saving…" : "Continue to sign in"}
           </Button>
         )}

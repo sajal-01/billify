@@ -4,7 +4,7 @@
 #[path = "support/operational_fixture.rs"]
 mod operational_fixture;
 
-use billify_lib::services::{
+use gintee_lib::services::{
     accounting_reports::{AccountingPeriodInput, get_profit_and_loss},
     gst_preview::PreviewDiscount,
     inventory::{

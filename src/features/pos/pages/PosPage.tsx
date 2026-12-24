@@ -496,7 +496,7 @@ export function PosPage() {
           )}
 
           <div className="min-h-0 flex-1 overflow-auto rounded-md border">
-            <table className="w-full text-sm">
+            <table data-slot="table" className="w-full text-sm">
               <thead>
                 <tr className="border-b text-left">
                   <th className="p-2">{t("pos.item")}</th>

@@ -4,8 +4,8 @@
 //! Integration checks for R01: edition, notification persistence, pre-update
 //! backup and production-channel build hygiene.
 
-use billify_lib::db;
-use billify_lib::services::{
+use gintee_lib::db;
+use gintee_lib::services::{
     edition::{self, Edition},
     notifications::{self, NotificationInput, NotificationSettings, NotificationSeverity},
     update::{self, ManifestFetcher, UpdateFlag},
@@ -22,11 +22,11 @@ fn open_temp() -> (tempfile::TempDir, db::Database) {
 fn pre_update_backup_is_created_and_verified() {
     let (temp, database) = open_temp();
     let target =
-        billify_lib::services::data_safety::pre_update_backup(&database, temp.path()).unwrap();
+        gintee_lib::services::data_safety::pre_update_backup(&database, temp.path()).unwrap();
     assert!(target.exists());
     assert!(std::fs::metadata(&target).unwrap().len() > 0);
     let activity =
-        billify_lib::services::data_safety::get_backup_activity(&database, true).unwrap();
+        gintee_lib::services::data_safety::get_backup_activity(&database, true).unwrap();
     assert!(activity.iter().any(|row| row.action == "create"));
 }
 
@@ -144,7 +144,7 @@ fn policy_matrix_is_enforced_for_every_flag() {
 
 #[test]
 fn user_only_commands_include_new_r01_mutations() {
-    use billify_lib::services::agent_manifest::{CoverageClass, coverage_for};
+    use gintee_lib::services::agent_manifest::{CoverageClass, coverage_for};
     for command in [
         "edition_set",
         "update_install",

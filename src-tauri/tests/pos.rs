@@ -8,7 +8,7 @@
 //! one atomic commit, split tenders as real receipts, idempotency, the
 //! walk-in exclusions, and held carts that never touch stock or numbering.
 
-use billify_lib::{
+use gintee_lib::{
     db::{self, Database},
     services::{
         catalog::{ItemInput, create_item, search_hsn_sac},
@@ -547,7 +547,7 @@ fn a_receipt_reduces_the_party_outstanding() {
             amount: "117.00".into(),
             notes: None,
             idempotency_key: None,
-            allocations: vec![billify_lib::services::payments::PaymentAllocationInput {
+            allocations: vec![gintee_lib::services::payments::PaymentAllocationInput {
                 invoice_id: bill.invoice.id.clone(),
                 cash_amount: "117.00".into(),
                 tds_amount: None,

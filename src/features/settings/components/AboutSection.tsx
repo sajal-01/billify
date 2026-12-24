@@ -10,9 +10,11 @@ const i18nProps = { i18n: appI18n };
 export function AboutSection() {
   const { t } = useTranslation(undefined, i18nProps);
   const appInfo = useAppInfo();
-  const buildLabel = __BILLIFY_DEV__
-    ? "Build: dev"
-    : t("settings.about.buildProduction");
+  const buildLabel = __APP_ENV__ === "development"
+    ? t("settings.about.buildDevelopment", { defaultValue: "Build: development" })
+    : __APP_ENV__ === "release"
+      ? t("settings.about.buildRelease", { defaultValue: "Build: release" })
+      : t("settings.about.buildProduction");
 
   return (
     <section

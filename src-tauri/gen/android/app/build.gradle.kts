@@ -51,13 +51,31 @@ val hasReleaseSigning = releaseStoreFile != null &&
     releaseKeyAlias != null &&
     releaseKeyPassword != null
 
+val sideload = providers.environmentVariable("GINTEE_ANDROID_DISTRIBUTION").orElse("play").map {
+    require(it == "play" || it == "sideload") { "GINTEE_ANDROID_DISTRIBUTION must be play or sideload" }
+    it == "sideload"
+}.get()
+
 android {
-    compileSdk = 37
-    namespace = "com.tectune.billify"
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
+    for (type in listOf("debug", "release")) {
+        sourceSets.getByName(type) {
+            if (type == "debug" || sideload) {
+                jniLibs.srcDir("../../../native/litert/android/jniLibs")
+                assets.srcDir("../../../native/litert/android/assets")
+            }
+            if (sideload) {
+                manifest.srcFile("src/sideload/AndroidManifest.xml")
+            }
+        }
+    }
+    namespace = "com.tectune.gintee"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
-        applicationId = "com.tectune.billify"
+        applicationId = "com.tectune.gintee"
         minSdk = 24
+        buildConfigField("boolean", "SIDELOAD_UPDATES", sideload.toString())
+        buildConfigField("boolean", "ON_DEVICE_AI_ENABLED", sideload.toString())
         targetSdk = 37
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
@@ -74,6 +92,7 @@ android {
     }
     buildTypes {
         getByName("debug") {
+            buildConfigField("boolean", "ON_DEVICE_AI_ENABLED", "true")
             manifestPlaceholders["usesCleartextTraffic"] = "true"
             isDebuggable = true
             isJniDebuggable = true
@@ -89,9 +108,11 @@ android {
             if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
             }
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             optimization {
                enable = true
             }
+            isShrinkResources = true
             proguardFiles(
                 *fileTree(".") {
                   include("**/*.pro")

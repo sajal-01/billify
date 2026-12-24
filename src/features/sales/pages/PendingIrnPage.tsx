@@ -41,7 +41,7 @@ export function PendingIrnPage() {
           <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
             Issued tax invoices, credit notes and debit notes in this financial
             year that have no imported IRP response. This list only appears when
-            Settings marks e-invoicing applicable for the business. Billify does
+            Settings marks e-invoicing applicable for the business. Gintee does
             not determine applicability or contact the portal.
           </p>
         </div>
@@ -106,7 +106,7 @@ export function PendingIrnPage() {
             </p>
           ) : (
             <div className="overflow-x-auto rounded-lg border border-border">
-              <table className="w-full text-left text-sm">
+              <table data-slot="table" className="w-full text-left text-sm">
                 <caption className="sr-only">
                   Issued documents without an imported IRN, with days left
                   against the 30-day reporting limit where it applies.

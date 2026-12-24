@@ -171,6 +171,7 @@ pub const COMMAND_PERMISSIONS: &[(&str, Permission)] = &[
     ("complete_setup", Permission::SystemManage),
     // R01: editions, notifications and OTA updates.
     ("edition_get", Permission::SettingsRead),
+    #[cfg(any(billify_dev, test))]
     ("edition_set", Permission::SettingsWrite),
     ("notifications_list", Permission::SettingsRead),
     ("notifications_push", Permission::SettingsRead),
@@ -181,6 +182,11 @@ pub const COMMAND_PERMISSIONS: &[(&str, Permission)] = &[
     ("notification_settings_get", Permission::SettingsRead),
     ("notification_settings_set", Permission::SettingsWrite),
     ("automation_status", Permission::SystemRead),
+    #[cfg(not(gintee_release))]
+    ("search_support_docs", Permission::SystemRead),
+    #[cfg(not(gintee_release))]
+    ("open_support_doc", Permission::SystemRead),
+    ("send_support_ticket", Permission::SystemRead),
     ("automation_set_online", Permission::SystemManage),
     ("automation_save_job", Permission::SystemManage),
     ("automation_delete_job", Permission::SystemManage),
@@ -192,7 +198,9 @@ pub const COMMAND_PERMISSIONS: &[(&str, Permission)] = &[
     ("update_install", Permission::SystemManage),
     ("update_cancel_auto_install", Permission::SystemManage),
     ("update_set_work_guard", Permission::SystemRead),
+    #[cfg(any(billify_dev, test))]
     ("update_set_endpoint_override", Permission::SystemManage),
+    #[cfg(any(billify_dev, test))]
     ("update_get_endpoint_override", Permission::SystemManage),
     // Settings and templates.
     ("get_business_settings", Permission::SettingsRead),
@@ -230,6 +238,7 @@ pub const COMMAND_PERMISSIONS: &[(&str, Permission)] = &[
     ("toggle_unit_active", Permission::CatalogWrite),
     ("list_tax_rates", Permission::CatalogRead),
     ("search_hsn_sac", Permission::CatalogRead),
+    ("search_hsn_options", Permission::CatalogRead),
     ("create_hsn_sac", Permission::CatalogWrite),
     ("find_item_by_barcode", Permission::CatalogRead),
     ("bulk_update_items", Permission::CatalogWrite),
@@ -465,6 +474,7 @@ pub const COMMAND_PERMISSIONS: &[(&str, Permission)] = &[
     ("wally_model_remove", Permission::WallyUse),
     ("wally_model_terms_accept", Permission::WallyUse),
     ("wally_model_requirement", Permission::WallyUse),
+    #[cfg(any(billify_dev, test))]
     ("wally_set_developer_mode", Permission::WallySettings),
     ("wally_conversation_mode_get", Permission::WallyUse),
     ("wally_conversation_mode_set", Permission::WallyUse),

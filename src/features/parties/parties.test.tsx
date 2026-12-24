@@ -369,6 +369,15 @@ describe("PartiesPage, QuickAddPartyDialog, and CSV Import", () => {
     expect(
       await screen.findByText("Imported 1 parties from CSV."),
     ).toBeInTheDocument();
+
+    const numberArrayCalls = vi.mocked(invoke).mock.calls
+      .filter(([command, args]) =>
+        (command === "preview_parties_csv_import" ||
+          command === "commit_parties_csv_import") &&
+        Array.isArray(args && "bytes" in args ? args.bytes : undefined),
+      )
+      .map(([command]) => command);
+    expect(numberArrayCalls, "file bytes must not travel as JSON arrays").toEqual([]);
   });
 
   it("exports reusable QuickAddPartyDialog from components", async () => {

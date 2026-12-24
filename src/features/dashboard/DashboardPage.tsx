@@ -227,7 +227,7 @@ function DashboardOverview({ scope }: { scope: QueryScope }) {
               <button
                 type="button"
                 onClick={() => setDateAscending((ascending) => !ascending)}
-                className="table-sort-trigger inline-flex min-h-11 items-center gap-1 rounded-sm text-sm font-medium hover:bg-transparent"
+                className="table-sort-trigger"
               >
                 {t("dashboard.invoiceSort", { defaultValue: "Date" })}
                 <DateArrow aria-hidden="true" className="size-3.5" />

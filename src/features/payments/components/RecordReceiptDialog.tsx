@@ -743,6 +743,7 @@ export function RecordReceiptDialog({
               Cancel
             </button>
             <button
+              aria-busy={recordMutation.isPending}
               type="submit"
               disabled={recordMutation.isPending}
               className="min-h-11 min-w-11 bg-primary text-primary-foreground"
@@ -1007,6 +1008,7 @@ export function EditPaymentAllocationsDialog({
               Cancel
             </button>
             <button
+              aria-busy={editMutation.isPending}
               type="button"
               disabled={editMutation.isPending}
               onClick={() => {

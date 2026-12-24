@@ -33,20 +33,20 @@ export function ConnectivityButton() {
   const connected =
     status.data?.online === true && connectivity === "connected";
   const label = connected ? "Online" : "Offline";
-  const triggerLabel = `Billify connectivity: ${label}`;
+  const triggerLabel = `Gintee connectivity: ${label}`;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         aria-label={triggerLabel}
         title={triggerLabel}
-        className="my-1 inline-flex h-6 min-h-0 min-w-0 shrink-0 items-center justify-center gap-1.5 rounded-full border-0 bg-transparent px-2 py-0 text-xs font-medium text-[var(--chrome-fg)] shadow-none hover:bg-[var(--chrome-hover)] focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-[var(--chrome-fg)] aria-expanded:bg-[var(--chrome-selected)]"
+        className="chrome-action gap-1.5"
       >
         <span
           aria-hidden="true"
           className={
             connected
-              ? "size-2 rounded-full bg-green-600 dark:bg-green-400"
+              ? "size-2 rounded-full bg-success"
               : "size-2 rounded-full bg-muted-foreground"
           }
         />
@@ -54,10 +54,10 @@ export function ConnectivityButton() {
       </PopoverTrigger>
       <PopoverContent align="end" sideOffset={8} className="gap-3 p-4">
         <PopoverHeader>
-          <PopoverTitle>Billify connectivity</PopoverTitle>
+          <PopoverTitle>Gintee connectivity</PopoverTitle>
           <PopoverDescription id={descriptionId}>
-            This controls Billify’s network access, not your device’s Wi-Fi.
-            When enabled, Billify checks internet reachability and can check for
+            This controls Gintee’s network access, not your device’s Wi-Fi.
+            When enabled, Gintee checks internet reachability and can check for
             updates.
           </PopoverDescription>
         </PopoverHeader>
@@ -95,7 +95,7 @@ export function ConnectivityButton() {
             <p role="alert" className="text-destructive">
               {automationError(
                 status.error,
-                "Couldn’t read Billify’s network status.",
+                "Couldn’t read Gintee’s network status.",
               )}
             </p>
             <Button

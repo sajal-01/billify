@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
 // Pure generator and validator for the Tauri static updater manifest plus the
-// Billify metadata block. No secrets are accepted or emitted here: only the
+// Gintee metadata block. No secrets are accepted or emitted here: only the
 // explicit fields below are copied into the output object.
 /* global process, URL */
 
@@ -175,7 +175,7 @@ function normalizeI18n(value) {
 }
 
 /**
- * Builds the static Tauri updater manifest with the Billify metadata block.
+ * Builds the static Tauri updater manifest with the Gintee metadata block.
  * Throws on invalid input. Optional fields (min_supported_version, android)
  * are omitted when not provided. Unknown input keys are ignored so secrets
  * or stray data never reach the manifest.

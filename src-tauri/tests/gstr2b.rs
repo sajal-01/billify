@@ -7,7 +7,7 @@
 //! normalised received-invoice record and the matching buckets. No official
 //! GSTR-2B or IMS portal file format is parsed (B12b is blocked on samples).
 
-use billify_lib::{
+use gintee_lib::{
     db::{self, Database},
     services::{
         catalog::{ItemInput, create_item, search_hsn_sac},
@@ -1072,7 +1072,7 @@ fn minor_differences_within_tolerance_are_flagged_separately() {
 #[test]
 fn matching_uses_the_vendor_bill_invoice_number_not_billify_doc_number() {
     let s = seed();
-    // Billify internal doc_number is PINV-0001; supplier invoice number is SUP-77.
+    // Gintee internal doc_number is PINV-0001; supplier invoice number is SUP-77.
     let bill_id = post_bill(&s, &s.vendor_a, "SUP-77", "2026-05-10", "1.000");
     let va = valid_gstin("27", "VDPFU0939F");
     let bytes = csv_for(
@@ -1114,7 +1114,7 @@ fn matching_uses_the_vendor_bill_invoice_number_not_billify_doc_number() {
     assert_eq!(matched.purchase_bill_id.as_deref(), Some(bill_id.as_str()));
     assert_eq!(matched.purchase_bill_number.as_deref(), Some("PINV-0001"));
     assert_eq!(matched.invoice_number_books.as_deref(), Some("SUP-77"));
-    // Billify's own internal number is NOT a match key.
+    // Gintee's own internal number is NOT a match key.
     let ninv = valid_gstin("27", "VDPFU0939F");
     let rows_pinv = rows
         .iter()

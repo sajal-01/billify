@@ -2553,6 +2553,7 @@ export function SalesInvoiceEditorPage() {
                   </p>
                 )}
                 <BatchTrackingFields
+                  control={control}
                   index={idx}
                   line={watched.lines?.[idx]}
                   flags={trackingByItem.get(watched.lines?.[idx]?.item_id ?? "")}

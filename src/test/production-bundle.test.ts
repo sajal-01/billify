@@ -30,10 +30,10 @@ function listJsFiles(directory: string): string[] {
   return files;
 }
 
-it(
-  "drops every developer-only string and command from the production bundle",
-  () => {
-    const outDir = mkdtempSync(join(tmpdir(), "billify-prod-bundle-"));
+it.each(["development", "production", "release"])(
+  "includes only the expected features in the %s bundle on the dev update feed",
+  (appEnv) => {
+    const outDir = mkdtempSync(join(tmpdir(), `gintee-${appEnv}-bundle-`));
     try {
       const result = spawnSync(
         process.execPath,
@@ -42,7 +42,9 @@ it(
           cwd: projectRoot,
           env: {
             ...process.env,
-            BILLIFY_BUILD_CHANNEL: "production",
+            NODE_ENV: "production",
+            APP_ENV: appEnv,
+            BILLIFY_BUILD_CHANNEL: "dev",
           },
           encoding: "utf8",
           timeout: 150_000,
@@ -53,21 +55,62 @@ it(
       expect(existsSync(assetsDir)).toBe(true);
       const jsFiles = listJsFiles(assetsDir);
       expect(jsFiles.length).toBeGreaterThan(0);
-      const bundle = jsFiles.map((file) => readFileSync(file, "utf8")).join("\n");
-      const forbidden = [
+      const bundle = jsFiles
+        .map((file) => readFileSync(file, "utf8"))
+        .join("\n");
+      const devOnly = [
         "Edition: Free / Cloud",
         "edition_set",
         "wally_set_developer_mode",
         "update_set_endpoint_override",
         "update_get_endpoint_override",
-        "Build: dev",
-        "BILLIFY_DEV",
-        "__BILLIFY_DEV__",
+        "DEMO-1042",
+        "Send new notification",
+        "Show test notification",
+        "This notification was sent from the Notifications page.",
       ];
-      for (const needle of forbidden) {
-        expect(bundle.includes(needle), `production bundle contains ${needle}`).toBe(
-          false,
+      for (const needle of devOnly) {
+        expect(bundle.includes(needle), `${appEnv} bundle: ${needle}`).toBe(
+          appEnv === "development",
         );
+      }
+      expect(bundle.includes("__BILLIFY_DEV__"), "unresolved build flag").toBe(
+        false,
+      );
+      expect(existsSync(join(outDir, "logo/gintee-splash.svg"))).toBe(true);
+      expect(existsSync(join(outDir, "font-licenses.txt"))).toBe(true);
+      expect(bundle.includes("search_support_docs"), "support search IPC").toBe(
+        appEnv !== "release",
+      );
+      expect(
+        bundle.includes("open_support_doc"),
+        "open support article IPC",
+      ).toBe(appEnv !== "release");
+      expect(bundle.includes("send_support_ticket"), "support ticket IPC").toBe(
+        true,
+      );
+      if (appEnv === "release") {
+        expect(
+          bundle.includes("Search documentation"),
+          "support search UI",
+        ).toBe(false);
+        expect(bundle.includes("vitest"), "test runner code").toBe(false);
+        expect(readdirSync(outDir).sort()).toEqual([
+          "assets",
+          "font-licenses.txt",
+          "gintee-icon.png",
+          "index.html",
+          "logo",
+          "startup-splash.css",
+          "startup-splash.js",
+        ]);
+        expect(readdirSync(join(outDir, "logo")).sort()).toEqual([
+          "gintee-dark-bg.png",
+          "gintee-dark-nobg.png",
+          "gintee-light-bg.png",
+          "gintee-light-nobg.png",
+          "gintee-splash.svg",
+        ]);
       }
     } finally {
       rmSync(outDir, { recursive: true, force: true });

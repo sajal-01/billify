@@ -3,882 +3,1029 @@
     "HSN": 7201,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Pig iron and spiegeleisen in pigs, blocks or other primary forms"
   },
   {
     "HSN": 7202,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Ferro-alloys"
   },
   {
     "HSN": 7203,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Ferrous products obtained by direct reduction of iron ore and other spongy ferrous products, in lumps, pellets or similar forms; iron having minimum purity by weight of 99.94%, in lumps, pellets or similar forms"
   },
   {
     "HSN": 7204,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Ferrous waste and scrap; remelting scrap ingots of iron or steel"
   },
   {
     "HSN": 7205,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Granules and powders, of pig iron, spiegeleisen, iron or steel"
   },
   {
     "HSN": 7206,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Iron and non-alloy steel in ingots or other primary forms (excluding iron of heading 7203)"
   },
   {
     "HSN": 7207,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Semi-finished products of iron or non-alloy steel"
   },
   {
     "HSN": 7208,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Flat-rolled products of iron or non-alloy steel, of a width of 600 mm or more, hotrolled, not clad, plated or coated"
   },
   {
     "HSN": 7209,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Flat-rolled products of iron or non-alloy steel, of a width of 600 mm or more, coldrolled (cold-reduced), not clad, plated or coated"
   },
   {
     "HSN": 7210,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Flat-rolled products of iron or non-alloy steel, of a width of 600 mm or more, clad, plated or coated"
   },
   {
     "HSN": 7211,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Flat-rolled products of iron or non-alloy steel, of a width of less than 600 mm, not clad, plated or coated"
   },
   {
     "HSN": 7212,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Flat-rolled products of iron or non-alloy steel, of a width of less than 600 mm, clad, plated or coated"
   },
   {
     "HSN": 7213,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Bars and rods, hot-rolled, in irregularly wound coils, of iron or non-alloy steel"
   },
   {
     "HSN": 7214,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Other bars and rods of iron or non-alloy steel, not further worked than forged, hotrolled, hot-drawn or hot-extruded, but including those twisted after rolling"
   },
   {
     "HSN": 7215,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Other bars and rods of iron or non-alloy steel"
   },
   {
     "HSN": 7216,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Angles, shapes and sections of iron or nonalloy steel"
   },
   {
     "HSN": 7217,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Wire of iron or non-alloy steel"
   },
   {
     "HSN": 7218,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Stainless steel in ingots or other primary forms; semi-finished products of stainless steel"
   },
   {
     "HSN": 7219,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Flat-rolled products of stainless steel, of a width of 600 mm or more"
   },
   {
     "HSN": 7220,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Flat-rolled products of stainless steel, of a width of less than 600 mm"
   },
   {
     "HSN": 7221,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Barsandrods, hot-rolled, inirregularlywound coils, of stainless steel"
   },
   {
     "HSN": 7222,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Other bars and rods of stainless steel; angles, shapes and sections of stainless steel"
   },
   {
     "HSN": 7223,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Wire of stainless steel"
   },
   {
     "HSN": 7224,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Other alloy steel in ingots or other primary forms; semi-finished products of other alloy steel"
   },
   {
     "HSN": 7225,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Flat-rolled products of other alloy steel, of a width of 600 mm or more"
   },
   {
     "HSN": 7226,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Flat-rolled products of other alloy steel, of a width of less than 600 mm"
   },
   {
     "HSN": 7227,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Bars and rods, hot-rolled, in irregularly wound coils, of other alloy steel"
   },
   {
     "HSN": 7228,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Other bars and rods of other alloy steel; angles, shapes and sections, of other alloy steel; hollow drill bars and rods, of alloy or non-alloy steel"
   },
   {
     "HSN": 7229,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Wire of other alloy steel"
   },
   {
     "HSN": 7301,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Sheet piling of iron or steel, whether or not drilled, punched or made from assembled elements; welded angles, shapes and sections, of iron or steel"
   },
   {
     "HSN": 7302,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Railway or tramway track construction material of iron or steel, the following: rails, check-rails and rack rails, switch blades, crossing frogs, point rods and other crossing pieces, sleepers (cross-ties), fish- plates, chairs, chair wedges, sole plates (base plates), rail clips, bedplates, ties and other material specialized for jointing or fixing rails"
   },
   {
     "HSN": 7303,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Tubes, pipes and hollow profiles, of cast iron"
   },
   {
     "HSN": 7304,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Tubes, pipes and hollow profiles, seamless, of iron (other than cast iron) or steel"
   },
   {
     "HSN": 7305,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Other tubes and pipes (for example, welded, riveted or similarly closed), having circular cross-sections, the external diameter of which exceeds 406.4 mm, of iron or steel"
   },
   {
     "HSN": 7306,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Other tubes, pipes and hollow profiles (for example, open seam or welded, riveted or similarly closed), of iron or steel"
   },
   {
     "HSN": 7307,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Tube or pipe fittings (for example, couplings, elbows, sleeves), of iron or steel"
   },
   {
     "HSN": 7308,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Structures (excluding prefabricated buildings of heading 9406) and parts of structures (for example, bridges and bridge-sections, lock- gates, towers, lattice masts, roofs, roofing frame-works, doors and windows and their frames and thresholds for doors, shutters, balustrades, pillars and columns), of iron or steel; plates, rods, angles, shapes, sections, tubes and the like, prepared for use in structures, of iron or steel"
   },
   {
     "HSN": 7309,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Reservoirs, tanks, vats and similar containers for any material (other than compressed or liquefied gas), of iron or steel, of a capacity exceeding 300 l, whether or not lined or heat-insulated, but not fitted with mechanical or thermal equipment"
   },
   {
     "HSN": 7310,
     "New GST Rate": "18 — 18% generally; 5% for milk cans and for mathematical, geometry or colour boxes. Source: Notification 9/2025-Central Tax (Rate), Schedule I, S. No. 410 and 411.",
     "Old GST Rate": 18,
+    "rate_list": [18, 5],
     "Description": "Tanks, casks, drums, cans, boxes and similar containers, for any material (other than compressed or liquefied gas), of iron or steel, of a capacity not exceeding 300 l, whether or not lined or heat-insulated, but not fitted with mechanical or thermal equipment"
   },
   {
     "HSN": 7311,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Containers for compressed or liquefied gas, of iron or steel"
   },
   {
     "HSN": 7312,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Stranded wire, ropes, cables, plaited bands, slings and the like, of iron or steel, not electrically insulated"
   },
   {
     "HSN": 7313,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Barbed wire of iron or steel; twisted hoop or single flat wire, barbed or not, and loosely twisted double wire, of a kind used for fencing, of iron or steel"
   },
   {
     "HSN": 7314,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Cloth (including endless bands), grill, netting and fencing, of iron or steel wire; expanded metal of iron or steel"
   },
   {
     "HSN": 7315,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Chain and parts thereof, of iron or steel"
   },
   {
     "HSN": 7316,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Anchors, grapnels and parts thereof, of iron or steel"
   },
   {
     "HSN": 7317,
     "New GST Rate": "5% or 18% — 5% for animal-shoe nails; 18% for other nails, tacks, spikes, staples and pins.",
     "Old GST Rate": "12% or 18%",
+    "rate_list": [5, 18, 12],
     "Description": "Nails, tacks, drawing pins, corrugated nails, staples (other than those of heading 8305) and similar articles, of iron or steel, whether or not with heads of other material, but excluding such articles with heads of copper"
   },
   {
     "HSN": 7318,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Screws, bolts, nuts, coach-screws, screw hooks, rivets, cotters, cotter-pins, washers (including spring washers) and similar articles, of iron or steel"
   },
   {
     "HSN": 7319,
     "New GST Rate": "5% or 18% — 5% for sewing needles; 18% for knitting needles, bodkins, hooks and pins.",
     "Old GST Rate": 18,
+    "rate_list": [5, 18],
     "Description": "Sewing needles, knitting needles, bodkins, crochet hooks, embroidery stilettos and similar articles, for use in the hand, of iron or steel; safety pins and other pins, of iron or steel, not elsewhere specified or included"
   },
   {
     "HSN": 7320,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Springs and leaves for springs, of iron or steel"
   },
   {
     "HSN": 7321,
     "New GST Rate": "5% or 18% — 5% for kerosene stoves, wood-burning stoves and solar cookers; 18% for other appliances and parts.",
     "Old GST Rate": 18,
+    "rate_list": [5, 18],
     "Description": "Stoves, ranges, grates, cookers (including those with subsidiary boilers for central heating), barbecues, braziers, gas-rings, plate warmers and similar non-electric domestic appliances, and parts thereof, of iron or steel"
   },
   {
     "HSN": 7322,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Radiators for central heating, not electrically heated, and parts thereof, of iron or steel; air heaters and hot air distributors (including distributors which can also distribute fresh or conditioned air), not electrically heated, incorporating a motordriven fan or blower, and parts thereof, of iron or steel"
   },
   {
     "HSN": 7323,
     "New GST Rate": "5% or 18% — 5% for household articles and utensils; 18% for iron or steel wool, scourers, scouring or polishing pads and ghamellas.",
     "Old GST Rate": "12% or 18%",
+    "rate_list": [5, 18, 12],
     "Description": "Table, kitchen or other household articles and parts thereof, of iron or steel; iron or steel wool; pot scourers and scouring or polishing pads, gloves and the like, of iron or steel"
   },
   {
     "HSN": 7324,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Sanitary ware and parts thereof, of iron or steel"
   },
   {
     "HSN": 7325,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Other cast articles of iron or steel"
   },
   {
     "HSN": 7326,
     "New GST Rate": "18 — 18% generally; 5% for mathematical, geometry or colour boxes and for iron artware supplied as handicraft goods. Source: Notification 13/2025-Central Tax (Rate).",
     "Old GST Rate": 18,
+    "rate_list": [18, 5],
     "Description": "Other articles of iron or steel"
   },
   {
     "HSN": 7401,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Copper mattes; cement copper (precipitated copper)"
   },
   {
     "HSN": 7402,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Unrefined copper; copper anodes for electrolytic refining"
   },
   {
     "HSN": 7403,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Refined copper and copper alloys, unwrought"
   },
   {
     "HSN": 7404,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Copper waste and scrap"
   },
   {
     "HSN": 7405,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Master alloys of copper"
   },
   {
     "HSN": 7406,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Copper powders and flakes"
   },
   {
     "HSN": 7407,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Copper bars, rods and profiles"
   },
   {
     "HSN": 7408,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Copper wire"
   },
   {
     "HSN": 7409,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Copper plates, sheets and strip, of a thickness exceeding 0.15 mm"
   },
   {
     "HSN": 7410,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Copper foil (whether or not printed or backed with paper, paperboard, plastics or similar backing materials) of a thickness (excluding any backing) not exceeding 0.12.5 mm"
   },
   {
     "HSN": 7411,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Copper tubes and pipes"
   },
   {
     "HSN": 7412,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Copper tube or pipe fittings (for example, couplings, elbows, sleeves)"
   },
   {
     "HSN": 7413,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Stranded wire, cables, plated bands and the like, of copper, not electrically insulated"
   },
   {
     "HSN": 7415,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Nails, tacks, drawing pins, staples (other than those of heading 8305) and similar articles, of copper or of iron or steel with heads of copper; screws, bolts, nuts, screw hooks, rivets, cotters, cotter-pins, washers (including spring washers) and similar articles, of copper"
   },
   {
     "HSN": 7418,
     "New GST Rate": "5% or 18% — 5% for table, kitchen and other household articles and utensils of copper; 18% for pot scourers, sanitary ware and parts.",
     "Old GST Rate": "12% or 18%",
+    "rate_list": [5, 18, 12],
     "Description": "Table, kitchen or other household articles and parts thereof, of copper; pot scourers and scouring or polishing pads, gloves and the like, of copper; sanitary ware and parts thereof, of copper"
   },
   {
     "HSN": 7419,
     "New GST Rate": "5% or 18% — 5% for brass kerosene pressure stoves and handicraft art ware; 18% for other articles of copper. Source: Notification 13/2025-Central Tax (Rate).",
     "Old GST Rate": 18,
+    "rate_list": [5, 18],
     "Description": "Other articles of copper"
   },
   {
     "HSN": 7501,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Nickel mattes, nickel oxide sinters and other intermediate products of nickel metallurgy"
   },
   {
     "HSN": 7502,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Unwrought nickel"
   },
   {
     "HSN": 7503,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Nickel waste and scrap"
   },
   {
     "HSN": 7504,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Nickel powders and flakes"
   },
   {
     "HSN": 7505,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Nickel bars, rods, profiles and wire"
   },
   {
     "HSN": 7506,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Nickel plates, sheets, strip and foil"
   },
   {
     "HSN": 7507,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Nickel tubes, pipes and tube or pipe fittings (for example, couplings, elbows, sleeves)"
   },
   {
     "HSN": 7508,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Other articles of nickel"
   },
   {
     "HSN": 7601,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Unwrought aluminium"
   },
   {
     "HSN": 7602,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Aluminium waste and scrap"
   },
   {
     "HSN": 7603,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Aluminium powders and flakes"
   },
   {
     "HSN": 7604,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Aluminium bars, rods and profiles"
   },
   {
     "HSN": 7605,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Aluminium wire"
   },
   {
     "HSN": 7606,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Aluminium plates, sheets and strip, of a thickness exceeding 0.2 mm"
   },
   {
     "HSN": 7607,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Aluminium foil (whether or not printed or backed with paper, paperboard, plastics or similar backing materials) of a thickness (excluding any backing) not exceeding 0.2 mm"
   },
   {
     "HSN": 7608,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Aluminium tubes and pipes"
   },
   {
     "HSN": 7609,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Aluminium tube or pipe fittings (for example, couplings, elbows, sleeves)"
   },
   {
     "HSN": 7610,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Aluminium structures (excluding prefabricated buildings of heading 9406) and parts of structures (for example, bridges and bridge-sections, towers, lattice masts, roofs, roofing frameworks, doors and windows and their frames and thresholds for doors, balustrades, pillars and columns); aluminium plates, rods, profiles, tubes and the like, prepared for use in structures"
   },
   {
     "HSN": 7611,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Aluminium reservoirs, tanks, vats and similar containers, for any material (other than compressed or liquefied gas), of a capacity exceeding 300 l, whether or not lined or heat-insulated, but not fitted with mechanical or thermal equipment"
   },
   {
     "HSN": 7612,
     "New GST Rate": "5% or 18% — 5% for aluminium milk cans; 18% for other aluminium casks, drums, cans, boxes and collapsible tubes.",
     "Old GST Rate": 18,
+    "rate_list": [5, 18],
     "Description": "Aluminium casks, drums, cans, boxes and similar containers (including rigid or collapsible tubular containers), for any material (other than compressed or liquefied gas), of a capacity not exceeding 300 l, whether or not lined or heat-insulated, but not fitted with mechanical or thermal equipment"
   },
   {
     "HSN": 7613,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Aluminium containers for compressed or liquefied gas"
   },
   {
     "HSN": 7614,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Stranded wire, cables, plaited bands and the like, of aluminium, not electrically insulated"
   },
   {
     "HSN": 7615,
     "New GST Rate": "5% or 18% — 5% for table, kitchen and other household articles and utensils of aluminium; 18% for pot scourers, sanitary ware and parts.",
     "Old GST Rate": "12% or 18%",
+    "rate_list": [5, 18, 12],
     "Description": "Table, kitchen or other household articles and parts thereof, of aluminium; pot scourers and scouring or polishing pads, gloves and the like, of aluminium; sanitary ware and parts thereof, of aluminium"
   },
   {
     "HSN": 7616,
     "New GST Rate": "18 — 5% for aluminium art ware supplied as handicraft goods; 18% otherwise. Source: Notification 13/2025-Central Tax (Rate).",
     "Old GST Rate": 18,
+    "rate_list": [18, 5],
     "Description": "Other articles of aluminium"
   },
   {
     "HSN": 7801,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Unwrought lead"
   },
   {
     "HSN": 7802,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Lead waste and scrap"
   },
   {
     "HSN": 7804,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Lead plates, sheets, strip and foil; lead powders and flakes"
   },
   {
     "HSN": 7806,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Other articles of lead"
   },
   {
     "HSN": 7901,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Unwrought zinc"
   },
   {
     "HSN": 7902,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Zinc waste and scrap"
   },
   {
     "HSN": 7903,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Zinc dust, powders and flakes"
   },
   {
     "HSN": 7904,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Zinc bars, rods, profiles and wire"
   },
   {
     "HSN": 7905,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Zinc plates, sheets, strip and foil"
   },
   {
     "HSN": 7907,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Other articles of zinc"
   },
   {
     "HSN": 8001,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Unwrought tin"
   },
   {
     "HSN": 8002,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Tin waste and scrap"
   },
   {
     "HSN": 8003,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Tin bars, rods, profiles and wire"
   },
   {
     "HSN": 8007,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Other articles of tin"
   },
   {
     "HSN": 8101,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Tungsten (wolfram) and articles thereof, including waste and scrap"
   },
   {
     "HSN": 8102,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Molybdenum and articles thereof, including waste and scrap"
   },
   {
     "HSN": 8103,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Tantalum and articles thereof, including waste and scrap"
   },
   {
     "HSN": 8104,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Magnesium and articles thereof, including waste and scrap"
   },
   {
     "HSN": 8105,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Cobalt mattes and other intermediate products of cobalt metallurgy; cobalt and articles thereof, including waste and scrap"
   },
   {
     "HSN": 8106,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Bismuth and articles thereof, including waste and scrap"
   },
   {
     "HSN": 8108,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Titanium and articles thereof, including waste and scrap"
   },
   {
     "HSN": 8109,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Zirconium and articles thereof, including waste and scrap"
   },
   {
     "HSN": 8110,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Antimony and articles thereof, including waste and scrap"
   },
   {
     "HSN": 8111,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Manganese and articles thereof, including waste and scrap"
   },
   {
     "HSN": 8112,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Beryllium, chromium, hafnium, rhenium, thallium, cadmium, germanium, vanadium, gallium, indium and niobium (columbium), articles of these metals, including waste and scrap"
   },
   {
     "HSN": 8113,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Cermets and articles thereof, including waste and scrap"
   },
   {
     "HSN": 8201,
     "New GST Rate": 0,
     "Old GST Rate": 0,
+    "rate_list": [0],
     "Description": "Hand tools, the following: spades, shovels, mattocks, picks, hoes, forks and rakes; axes, bill hooks and similar hewing tools; secateurs and pruners of any kind; scythes, sickles, hay knives, hedge shears, timber wedges and other tools of a kind used in agriculture, horticulture or forestry."
   },
   {
     "HSN": 8202,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Hand saws; blades for saws of all kinds (including slitting, slotting or toothless saw blades)"
   },
   {
     "HSN": 8203,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Files, rasps, pliers (including cutting pliers), pincers, tweezers, metal cutting shears, pipecutters, bolt croppers, perforating punches and similar hand tools"
   },
   {
     "HSN": 8204,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Hand-operated spanners and wrenches (including torque meter wrenches but not including tap wrenches); interchangeable spanner sockets, with or without handles"
   },
   {
     "HSN": 8205,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Hand tools (including glaziers’ diamonds), not elsewhere specified or included; blow lamps; vices; clamps and the like, other than accessories for and parts of, machine tools; anvils; portable forges; hand-or pedaloperated grinding wheels with frameworks"
   },
   {
     "HSN": 8206,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Tools of two or more of the headings 8202 to 8205, put up in sets for retail sale"
   },
   {
     "HSN": 8207,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Interchangeable tools for hand tools, whether or not power-operated, or for machine-tools (for example, for pressing, stamping, punching, tapping, threading, drilling, boring, broaching, milling, turning or screw driving), including dies for drawing or extruding metal, and rock drilling or earth boring tools"
   },
   {
     "HSN": 8208,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Knives and cutting blades, for machines or for mechanical appliances"
   },
   {
     "HSN": 8209,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Plates, sticks, tips and the like for tools, unmounted, of cermets"
   },
   {
     "HSN": 8210,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Hand-operated mechanical appliances, weighing 10 kg. or less, used in the preparation, conditioning or serving of food or drink"
   },
   {
     "HSN": 8211,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Knives with cutting blades, serrated or not (including pruning knives), other than knives of heading 8208, and blades therefor"
   },
   {
     "HSN": 8212,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Razors and razor blades (including razor blade blanks in strips)"
   },
   {
     "HSN": 8213,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Scissors, tailors’ shears and similar shears, and blades therefor"
   },
   {
     "HSN": 8214,
     "New GST Rate": "0% or 18% — Exempt for pencil sharpeners; 18% for other cutlery, paper knives, blades and manicure or pedicure sets.",
     "Old GST Rate": 18,
+    "rate_list": [0, 18],
     "Description": "Other articles of cutlery (for example, hair clippers, butchers’ or kitchen cleavers, choppers and mincing knives, paper knives); manicure or pedicure sets and instruments (including nail files)"
   },
   {
     "HSN": 8215,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Spoons, forks, ladles, skimmers, cake-servers, fish-knives, butter-knives, sugar tongs and similar kitchen or tableware"
   },
   {
     "HSN": 8301,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Padlocks and locks (key, combination or electrically operated), of base metal; clasps and frames with clasps, incorporating locks, of base metal; keys for any of the foregoing articles, of base metal"
   },
   {
     "HSN": 8302,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Base metal mountings, fittings and similar articles suitable for furniture, doors, staircases, windows, blinds, coachwork, saddlery, trunks, chests, caskets or the like; base metal hat-racks, hat-pegs, brackets and similar fixtures; castors with mountings of base metal; automatic door closers of base metal"
   },
   {
     "HSN": 8303,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Armoured or reinforced safes, strong-boxes and doors and safe deposit lockers for strong-rooms, cash or deed boxes and the like, of base metal"
   },
   {
     "HSN": 8304,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Filing, cabinets, card-index cabinets, paper trays, paper rests, pen trays, office-stamp stands and similar office or desk equipment, of base metal, other than office furniture of heading 9403"
   },
   {
     "HSN": 8305,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Filing, cabinets, card-index cabinets, paper trays, paper rests, pen trays, office-stamp stands and similar office or desk equipment, of base metal, other than office furniture of heading 9403"
   },
   {
     "HSN": 8306,
     "New GST Rate": 5,
     "Old GST Rate": 12,
+    "rate_list": [5, 12],
     "Description": "Bells, gongs and the like, non-electric, of base metal; statuettes and other ornaments, of base metal; photograph, picture or similar frames, of base metal; mirrors of base metal"
   },
   {
     "HSN": 8307,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Flexible tubing of base metal, with or without fittings"
   },
   {
     "HSN": 8308,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Clasps, frames with clasps, buckles, buckleclasps, hooks, eyes, eyelets and the like, of base metal, of a kind used for clothing, footwear, awnings, handbags, travel goods or other made up articles; tubular or bifurcated rivets, of base metal; beads and spangles, of base metals"
   },
   {
     "HSN": 8309,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Stoppers, caps and lids (including crown corks, screw caps and pouring stoppers), capsules for bottles, threaded bungs, bung covers, seals and other packing accessories, of base metal"
   },
   {
     "HSN": 8310,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Sign-plates, name-plates, address-plates and similar plates, numbers, letters and other symbols, of base metal, excluding those of heading 9405"
   },
   {
     "HSN": 8311,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Wire, rods, tubes, plates, electrodes and similar products, of base metal or of metal carbides, coated or cored with flux material, of a kind used for soldering, brazing, welding or deposition of metal or of metal carbides; wire and rods, of agglomerated base metal powder, used for metal spraying"
   }
 ]

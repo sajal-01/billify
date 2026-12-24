@@ -9,7 +9,7 @@ import { IpcError, unwrapCommand } from "@/lib/ipc";
 import { commands, type GstinProviderSettingsDto } from "@/types/generated/bindings";
 
 /**
- * G01: optional GSTIN lookup provider settings. Off by default; Billify ships
+ * G01: optional GSTIN lookup provider settings. Off by default; Gintee ships
  * no provider and no credentials. The API key is written to the OS keychain
  * and never shown again.
  */

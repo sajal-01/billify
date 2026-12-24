@@ -3,804 +3,938 @@
     "HSN": 8401,
     "New GST Rate": "5% or 18% — 5% for non-irradiated fuel elements (8401 30 00); 18% for nuclear reactors, isotope-separation machinery and parts.",
     "Old GST Rate": "12% or 18%",
+    "rate_list": [5, 18, 12],
     "Description": "Nuclear reactors; fuel elements (cartridges), non-irradiated, for nuclear reactors; machinery and apparatus for isotopic separation"
   },
   {
     "HSN": 8402,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Steam or other vapour generating boilers (other than central heating hot water boilers capable also of producing low pressure steam); super-heated water boilers"
   },
   {
     "HSN": 8403,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Central heating boilers other than thoseof heading 8402"
   },
   {
     "HSN": 8404,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Auxiliary plant for use with boilers of heading 8402 or 8403 (for example, economisers, super-heaters, soot removers, gas recoverers); condensers for steam or other vapour power units"
   },
   {
     "HSN": 8405,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Producer gas or water gas generators, with or without their purifiers; acetylene gas generators and similar water process gas generators, with or without their purifiers"
   },
   {
     "HSN": 8406,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Steam turbines and other vapour turbines"
   },
   {
     "HSN": 8407,
     "New GST Rate": "5% or 18% — 5% for aircraft engines (8407 10 00); 18% for other spark-ignition engines and rotary engines.",
     "Old GST Rate": "5% or 28%",
+    "rate_list": [5, 18, 28],
     "Description": "Spark-ignition reciprocating or rotary internal combustion piston engines"
   },
   {
     "HSN": 8408,
     "New GST Rate": "5% or 18% — 5% for fixed-speed diesel engines up to 15 HP and tractor engines over 250 cc; 18% for other diesel engines, including marine and vehicle propulsion engines.",
     "Old GST Rate": 28,
+    "rate_list": [5, 18, 28],
     "Description": "Compression-ignition internal combustion piston engines (diesel or semi-diesel engines)"
   },
   {
     "HSN": 8409,
     "New GST Rate": 18,
     "Old GST Rate": 28,
+    "rate_list": [18, 28],
     "Description": "Parts suitable for use solely or principally with the engines of heading 8407 or 8408"
   },
   {
     "HSN": 8410,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Hydraulic turbines, water wheels, andregulators therefor"
   },
   {
     "HSN": 8411,
     "New GST Rate": "5% or 18% — 5% for turbo-jets and turbo-propellers (aircraft engines); 18% for other gas turbines and all parts.",
     "Old GST Rate": 18,
+    "rate_list": [5, 18],
     "Description": "Turbo-jets, turbo-propellers and other gas turbines"
   },
   {
     "HSN": 8412,
     "New GST Rate": "5% or 18% — 5% for wind turbines or engines (8412 80 30); 18% for other engines and motors and their parts.",
     "Old GST Rate": 18,
+    "rate_list": [5, 18],
     "Description": "Other engines and motors"
   },
   {
     "HSN": 8413,
     "New GST Rate": "5% or 18% — 5% for hand pumps, hand-pump parts (8413 91 40) and tractor hydraulic pumps; 18% for other pumps, liquid elevators and parts.",
     "Old GST Rate": "5% or 18% or 28%",
+    "rate_list": [5, 18, 28],
     "Description": "Pumps for liquids, whether or not fitted with a measuring device; liquid elevators"
   },
   {
     "HSN": 8414,
     "New GST Rate": "5% or 18% — 5% for other hand pumps (8414 20 20); 18% for other air pumps, compressors, fans, hoods and parts.",
     "Old GST Rate": "12% or 18%",
+    "rate_list": [5, 18, 12],
     "Description": "Air or vacuum pumps, air or other gas compressors and fans; ventilating or recycling hoods incorporating a fan, whether or not fitted with filters; gas-tight biological safety cabinets, whether or not fitted with filters"
   },
   {
     "HSN": 8415,
     "New GST Rate": 18,
     "Old GST Rate": 28,
+    "rate_list": [18, 28],
     "Description": "Air conditioning machines, comprising a motor- driven fan and elements for changing the temperature and humidity, including those machines in which the humidity cannot be separately regulated"
   },
   {
     "HSN": 8416,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Furnace burners for liquid fuel, for pulverised solid fuel or for gas; mechanical stokers, including their mechanical grates, mechanical ash dischargers and similar appliances"
   },
   {
     "HSN": 8417,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Industrial or laboratory furnaces and ovens, including incinerators, non-electric"
   },
   {
     "HSN": 8418,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Refrigerators, freezers and other refrigerating or freezing equipment, electric or other; heat pumps other than air conditioning machines of heading 8412.5"
   },
   {
     "HSN": 8419,
     "New GST Rate": "5% or 18% — 5% for solar water heaters and systems (8419 12 00); 18% for other heating, cooling and thermal-treatment machinery and parts.",
     "Old GST Rate": "12% or 18%",
+    "rate_list": [5, 18, 12],
     "Description": "Machinery, plant or laboratory equipment, whether or not electrically heated (excluding furnaces, ovens and other equipment of heading 8514), for the treatment of materials by a process involving a change of temperature such as heating, cooking, roasting, distilling, rectifying, sterilising, pasteurising, steaming, drying, evaporating, vaporising, condensing or cooling, other than machinery or plant of a kind used for domestic purposes; instantaneous or storage water heaters, non-electric"
   },
   {
     "HSN": 8420,
     "New GST Rate": "5% or 18% — 5% for hand-operated rubber rollers; 18% for other calendering or rolling machines and parts.",
     "Old GST Rate": 18,
+    "rate_list": [5, 18],
     "Description": "Calendering or other rolling machines, other than for metals or glass, and cylinders therefor"
   },
   {
     "HSN": 8421,
     "New GST Rate": "5% or 18% — 5% for disposable sterilized dialyzers or artificial-kidney micro barriers; 18% for other centrifuges and filtering or purifying apparatus.",
     "Old GST Rate": 18,
+    "rate_list": [5, 18],
     "Description": "Centrifuges, including centrifugal dryers; filtering or purifying machinery and apparatus, for liquids or gases"
   },
   {
     "HSN": 8422,
     "New GST Rate": 18,
     "Old GST Rate": "18% or 28%",
+    "rate_list": [18, 28],
     "Description": "Dish washing machines; machinery for cleaning or drying bottles or other containers; machinery for filling, closing, sealing or labelling bottles, cans, boxes, bags or other containers; machinery for capsuling bottles, jars, tubes and similar containers; other packing or wrapping machinery (including heat-shrink wrapping machinery); machinery for aerating beverages"
   },
   {
     "HSN": 8423,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Weighing machinery (excluding balances of a sensitivity of 5 centigrams or better), including weight operated counting or checking machines; weighing machine weights of all kinds"
   },
   {
     "HSN": 8424,
     "New GST Rate": "5% or 18% — 5% for agricultural sprayers, sprinklers, drip irrigation systems and their nozzles; 18% for fire extinguishers, spray guns, painting equipment and other appliances.",
     "Old GST Rate": "12% or 18%",
+    "rate_list": [5, 18, 12],
     "Description": "Mechanical appliances (whether or not handoperated) for projecting, dispersing or spraying liquids or powders; fire extinguishers, whether or not charged; spray guns and similar appliances; steam or sand blasting machines and similar jet projecting machines"
   },
   {
     "HSN": 8425,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Pulley tackle and hoists other than skip hoists; winches and capstans; jacks"
   },
   {
     "HSN": 8426,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Ship’s derricks; cranes including cable cranes; mobile lifting frames, straddle carriers and works trucks fitted with a crane"
   },
   {
     "HSN": 8427,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Fork-lift trucks; other works trucks fitted with lifting or handling equipment"
   },
   {
     "HSN": 8428,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Other lifting, handling, loading or unloading machinery (for example, lifts, escalators, conveyors, teleferics)"
   },
   {
     "HSN": 8429,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Self-propelled bulldozers, angledozers, graders, levellers, scrapers, mechanical shovels, excavators, shovel loaders, tamping machines and road rollers"
   },
   {
     "HSN": 8430,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Other moving, grading, levelling, scraping, excavating, tamping, compacting, extracting or boring machinery, for earth, minerals or ores; pile-drivers and pile-extractors; snowploughs and snow-blowers"
   },
   {
     "HSN": 8431,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Parts suitable for use solely or principally with the machinery of headings 8425 to 8430"
   },
   {
     "HSN": 8432,
     "New GST Rate": 5,
     "Old GST Rate": 12,
+    "rate_list": [5, 12],
     "Description": "Agricultural, horticultural or forestry machinery for soil preparation or cultivation; lawn or sports- ground rollers"
   },
   {
     "HSN": 8433,
     "New GST Rate": "5% or 18% — 5% for harvesting, threshing and mowing machinery; 18% for agricultural-produce cleaning, sorting or grading machines and their parts.",
     "Old GST Rate": "12% or 18%",
+    "rate_list": [5, 18, 12],
     "Description": "Harvesting or threshing machinery, including straw or fodder balers; grass or hay mowers; parts thereof"
   },
   {
     "HSN": 8434,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Milking machines and dairy machinery"
   },
   {
     "HSN": 8435,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Presses, crushers and similar machinery used in the manufacture of wine, cider, fruit juices or similar beverages"
   },
   {
     "HSN": 8436,
     "New GST Rate": 5,
     "Old GST Rate": 12,
+    "rate_list": [5, 12],
     "Description": "Other agricultural, horticultural, forestry, poultry-keeping or bee-keeping machinery, including germination plant fitted with mechanical or thermal equipment; poultry incubators and brooders"
   },
   {
     "HSN": 8437,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Machines for cleaning, sorting or grading seed, grain or dried leguminous vegetables; machinery used in the milling industry or for the working of cereals or dried leguminous vegetables, other than farm-type machinery and parts thereof"
   },
   {
     "HSN": 8438,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Machinery, not specified or included elsewhere in this chapter, for the industrial preparation or manufacture of food or drink, other than machinery for the extraction or preparation of animal or fixed vegetable or microbial fats or oils"
   },
   {
     "HSN": 8439,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Machinery for making pulp of fibrous cellulosic material or for making or finishing paper or paperboard"
   },
   {
     "HSN": 8440,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Book-binding machinery, including booksewing machines"
   },
   {
     "HSN": 8441,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Other machinery for making up paper pulp, paper or paperboard, including cutting machines of all kinds"
   },
   {
     "HSN": 8442,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Machinery, apparatus and equipment (other then the machine tools of headings 8456 to 8465) for preparing or making plates, printing components; plates, cylinders and other printing components; plates, cylinders and litho graphic stones, prepared for printing purposes (for example, planed, grained or polished)"
   },
   {
     "HSN": 8443,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Printing machinery used for printing by means of plates, cylinders and other printing components of heading 8442; other printers, copying machines and facsimile machines, whether or not combined; parts and accessories thereof"
   },
   {
     "HSN": 8444,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Machines for extruding, drawing, texturing or cutting man-made textile materials"
   },
   {
     "HSN": 8445,
     "New GST Rate": "0% or 18% — Exempt for charkhas for hand spinning, including amber charkhas; 18% for other textile machinery.",
     "Old GST Rate": "0% or 18%",
+    "rate_list": [0, 18],
     "Description": "Machines for preparing textile fibres; spinning, doubling or twisting machines and other machinery for producing textile yarns; textile reeling or winding (including weftwinding) machines and machines for preparing textile yarns for use on the machines of heading 8446 or 8447"
   },
   {
     "HSN": 8446,
     "New GST Rate": "0% or 18% — Exempt for handlooms; 18% for power-driven weaving machines (looms).",
     "Old GST Rate": 18,
+    "rate_list": [0, 18],
     "Description": "Weaving machines (looms)"
   },
   {
     "HSN": 8447,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Knitting machines, stitch-bonding machines and machines for making gimped yarn, tulle, lace, embroidery, trimmings, braid or net and machines for tufting"
   },
   {
     "HSN": 8448,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Auxiliary machinery for use with machines of heading 8444, 8445, 8446 or 8447 (for example, dobbies, jacquards, automatic stop motions, shuttle changing mechanisms); parts and accessories suitable for use solely or principally with the machines of this heading or of heading 8444, 8445, 8446 or 8447 (for example, spindles and spindle flyers, card clothing, combs, extruding nipples, shuttles, healds and heald frames, hosiery needles)"
   },
   {
     "HSN": 8449,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Machinery for the manufacture or finishing of felt or nonwovens in the piece or in shapes, including machinery for making felt hats; blocks for making hats"
   },
   {
     "HSN": 8450,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Household or laundry-type washing machines, including machines which both wash and dry"
   },
   {
     "HSN": 8451,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Machinery (other than machines of heading 8450) for washing, cleaning, wringing, drying, ironing, pressing (including fusing presses), bleaching, dyeing, dressing, finishing, coating or impregnating textile yarns, fabrics or made up textile articles and machines for applying the paste to the base fabric or other support used in the manufacture of floor coverings such as linoleum; machines for reeling, unreeling, folding, cutting or pinking textile fabrics"
   },
   {
     "HSN": 8452,
     "New GST Rate": 5,
     "Old GST Rate": 12,
+    "rate_list": [5, 12],
     "Description": "Sewing machines, other than book-sewing machines of heading 8440; furniture, bases and covers specially designed for sewing machines; sewing machine needles"
   },
   {
     "HSN": 8453,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Machinery for preparing, tanning or working hides, skins or leather or for making or repairing footwear or other articles of hides, skins or leather, other than sewing machines"
   },
   {
     "HSN": 8454,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Converters, ladles, ingot moulds and casting machines, of a kind used in metallurgy or in metal foundries"
   },
   {
     "HSN": 8455,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Metal-rolling mills and rolls therefor"
   },
   {
     "HSN": 8456,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Machine-tools for working any material by removal of material, by laser or other light or photon beam, ultra-sonic, electrodischarge, electro-chemical, electron beam, ionic-beam or plasma arc processes; water- jet cutting machines"
   },
   {
     "HSN": 8457,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Machining centres, unit construction machines (single station) and multi-station transfer machines for working metal"
   },
   {
     "HSN": 8458,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Lathes (including turning centres) for removing metal"
   },
   {
     "HSN": 8459,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Machine-tools (including way-type unit head machines) for drilling, boring, milling, treading or tapping by removing metal, other than lathes (including turning centres) of heading 8458"
   },
   {
     "HSN": 8460,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Machine-tools for deburring, sharpening, grinding, honing, lapping, polishing or otherwise finishing metal, or cermets by means of grinding stones, abrasives or polishing products, other than gear cutting, gear grinding or gear finishing machines of heading 8461"
   },
   {
     "HSN": 8461,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Machine-tools for planing, shaping, slotting, broaching, gear cutting, gear grinding or gear finishing, sawing, cutting-off and other machine tools working by removing metal, or cermets, not elsewhere specified or included"
   },
   {
     "HSN": 8462,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Machine-tools (including presses ) for working metal by forging, hammering or diestamping; machine-tools (including presses) for working metal by bending, folding, straightening, flattening, shearing, punching or notching; presses for working metal or metal carbides, not specified above"
   },
   {
     "HSN": 8463,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Other machine-tools for working metal, or cermets, without removing material"
   },
   {
     "HSN": 8464,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Machine-tools for working stone, ceramics concrete, asbestos-cement or like mineral materials or for cold working glass"
   },
   {
     "HSN": 8465,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Machine-tools (including machines for nailing, stapling, glueing or otherwise assembling) for working wood, cork, bone, hard rubber, hard plastics or similar hard materials"
   },
   {
     "HSN": 8466,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Parts and accessories suitable for use solely or principally with the machines of headings 8456 t o 8465, including work or tool holders, self-opening dieheads, dividing heads and other special attachments for machinetools; tool holders for any type of tool, for working in the hand"
   },
   {
     "HSN": 8467,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Tools for working in the hand, pneumatic, hydraulic or with self- contained electric or non-electric motor"
   },
   {
     "HSN": 8468,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Machinery and apparatus for soldering, brazing or welding, whether or not capable of cutting, other than those of heading 8515; gas- operated surface tempering machines and appliances"
   },
   {
     "HSN": 8470,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Calculating machines and pocket-size data recording, reproducing and displaying machines with calculating functions ; accounting machines, postage-franking machines, ticket-issuing machines and similar machines, incorporating a calculating device; cash registers"
   },
   {
     "HSN": 8471,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Automatic data processing machines and units thereof; magnetic or optical readers, machines for transcribing data on to data media in coded form and machines for processing such data, not elsewhere specified or included"
   },
   {
     "HSN": 8472,
     "New GST Rate": "5% or 18% — 5% for Braille typewriters (8472 90 93, 8472 90 94); 18% for other office machines.",
     "Old GST Rate": "5% or 18%",
+    "rate_list": [5, 18],
     "Description": "Other office machines (for example, hectograph or stencil duplicating machines, addressing machines, automatic banknote dispensers, coin sorting machines, coin counting or wrapping machines, pencilsharpening machines, perforating or stapling machines)"
   },
   {
     "HSN": 8473,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Parts and accessories (other than covers, carrying cases and the like) suitable for use solely or principally with machines of headings 8469 to 8472"
   },
   {
     "HSN": 8474,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Machinery for sorting, screening, separating, washing, crushing, grinding, mixing or kneading earth, stone, ores or other mineral substances, in solid (including powder or paste) form; machinery for agglomerating, shaping or moulding solid mineral fuels, ceramic paste, unhardened cements, plastering materials or other mineral products in powder or paste form; machines for forming foundry moulds of sand"
   },
   {
     "HSN": 8475,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Machines for assembling electric or electronic lamps, tubes or valves or flashbulbs, in glass envelopes; machines or manufacturing or hot working glass or glassware"
   },
   {
     "HSN": 8476,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Automatic goods-vending machines (for example, postage stamps, cigarette, food or beverage machines), including money changing machines"
   },
   {
     "HSN": 8477,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Machinery for working rubber or plastics or for the manufacture of products from these materials, not specified or included elsewhere in this chapter"
   },
   {
     "HSN": 8478,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Machinery for preparing or making up tobacco , not specified or included elsewhere in this chapter"
   },
   {
     "HSN": 8479,
     "New GST Rate": "5% or 18% — 5% for composting machines; 18% for other machines and mechanical appliances and their parts.",
     "Old GST Rate": 18,
+    "rate_list": [5, 18],
     "Description": "Machines and mechanical appliances having individual functions, not specified or included elsewhere in this chapter"
   },
   {
     "HSN": 8480,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Moulding boxes for metal foundry; mould bases; moulding patterns; moulds for metal (other than ingot moulds), metal carbides, glass, mineral materials, rubber or plastics"
   },
   {
     "HSN": 8481,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Taps, cocks, valves and similar appliances for pipes, boiler shells, tanks, vats or the like, including pressure-reducing valves and the rmostatically controlled valves"
   },
   {
     "HSN": 8482,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Ball or roller bearings"
   },
   {
     "HSN": 8483,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Transmission shafts (including cam shafts and crank shafts) and cranks; bearing housings and plain shaft bearings; gears and gearing; ball or roller screws; gear boxes and other speed changers, including torque converters; flywheels and pulleys, including pulley blocks; clutches and shaft couplings (including universal joints)"
   },
   {
     "HSN": 8484,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Gaskets and similar joints of metal sheeting combined with other material or of two or more layers of metal; sets or assortments of gaskets and similar joints, dissimilar in composition, put up in pouches, envelopes or similar packings; mechanical seals"
   },
   {
     "HSN": 8485,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Machines for additive manufacturing"
   },
   {
     "HSN": 8486,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Machines and apparatus of a kind used solely or principally for the manufacture of semiconductor boules or wafers, semiconductor devices, electronic integrated circuits or flat panel displays; machines and apparatus specified in note 11(c)to this chapter; parts and accessories"
   },
   {
     "HSN": 8487,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Machines parts, not containing electrical connectors, insulators, coils, contacts or other electrical features, not specified or included elsewhere in this chapter"
   },
   {
     "HSN": 8501,
     "New GST Rate": "5% or 18% — 5% for photovoltaic DC and AC generators; 18% for other electric motors and generators.",
     "Old GST Rate": 18,
+    "rate_list": [5, 18],
     "Description": "Electric motors and generators (excluding generating sets)"
   },
   {
     "HSN": 8502,
     "New GST Rate": "5% or 18% — 5% for wind-powered generating sets (8502 31 00); 18% for other generating sets and rotary converters.",
     "Old GST Rate": 18,
+    "rate_list": [5, 18],
     "Description": "Electric generating sets and rotary converters"
   },
   {
     "HSN": 8503,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Parts suitable for use solely or principally with the machines of heading 8501 or 8502"
   },
   {
     "HSN": 8504,
     "New GST Rate": "5% or 18% — 5% for complete chargers or charging stations for electric vehicles; 18% for other transformers, static converters and inductors.",
     "Old GST Rate": "5% or 18%",
+    "rate_list": [5, 18],
     "Description": "Electrical transformers, static converters (for example, rectifiers) and inductors"
   },
   {
     "HSN": 8505,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Electro-magnets; permanent magnets and articles intended to become permanent magnets after magnetisation; electro-magnetic or permanent magnet chucks, clamps and similar holding devices; electro-magnetic couplings, clutches and brakes; electromagnetic lifting heads"
   },
   {
     "HSN": 8506,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Primary cells and primary batteries"
   },
   {
     "HSN": 8507,
     "New GST Rate": 18,
     "Old GST Rate": "18% or 28%",
+    "rate_list": [18, 28],
     "Description": "Electric accumulators, including separators therefor, whether or not rectangular (including square)"
   },
   {
     "HSN": 8508,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Vacuum cleaners"
   },
   {
     "HSN": 8509,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Electro-mechanical domestic appliances, with self contained electric motor, other than vacuum cleaners of heading 8508."
   },
   {
     "HSN": 8510,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Shavers, hair clippers and hair-removing appliances, with self-contained electric motor"
   },
   {
     "HSN": 8511,
     "New GST Rate": 18,
     "Old GST Rate": 28,
+    "rate_list": [18, 28],
     "Description": "Electrical ignition or starting equipment of a kind used for spark-ignition or compressionignition internal combustion engines (for example, ignition magnetos, magneto-dynamos, ignition coils, sparking plugs and glow plugs, starter motors); generators (for example, dynamos, alternators) and cut- outs of a kind used in conjunction with such engines"
   },
   {
     "HSN": 8512,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Electrical lighting or signalling equipment (excluding articles of heading 8539), windscreen wipers, defrosters and demisters, of a kind used for cycles or motor vehicles"
   },
   {
     "HSN": 8513,
     "New GST Rate": "5% or 18% — 5% for solar lanterns and solar lamps; 18% for other portable lamps, miners' and magneto lamps, and parts.",
     "Old GST Rate": 18,
+    "rate_list": [5, 18],
     "Description": "Portable electric lamps designed to function by their own source of energy (for example, dry batteries, accumulators, magnetos), other than lighting equipment of heading 8512"
   },
   {
     "HSN": 8514,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Industrial or laboratory electric furnaces and ovens (including those functioning by induction or dielectric loss); other industrial or laboratory equipment for the heat treatment of materials by induction or dielectric loss"
   },
   {
     "HSN": 8515,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Electric (including electrically heated gas),laser or other light or photo beam, ultrasonic, electron beam, magnetic pulse or plasma arc soldering, brazing or welding machines and apparatus, whether or not capable of cutting; electric machines and apparatus for hot spraying of metals or cermets"
   },
   {
     "HSN": 8516,
     "New GST Rate": "5% or 18% — 5% for solar cookers; 18% for other electric heaters, ovens, cookers, irons and other electro-thermic appliances.",
     "Old GST Rate": 18,
+    "rate_list": [5, 18],
     "Description": "Electric instantaneous or storage water heaters and immersion heaters; electric space heating apparatus and soil heating apparatus; electro-thermic hair-dressing apparatus (for example, hair dryers, hair curlers, curling tong heaters) and hand dryers; electric smoothing irons; other electro-thermic appliances of a kind used for domestic purposes; electric heating resistors, other than those of heading 8545"
   },
   {
     "HSN": 8517,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Telephone sets, smartphones for cellular networks or for other wireless networks: other apparatus for the transmission or reception of vice, images or other data, including apparatus for communication in a wired or wireless network (such as a local or wide area network), other than transmission or reception apparatus of heading 8443, 8525, 8527 or 8528"
   },
   {
     "HSN": 8518,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Microphones and stands therefor: loudspeakers, whether or not mounted in their enclosures: headphones and earphones, whether or not combined with a microphone, and sets consisting of icrophone and one or more luudspeakers: audio-frequency electric amplifiers: electric sound amplifier sets"
   },
   {
     "HSN": 8519,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Sound recording or reproducing apparatus"
   },
   {
     "HSN": 8521,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Video recording or reproducing apparatus, whether or not incorporating a video tuner"
   },
   {
     "HSN": 8522,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Parts and accessories suitable for use solely or principally with the apparatus of headings 8519 or 8521"
   },
   {
     "HSN": 8523,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Discs, tapes, solid-state non-volatile storage devices, \"smart cards\" and other media for the recording of sound or of other phenomena, whether or not recorded, including matrices and masters for the production of discs, but excluding products of chapter 37"
   },
   {
     "HSN": 8524,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Flat panel display modules, whether or not incorporating touch-sensitive screens"
   },
   {
     "HSN": 8525,
     "New GST Rate": "5% or 18% — 5% for two-way radios (walkie-talkies) for defence, police and paramilitary forces; 18% for other transmission apparatus and cameras.",
     "Old GST Rate": "12% or 18%",
+    "rate_list": [5, 18, 12],
     "Description": "Transmission apparatus for radio-broadcasting or television, whether or not incorporation reception apparatus or sound recording or reproducing apparatus; television cameras, digital cameras and video camera recorders"
   },
   {
     "HSN": 8526,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Radar apparatus, radio navigational aid apparatus and radio remote control apparatus"
   },
   {
     "HSN": 8527,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Radar apparatus, radio navigational aid apparatus and radio remote control apparatus"
   },
   {
     "HSN": 8528,
     "New GST Rate": 18,
     "Old GST Rate": "18% or 28%",
+    "rate_list": [18, 28],
     "Description": "Monitors and projectors, not incorporating television reception apparatus, reception apparatus for television, whether or not incorporating radio-broadcastreceivers or sound or video recording or reproducing apparatus"
   },
   {
     "HSN": 8529,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Parts suitable for use solely or principally with the apparatus of headings 8525 to 8528"
   },
   {
     "HSN": 8530,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Electrical signalling, safety or traffic control equipment for railways, tramways, roads, inland waterways, parking facilities, port installations or airfields (other than those of heading 8608)"
   },
   {
     "HSN": 8531,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Electric sound or visual signalling apparatus (for example, bells, sirens, indicator panels, burglar or fire alarms), other than those of heading 8512 or 8530"
   },
   {
     "HSN": 8532,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Electrical capacitors, fixed, variable or adjustable (pre-set)"
   },
   {
     "HSN": 8533,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Electrical resistors (including rheostats and potentiometers), other than heating resistors"
   },
   {
     "HSN": 8534,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Printed circuits"
   },
   {
     "HSN": 8535,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Electrical apparatus for switching or protecting electrical circuits, or for making connections to or in electrical circuits (for example, switches, fuses, lightning arresters, voltage limiters, surge suppressors, plugs and other connectors, junction boxes), for a voltage exceeding 1,000 volts"
   },
   {
     "HSN": 8536,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Electrical apparatus for switching or protecting electrical circuits, or for making connections to or in electrical circuits (for example, switches, relays, fuses, surge suppressors, plugs, sockets, lamp-holders and other connectors, junction boxes), for a voltage not exceeding 1,000 volts: connectors for optical fibres, optical fiber bundles or cables."
   },
   {
     "HSN": 8537,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Boards, panels, consoles, desks, cabinets and other bases, equipped with two or more apparatus of heading 8535 or 8536, for electric control or the distribution of electricity, including those incorporating instruments or apparatus of chapter 90, and numerical control apparatus, other than switching apparatus of heading 8517"
   },
   {
     "HSN": 8538,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Parts suitable for use solely or principally with the apparatus of headings 8535, 8536 or 8537"
   },
   {
     "HSN": 8539,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Electric filament or discharge lamps, including sealed beam lamp units and ultraviolet or infra-red lamps; arc-lamps"
   },
   {
     "HSN": 8540,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Thermionic, cold cathode or photo-cathode valves and tubes (for example, vacuum or vapour or gas filled valves and tubes, mercury arc rectifying valves and tubes, cathode-ray tubes, television camera tubes)"
   },
   {
     "HSN": 8541,
     "New GST Rate": "5% or 18% — 5% for photovoltaic (solar) cells, whether or not in modules or panels; 18% for other semiconductor devices, LEDs and parts.",
     "Old GST Rate": 18,
+    "rate_list": [5, 18],
     "Description": "Semiconductor devices (for example, diodes, transistors, semiconductor based transducers); photosensitive semiconductor devices, including photovoltaic cells whether or not assembled in modules or made up into panels; light-emitting diodes (LED), whether or not assembled with other light-emitting diodes (LED); mounted piezo-electric crystals"
   },
   {
     "HSN": 8542,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Electronic integrated circuits"
   },
   {
     "HSN": 8543,
     "New GST Rate": "5% or 18% — 5% for equipment or gadgets based on solar energy; 18% for other electrical machines and apparatus.",
     "Old GST Rate": "5% or 18%",
+    "rate_list": [5, 18],
     "Description": "Electrical machines and apparatus having individual functions, not specified or including elsewhere in this chapter"
   },
   {
     "HSN": 8544,
     "New GST Rate": 18,
     "Old GST Rate": "18% or 28%",
+    "rate_list": [18, 28],
     "Description": "Insulated (including enamelled or anodised) wire, cable (including co-axial cable) and other insulated electric conductors, whether or not fitted with connectors; optical fibre cables, made up of individually sheathed fibres, whether or not assembled with electric conductors or fitted with connectors"
   },
   {
     "HSN": 8545,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Carbon electrodes, carbon brushes, lamp carbons, battery carbons and other articles of graphite or other carbon, with or without metal, of a kind used for electrical purposes"
   },
   {
     "HSN": 8546,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Electrical insulators of any material"
   },
   {
     "HSN": 8547,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Insulating fittings for electrical machines, appliances or equipment, being fittings wholly of insulating material apart from any minor components of metal (for example, threaded sockets) incorporated during moulding solely for the purposes of assembly, other than insulators of heading 8546; electrical conduit tubing and joints therefor, of base metal lined with insulating material"
   },
   {
     "HSN": 8548,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Electrical parts of machinery or apparatus, not specified or included elsewhere in this Chapter"
   },
   {
     "HSN": 8549,
     "New GST Rate": 18,
     "Old GST Rate": 18,
+    "rate_list": [18],
     "Description": "Electrical and electronic waste and scrap"
   }
 ]

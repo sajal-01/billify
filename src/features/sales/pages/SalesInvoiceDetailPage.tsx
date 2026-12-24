@@ -1275,6 +1275,7 @@ export function SalesInvoiceDetailPage() {
               Cancel
             </Button>
             <Button
+              aria-busy={transitionMutation.isPending}
               type="button"
               disabled={transitionMutation.isPending}
               onClick={() => {
@@ -1343,6 +1344,7 @@ export function SalesInvoiceDetailPage() {
                 Cancel
               </Button>
               <Button
+                aria-busy={deliverMutation.isPending}
                 type="button"
                 disabled={deliverMutation.isPending}
                 onClick={() => {

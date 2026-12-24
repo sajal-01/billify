@@ -21,7 +21,7 @@ const menus = {
   File: ["New window", "Open…"],
   Edit: ["Undo", "Redo", "Cut", "Copy", "Paste"],
   View: ["Zoom in", "Zoom out", "Actual size"],
-  Help: ["Help topics", "About Billify"],
+  Help: ["Support", "Help topics", "About Gintee"],
 };
 
 export function AppChromeHeader({
@@ -80,7 +80,7 @@ export function AppChromeHeader({
         <>
           <button
             type="button"
-            className="app-chrome-sidebar-toggle"
+            className="chrome-action chrome-action-icon app-chrome-sidebar-toggle"
             aria-label={toggleLabel}
             aria-expanded={sidebarOpen}
             aria-controls="workspace-secondary-sidebar"
@@ -91,6 +91,7 @@ export function AppChromeHeader({
           </button>
           <button
             type="button"
+            className="chrome-action chrome-action-icon"
             aria-label="Back"
             {...hint("Back", "Alt+Left")}
             onClick={() => void navigate(-1)}
@@ -99,6 +100,7 @@ export function AppChromeHeader({
           </button>
           <button
             type="button"
+            className="chrome-action chrome-action-icon"
             aria-label="Forward"
             {...hint("Forward", "Alt+Right")}
             onClick={() => void navigate(1)}
@@ -108,12 +110,20 @@ export function AppChromeHeader({
           <div className="app-chrome-menus">
             {Object.entries(menus).map(([label, items]) => (
               <DropdownMenu key={label}>
-                <DropdownMenuTrigger {...hint(`${label} menu`)}>
+                <DropdownMenuTrigger className="chrome-action" {...hint(`${label} menu`)}>
                   {label}
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="app-chrome-menu">
+                <DropdownMenuContent align="start">
                   {items.map((item) => (
-                    <DropdownMenuItem key={item} disabled>
+                    <DropdownMenuItem
+                      key={item}
+                      disabled={item !== "Support"}
+                      onClick={
+                        item === "Support"
+                          ? () => void navigate("/support")
+                          : undefined
+                      }
+                    >
                       {item}
                     </DropdownMenuItem>
                   ))}

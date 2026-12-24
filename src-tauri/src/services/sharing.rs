@@ -3,7 +3,7 @@
 
 //! Offline sharing helpers (B09).
 //!
-//! Billify never sends messages or uploads files. It saves a PDF locally and
+//! Gintee never sends messages or uploads files. It saves a PDF locally and
 //! opens the user's own WhatsApp or email client through the OS handler; the
 //! user attaches the file and presses send. Every URL is built here in Rust
 //! from a validated phone/email and a length-capped, percent-encoded message,

@@ -27,7 +27,7 @@ declare module "*release-manifest.mjs" {
     size_bytes: number;
   }
 
-  export interface BillifyManifestBlock {
+  export interface GinteeManifestBlock {
     channel: ReleaseChannel;
     kind: "full";
     flag: UpdateFlag;
@@ -44,7 +44,7 @@ declare module "*release-manifest.mjs" {
     notes: string;
     pub_date: string;
     platforms: { "windows-x86_64": ManifestPlatform };
-    billify: BillifyManifestBlock;
+    billify: GinteeManifestBlock;
   }
 
   export interface BuildManifestInput {

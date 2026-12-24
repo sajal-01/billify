@@ -200,7 +200,7 @@ describe("SetupWizardPage and SetupGuard", () => {
       }
       if (command === "app_info") {
         return {
-          name: "Billify",
+          name: "Gintee",
           version: "0.1.0",
           schema_version: 3,
           device_id: "dev-1",
@@ -254,7 +254,7 @@ describe("SetupWizardPage and SetupGuard", () => {
     const header = within(screen.getByRole("banner"));
     expect(header.getAllByRole("button")).toHaveLength(3);
     expect(
-      header.getByRole("button", { name: /billify connectivity/i }),
+      header.getByRole("button", { name: /gintee connectivity/i }),
     ).toBeInTheDocument();
     expect(
       header.getByRole("button", { name: "Change language" }),

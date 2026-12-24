@@ -2000,7 +2000,7 @@ pub fn bulk_update_items(
     })
 }
 
-fn hsn_min_digits(conn: &Connection) -> Result<i64, AppError> {
+pub(crate) fn hsn_min_digits(conn: &Connection) -> Result<i64, AppError> {
     // A pre-0027 database has no such column yet; default to 4 then.
     let digits: Option<i64> = conn
         .query_row(

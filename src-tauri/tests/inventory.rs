@@ -1,7 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-use billify_lib::{
+use gintee_lib::{
     db::{self, Database},
     services::{
         catalog::{
@@ -1470,7 +1470,7 @@ fn carton_to_piece_issue_reconciles_in_base_units_and_keeps_old_rate() {
 // B04: multiple godowns and transfers
 // ============================================================================
 
-use billify_lib::services::inventory::{
+use gintee_lib::services::inventory::{
     ListStockTransfersInput, StockTransferInput, StockTransferLineInput, WarehouseInput,
     cancel_stock_transfer, create_stock_transfer, create_warehouse, list_stock_transfers,
     set_warehouse_active, update_warehouse,

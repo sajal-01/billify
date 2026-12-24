@@ -696,7 +696,7 @@ impl AuthState {
         if self.switching_workspace {
             return Err(auth_error(
                 "WORKSPACE_RESTART_REQUIRED",
-                "Reopen Billify to finish switching workspaces.",
+                "Reopen Gintee to finish switching workspaces.",
             ));
         }
         Ok(())

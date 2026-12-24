@@ -420,8 +420,8 @@ pub fn tools_for_domains(domains: &[&str]) -> Vec<String> {
     out
 }
 
-/// Every tool name in the full catalogue (for tests and parity checks).
-pub fn all_tool_names() -> Vec<String> {
+#[cfg(test)]
+fn all_tool_names() -> Vec<String> {
     let all: Vec<&str> = DOMAINS.iter().map(|domain| domain.name).collect();
     tools_for_domains(&all)
 }

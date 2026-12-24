@@ -26,6 +26,7 @@ pub mod banking_reconcile;
 pub mod banking_statement;
 pub mod batches;
 pub mod catalog;
+pub mod hsn_reference;
 pub mod construction;
 mod data_export;
 pub mod data_safety;
@@ -194,7 +195,7 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let db = crate::db::open(&temp.path().join("billing.sqlite")).unwrap();
         let info = app_info(&db).unwrap();
-        assert_eq!(info.schema_version, 44);
+        assert_eq!(info.schema_version, crate::db::schema_version());
         assert_eq!(info.platform, std::env::consts::OS);
         assert_eq!(info.architecture, std::env::consts::ARCH);
         assert!(!info.sqlite_version.is_empty());

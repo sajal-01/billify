@@ -1,7 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-use billify_lib::{
+use gintee_lib::{
     db::{self, Database},
     services::{
         catalog::{ItemInput, create_item, search_hsn_sac, update_item},
@@ -611,7 +611,7 @@ fn server_recomputes_totals_snapshots_and_enforces_immutability_triggers() {
     .unwrap();
 
     let reloaded =
-        billify_lib::services::sales::get_sales_invoice(&database, issued.id.clone()).unwrap();
+        gintee_lib::services::sales::get_sales_invoice(&database, issued.id.clone()).unwrap();
     assert_eq!(reloaded.party_name_snapshot, "Buyer Corp");
     assert_eq!(reloaded.lines[0].item_name_snapshot, "Router X");
     assert_eq!(reloaded.lines[0].gst_rate_bps, 1800);
@@ -930,7 +930,7 @@ fn non_posting_commercial_sales_docs_issue_without_gl_or_stock_and_convert_to_in
 
 #[test]
 fn layout_upgrade_preserves_legacy_evidence_and_snapshots_only_new_defaults() {
-    use billify_lib::services::invoice_templates::{
+    use gintee_lib::services::invoice_templates::{
         LayoutDefaultOwner as Owner, LayoutDocument as Doc, LayoutId::*, get_document_layout,
         get_layout_default, set_layout_default,
     };
@@ -1012,7 +1012,7 @@ fn layout_upgrade_preserves_legacy_evidence_and_snapshots_only_new_defaults() {
             *expected
         );
         assert_eq!(
-            billify_lib::services::invoice_templates::get_document_template_config(
+            gintee_lib::services::invoice_templates::get_document_template_config(
                 &db,
                 "sales".into(),
                 doc.clone()
@@ -1353,7 +1353,7 @@ fn p04_transport_snapshot_is_saved_and_frozen_at_issue() {
 // P06 construction work billing
 // ---------------------------------------------------------------------------
 
-use billify_lib::services::construction::{
+use gintee_lib::services::construction::{
     ConstructionInvoiceInput, ConstructionLineInput, ProjectInput, WorkOrderInput, create_project,
     create_work_order, get_construction_details, save_construction_details,
 };

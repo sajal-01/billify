@@ -242,6 +242,7 @@ export function ChartOfAccountsTab({ scope }: { scope: QueryScope | null }) {
                 Cancel
               </button>
               <button
+                aria-busy={createMut.isPending}
                 type="submit"
                 disabled={createMut.isPending}
                 className="min-h-11 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"

@@ -5,7 +5,7 @@
 //! top/slow sellers, cash vs credit, payment modes, MSME payables ageing,
 //! CSV/XLSX exports and the 50,000-line performance budget.
 
-use billify_lib::{
+use gintee_lib::{
     db::{self, Database},
     services::{
         catalog::{ItemInput, create_item, search_hsn_sac},
@@ -647,8 +647,8 @@ fn top_slow_sellers_cash_credit_and_payment_modes_summarise_issued_data() {
 fn msme_payables_ageing_uses_limit_and_confirm_with_ca_flag() {
     let s = seed();
     // Mark the vendor as a micro MSME with a Udyam number.
-    let vendor = billify_lib::services::parties::get_party(&s.db, s.vendor_id.clone()).unwrap();
-    let updated = billify_lib::services::parties::update_party(
+    let vendor = gintee_lib::services::parties::get_party(&s.db, s.vendor_id.clone()).unwrap();
+    let updated = gintee_lib::services::parties::update_party(
         &s.db,
         s.vendor_id.clone(),
         PartyInput {

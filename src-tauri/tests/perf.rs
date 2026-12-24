@@ -11,7 +11,7 @@
 //! numbers are the values compared against the P12 targets
 //! (preview round-trip p95 < 50 ms, item search < 50 ms).
 
-use billify_lib::{
+use gintee_lib::{
     db,
     services::{
         catalog::{ListItemsInput, list_items},

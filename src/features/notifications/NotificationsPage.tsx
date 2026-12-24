@@ -13,8 +13,7 @@ const i18nProps = { i18n: appI18n };
 
 export function NotificationsPage() {
   const { t } = useTranslation(undefined, i18nProps);
-  const sendDemo = useNotificationState((state) => state.sendDemo);
-  const [sentCount, setSentCount] = useState(0);
+
   return (
     <section
       aria-labelledby="notifications-heading"
@@ -33,26 +32,33 @@ export function NotificationsPage() {
       </div>
       <NotificationFeed
         heading={<h2 className="sr-only">{t("notifications.inbox")}</h2>}
-        actions={
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                sendDemo();
-                setSentCount((count) => count + 1);
-              }}
-            >
-              <BellPlus aria-hidden="true" /> {t("notifications.sendNew")}
-            </Button>
-            <span role="status" className="sr-only">
-              {sentCount > 0
-                ? `${sentCount} notification${sentCount === 1 ? "" : "s"} sent.`
-                : ""}
-            </span>
-          </>
-        }
+        actions={__BILLIFY_DEV__ ? <DemoNotificationAction /> : undefined}
       />
     </section>
+  );
+}
+
+function DemoNotificationAction() {
+  const { t } = useTranslation(undefined, i18nProps);
+  const sendDemo = useNotificationState((state) => state.sendDemo);
+  const [sentCount, setSentCount] = useState(0);
+  return (
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        onClick={() => {
+          sendDemo?.();
+          setSentCount((count) => count + 1);
+        }}
+      >
+        <BellPlus aria-hidden="true" /> {t("notifications.sendNew")}
+      </Button>
+      <span role="status" className="sr-only">
+        {sentCount > 0
+          ? `${sentCount} notification${sentCount === 1 ? "" : "s"} sent.`
+          : ""}
+      </span>
+    </>
   );
 }

@@ -1842,7 +1842,7 @@ export function PurchaseBillEditorPage() {
                   Derived from posted vendor bills linked to this purchase
                   order. Read-only.
                 </p>
-                <table
+                <table data-slot="table"
                   className="w-full border-collapse text-sm"
                   aria-label="Purchase order received and pending quantities"
                 >
@@ -1977,6 +1977,7 @@ export function PurchaseBillEditorPage() {
                   </p>
                 )}
                 <BatchTrackingFields
+                  control={control}
                   index={idx}
                   line={watched.lines?.[idx]}
                   flags={trackingByItem.get(watched.lines?.[idx]?.item_id ?? "")}

@@ -1,12 +1,17 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useId, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { Maximize2, Sparkles, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { WallyPanel } from "@/features/wally/components/WallyPanel";
+
+const WallyPanel = lazy(() =>
+  import("@/features/wally/components/WallyPanel").then(({ WallyPanel }) => ({
+    default: WallyPanel,
+  })),
+);
 
 export function WallyLauncher() {
   const { pathname } = useLocation();
@@ -81,10 +86,18 @@ export function WallyLauncher() {
         </div>
       </header>
       <div className="min-h-0 flex-1">
-        <WallyPanel
-          initialConversationId={chat}
-          onConversationSelected={setChat}
-        />
+        <Suspense
+          fallback={
+            <p className="p-3 text-sm text-muted-foreground" role="status">
+              {t("wally.loading", { defaultValue: "Loading Wally…" })}
+            </p>
+          }
+        >
+          <WallyPanel
+            initialConversationId={chat}
+            onConversationSelected={setChat}
+          />
+        </Suspense>
       </div>
     </aside>
   );

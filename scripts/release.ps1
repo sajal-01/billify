@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 <#
 .SYNOPSIS
-Builds a signed Billify release (Windows x64 NSIS setup + optional Android APK)
+Builds a signed Gintee release (Windows x64 NSIS setup + optional Android APK)
 and publishes it to the configured GitHub repository unless -BuildOnly is set.
 
 .DESCRIPTION
@@ -20,7 +20,7 @@ Secrets are read from environment variables only and are never printed:
   BILLIFY_ANDROID_KEY_PASSWORD
 
 .EXAMPLE
-.\scripts\release.ps1 -Version 1.2.3 -Flag feature -Title "Billify 1.2.3" -Description "Faster invoices and bug fixes." -DryRun
+.\scripts\release.ps1 -Version 1.2.3 -Flag feature -Title "Gintee 1.2.3" -Description "Faster invoices and bug fixes." -DryRun
 #>
 [CmdletBinding()]
 param(
@@ -42,7 +42,7 @@ $ErrorActionPreference = "Stop"
 
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $WindowsTarget = "x86_64-pc-windows-msvc"
-$ReleaseConfig = "src-tauri/tauri.release.conf.json"
+
 
 function Write-Step {
     param([string]$Message)
@@ -306,7 +306,7 @@ if ($tagVerify.ExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($tagVerify.Output
     if ($Channel -eq "dev") {
         throw "Tag 'dev-channel' does not exist. Create or move the dev-channel tag to this commit, push it, then re-run."
     }
-    throw "Tag '$tag' does not exist. Create it on this commit (git tag -a $tag -m 'Billify $Version'), push it, then re-run."
+    throw "Tag '$tag' does not exist. Create it on this commit (git tag -a $tag -m 'Gintee $Version'), push it, then re-run."
 }
 $headResult = Invoke-Capture -FilePath $gitExe -Arguments @("-C", $RepoRoot, "rev-parse", "HEAD")
 if ($headResult.ExitCode -ne 0) {
@@ -319,9 +319,9 @@ Write-Info "branch: $branch"
 Write-Info "HEAD is on tag: $tag ($($tagVerify.Output))"
 Write-Info "working tree: clean"
 
-$windowsAssetName = "Billify_${Version}_x64-setup.exe"
+$windowsAssetName = "Gintee_${Version}_x64-setup.exe"
 $windowsUrl = $hostPrefix + $tag + "/" + $windowsAssetName
-$androidAssetName = "billify-$Version-android.apk"
+$androidAssetName = "gintee-$Version-android.apk"
 $androidUrl = $hostPrefix + $tag + "/" + $androidAssetName
 
 # Android signing configuration check (never prints values).
@@ -357,11 +357,12 @@ if ($DryRun) {
     Write-Step "Dry run: no files changed, no build, no network"
     Write-Host "Planned commands:"
     Write-Host "  cargo metadata --no-deps --format-version 1 --locked"
+    Write-Host "  `$env:APP_ENV = 'release'"
     Write-Host "  `$env:BILLIFY_BUILD_CHANNEL = '$Channel'"
-    Write-Host "  npm run tauri build -- --target $WindowsTarget --bundles nsis --config $ReleaseConfig --ci -- --locked"
+    Write-Host "  npm run tauri build -- --target $WindowsTarget --bundles nsis --ci -- --locked"
     Write-Host "  minisign: verify the installer and its signed version against plugins.updater.pubkey"
     if ($willBuildAndroid) {
-        Write-Host "  npm run tauri android build -- --apk --target aarch64"
+        Write-Host "  GINTEE_ANDROID_DISTRIBUTION=sideload npm run tauri android build -- --apk --target aarch64"
         Write-Host "  apksigner verify --verbose <apk> (required when building Android)"
         Write-Host "  node node_modules/@tauri-apps/cli/tauri.js signer sign --app-version $Version <staging>/$androidAssetName"
     } elseif ($SkipAndroid) {
@@ -465,7 +466,11 @@ if (Test-Path -LiteralPath $StagingDir) {
 }
 New-Item -ItemType Directory -Path $StagingDir -Force | Out-Null
 
+$previousAppEnv = $env:APP_ENV
+$previousNodeEnv = $env:NODE_ENV
 $previousBuildChannel = $env:BILLIFY_BUILD_CHANNEL
+$env:APP_ENV = 'release'
+$env:NODE_ENV = 'production'
 $env:BILLIFY_BUILD_CHANNEL = $Channel
 try {
     Write-Step "Building Windows NSIS setup and updater artifacts (channel: $Channel)"
@@ -476,7 +481,7 @@ try {
             Remove-Item -LiteralPath $path -Force
         }
     }
-    $windowsBuildArgs = @("run", "tauri", "build", "--", "--target", $WindowsTarget, "--bundles", "nsis", "--config", $ReleaseConfig, "--ci", "--", "--locked")
+    $windowsBuildArgs = @("run", "tauri", "build", "--", "--target", $WindowsTarget, "--bundles", "nsis", "--ci", "--", "--locked")
     Invoke-Native -FilePath $npmExe -Arguments $windowsBuildArgs -ErrorMessage "Tauri Windows build failed"
 
     if (-not (Test-Path -LiteralPath $setupPath -PathType Leaf)) {
@@ -498,7 +503,13 @@ try {
         Write-Warn "Android signing is not configured. Set BILLIFY_ANDROID_KEYSTORE_PATH, BILLIFY_ANDROID_KEYSTORE_PASSWORD, BILLIFY_ANDROID_KEY_ALIAS and BILLIFY_ANDROID_KEY_PASSWORD (or create src-tauri/gen/android/keystore.properties) to include a signed APK. The Windows release continues."
     } else {
         Write-Step "Building Android APK (aarch64, release)"
-        Invoke-Native -FilePath $npmExe -Arguments @("run", "tauri", "android", "build", "--", "--apk", "--target", "aarch64") -ErrorMessage "Tauri Android build failed"
+        $previousAndroidDistribution = $env:GINTEE_ANDROID_DISTRIBUTION
+        try {
+            $env:GINTEE_ANDROID_DISTRIBUTION = 'sideload'
+            Invoke-Native -FilePath $npmExe -Arguments @("run", "tauri", "android", "build", "--", "--apk", "--target", "aarch64") -ErrorMessage "Tauri Android build failed"
+        } finally {
+            $env:GINTEE_ANDROID_DISTRIBUTION = $previousAndroidDistribution
+        }
 
         $apkRoot = Join-Path $RepoRoot "src-tauri/gen/android/app/build/outputs/apk"
         $apkCandidates = @()
@@ -618,7 +629,7 @@ try {
 
     # Local release report with package sizes (recorded for future delta decisions).
     $reportLines = @(
-        "Billify release $Version ($Channel channel)",
+        "Gintee release $Version ($Channel channel)",
         "tag: $tag",
         "flag: $Flag",
         "title: $Title",
@@ -691,6 +702,8 @@ try {
         }
     }
 } finally {
+    $env:APP_ENV = $previousAppEnv
+    $env:NODE_ENV = $previousNodeEnv
     if ($null -eq $previousBuildChannel) {
         Remove-Item Env:BILLIFY_BUILD_CHANNEL -ErrorAction SilentlyContinue
     } else {

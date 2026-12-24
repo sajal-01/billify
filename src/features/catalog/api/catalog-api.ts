@@ -1,6 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import { useEffect, useMemo, useState } from "react";
 import {
   keepPreviousData,
   useMutation,
@@ -105,20 +106,40 @@ export function useTaxRatesList() {
   });
 }
 
-export function useSearchHsnSac(
+export function useSearchHsnOptions(
   search: string,
-  itemType: "goods" | "services" | "all" = "all",
+  itemType: "goods" | "services",
 ) {
-  return useQuery({
-    queryKey: [...catalogKeys.all, "hsn-sac", search.trim(), itemType],
-    queryFn: () =>
-      unwrapCommand(
-        commands.searchHsnSac(
-          search.trim() || null,
-          itemType === "all" ? null : itemType,
-        ),
-      ),
+  const request = useMemo(
+    () => ({ search: search.trim(), itemType }),
+    [search, itemType],
+  );
+  const [debouncedRequest, setDebouncedRequest] = useState<typeof request>();
+
+  useEffect(() => {
+    if (!request.search) return;
+    const timer = setTimeout(() => setDebouncedRequest(request), 200);
+    return () => clearTimeout(timer);
+  }, [request]);
+
+  const enabled = Boolean(request.search) && request === debouncedRequest;
+  const query = useQuery({
+    queryKey: [...catalogKeys.all, "hsn-sac", itemType, request.search],
+    queryFn: async () => {
+      const options = await unwrapCommand(
+        commands.searchHsnOptions(request.search, itemType),
+      );
+      return options.slice(0, 10);
+    },
+    enabled,
+    retry: false,
   });
+
+  return {
+    options: enabled && query.isSuccess && !query.isFetching ? query.data : [],
+    searching: Boolean(request.search) && (!enabled || query.isFetching),
+    failed: enabled && query.isError,
+  };
 }
 
 export function useCreateHsnSac() {

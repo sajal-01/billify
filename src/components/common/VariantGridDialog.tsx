@@ -114,7 +114,7 @@ export function VariantGridDialog({
           <p className="text-sm text-muted-foreground">Loading variants…</p>
         ) : (
           <div className="max-h-80 overflow-auto">
-            <table className="w-full text-sm">
+            <table data-slot="table" className="w-full text-sm">
               <caption className="sr-only">Variant quantity entry</caption>
               <thead>
                 <tr className="border-b text-left">

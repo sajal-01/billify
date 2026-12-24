@@ -1,7 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-use billify_lib::{
+use gintee_lib::{
     billing_core::accounting::{JournalLineSpec, system_accounts},
     db::{self, migrations_prefix_for_test},
     services::accounting::{PostJournalInput, backfill_journals, post_journal_tx},
@@ -302,7 +302,7 @@ fn setup_test_env(
     String,
     String,
 ) {
-    use billify_lib::services::{
+    use gintee_lib::services::{
         catalog::{ItemInput, create_item, search_hsn_sac},
         parties::{PartyInput, create_party},
         setup::{CompleteSetupInput, complete_setup},
@@ -445,7 +445,7 @@ fn setup_test_env(
         .into_iter()
         .next()
         .unwrap();
-    let tr18 = billify_lib::services::catalog::list_tax_rates(db)
+    let tr18 = gintee_lib::services::catalog::list_tax_rates(db)
         .unwrap()
         .into_iter()
         .find(|t| t.rate_bps == 1800)
@@ -543,7 +543,7 @@ fn setup_test_env(
 
 #[test]
 fn custom_accounts_immutability_reversals_and_reconciliations_hold() {
-    use billify_lib::services::{
+    use gintee_lib::services::{
         accounting::{CreateAccountInput, create_account, list_accounts, set_account_active},
         accounting_reports::{
             AccountLedgerInput, AccountingPeriodInput, BalanceSheetInput, DayBookInput,
@@ -1304,8 +1304,8 @@ proptest::proptest! {
     fn random_sequence_all_reconciliations_hold(
         ops in proptest::collection::vec(acc_prop_strategy(), 3..10),
     ) {
-        use billify_lib::billing_core::money_string;
-        use billify_lib::services::{
+        use gintee_lib::billing_core::money_string;
+        use gintee_lib::services::{
             accounting_reports::get_accounting_reconciliation,
             gst_preview::PreviewDiscount,
             inventory::set_negative_stock_policy,

@@ -68,7 +68,7 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
 
   return (
     <AuthCard
-      title={signup ? "Create New Account" : "Sign in to Billify"}
+      title={signup ? "Create New Account" : "Sign in to Gintee"}
       description={
         signup
           ? "Create an owner account for this installation. You’ll save your recovery file before the account is created."

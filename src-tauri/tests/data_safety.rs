@@ -11,7 +11,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use billify_lib::{
+use gintee_lib::{
     db::{self, Database},
     services::{
         catalog::{CreateHsnSacInput, ItemInput, create_hsn_sac, create_item},

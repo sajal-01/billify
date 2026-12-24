@@ -72,7 +72,7 @@ it("docks one chat panel and keeps the same draft across workspace routes", asyn
   expect(
     screen.queryByRole("button", { name: "Ask Wally" }),
   ).not.toBeInTheDocument();
-  const editor = within(panel).getByRole("textbox", { name: "Chat message" });
+  const editor = await within(panel).findByRole("textbox", { name: "Chat message" });
   await user.type(editor, "A draft");
   await user.click(screen.getByRole("button", { name: "Workspace action" }));
   await user.click(screen.getByRole("link", { name: "Sales" }));
@@ -106,7 +106,7 @@ it("opens the selected chat in full view and restores the dock on return", async
   await user.click(screen.getByRole("button", { name: "Ask Wally" }));
   const panel = screen.getByRole("complementary", { name: "Wally" });
   await user.click(
-    within(panel).getByRole("button", { name: "Select older chat" }),
+    await within(panel).findByRole("button", { name: "Select older chat" }),
   );
   await user.click(
     within(panel).getByRole("button", { name: "Open full view" }),

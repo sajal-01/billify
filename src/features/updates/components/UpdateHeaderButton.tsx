@@ -133,7 +133,7 @@ export function UpdateHeaderButton() {
       </span>
       <Popover open={details} onOpenChange={setDetails}>
         <PopoverTrigger
-          render={<Button type="button" size="icon-xs" variant="ghost" />}
+          render={<Button type="button" size="icon-xs" variant="ghost" className="chrome-action chrome-action-icon" />}
           aria-label={t("updates.openDetails")}
         >
           <Info aria-hidden="true" />

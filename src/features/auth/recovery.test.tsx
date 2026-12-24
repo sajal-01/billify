@@ -110,14 +110,14 @@ it("keeps signup visible without allowing another public owner account", async (
   );
   expect(screen.getByText(/This workspace already has an owner/)).toBeVisible();
   const header = screen.getByRole("banner");
-  expect(header).toHaveTextContent("Billify");
+  expect(header).toHaveTextContent("Gintee");
   expect(screen.getByRole("main")).not.toContainElement(
-    screen.getByRole("img", { name: "Billify logo" }),
+    screen.getByRole("img", { name: "Gintee logo" }),
   );
   expect(screen.queryByLabelText("Username")).not.toBeInTheDocument();
   await user.click(screen.getByRole("link", { name: "Back to sign in" }));
   expect(
-    screen.getByRole("heading", { name: "Sign in to Billify" }),
+    screen.getByRole("heading", { name: "Sign in to Gintee" }),
   ).toBeVisible();
   const workspace = await screen.findByRole("combobox", {
     name: "Local workspace",

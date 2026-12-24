@@ -155,9 +155,9 @@ it("loads persisted notifications and includes unread items in the bell count", 
   expect(useNotificationState.getState().persisted).toHaveLength(2);
   const user = renderCenter();
   const bell = screen.getByRole("button", {
-    name: "Notifications (6 unread)",
+    name: "Notifications (1 unread)",
   });
-  expect(within(bell).getByText("+6")).toBeVisible();
+  expect(within(bell).getByText("+1")).toBeVisible();
   await user.click(bell);
   const popover = within(screen.getByRole("dialog", { name: "Notifications" }));
   expect(popover.getByText("Update available")).toBeVisible();
@@ -178,7 +178,7 @@ it("marks a persisted item read through Rust and updates the count", async () =>
   });
   const user = renderCenter();
   const bell = screen.getByRole("button", {
-    name: "Notifications (6 unread)",
+    name: "Notifications (1 unread)",
   });
   await user.click(bell);
   await user.click(
@@ -192,7 +192,7 @@ it("marks a persisted item read through Rust and updates the count", async () =>
     ),
   );
   expect(await screen.findByRole("heading", { name: "Settings" })).toBeVisible();
-  expect(bell).toHaveAccessibleName("Notifications (5 unread)");
+  expect(bell).toHaveAccessibleName("Notifications");
 });
 
 it("dismisses a persisted item and clears all persisted items", async () => {
@@ -201,7 +201,7 @@ it("dismisses a persisted item and clears all persisted items", async () => {
   });
   const user = renderCenter();
   const bell = screen.getByRole("button", {
-    name: "Notifications (6 unread)",
+    name: "Notifications (1 unread)",
   });
   await user.click(bell);
   await user.click(
@@ -217,7 +217,7 @@ it("dismisses a persisted item and clears all persisted items", async () => {
   expect(
     screen.queryByRole("link", { name: /Update available/ }),
   ).not.toBeInTheDocument();
-  expect(bell).toHaveAccessibleName("Notifications (5 unread)");
+  expect(bell).toHaveAccessibleName("Notifications");
 
   await user.click(
     screen.getByRole("link", { name: "View all notifications" }),
@@ -232,7 +232,7 @@ it("dismisses a persisted item and clears all persisted items", async () => {
     ),
   );
   expect(useNotificationState.getState().persisted).toHaveLength(0);
-  expect(page.getByRole("tab", { name: "All (5)" })).toBeVisible();
+  expect(page.getByRole("tab", { name: "All (0)" })).toBeVisible();
 });
 
 it("marks all persisted items read with the existing mark-all-read action", async () => {
@@ -241,7 +241,7 @@ it("marks all persisted items read with the existing mark-all-read action", asyn
   });
   const user = renderCenter();
   const bell = screen.getByRole("button", {
-    name: "Notifications (6 unread)",
+    name: "Notifications (1 unread)",
   });
   await user.click(bell);
   await user.click(

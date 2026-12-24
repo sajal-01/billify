@@ -6,7 +6,7 @@
 //! confirmation, and creating/updating parties from imported files.
 
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
-use billify_lib::{
+use gintee_lib::{
     db::{self, Database},
     services::{
         gstin_lookup::{
@@ -232,7 +232,7 @@ impl GstinLookupProvider for FakeProvider {
         api_key: &str,
         source: &str,
         verified_on: &str,
-    ) -> Result<ProviderLookupResult, billify_lib::services::AppError> {
+    ) -> Result<ProviderLookupResult, gintee_lib::services::AppError> {
         assert_eq!(endpoint_url, "https://provider.example/gstin");
         assert_eq!(api_key, "synthetic-key");
         let body = serde_json::json!({
@@ -377,7 +377,7 @@ fn provider_is_disabled_by_default_and_lookup_caches_requires_confirmation() {
     // Saving settings validates https and provider details.
     let invalid = set_gstin_provider_settings(
         &s.db,
-        billify_lib::services::gstin_lookup::SetGstinProviderSettingsInput {
+        gintee_lib::services::gstin_lookup::SetGstinProviderSettingsInput {
             enabled: true,
             provider_name: "Synthetic Provider".into(),
             endpoint_url: Some("http://insecure.example/gstin".into()),

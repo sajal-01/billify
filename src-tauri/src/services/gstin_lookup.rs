@@ -79,7 +79,7 @@ pub struct ProviderLookupResult {
     pub raw_json: Option<String>,
 }
 
-/// A licensed GSTIN-lookup provider. Billify ships no provider; the user must
+/// A licensed GSTIN-lookup provider. Gintee ships no provider; the user must
 /// enable and configure their own in Settings. Only the GSTIN is sent.
 pub trait GstinLookupProvider: Send + Sync {
     #[allow(clippy::too_many_arguments)]
@@ -353,7 +353,7 @@ fn read_provider_settings_conn(conn: &Connection) -> Result<GstinProviderSetting
         has_api_key,
         updated_by,
         updated_at,
-        notice: "No GSTIN lookup provider is enabled by default and Billify bundles no credentials. If you configure your own licensed provider it is off until you enable it here, sends only the GSTIN, keeps the API key in the OS keychain, caches results, and requires confirmation before filling any field. Use the GST portal search link for free manual checks.".into(),
+        notice: "No GSTIN lookup provider is enabled by default and Gintee bundles no credentials. If you configure your own licensed provider it is off until you enable it here, sends only the GSTIN, keeps the API key in the OS keychain, caches results, and requires confirmation before filling any field. Use the GST portal search link for free manual checks.".into(),
     })
 }
 

@@ -75,7 +75,7 @@ beforeEach(() => {
         };
       case "app_info":
         return {
-          name: "Billify",
+          name: "Gintee",
           version: "1.2.3",
           schema_version: 44,
           device_id: "device-test",
@@ -175,7 +175,7 @@ describe("settings updates section", () => {
 });
 
 describe("settings notification section", () => {
-  it("persists toast settings and sends a test notification", async () => {
+  it("persists toast settings without exposing the test notification control", async () => {
     const user = userEvent.setup();
     renderWithQuery(
       <>
@@ -224,25 +224,7 @@ describe("settings notification section", () => {
       "bottom-left",
     );
 
-    // Turn toasts back on so the test button shows a visible toast.
-    await user.click(toggle);
-    await waitFor(() =>
-      expect(useToastStore.getState().settings.toast_enabled).toBe(true),
-    );
-    await user.click(
-      screen.getByRole("button", { name: "Show test notification" }),
-    );
-    expect(await screen.findByText("Test notification")).toBeVisible();
-    await waitFor(() =>
-      expect(invoke).toHaveBeenCalledWith(
-        "notifications_push",
-        expect.objectContaining({
-          input: expect.objectContaining({ kind: "test" }),
-          caller: null,
-        }),
-        undefined,
-      ),
-    );
+    expect(screen.queryByRole("button", { name: "Show test notification" })).not.toBeInTheDocument();
   });
 });
 
@@ -284,7 +266,7 @@ describe("i18n keys", () => {
       "notifications.settings.title",
       "notifications.settings.showToasts",
       "notifications.settings.position",
-      "notifications.settings.test",
+
       "notifications.settings.positions.top-center",
       "notifications.settings.positions.bottom-center",
       "notifications.settings.positions.top-left",

@@ -1,7 +1,7 @@
 {
-  "name": "billify",
+  "name": "gintee",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "license": "AGPL-3.0-only OR LicenseRef-Billify-Commercial",
   "type": "module",
   "scripts": {
@@ -11,10 +11,22 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "vitest run --passWithNoTests",
+    "ci": "npm ci && npm run typecheck && npm run lint && npm test && npm run build && cd src-tauri && cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D warnings && cargo test --workspace --locked",
+    "import:hsn": "node scripts/import-hsn.mjs",
     "test:watch": "vitest",
     "preview": "vite preview",
     "tauri": "node scripts/tauri-cli.mjs",
-    "build:dev": "node scripts/build-dev.mjs"
+    "build:dev": "npm run build:development:desktop --",
+    "build:development:web": "node scripts/build-app.mjs development web",
+    "build:development:desktop": "node scripts/build-app.mjs development desktop",
+    "build:development:android": "node scripts/build-app.mjs development android",
+    "build:production:web": "node scripts/build-app.mjs production web",
+    "build:production:desktop": "node scripts/build-app.mjs production desktop",
+    "build:production:android": "node scripts/build-app.mjs production android",
+    "build:release:web": "node scripts/build-app.mjs release web",
+    "build:release:desktop": "node scripts/build-app.mjs release desktop",
+    "build:release:android": "node scripts/build-app.mjs release android",
+    "release:stage": "powershell.exe -NoProfile -File scripts/release.ps1 -BuildOnly"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

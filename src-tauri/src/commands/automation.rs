@@ -38,7 +38,7 @@ pub async fn automation_status(
     check_connectivity(&automation).await
 }
 
-async fn check_connectivity(automation: &Arc<Automation>) -> Result<AutomationStatus, AppError> {
+pub(super) async fn check_connectivity(automation: &Arc<Automation>) -> Result<AutomationStatus, AppError> {
     if let Some(generation) = automation.claim_connectivity_probe(Instant::now())? {
         // A fixed HTTPS 204 endpoint distinguishes usable internet from a local
         // link or captive portal, without depending on update configuration.

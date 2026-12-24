@@ -18,19 +18,33 @@ use agent_core::{
 };
 use ai_runtime::{Cancellation, ChunkSink, ModelEngine};
 use rusqlite::{OptionalExtension, params};
-#[cfg(all(windows, target_arch = "x86_64"))]
+#[cfg(any(
+    all(windows, target_arch = "x86_64"),
+    all(target_os = "android", target_pointer_width = "64")
+))]
 use std::{path::Path, sync::Mutex};
 use std::{path::PathBuf, sync::Arc};
 
 #[derive(Default)]
 pub struct ModelManager {
-    #[cfg(all(windows, target_arch = "x86_64"))]
+    #[cfg(target_os = "android")]
+    android: Option<tauri::AppHandle>,
+    #[cfg(any(
+        all(windows, target_arch = "x86_64"),
+        all(target_os = "android", target_pointer_width = "64")
+    ))]
     paths: Option<(PathBuf, PathBuf)>,
-    #[cfg(all(windows, target_arch = "x86_64"))]
+    #[cfg(any(
+        all(windows, target_arch = "x86_64"),
+        all(target_os = "android", target_pointer_width = "64")
+    ))]
     native: Mutex<Option<NativeSlot>>,
 }
 
-#[cfg(all(windows, target_arch = "x86_64"))]
+#[cfg(any(
+    all(windows, target_arch = "x86_64"),
+    all(target_os = "android", target_pointer_width = "64")
+))]
 struct NativeSlot {
     path: PathBuf,
     modified: Option<std::time::SystemTime>,
@@ -79,8 +93,12 @@ impl ModelManager {
         Self::default()
     }
 
+    #[cfg(not(target_os = "android"))]
     pub fn with_paths(models_dir: PathBuf, resources_dir: PathBuf) -> Self {
-        #[cfg(all(windows, target_arch = "x86_64"))]
+        #[cfg(any(
+            all(windows, target_arch = "x86_64"),
+            all(target_os = "android", target_pointer_width = "64")
+        ))]
         return Self {
             paths: Some((
                 models_dir,
@@ -88,15 +106,52 @@ impl ModelManager {
             )),
             ..Self::default()
         };
-        #[cfg(not(all(windows, target_arch = "x86_64")))]
+        #[cfg(not(any(
+            all(windows, target_arch = "x86_64"),
+            all(target_os = "android", target_pointer_width = "64")
+        )))]
         {
             let _ = (models_dir, resources_dir);
             Self::default()
         }
     }
 
+    #[cfg(target_os = "android")]
+    pub fn with_android(models_dir: PathBuf, app: tauri::AppHandle) -> Self {
+        #[cfg(target_pointer_width = "32")]
+        let _ = models_dir;
+        Self {
+            android: Some(app),
+            #[cfg(target_pointer_width = "64")]
+            paths: Some((models_dir, PathBuf::from("liblitert-lm.so"))),
+            ..Self::default()
+        }
+    }
+
+    #[cfg(target_os = "android")]
+    fn device_info(&self) -> Option<capabilities::DeviceInfo> {
+        use tauri::Manager;
+        self.android
+            .as_ref()?
+            .try_state::<capabilities::AndroidPlatform>()?
+            .device_info()
+    }
+
+    #[cfg(target_os = "android")]
+    pub fn android_limit(&self, tier: ModelTier, starting_turn: bool) -> Option<&'static str> {
+        capabilities::android_ai_limit(
+            self.device_info(),
+            tier,
+            cfg!(target_pointer_width = "64"),
+            starting_turn,
+        )
+    }
+
     pub fn release_model(&self) {
-        #[cfg(all(windows, target_arch = "x86_64"))]
+        #[cfg(any(
+            all(windows, target_arch = "x86_64"),
+            all(target_os = "android", target_pointer_width = "64")
+        ))]
         if let Ok(mut held) = self.native.lock() {
             held.take();
         }
@@ -108,15 +163,25 @@ impl ModelManager {
         kind: EngineKind,
         tier: ModelTier,
     ) -> Result<Arc<dyn ModelEngine>, AppError> {
+        #[cfg(target_os = "android")]
+        if let Some(reason) = self.android_limit(tier, false) {
+            return Ok(offline(reason));
+        }
         if kind != EngineKind::Litert {
             return Ok(offline("Select an installed LiteRT model."));
         }
-        #[cfg(not(all(windows, target_arch = "x86_64")))]
+        #[cfg(not(any(
+            all(windows, target_arch = "x86_64"),
+            all(target_os = "android", target_pointer_width = "64")
+        )))]
         {
             let _ = (db, tier);
             Ok(offline("Native inference is not available in this build."))
         }
-        #[cfg(all(windows, target_arch = "x86_64"))]
+        #[cfg(any(
+            all(windows, target_arch = "x86_64"),
+            all(target_os = "android", target_pointer_width = "64")
+        ))]
         {
             let Some((models_dir, dll)) = &self.paths else {
                 return Ok(offline("The packaged runtime is not configured."));
@@ -148,16 +213,25 @@ impl ModelManager {
 
     /// Total physical memory, when the platform reports it.
     pub fn total_ram_bytes(&self) -> Option<i64> {
+        #[cfg(target_os = "android")]
+        return self.device_info().map(|info| info.total_bytes);
+        #[cfg(not(target_os = "android"))]
         capabilities::total_ram_bytes()
     }
 
     /// Free space on the application data volume.
     pub fn free_disk_bytes(&self) -> Option<i64> {
+        #[cfg(target_os = "android")]
+        return self.device_info().map(|info| info.free_disk_bytes);
+        #[cfg(not(target_os = "android"))]
         capabilities::free_disk_bytes()
     }
 }
 
-#[cfg(all(windows, target_arch = "x86_64"))]
+#[cfg(any(
+    all(windows, target_arch = "x86_64"),
+    all(target_os = "android", target_pointer_width = "64")
+))]
 fn verified_artifact(
     db: &Database,
     dir: &Path,
@@ -322,12 +396,13 @@ pub fn accept_terms(db: &Database, tier: ModelTier) -> Result<(), AppError> {
 /// Development override for the terms gate and for exposing a tier before the
 /// native engine ships. Off by default; a support log can tell how a model
 /// arrived because the terms row is absent in this path.
+#[cfg(not(billify_dev))]
+pub fn developer_mode(_: &Database) -> Result<bool, AppError> {
+    Ok(false)
+}
+
+#[cfg(billify_dev)]
 pub fn developer_mode(db: &Database) -> Result<bool, AppError> {
-    // Production-channel builds have no developer mode, even if an old row
-    // was left behind in wally_settings.
-    if !cfg!(billify_dev) {
-        return Ok(false);
-    }
     let conn =
         db.0.lock()
             .map_err(|_| AppError::internal("database_lock"))?;
@@ -358,6 +433,7 @@ pub fn record_engine_state(db: &Database, enabled: bool) -> Result<(), AppError>
     Ok(())
 }
 
+#[cfg(any(billify_dev, test))]
 pub fn set_developer_mode(db: &Database, enabled: bool) -> Result<(), AppError> {
     // Refuse outside dev-channel builds: the override exists for development only.
     if enabled && !cfg!(billify_dev) {

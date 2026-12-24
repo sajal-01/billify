@@ -1122,6 +1122,11 @@ export function WallyPanel({
       </MessageScroller.Provider>
 
       <div className="shrink-0 border-t border-border/60 px-3 pt-2 pb-3">
+        {status.data?.probe.kind === "unavailable" && !status.data.capability.tools && (
+          <p className="mb-2 text-sm text-muted-foreground" role="status">
+            {status.data.probe.reason}
+          </p>
+        )}
         <PromptInput
           onSubmit={(event) => {
             event.preventDefault();
@@ -1410,13 +1415,13 @@ export function WallyPanel({
                 try {
                   const network = await unwrapCommand(commands.automationStatus());
                   if (!network?.online) {
-                    setSpeechNetworkError("Turn on Billify’s network access before downloading a speech pack.");
+                    setSpeechNetworkError("Turn on Gintee’s network access before downloading a speech pack.");
                     return;
                   }
                   setSpeechNetworkError(null);
                   await voice.installLanguagePack();
                 } catch {
-                  setSpeechNetworkError("Could not check Billify’s network setting.");
+                  setSpeechNetworkError("Could not check Gintee’s network setting.");
                 }
               }}
               onOpenSettings={() => void openMicSettings()}

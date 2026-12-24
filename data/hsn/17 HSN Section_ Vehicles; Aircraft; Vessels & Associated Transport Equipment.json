@@ -1,1 +1,275 @@
-[{"HSN":8601,"New GST Rate":18,"Old GST Rate":18,"Description":"Rail locomotives powered from an external source of electricity or by electric accumulators"},{"HSN":8602,"New GST Rate":18,"Old GST Rate":18,"Description":"Other rail locomotives; locomotive tender"},{"HSN":8603,"New GST Rate":18,"Old GST Rate":18,"Description":"Self-propelled railway or tramway coaches, vans and trucks, other than those of heading 8604"},{"HSN":8604,"New GST Rate":18,"Old GST Rate":18,"Description":"Railway or tramway maintenance or service vehicles whether or not self-propelled (for example, workshops, cranes, ballast tampers, track-liners,testing coaches and track inspection vehicles)"},{"HSN":8605,"New GST Rate":18,"Old GST Rate":18,"Description":"Railway or tramway passenger coaches, not self-propelled; luggage vans, post office coaches and other special purpose railway or tramway coaches, not self-propelled (excluding those of heading 8604)"},{"HSN":8606,"New GST Rate":18,"Old GST Rate":"5% or 18%","Description":"Railway or tramway goods vans and wagons, not self-propelled"},{"HSN":8607,"New GST Rate":18,"Old GST Rate":18,"Description":"Parts of railway or tramway locomotives or rolling-stock"},{"HSN":8608,"New GST Rate":18,"Old GST Rate":18,"Description":"Railway or tramway track fixtures and fittings; mechanical (including electomechanical) signalling, safety or traffic control equipment for railway, tramways, roads, inland waterways, parking facilities, port installation or air-fields; parts of the foregoing"},{"HSN":8609,"New GST Rate":18,"Old GST Rate":18,"Description":"Containers (including containers for the transport of fluids) specially designed and equipped for carriage by one or more modes of transport"},{"HSN":8701,"New GST Rate":"5% or 18% — 5% for tractors including electric tractors; 18% for road tractors for semi-trailers above 1,800 cc.","Old GST Rate":"12% or 28%","Description":"Tractors (other than tractors of heading 8709)"},{"HSN":8702,"New GST Rate":"5% or 18% — 5% for solely electric or fuel-cell vehicles; 18% for other vehicles transporting ten or more persons. Old and used vehicles sold by a registered dealer: 18% on the supplier's margin only, with no input tax credit on the vehicle. Source: Notification 08/2018-Central Tax (Rate), as amended by Notification 04/2025-Central Tax (Rate) and Notification 12/2025-Central Tax (Rate).","Old GST Rate":"5% or 28%","Description":"Motor vehicles for the transport of ten or more persons, including the driver"},{"HSN":8703,"New GST Rate":"5% or 18% or 40% — 5% for solely electric/fuel-cell vehicles; 18% for qualifying small cars, ambulances and three-wheelers; 40% for other passenger vehicles. Old and used vehicles sold by a registered dealer: 18% on the supplier's margin only, with no input tax credit on the vehicle. Source: Notification 08/2018-Central Tax (Rate), as amended by Notification 04/2025-Central Tax (Rate) and Notification 12/2025-Central Tax (Rate).","Old GST Rate":"5% or 28%","Description":"Motor cars and other motor vehicles principally designed for the transport of persons (other than those of heading 8702), including station wagons and racing cars"},{"HSN":8704,"New GST Rate":"5% or 18% — 5% for solely electric/fuel-cell goods vehicles; 18% for other goods vehicles. Old and used vehicles sold by a registered dealer: 18% on the supplier's margin only, with no input tax credit on the vehicle. Source: Notification 08/2018-Central Tax (Rate), as amended by Notification 04/2025-Central Tax (Rate) and Notification 12/2025-Central Tax (Rate).","Old GST Rate":"5% or 18% or 28%","Description":"Motor vehicles for the transport of goods"},{"HSN":8705,"New GST Rate":18,"Old GST Rate":18,"Description":"Special purpose motor vehicles, other than those principally designed for the transport of persons or goods (for example, breakdown lorries, crane lorries, fire fighting vehicles, concrete-mixers lorries, spraying lorries, mobile workshops, mobile radiological units)"},{"HSN":8706,"New GST Rate":18,"Old GST Rate":28,"Description":"Chassis fitted with engines, for the motor vehicles of headings 8701 to 8705"},{"HSN":8707,"New GST Rate":18,"Old GST Rate":28,"Description":"Bodies (including cabs), for the motor vehicles of headings 8701 to 8705"},{"HSN":8708,"New GST Rate":"5% or 18% — 5% for specified tractor parts; 18% for other motor-vehicle parts and accessories.","Old GST Rate":"18% or 28%","Description":"Parts and accessories of the motor vehicles of headings 8701 to 8705"},{"HSN":8709,"New GST Rate":"5% or 18% — 5% for electric works trucks; 18% for other works trucks and parts.","Old GST Rate":"5% or 18%","Description":"Works trucks, self-propelled, not fitted with lifting or handling equipment, of the type used in factories, warehouses, dock areas or airports for short distance transport of goods; tractors of the type used on railway station platforms; parts of the foregoing vehicles"},{"HSN":8710,"New GST Rate":5,"Old GST Rate":12,"Description":"Tanks and other armoured fighting vehicles, motorised, whether or not fitted with weapons, and parts of such vehicles"},{"HSN":8711,"New GST Rate":"5% or 18% or 40% — 5% for electric motorcycles; 18% up to 350 cc and for side-cars; 40% for motorcycles above 350 cc. Old and used vehicles sold by a registered dealer: 18% on the supplier's margin only, with no input tax credit on the vehicle. Source: Notification 08/2018-Central Tax (Rate), as amended by Notification 04/2025-Central Tax (Rate) and Notification 12/2025-Central Tax (Rate).","Old GST Rate":"5% or 28%","Description":"Motorcycles (including mopeds) and cycles fitted with an auxiliary motor, with or without side-cars;"},{"HSN":8712,"New GST Rate":5,"Old GST Rate":12,"Description":"Bicycles and other cycles (including delivery tricycles), not motorised"},{"HSN":8713,"New GST Rate":5,"Old GST Rate":5,"Description":"Carriage for disabled persons, whether or not motorised or otherwise mechanically propelled"},{"HSN":8714,"New GST Rate":"5% or 18% — 5% for non-motorised cycle and disabled-carriage parts; 18% for motorcycle/moped parts.","Old GST Rate":"5% or 12% or 28%","Description":"Parts and accessories of vehicles of headings 8711 to 8713"},{"HSN":8715,"New GST Rate":18,"Old GST Rate":18,"Description":"Baby carriages and parts thereof"},{"HSN":8716,"New GST Rate":"5% or 18% — 5% for self-loading/unloading agricultural trailers, hand-propelled and animal-drawn vehicles; 18% for other trailers, vehicles and parts.","Old GST Rate":"12% or 18%","Description":"Trailers and semi-trailers; other vehicles, not mechanically propelled; parts thereof"},{"HSN":8801,"New GST Rate":18,"Old GST Rate":"18% or 28%","Description":"Balloons and dirigibles, gliders, hand gliders and other non-powered aircraft"},{"HSN":8802,"New GST Rate":"0% or 5% or 40% — Aircraft other than for personal use 5%; aircraft for personal use 40%; spacecraft, satellites and launch vehicles exempt.","Old GST Rate":"0% or 5% or 28%","Description":"Other aircraft, except unmanned aircraft of heading 8806 (for example, helicopters, aeroplanes); spacecraft (including satellites) and suborbital and spacecraft launch vehicles"},{"HSN":8804,"New GST Rate":18,"Old GST Rate":18,"Description":"Parachutes (including dirigible parachutes and paragliders) and rotochutes; parts thereof and accessories thereto"},{"HSN":8805,"New GST Rate":18,"Old GST Rate":18,"Description":"Aircraft launching gear; deck-arrestor or similar gear; ground flying trainers; parts of the foregoing articles"},{"HSN":8806,"New GST Rate":5,"Old GST Rate":"5% or 28%","Description":"Unmanned aircraft"},{"HSN":8807,"New GST Rate":"5% or 18% — Parts of aircraft (8802) and drones (8806) 5%; parts of balloons, gliders and other non-powered aircraft (8801) 18%.","Old GST Rate":"5% or 18%","Description":"Parts of goods of heading 8801, 8802 or 8806"},{"HSN":8901,"New GST Rate":5,"Old GST Rate":5,"Description":"Cruise ships, excursion boats , ferry-boats, cargo ships, barges and similar vessels for the transport of persons or goods"},{"HSN":8902,"New GST Rate":5,"Old GST Rate":5,"Description":"Fishing vessels; factory ships and other vessels for processing or preserving fishery products"},{"HSN":8903,"New GST Rate":"18% or 40% — Rowing boats and canoes 18%; yachts and other vessels for pleasure or sports 40%.","Old GST Rate":28,"Description":"Yachts and other vessels for pleasure or sports; rowing boats and canoes"},{"HSN":8904,"New GST Rate":5,"Old GST Rate":5,"Description":"Tugs and pusher craft"},{"HSN":8905,"New GST Rate":5,"Old GST Rate":5,"Description":"Light-vessels, fire-floats, dredgers, floating cranes, and other vessels the navigability of which is subsidiary to their main function; floating docks; floating or submersible drilling or production platforms"},{"HSN":8906,"New GST Rate":5,"Old GST Rate":5,"Description":"Other vessels, including warships and lifeboats other than rowing boats"},{"HSN":8907,"New GST Rate":5,"Old GST Rate":5,"Description":"Other floating structures ( for example, rafts, tanks, coffer-dams, landing-stages, buoys and beacons)"},{"HSN":8908,"New GST Rate":18,"Old GST Rate":18,"Description":"Vessels and other floating structures for breaking up"}]
+[
+  {
+    "HSN": 8601,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Rail locomotives powered from an external source of electricity or by electric accumulators"
+  },
+  {
+    "HSN": 8602,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Other rail locomotives; locomotive tender"
+  },
+  {
+    "HSN": 8603,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Self-propelled railway or tramway coaches, vans and trucks, other than those of heading 8604"
+  },
+  {
+    "HSN": 8604,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Railway or tramway maintenance or service vehicles whether or not self-propelled (for example, workshops, cranes, ballast tampers, track-liners,testing coaches and track inspection vehicles)"
+  },
+  {
+    "HSN": 8605,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Railway or tramway passenger coaches, not self-propelled; luggage vans, post office coaches and other special purpose railway or tramway coaches, not self-propelled (excluding those of heading 8604)"
+  },
+  {
+    "HSN": 8606,
+    "New GST Rate": 18,
+    "Old GST Rate": "5% or 18%",
+    "rate_list": [18, 5],
+    "Description": "Railway or tramway goods vans and wagons, not self-propelled"
+  },
+  {
+    "HSN": 8607,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Parts of railway or tramway locomotives or rolling-stock"
+  },
+  {
+    "HSN": 8608,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Railway or tramway track fixtures and fittings; mechanical (including electomechanical) signalling, safety or traffic control equipment for railway, tramways, roads, inland waterways, parking facilities, port installation or air-fields; parts of the foregoing"
+  },
+  {
+    "HSN": 8609,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Containers (including containers for the transport of fluids) specially designed and equipped for carriage by one or more modes of transport"
+  },
+  {
+    "HSN": 8701,
+    "New GST Rate": "5% or 18% — 5% for tractors including electric tractors; 18% for road tractors for semi-trailers above 1,800 cc.",
+    "Old GST Rate": "12% or 28%",
+    "rate_list": [5, 18, 12, 28],
+    "Description": "Tractors (other than tractors of heading 8709)"
+  },
+  {
+    "HSN": 8702,
+    "New GST Rate": "5% or 18% — 5% for solely electric or fuel-cell vehicles; 18% for other vehicles transporting ten or more persons. Old and used vehicles sold by a registered dealer: 18% on the supplier's margin only, with no input tax credit on the vehicle. Source: Notification 08/2018-Central Tax (Rate), as amended by Notification 04/2025-Central Tax (Rate) and Notification 12/2025-Central Tax (Rate).",
+    "Old GST Rate": "5% or 28%",
+    "rate_list": [5, 18, 28],
+    "Description": "Motor vehicles for the transport of ten or more persons, including the driver"
+  },
+  {
+    "HSN": 8703,
+    "New GST Rate": "5% or 18% or 40% — 5% for solely electric/fuel-cell vehicles; 18% for qualifying small cars, ambulances and three-wheelers; 40% for other passenger vehicles. Old and used vehicles sold by a registered dealer: 18% on the supplier's margin only, with no input tax credit on the vehicle. Source: Notification 08/2018-Central Tax (Rate), as amended by Notification 04/2025-Central Tax (Rate) and Notification 12/2025-Central Tax (Rate).",
+    "Old GST Rate": "5% or 28%",
+    "rate_list": [5, 18, 40, 28],
+    "Description": "Motor cars and other motor vehicles principally designed for the transport of persons (other than those of heading 8702), including station wagons and racing cars"
+  },
+  {
+    "HSN": 8704,
+    "New GST Rate": "5% or 18% — 5% for solely electric/fuel-cell goods vehicles; 18% for other goods vehicles. Old and used vehicles sold by a registered dealer: 18% on the supplier's margin only, with no input tax credit on the vehicle. Source: Notification 08/2018-Central Tax (Rate), as amended by Notification 04/2025-Central Tax (Rate) and Notification 12/2025-Central Tax (Rate).",
+    "Old GST Rate": "5% or 18% or 28%",
+    "rate_list": [5, 18, 28],
+    "Description": "Motor vehicles for the transport of goods"
+  },
+  {
+    "HSN": 8705,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Special purpose motor vehicles, other than those principally designed for the transport of persons or goods (for example, breakdown lorries, crane lorries, fire fighting vehicles, concrete-mixers lorries, spraying lorries, mobile workshops, mobile radiological units)"
+  },
+  {
+    "HSN": 8706,
+    "New GST Rate": 18,
+    "Old GST Rate": 28,
+    "rate_list": [18, 28],
+    "Description": "Chassis fitted with engines, for the motor vehicles of headings 8701 to 8705"
+  },
+  {
+    "HSN": 8707,
+    "New GST Rate": 18,
+    "Old GST Rate": 28,
+    "rate_list": [18, 28],
+    "Description": "Bodies (including cabs), for the motor vehicles of headings 8701 to 8705"
+  },
+  {
+    "HSN": 8708,
+    "New GST Rate": "5% or 18% — 5% for specified tractor parts; 18% for other motor-vehicle parts and accessories.",
+    "Old GST Rate": "18% or 28%",
+    "rate_list": [5, 18, 28],
+    "Description": "Parts and accessories of the motor vehicles of headings 8701 to 8705"
+  },
+  {
+    "HSN": 8709,
+    "New GST Rate": "5% or 18% — 5% for electric works trucks; 18% for other works trucks and parts.",
+    "Old GST Rate": "5% or 18%",
+    "rate_list": [5, 18],
+    "Description": "Works trucks, self-propelled, not fitted with lifting or handling equipment, of the type used in factories, warehouses, dock areas or airports for short distance transport of goods; tractors of the type used on railway station platforms; parts of the foregoing vehicles"
+  },
+  {
+    "HSN": 8710,
+    "New GST Rate": 5,
+    "Old GST Rate": 12,
+    "rate_list": [5, 12],
+    "Description": "Tanks and other armoured fighting vehicles, motorised, whether or not fitted with weapons, and parts of such vehicles"
+  },
+  {
+    "HSN": 8711,
+    "New GST Rate": "5% or 18% or 40% — 5% for electric motorcycles; 18% up to 350 cc and for side-cars; 40% for motorcycles above 350 cc. Old and used vehicles sold by a registered dealer: 18% on the supplier's margin only, with no input tax credit on the vehicle. Source: Notification 08/2018-Central Tax (Rate), as amended by Notification 04/2025-Central Tax (Rate) and Notification 12/2025-Central Tax (Rate).",
+    "Old GST Rate": "5% or 28%",
+    "rate_list": [5, 18, 40, 28],
+    "Description": "Motorcycles (including mopeds) and cycles fitted with an auxiliary motor, with or without side-cars;"
+  },
+  {
+    "HSN": 8712,
+    "New GST Rate": 5,
+    "Old GST Rate": 12,
+    "rate_list": [5, 12],
+    "Description": "Bicycles and other cycles (including delivery tricycles), not motorised"
+  },
+  {
+    "HSN": 8713,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Carriage for disabled persons, whether or not motorised or otherwise mechanically propelled"
+  },
+  {
+    "HSN": 8714,
+    "New GST Rate": "5% or 18% — 5% for non-motorised cycle and disabled-carriage parts; 18% for motorcycle/moped parts.",
+    "Old GST Rate": "5% or 12% or 28%",
+    "rate_list": [5, 18, 12, 28],
+    "Description": "Parts and accessories of vehicles of headings 8711 to 8713"
+  },
+  {
+    "HSN": 8715,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Baby carriages and parts thereof"
+  },
+  {
+    "HSN": 8716,
+    "New GST Rate": "5% or 18% — 5% for self-loading/unloading agricultural trailers, hand-propelled and animal-drawn vehicles; 18% for other trailers, vehicles and parts.",
+    "Old GST Rate": "12% or 18%",
+    "rate_list": [5, 18, 12],
+    "Description": "Trailers and semi-trailers; other vehicles, not mechanically propelled; parts thereof"
+  },
+  {
+    "HSN": 8801,
+    "New GST Rate": 18,
+    "Old GST Rate": "18% or 28%",
+    "rate_list": [18, 28],
+    "Description": "Balloons and dirigibles, gliders, hand gliders and other non-powered aircraft"
+  },
+  {
+    "HSN": 8802,
+    "New GST Rate": "0% or 5% or 40% — Aircraft other than for personal use 5%; aircraft for personal use 40%; spacecraft, satellites and launch vehicles exempt.",
+    "Old GST Rate": "0% or 5% or 28%",
+    "rate_list": [0, 5, 40, 28],
+    "Description": "Other aircraft, except unmanned aircraft of heading 8806 (for example, helicopters, aeroplanes); spacecraft (including satellites) and suborbital and spacecraft launch vehicles"
+  },
+  {
+    "HSN": 8804,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Parachutes (including dirigible parachutes and paragliders) and rotochutes; parts thereof and accessories thereto"
+  },
+  {
+    "HSN": 8805,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Aircraft launching gear; deck-arrestor or similar gear; ground flying trainers; parts of the foregoing articles"
+  },
+  {
+    "HSN": 8806,
+    "New GST Rate": 5,
+    "Old GST Rate": "5% or 28%",
+    "rate_list": [5, 28],
+    "Description": "Unmanned aircraft"
+  },
+  {
+    "HSN": 8807,
+    "New GST Rate": "5% or 18% — Parts of aircraft (8802) and drones (8806) 5%; parts of balloons, gliders and other non-powered aircraft (8801) 18%.",
+    "Old GST Rate": "5% or 18%",
+    "rate_list": [5, 18],
+    "Description": "Parts of goods of heading 8801, 8802 or 8806"
+  },
+  {
+    "HSN": 8901,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Cruise ships, excursion boats , ferry-boats, cargo ships, barges and similar vessels for the transport of persons or goods"
+  },
+  {
+    "HSN": 8902,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Fishing vessels; factory ships and other vessels for processing or preserving fishery products"
+  },
+  {
+    "HSN": 8903,
+    "New GST Rate": "18% or 40% — Rowing boats and canoes 18%; yachts and other vessels for pleasure or sports 40%.",
+    "Old GST Rate": 28,
+    "rate_list": [18, 40, 28],
+    "Description": "Yachts and other vessels for pleasure or sports; rowing boats and canoes"
+  },
+  {
+    "HSN": 8904,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Tugs and pusher craft"
+  },
+  {
+    "HSN": 8905,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Light-vessels, fire-floats, dredgers, floating cranes, and other vessels the navigability of which is subsidiary to their main function; floating docks; floating or submersible drilling or production platforms"
+  },
+  {
+    "HSN": 8906,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Other vessels, including warships and lifeboats other than rowing boats"
+  },
+  {
+    "HSN": 8907,
+    "New GST Rate": 5,
+    "Old GST Rate": 5,
+    "rate_list": [5],
+    "Description": "Other floating structures ( for example, rafts, tanks, coffer-dams, landing-stages, buoys and beacons)"
+  },
+  {
+    "HSN": 8908,
+    "New GST Rate": 18,
+    "Old GST Rate": 18,
+    "rate_list": [18],
+    "Description": "Vessels and other floating structures for breaking up"
+  }
+]

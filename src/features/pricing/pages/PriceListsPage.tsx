@@ -287,7 +287,7 @@ export function PriceListsPage() {
 
           <div className="grid gap-4 lg:grid-cols-2">
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table data-slot="table" className="w-full text-sm">
                 <caption className="sr-only">Price lists</caption>
                 <thead>
                   <tr className="border-b text-left">
@@ -420,7 +420,7 @@ export function PriceListsPage() {
                   >
                     {t("pricing.addSlab")}
                   </Button>
-                  <table className="w-full text-sm">
+                  <table data-slot="table" className="w-full text-sm">
                     <caption className="sr-only">Slabs for this list</caption>
                     <thead>
                       <tr className="border-b text-left">
@@ -633,7 +633,7 @@ export function PriceListsPage() {
           </p>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table data-slot="table" className="w-full text-sm">
               <caption className="sr-only">Schemes</caption>
               <thead>
                 <tr className="border-b text-left">

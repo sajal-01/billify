@@ -70,7 +70,7 @@ describe("automation controls", () => {
     const user = renderControls();
     await user.click(
       await screen.findByRole("button", {
-        name: "Billify connectivity: Offline",
+        name: "Gintee connectivity: Offline",
       }),
     );
     const toggle = screen.getByRole("switch", { name: "Allow network access" });
@@ -79,7 +79,7 @@ describe("automation controls", () => {
     expect(mocks.setOnline).not.toHaveBeenCalled();
     await user.click(toggle);
     await screen.findByRole("button", {
-      name: "Billify connectivity: Online",
+      name: "Gintee connectivity: Online",
     });
     expect(toggle).toBeChecked();
     expect(mocks.setOnline).toHaveBeenCalledWith(true);
@@ -90,7 +90,7 @@ describe("automation controls", () => {
     const user = renderControls();
     await user.click(
       await screen.findByRole("button", {
-        name: "Billify connectivity: Offline",
+        name: "Gintee connectivity: Offline",
       }),
     );
     const toggle = screen.getByRole("switch", { name: "Allow network access" });

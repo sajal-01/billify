@@ -1,6 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
+import { Input } from "@/components/ui/input";
 import { useState } from "react";
 import {
   Select,
@@ -113,7 +114,7 @@ export function PhoneInput({
             </SelectContent>
           </Select>
         </div>
-        <input
+        <Input
           id={id}
           type="tel"
           inputMode="numeric"
@@ -129,7 +130,7 @@ export function PhoneInput({
             onChange(formatPhoneValue(activeCountry.dialCode, cleaned));
           }}
 
-          className="min-h-11 min-w-0 grow basis-24 rounded-md border border-input bg-background px-3 py-2"
+          className="min-h-11 grow basis-24"
         />
       </div>
       {visibleError && (

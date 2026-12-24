@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
 import { format, isValid, parseISO } from "date-fns";
-import { CalendarDays } from "lucide-react";
+import { CalendarIcon } from "lucide-react";
 import { useId, useState, useSyncExternalStore } from "react";
 import type { DateRange } from "react-day-picker";
 import { Button } from "@/components/ui/button";
@@ -83,20 +83,16 @@ export function DateRangePicker({
       <PopoverTrigger
         aria-label={label}
         aria-describedby={start || end ? descriptionId : undefined}
-        render={
-          <Button
-            variant="outline"
-            className={cn(
-              "max-w-full min-w-0 justify-start font-normal",
-              className,
-            )}
-          />
-        }
+        className={cn(
+          "ui-field inline-flex max-w-full min-w-0 items-center justify-between gap-2 py-1.5 text-start font-normal",
+          !(start || end) && "text-muted-foreground",
+          className,
+        )}
       >
-        <CalendarDays data-icon="inline-start" aria-hidden="true" />
-        <span id={descriptionId} className="truncate">
+        <span id={descriptionId} className="truncate tabular-nums">
           {rangeText}
         </span>
+        <CalendarIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
       </PopoverTrigger>
       <PopoverContent
         align="start"
@@ -107,12 +103,11 @@ export function DateRangePicker({
           mode="range"
           required
           resetOnSelect
-
           defaultMonth={initialMonth}
           numberOfMonths={wide ? 2 : 1}
           selected={draft}
           onSelect={setDraft}
-          className="p-3 [--cell-size:clamp(1.75rem,10vw,2.5rem)]"
+          className="p-3 [--cell-size:var(--ui-calendar-cell)]"
           classNames={{ months: "relative flex gap-4" }}
         />
         <div className="flex flex-wrap items-center justify-between gap-x-2 border-t px-3 py-1">

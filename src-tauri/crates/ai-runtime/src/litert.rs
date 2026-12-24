@@ -1,7 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-//! Windows CPU adapter for the pinned LiteRT-LM 0.20.1 status/out-pointer ABI.
+//! Windows and 64-bit Android CPU adapter for the pinned LiteRT-LM 0.20.1 C ABI.
 //! Only tool declarations cross the ABI: no executor or callback is registered.
 
 use crate::{Cancellation, ChunkSink, ModelEngine};
@@ -10,6 +10,9 @@ use agent_core::{
     EngineProbe, Message, ModelInfo, Part, Role, TokenUsage, ToolCallProposal, ToolSchema, new_id,
     prompt::WALLY_SYSTEM_PROMPT_V3,
 };
+#[cfg(target_os = "android")]
+use libloading::os::unix::Library;
+#[cfg(windows)]
 use libloading::os::windows::{
     LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR, LOAD_LIBRARY_SEARCH_SYSTEM32, Library,
 };
@@ -33,8 +36,15 @@ macro_rules! api {
         struct Api { $($name: $ty,)+ _library: Library }
         impl Api {
             fn open(path: &Path) -> Result<Self, AgentError> {
+                #[cfg(windows)]
                 if !path.is_absolute() { return Err(unavailable("The packaged LiteRT-LM runtime was not found.")); }
                 // Only the installer resource directory and System32 can resolve dependencies.
+                #[cfg(target_os = "android")]
+                let library = unsafe { Library::new("liblitert-lm.so") }
+                    .map_err(|_| unavailable("Android could not load the packaged LiteRT-LM runtime."))?;
+                #[cfg(target_os = "android")]
+                let _ = path;
+                #[cfg(windows)]
                 let library = unsafe { Library::load_with_flags(path, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32) }
                     .map_err(|_| unavailable("The packaged LiteRT-LM runtime could not be loaded."))?;
                 Ok(Self { $($name: *unsafe { library.get::<$ty>(concat!("litert_lm_", stringify!($name), "\0").as_bytes()) }
@@ -111,7 +121,14 @@ impl Drop for Handle {
     }
 }
 
+#[cfg(windows)]
 const CONTEXT_TOKENS: u32 = 8192;
+#[cfg(target_os = "android")]
+const CONTEXT_TOKENS: u32 = 4096;
+#[cfg(target_os = "android")]
+const MAX_OUTPUT_TOKENS: u32 = 512;
+#[cfg(windows)]
+const MAX_OUTPUT_TOKENS: u32 = 1536;
 
 struct Loaded {
     // Drop the engine before unloading the library containing its destructor.
@@ -238,7 +255,7 @@ impl Loaded {
         let system = string(&format!(
             "{WALLY_SYSTEM_PROMPT_V3}\nUse native functions for live tasks. For invoice issue, call the offered issue function so Rust checks approval. Report a successful draft or pending approval and stop. Never repeat an action. Once lookups return the party and item IDs, use them to finish the requested task."
         ))?;
-        let output_tokens = request.max_output_tokens.clamp(1, 1536);
+        let output_tokens = request.max_output_tokens.clamp(1, MAX_OUTPUT_TOKENS);
         // Reserve room for the native template, system prompt, declarations and reply.
         let overhead = (system.as_bytes().len() + tools.as_bytes().len()).div_ceil(3) as u32 + 256;
         let available = CONTEXT_TOKENS.saturating_sub(output_tokens + overhead);
@@ -438,6 +455,7 @@ impl ModelEngine for LiteRtEngine {
         if !self.model.is_file() {
             return EngineProbe::NeedsModel;
         }
+        #[cfg(windows)]
         if !self.dll.is_file() {
             return EngineProbe::Unavailable {
                 reason: "The packaged LiteRT-LM runtime is missing.".into(),

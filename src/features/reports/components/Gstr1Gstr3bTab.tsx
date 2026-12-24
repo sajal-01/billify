@@ -263,7 +263,7 @@ export function Gstr1Gstr3bTab({
             <h3 className="m-0 text-sm font-semibold">{t("reports.gstr13b.gstr1Sections")}</h3>
             {sections.data && (
               <div className="overflow-x-auto rounded border">
-                <table className="w-full text-xs">
+                <table data-slot="table" className="w-full text-xs">
                   <thead>
                     <tr className="border-b text-left">
                       <th className="p-2">{t("reports.gstr13b.section")}</th>
@@ -337,7 +337,7 @@ export function Gstr1Gstr3bTab({
                     : t("reports.gstr13b.itcBooksOnly")}
                 </p>
                 <div className="overflow-x-auto rounded border">
-                  <table className="w-full text-xs">
+                  <table data-slot="table" className="w-full text-xs">
                     <thead>
                       <tr className="border-b text-left">
                         <th className="p-2">{t("reports.gstr13b.section")}</th>
@@ -393,7 +393,7 @@ export function Gstr1Gstr3bTab({
                 </div>
                 <h4 className="m-0 text-xs font-semibold">{t("reports.gstr13b.differences")}</h4>
                 <div className="overflow-x-auto rounded border">
-                  <table className="w-full text-xs">
+                  <table data-slot="table" className="w-full text-xs">
                     <thead>
                       <tr className="border-b text-left">
                         <th className="p-2">{t("reports.gstr13b.differenceLine")}</th>
@@ -438,7 +438,7 @@ export function Gstr1Gstr3bTab({
                 {tables.data.tables.map((table) => (
                   <div key={table.table} className="overflow-x-auto rounded border">
                     <h4 className="m-0 border-b p-2 text-xs font-semibold">{table.title}</h4>
-                    <table className="w-full text-xs">
+                    <table data-slot="table" className="w-full text-xs">
                       <thead>
                         <tr className="border-b text-left">
                           <th className="p-2">{t("reports.gstr13b.row")}</th>

@@ -3802,7 +3802,7 @@ pub const PURCHASE_REGISTER_V2_4_HEADERS: [&str; 11] = [
     "Cess (₹) ",
 ];
 
-/// Exports Billify's posted purchase register in the official
+/// Exports Gintee's posted purchase register in the official
 /// PurchaseRegister_Template_v2.4 layout (sheet `Purchase Register`, meta rows
 /// 1–2, header row 5, data from row 6, DD/MM/YYYY dates, numeric amounts).
 pub fn export_purchase_register_template(

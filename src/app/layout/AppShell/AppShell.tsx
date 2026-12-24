@@ -96,6 +96,7 @@ import { i18n as appI18n } from "@/lib/i18n";
 import { useAppInfo } from "@/lib/ipc";
 import { cn } from "@/lib/utils";
 import { useUIStore } from "@/stores/ui-store";
+import { GinteeLogo } from "@/components/common/GinteeLogo";
 import { AppChromeHeader } from "../AppChromeHeader";
 
 export const sections = [
@@ -256,12 +257,6 @@ const navigationIcons = {
 } satisfies Record<(typeof sections)[number], typeof LayoutDashboard>;
 
 const compactQuery = "(max-width: 768px)";
-const headerButtonClass =
-  "inline-flex items-center justify-center bg-transparent p-1 text-sm font-medium text-[var(--chrome-fg)] hover:bg-[var(--chrome-hover)] focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-[var(--chrome-fg)] aria-expanded:bg-[var(--chrome-selected)]";
-const headerIconButtonClass = cn(
-  headerButtonClass,
-  "size-8 min-h-0 min-w-0 rounded-full border-0 p-0",
-);
 const themes = [
   { value: "light", label: "Light", icon: Sun },
   { value: "dark", label: "Dark", icon: Moon },
@@ -280,7 +275,11 @@ function VersionChip() {
     <span
       data-testid="app-version-chip"
       className="mx-1 inline-flex h-6 shrink-0 items-center rounded-full border border-[var(--chrome-hover)] px-1.5 text-[11px] font-medium text-[var(--chrome-fg)] tabular-nums"
-      title={appInfo.data?.version ? `Billify version ${appInfo.data.version}` : undefined}
+      title={
+        appInfo.data?.version
+          ? `Gintee version ${appInfo.data.version}`
+          : undefined
+      }
     >
       v{appInfo.data?.version ?? "—"}
     </span>
@@ -307,7 +306,7 @@ export function HeaderActions({ setup = false }: { setup?: boolean }) {
       {!setup && <NotificationButton />}
       <DropdownMenu>
         <DropdownMenuTrigger
-          className={headerIconButtonClass}
+          className="chrome-action chrome-action-icon"
           aria-label="Change language"
           title="Change language"
         >
@@ -337,7 +336,7 @@ export function HeaderActions({ setup = false }: { setup?: boolean }) {
       </DropdownMenu>
       <button
         type="button"
-        className={headerIconButtonClass}
+        className="chrome-action chrome-action-icon"
         aria-label={`Theme: ${currentTheme.label} (switch to ${nextTheme.label})`}
         title={`Theme: ${currentTheme.label} — switch to ${nextTheme.label}`}
         onClick={() => setPreferences({ theme: nextTheme.value })}
@@ -524,8 +523,8 @@ function SearchPalette({
           {open && <Dialog.Backdrop className="search-dialog-backdrop" />}
           {open && (
             <Dialog.Popup className="search-dialog-popup">
-              <Dialog.Title className="sr-only">Search Billify</Dialog.Title>
-              <Command label="Search Billify" className="search-dialog-command">
+              <Dialog.Title className="sr-only">Search Gintee</Dialog.Title>
+              <Command label="Search Gintee" className="search-dialog-command">
                 <div className="search-dialog-field">
                   <Search aria-hidden="true" size={20} />
                   <Command.Input
@@ -659,8 +658,11 @@ function NewChatButton({ onDestination }: { onDestination?: () => void }) {
         !isModKey(event) ||
         event.key.toLowerCase() !== "n" ||
         (event.target instanceof Element &&
-          event.target.closest('[role="dialog"], [role="alertdialog"], [role="menu"]'))
-      ) return;
+          event.target.closest(
+            '[role="dialog"], [role="alertdialog"], [role="menu"]',
+          ))
+      )
+        return;
 
       event.preventDefault();
       if (!event.repeat) void startNewChat();
@@ -673,7 +675,7 @@ function NewChatButton({ onDestination }: { onDestination?: () => void }) {
     <Button
       type="button"
       variant="ghost"
-      className="h-fit py-1 shrink-0 gap-1.5 rounded-full border-0 bg-[color-mix(in_srgb,var(--primary)_16%,transparent)] px-3 text-xs font-semibold text-[var(--chrome-fg)] hover:bg-[color-mix(in_srgb,var(--primary)_26%,transparent)]"
+      className="h-fit shrink-0 gap-1.5 rounded-full border-0 bg-[color-mix(in_srgb,var(--primary)_16%,transparent)] px-3 py-1 text-xs font-semibold text-[var(--chrome-fg)] hover:bg-[color-mix(in_srgb,var(--primary)_26%,transparent)]"
       aria-label="New chat"
       title="New chat"
       disabled={createConversation.isPending}
@@ -736,13 +738,9 @@ function RecentChats({ onDestination }: { onDestination?: () => void }) {
         </CollapsibleTrigger>
         <CollapsibleContent className="recent-chats-content">
           {conversations.isPending ? (
-            <p className="recent-chats-status">
-              {t("wally.loadingChats")}
-            </p>
+            <p className="recent-chats-status">{t("wally.loadingChats")}</p>
           ) : items.length === 0 ? (
-            <p className="recent-chats-status">
-              {t("wally.noHistory")}
-            </p>
+            <p className="recent-chats-status">{t("wally.noHistory")}</p>
           ) : (
             <div
               className="recent-chats-list"
@@ -1024,7 +1022,11 @@ function AppShellLayout() {
       >
         Skip to content
       </a>
-      <AppChromeHeader sidebarOpen={open} onToggle={() => setOpen(!open)}>
+      <AppChromeHeader
+        center={<GinteeLogo filled />}
+        sidebarOpen={open}
+        onToggle={() => setOpen(!open)}
+      >
         <HeaderActions />
       </AppChromeHeader>
       <BannerArea />

@@ -10,6 +10,9 @@ import { useNavigate } from "react-router";
 import { AppChromeHeader } from "@/app/layout/AppChromeHeader";
 import { HeaderActions } from "@/app/layout/AppShell/AppShell";
 import { PhoneInput } from "@/components";
+import { FormDatePickerInput } from "@/components/ui/date-picker-input";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -317,14 +320,22 @@ function SetupQuestionnaire() {
               <label htmlFor="legal_name" className="block text-sm font-medium">
                 Legal name *
               </label>
-              <input
+              <Input
                 id="legal_name"
+                aria-invalid={Boolean(errors.legal_name)}
+                aria-describedby={
+                  errors.legal_name ? "legal_name-error" : undefined
+                }
                 type="text"
-                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                className="mt-1 min-h-11 w-full"
                 {...register("legal_name")}
               />
               {errors.legal_name && (
-                <p role="alert" className="mt-1 text-sm text-destructive">
+                <p
+                  id="legal_name-error"
+                  role="alert"
+                  className="mt-1 text-sm text-destructive"
+                >
                   {errors.legal_name.message}
                 </p>
               )}
@@ -333,10 +344,10 @@ function SetupQuestionnaire() {
               <label htmlFor="trade_name" className="block text-sm font-medium">
                 Trade name
               </label>
-              <input
+              <Input
                 id="trade_name"
                 type="text"
-                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                className="mt-1 min-h-11 w-full"
                 {...register("trade_name")}
               />
             </div>
@@ -356,14 +367,20 @@ function SetupQuestionnaire() {
                 <label htmlFor="email" className="block text-sm font-medium">
                   Email
                 </label>
-                <input
+                <Input
                   id="email"
+                  aria-invalid={Boolean(errors.email)}
+                  aria-describedby={errors.email ? "email-error" : undefined}
                   type="email"
-                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full"
                   {...register("email")}
                 />
                 {errors.email && (
-                  <p role="alert" className="mt-1 text-sm text-destructive">
+                  <p
+                    id="email-error"
+                    role="alert"
+                    className="mt-1 text-sm text-destructive"
+                  >
                     {errors.email.message}
                   </p>
                 )}
@@ -454,7 +471,7 @@ function SetupQuestionnaire() {
                       }
                       className="mt-1 min-h-11 w-full"
                     >
-                      <SelectValue className="min-w-0 whitespace-normal" />
+                      <SelectValue className="whitespace-normal" />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectGroup>
@@ -483,16 +500,20 @@ function SetupQuestionnaire() {
                 <label htmlFor="gstin" className="block text-sm font-medium">
                   GSTIN *
                 </label>
-                <input
+                <Input
                   id="gstin"
+                  aria-invalid={Boolean(errors.gstin)}
+                  aria-describedby={errors.gstin ? "gstin-error" : undefined}
                   type="text"
                   maxLength={15}
                   placeholder="27AAPFU0939F1Z5"
-                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 uppercase"
+                  className="mt-1 min-h-11 w-full uppercase"
                   {...gstinField}
                   onChange={(event) => {
                     void gstinField.onChange(event);
-                    const gstin = event.currentTarget.value.trim().toUpperCase();
+                    const gstin = event.currentTarget.value
+                      .trim()
+                      .toUpperCase();
                     const pan = getValues("pan") ?? "";
                     if (pan.trim() && pan !== autoFilledPan.current) return;
 
@@ -505,7 +526,11 @@ function SetupQuestionnaire() {
                   }}
                 />
                 {errors.gstin && (
-                  <p role="alert" className="mt-1 text-sm text-destructive">
+                  <p
+                    id="gstin-error"
+                    role="alert"
+                    className="mt-1 text-sm text-destructive"
+                  >
                     {errors.gstin.message}
                   </p>
                 )}
@@ -515,12 +540,14 @@ function SetupQuestionnaire() {
               <label htmlFor="pan" className="block text-sm font-medium">
                 PAN
               </label>
-              <input
+              <Input
                 id="pan"
+                aria-invalid={Boolean(errors.pan)}
+                aria-describedby={errors.pan ? "pan-error" : undefined}
                 type="text"
                 maxLength={10}
                 placeholder="AAPFU0939F"
-                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 uppercase"
+                className="mt-1 min-h-11 w-full uppercase"
                 {...panField}
                 onChange={(event) => {
                   autoFilledPan.current = null;
@@ -528,7 +555,11 @@ function SetupQuestionnaire() {
                 }}
               />
               {errors.pan && (
-                <p role="alert" className="mt-1 text-sm text-destructive">
+                <p
+                  id="pan-error"
+                  role="alert"
+                  className="mt-1 text-sm text-destructive"
+                >
                   {errors.pan.message}
                 </p>
               )}
@@ -548,10 +579,10 @@ function SetupQuestionnaire() {
               >
                 Address line 1
               </label>
-              <input
+              <Input
                 id="address_line1"
                 type="text"
-                className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                className="mt-1 min-h-11 w-full"
                 {...register("address_line1")}
               />
             </div>
@@ -560,10 +591,10 @@ function SetupQuestionnaire() {
                 <label htmlFor="city" className="block text-sm font-medium">
                   City
                 </label>
-                <input
+                <Input
                   id="city"
                   type="text"
-                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full"
                   {...register("city")}
                 />
               </div>
@@ -571,15 +602,23 @@ function SetupQuestionnaire() {
                 <label htmlFor="pincode" className="block text-sm font-medium">
                   Pincode
                 </label>
-                <input
+                <Input
                   id="pincode"
+                  aria-invalid={Boolean(errors.pincode)}
+                  aria-describedby={
+                    errors.pincode ? "pincode-error" : undefined
+                  }
                   type="text"
                   maxLength={6}
-                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full"
                   {...register("pincode")}
                 />
                 {errors.pincode && (
-                  <p role="alert" className="mt-1 text-sm text-destructive">
+                  <p
+                    id="pincode-error"
+                    role="alert"
+                    className="mt-1 text-sm text-destructive"
+                  >
                     {errors.pincode.message}
                   </p>
                 )}
@@ -593,10 +632,10 @@ function SetupQuestionnaire() {
                 >
                   Bank name
                 </label>
-                <input
+                <Input
                   id="bank_name"
                   type="text"
-                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full"
                   {...register("bank_name")}
                 />
               </div>
@@ -607,10 +646,10 @@ function SetupQuestionnaire() {
                 >
                   Account number
                 </label>
-                <input
+                <Input
                   id="bank_account_no"
                   type="text"
-                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full"
                   {...register("bank_account_no")}
                 />
               </div>
@@ -621,15 +660,23 @@ function SetupQuestionnaire() {
                 >
                   IFSC
                 </label>
-                <input
+                <Input
                   id="bank_ifsc"
+                  aria-invalid={Boolean(errors.bank_ifsc)}
+                  aria-describedby={
+                    errors.bank_ifsc ? "bank_ifsc-error" : undefined
+                  }
                   type="text"
                   maxLength={11}
-                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 uppercase"
+                  className="mt-1 min-h-11 w-full uppercase"
                   {...register("bank_ifsc")}
                 />
                 {errors.bank_ifsc && (
-                  <p role="alert" className="mt-1 text-sm text-destructive">
+                  <p
+                    id="bank_ifsc-error"
+                    role="alert"
+                    className="mt-1 text-sm text-destructive"
+                  >
                     {errors.bank_ifsc.message}
                   </p>
                 )}
@@ -641,10 +688,10 @@ function SetupQuestionnaire() {
                 >
                   UPI ID
                 </label>
-                <input
+                <Input
                   id="bank_upi_id"
                   type="text"
-                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full"
                   {...register("bank_upi_id")}
                 />
               </div>
@@ -656,7 +703,7 @@ function SetupQuestionnaire() {
               >
                 Invoice terms
               </label>
-              <textarea
+              <Textarea
                 id="invoice_terms"
                 rows={2}
                 className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
@@ -676,14 +723,22 @@ function SetupQuestionnaire() {
                 <label htmlFor="fy_label" className="block text-sm font-medium">
                   Financial year *
                 </label>
-                <input
+                <Input
                   id="fy_label"
+                  aria-invalid={Boolean(errors.fy_label)}
+                  aria-describedby={
+                    errors.fy_label ? "fy_label-error" : undefined
+                  }
                   type="text"
-                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                  className="mt-1 min-h-11 w-full"
                   {...register("fy_label")}
                 />
                 {errors.fy_label && (
-                  <p role="alert" className="mt-1 text-sm text-destructive">
+                  <p
+                    id="fy_label-error"
+                    role="alert"
+                    className="mt-1 text-sm text-destructive"
+                  >
                     {errors.fy_label.message}
                   </p>
                 )}
@@ -695,15 +750,22 @@ function SetupQuestionnaire() {
                 >
                   Start date *
                 </label>
-                <input
+                <FormDatePickerInput
                   id="fy_start_date"
-                  type="text"
-                  placeholder="2026-04-01"
-                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
-                  {...register("fy_start_date")}
+                  aria-invalid={Boolean(errors.fy_start_date)}
+                  aria-describedby={
+                    errors.fy_start_date ? "fy_start_date-error" : undefined
+                  }
+                  className="mt-1 min-h-11 w-full"
+                  control={control}
+                  name="fy_start_date"
                 />
                 {errors.fy_start_date && (
-                  <p role="alert" className="mt-1 text-sm text-destructive">
+                  <p
+                    id="fy_start_date-error"
+                    role="alert"
+                    className="mt-1 text-sm text-destructive"
+                  >
                     {errors.fy_start_date.message}
                   </p>
                 )}
@@ -715,15 +777,22 @@ function SetupQuestionnaire() {
                 >
                   End date *
                 </label>
-                <input
+                <FormDatePickerInput
                   id="fy_end_date"
-                  type="text"
-                  placeholder="2027-03-31"
-                  className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
-                  {...register("fy_end_date")}
+                  aria-invalid={Boolean(errors.fy_end_date)}
+                  aria-describedby={
+                    errors.fy_end_date ? "fy_end_date-error" : undefined
+                  }
+                  className="mt-1 min-h-11 w-full"
+                  control={control}
+                  name="fy_end_date"
                 />
                 {errors.fy_end_date && (
-                  <p role="alert" className="mt-1 text-sm text-destructive">
+                  <p
+                    id="fy_end_date-error"
+                    role="alert"
+                    className="mt-1 text-sm text-destructive"
+                  >
                     {errors.fy_end_date.message}
                   </p>
                 )}
@@ -748,10 +817,10 @@ function SetupQuestionnaire() {
                   >
                     {label} *
                   </label>
-                  <input
+                  <Input
                     id={fieldName}
                     type="text"
-                    className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2"
+                    className="mt-1 min-h-11 w-full"
                     {...register(fieldName)}
                   />
                   {errors[fieldName] && (
@@ -828,10 +897,13 @@ function SetupQuestionnaire() {
             <Questionnaire.Submit
               type="button"
               render={<Button className="ms-auto min-h-11" />}
+              aria-busy={isSubmitting || completeSetup.isPending}
               disabled={isSubmitting || completeSetup.isPending}
               onClick={() => void handleSubmit(onSubmit)()}
             >
-              <Check aria-hidden="true" data-icon="inline-start" />
+              {!isSubmitting && !completeSetup.isPending && (
+                <Check aria-hidden="true" data-icon="inline-start" />
+              )}
               {isSubmitting || completeSetup.isPending
                 ? "Completing setup…"
                 : "Complete setup"}

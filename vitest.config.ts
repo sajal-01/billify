@@ -4,9 +4,8 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   define: {
-    __BILLIFY_DEV__: JSON.stringify(
-      process.env.BILLIFY_BUILD_CHANNEL === "dev",
-    ),
+    __APP_ENV__: JSON.stringify("production"),
+
   },
   plugins: [react()],
   resolve: {

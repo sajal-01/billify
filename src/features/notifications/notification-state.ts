@@ -56,58 +56,63 @@ export function persistedNotificationRoute(
   return persistedActionRoutes[action] ?? null;
 }
 
-const demoNotifications: readonly NotificationItem[] = [
-  {
-    id: "demo-invoice-ready",
-    category: "sales",
-    route: categoryRoutes.sales,
-    day: "Today",
-    title: "Invoice ready to send",
-    description: "Sales invoice DEMO-1042 for Maple Traders is ready to share.",
-    time: "10:45",
-    clock: "10:45 AM",
-  },
-  {
-    id: "demo-payment-received",
-    category: "payments",
-    route: categoryRoutes.payments,
-    day: "Today",
-    title: "Payment received",
-    description: "A payment of ₹12,500 from Riverbend Supplies was recorded.",
-    time: "09:20",
-    clock: "9:20 AM",
-  },
-  {
-    id: "demo-low-stock",
-    category: "inventory",
-    route: categoryRoutes.inventory,
-    day: "Today",
-    title: "Stock running low",
-    description: "Packing tape has fallen below its reorder level.",
-    time: "08:35",
-    clock: "8:35 AM",
-  },
-  {
-    id: "demo-purchase-due",
-    category: "purchases",
-    route: categoryRoutes.purchases,
-    day: "Yesterday",
-    title: "Purchase bill due soon",
-    description: "Purchase bill DEMO-208 from Apex Wholesale is due in 3 days.",
-    time: "16:15",
-    clock: "4:15 PM",
-  },
-  {
-    id: "demo-backup-complete",
-    category: "backups",
-    route: categoryRoutes.backups,
-    day: "Yesterday",
-    title: "Backup completed",
-    description: "Your business data was backed up successfully.",
-    time: "14:00",
-    clock: "2:00 PM",
-  },
-];
+const demoNotifications: readonly NotificationItem[] = __BILLIFY_DEV__
+  ? [
+      {
+        id: "demo-invoice-ready",
+        category: "sales",
+        route: categoryRoutes.sales,
+        day: "Today",
+        title: "Invoice ready to send",
+        description:
+          "Sales invoice DEMO-1042 for Maple Traders is ready to share.",
+        time: "10:45",
+        clock: "10:45 AM",
+      },
+      {
+        id: "demo-payment-received",
+        category: "payments",
+        route: categoryRoutes.payments,
+        day: "Today",
+        title: "Payment received",
+        description:
+          "A payment of ₹12,500 from Riverbend Supplies was recorded.",
+        time: "09:20",
+        clock: "9:20 AM",
+      },
+      {
+        id: "demo-low-stock",
+        category: "inventory",
+        route: categoryRoutes.inventory,
+        day: "Today",
+        title: "Stock running low",
+        description: "Packing tape has fallen below its reorder level.",
+        time: "08:35",
+        clock: "8:35 AM",
+      },
+      {
+        id: "demo-purchase-due",
+        category: "purchases",
+        route: categoryRoutes.purchases,
+        day: "Yesterday",
+        title: "Purchase bill due soon",
+        description:
+          "Purchase bill DEMO-208 from Apex Wholesale is due in 3 days.",
+        time: "16:15",
+        clock: "4:15 PM",
+      },
+      {
+        id: "demo-backup-complete",
+        category: "backups",
+        route: categoryRoutes.backups,
+        day: "Yesterday",
+        title: "Backup completed",
+        description: "Your business data was backed up successfully.",
+        time: "14:00",
+        clock: "2:00 PM",
+      },
+    ]
+  : [];
 
 type SentDemo = { id: string; sentAt: number };
 
@@ -153,25 +158,25 @@ export function getNotifications(
   yesterday.setDate(today.getDate() - 1);
   const older: NotificationItem[] = [];
   const recent: NotificationItem[] = [];
-  for (const { id, sentAt } of sentDemos) {
-    const date = new Date(sentAt);
-    const day = dayLabel(date, today, yesterday);
-    const item: NotificationItem = {
-      id,
-      category: "system",
-      day,
-      route: categoryRoutes.system,
-      title: "Test notification",
-      description:
-        "This notification was sent from the Notifications page.",
-      time: date.toTimeString().slice(0, 5),
-      clock: date.toLocaleTimeString(undefined, {
-        hour: "numeric",
-        minute: "2-digit",
-      }),
-    };
-    (day === "Today" || day === "Yesterday" ? recent : older).push(item);
-  }
+  if (__BILLIFY_DEV__)
+    for (const { id, sentAt } of sentDemos) {
+      const date = new Date(sentAt);
+      const day = dayLabel(date, today, yesterday);
+      const item: NotificationItem = {
+        id,
+        category: "system",
+        day,
+        route: categoryRoutes.system,
+        title: "Test notification",
+        description: "This notification was sent from the Notifications page.",
+        time: date.toTimeString().slice(0, 5),
+        clock: date.toLocaleTimeString(undefined, {
+          hour: "numeric",
+          minute: "2-digit",
+        }),
+      };
+      (day === "Today" || day === "Yesterday" ? recent : older).push(item);
+    }
   const persistedItems = persisted
     .filter((dto) => !dto.dismissed)
     .map((dto) => mapPersistedNotification(dto, today));
@@ -244,7 +249,7 @@ type NotificationState = {
   setDueNotifications: (items: NotificationItem[]) => void;
   setPersisted: (items: NotificationDto[]) => void;
   loadPersisted: () => Promise<void>;
-  sendDemo: () => void;
+  sendDemo?: () => void;
   markRead: (id: string) => void;
   markAllRead: () => void;
   dismiss: (id: string) => void;
@@ -255,7 +260,9 @@ async function refreshPersisted(): Promise<void> {
   try {
     const raw = await unwrapCommand(commands.notificationsList(false));
     if (Array.isArray(raw)) {
-      const items = raw.filter(isNotificationDto).filter((item) => !item.dismissed);
+      const items = raw
+        .filter(isNotificationDto)
+        .filter((item) => !item.dismissed);
       useNotificationState.setState({ persisted: items });
     }
   } catch {
@@ -263,7 +270,9 @@ async function refreshPersisted(): Promise<void> {
   }
 }
 
-async function syncThenRefresh(operation: () => Promise<unknown>): Promise<void> {
+async function syncThenRefresh(
+  operation: () => Promise<unknown>,
+): Promise<void> {
   try {
     await operation();
   } catch {
@@ -285,16 +294,20 @@ export const useNotificationState = create<NotificationState>()(
       loadPersisted: async () => {
         await refreshPersisted();
       },
-      sendDemo: () =>
-        set((state) => {
-          const sentAt = Date.now();
-          return {
-            sentDemos: [
-              { id: `test-${sentAt}-${state.sentDemos.length}`, sentAt },
-              ...state.sentDemos,
-            ],
-          };
-        }),
+      ...(__BILLIFY_DEV__
+        ? {
+            sendDemo: () =>
+              set((state) => {
+                const sentAt = Date.now();
+                return {
+                  sentDemos: [
+                    { id: `test-${sentAt}-${state.sentDemos.length}`, sentAt },
+                    ...state.sentDemos,
+                  ],
+                };
+              }),
+          }
+        : {}),
       markRead: (id: string) => {
         set((state) => ({
           readIds: state.readIds.includes(id)
@@ -318,9 +331,11 @@ export const useNotificationState = create<NotificationState>()(
         set({
           readIds: [
             ...demoNotifications,
-            ...sentDemos,
+            ...(__BILLIFY_DEV__ ? sentDemos : []),
             ...dueNotifications,
-          ].map(({ id }) => id).concat(persisted.map(({ id }) => `persisted:${id}`)),
+          ]
+            .map(({ id }) => id)
+            .concat(persisted.map(({ id }) => `persisted:${id}`)),
           persisted: persisted.map((item) => ({ ...item, read: true })),
         });
         if (persisted.length > 0) {
@@ -334,7 +349,9 @@ export const useNotificationState = create<NotificationState>()(
         const existed = get().persisted.some((item) => item.id === raw);
         set((state) => ({
           persisted: state.persisted.filter((item) => item.id !== raw),
-          readIds: state.readIds.filter((readId) => readId !== `persisted:${raw}`),
+          readIds: state.readIds.filter(
+            (readId) => readId !== `persisted:${raw}`,
+          ),
         }));
         if (existed) {
           void syncThenRefresh(() =>
@@ -356,7 +373,8 @@ export const useNotificationState = create<NotificationState>()(
     }),
     {
       name: "billify-demo-notifications",
-      partialize: ({ readIds, sentDemos }) => ({ readIds, sentDemos }),
+      partialize: ({ readIds, sentDemos }) =>
+        __BILLIFY_DEV__ ? { readIds, sentDemos } : { readIds },
     },
   ),
 );
@@ -408,9 +426,11 @@ export function countUnread(
   dueNotifications: readonly NotificationItem[] = [],
   persisted: readonly NotificationDto[] = [],
 ) {
-  const computed = [...dueNotifications, ...demoNotifications, ...sentDemos].filter(
-    ({ id }) => !readIds.includes(id),
-  ).length;
+  const computed = [
+    ...dueNotifications,
+    ...demoNotifications,
+    ...(__BILLIFY_DEV__ ? sentDemos : []),
+  ].filter(({ id }) => !readIds.includes(id)).length;
   const persistedUnread = persisted.filter(
     (item) =>
       !item.dismissed &&
@@ -471,6 +491,10 @@ export function dueNotificationItem(input: {
     title,
     description,
     time: "00:00",
-    clock: input.overdue ? "Overdue" : input.daysUntilDue === 0 ? "Today" : `${input.daysUntilDue}d`,
+    clock: input.overdue
+      ? "Overdue"
+      : input.daysUntilDue === 0
+        ? "Today"
+        : `${input.daysUntilDue}d`,
   };
 }
