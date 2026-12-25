@@ -1,11 +1,13 @@
 """Stage Google's versioned C ABI release alongside Tauri-generated JNI libraries."""
+import filecmp
 import hashlib
 import os
-import struct
-from pathlib import Path
-import tempfile
-from urllib.request import urlopen
 import shutil
+import struct
+import tempfile
+import time
+from pathlib import Path
+from urllib.request import urlopen
 from zipfile import ZipFile
 
 root = Path(__file__).resolve().parents[1] / "src-tauri/native/litert/android"
@@ -40,6 +42,19 @@ def verify_android_elf(stream, abi):
         raise ValueError(f"LiteRT-LM has no loadable segments for {abi}")
 
 
+def replace_with_retry(staged, target):
+    # Windows readers can temporarily prevent an atomic rename or replacement.
+    for delay in (0.1, 0.2, 0.4, 0.8, 1.6):
+        try:
+            os.replace(staged, target)
+            return
+        except PermissionError as error:
+            if getattr(error, "winerror", None) not in (5, 32, 33):
+                raise
+            time.sleep(delay)
+    os.replace(staged, target)
+
+
 if not cache.exists() or not verified(cache):
     with tempfile.TemporaryDirectory(dir=cache.parent) as temp:
         downloaded = Path(temp) / cache.name
@@ -47,7 +62,7 @@ if not cache.exists() or not verified(cache):
             shutil.copyfileobj(response, dest)
         if not verified(downloaded):
             raise SystemExit("LiteRT-LM release digest mismatch")
-        os.replace(downloaded, cache)
+        replace_with_retry(downloaded, cache)
 
 with ZipFile(cache) as archive:
     files = {f"lib/{arch}/liblitert-lm.so": root / "jniLibs" / abi / "liblitert-lm.so"
@@ -64,4 +79,10 @@ with ZipFile(cache) as archive:
             if target.suffix == ".so":
                 with staged.open("rb") as src:
                     verify_android_elf(src, target.parent.name)
-            os.replace(staged, target)
+            # Leave byte-identical inputs in place on repeated Android builds.
+            try:
+                if filecmp.cmp(staged, target, shallow=False):
+                    continue
+            except FileNotFoundError:
+                pass
+            replace_with_retry(staged, target)
