@@ -60,3 +60,13 @@ if (!globalThis.ResizeObserver) {
   };
 }
 Element.prototype.scrollIntoView ??= () => {};
+// jsdom cannot draw a 2D canvas. Exercise the UI fallback unless a test supplies a renderer.
+const getCanvasContext = HTMLCanvasElement.prototype.getContext;
+Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
+  configurable: true,
+  writable: true,
+  value(this: HTMLCanvasElement, contextId: string, ...options: unknown[]) {
+    if (contextId === "2d") return null;
+    return Reflect.apply(getCanvasContext, this, [contextId, ...options]);
+  },
+});

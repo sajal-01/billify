@@ -55,32 +55,40 @@ it("tracks reduced-motion preference changes and unsubscribes", () => {
 it("scopes reveals, skips reduced motion, and reverts media on unmount", () => {
   const revert = vi.fn();
   const add = vi.fn();
-  vi.spyOn(gsap, "matchMedia").mockReturnValue({
+  const matchMedia = vi.spyOn(gsap, "matchMedia").mockReturnValue({
     add,
     revert,
   } as unknown as ReturnType<typeof gsap.matchMedia>);
   const from = vi.spyOn(gsap, "from");
-  function Probe() {
+  function Probe({ ready }: { ready: boolean }) {
     const scope = useRef<HTMLDivElement>(null);
-    useReveal(scope, "countUp", ".count");
-    return (
-      <div ref={scope}>
-        <span className="count">₹12,34,567.50</span>
-      </div>
-    );
+    useReveal(scope, "countUp", ".count", ready);
+    return ready ? (
+      <>
+        <span className="count">Outside</span>
+        <div ref={scope}>
+          <span className="count">₹12,34,567.50</span>
+        </div>
+      </>
+    ) : null;
   }
-  const view = render(<Probe />);
-  expect(add).toHaveBeenCalled();
-  const [conditions, callback, scope] = add.mock.calls[0] as [
+  const view = render(<Probe ready={false} />);
+  expect(matchMedia).not.toHaveBeenCalled();
+  view.rerender(<Probe ready />);
+  const amount = screen.getByText("₹12,34,567.50");
+  expect(matchMedia).toHaveBeenCalledWith(amount.parentElement);
+  expect(add).toHaveBeenCalledOnce();
+  const [conditions, callback] = add.mock.calls[0] as [
     Record<string, string>,
     (context: { conditions: { reduce: boolean } }) => void,
-    { current: HTMLElement },
   ];
   expect(conditions.reduce).toBe("(prefers-reduced-motion: reduce)");
-  expect(scope.current).toBe(screen.getByText("₹12,34,567.50").parentElement);
   callback({ conditions: { reduce: true } });
   expect(from).not.toHaveBeenCalled();
-  expect(screen.getByText("₹12,34,567.50")).toBeInTheDocument();
+  callback({ conditions: { reduce: false } });
+  expect(Array.from(from.mock.calls[0][0] as NodeListOf<Element>)).toEqual([
+    amount,
+  ]);
   view.unmount();
   expect(revert).toHaveBeenCalled();
 });

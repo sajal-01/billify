@@ -8,6 +8,9 @@ import OutputDocument from "pdfmake/src/OutputDocument.js";
 // Gintee only consumes PDF bytes. Skip pdfmake's prebundled browser wrapper,
 // which also includes download/print helpers and prevents dependency splitting.
 class PdfEngine extends PdfMakeBase {
+  // The base engine reads this policy after checking embedded data and virtual files.
+  protected override localAccessPolicy = () => false;
+
   protected override _transformToDocument(pdf: Promise<unknown>) {
     return new OutputDocument(pdf);
   }
@@ -18,6 +21,7 @@ export function createPdfEngine(
   fonts: TFontDictionary,
 ) {
   const engine = new PdfEngine();
+  engine.setUrlAccessPolicy(() => false);
   for (const [name, bytes] of Object.entries(files)) {
     engine.sharedVirtualfs.writeFileSync(name, bytes);
   }

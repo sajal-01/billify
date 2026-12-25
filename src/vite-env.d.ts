@@ -19,6 +19,8 @@ declare module "pdfmake/src/base.js" {
     readonly sharedVirtualfs: {
       writeFileSync(name: string, bytes: Uint8Array): void;
     };
+    protected localAccessPolicy: ((path: string) => boolean) | undefined;
+    setUrlAccessPolicy(policy: (url: string) => boolean): void;
     addFonts(fonts: TFontDictionary): void;
     createPdf(document: TDocumentDefinitions): OutputDocument;
     protected _transformToDocument(pdf: Promise<unknown>): unknown;

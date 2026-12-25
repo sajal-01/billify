@@ -481,9 +481,12 @@ export function SettingsPage() {
         </div>
       ) : (
         <>
-          <LayoutDefaultSetting key={businessId} owner={{ business: settingsQuery.data.profile.id }} />
+          <LayoutDefaultSetting
+            key={`layout-${businessId}`}
+            owner={{ business: settingsQuery.data.profile.id }}
+          />
           <BusinessBrandingSettings
-            key={settingsQuery.data.profile.id}
+            key={`branding-${settingsQuery.data.profile.id}`}
             businessId={settingsQuery.data.profile.id}
             name={
               settingsQuery.data.profile.trade_name?.trim() ||

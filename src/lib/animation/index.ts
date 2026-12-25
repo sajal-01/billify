@@ -38,10 +38,13 @@ export function useReveal(
   scope: RefObject<HTMLElement | null>,
   preset: keyof typeof presets,
   selector: string,
+  enabled = true,
 ) {
   useGSAP(
     () => {
-      const media = gsap.matchMedia();
+      const element = scope.current;
+      if (!enabled || !element) return;
+      const media = gsap.matchMedia(element);
       media.add(
         {
           reduce: reducedQuery,
@@ -49,12 +52,14 @@ export function useReveal(
         },
         (context) => {
           if (context.conditions?.reduce) return;
-          gsap.from(selector, { ...presets[preset], ease: "power1.out" });
+          const targets = element.querySelectorAll(selector);
+          if (targets.length) {
+            gsap.from(targets, { ...presets[preset], ease: "power1.out" });
+          }
         },
-        scope,
       );
       return () => media.revert();
     },
-    { scope, dependencies: [preset, selector], revertOnUpdate: true },
+    { dependencies: [scope, preset, selector, enabled], revertOnUpdate: true },
   );
 }

@@ -178,7 +178,7 @@ export function SalesInvoiceDetailPage() {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const pageRef = useRef<HTMLElement | null>(null);
-  useReveal(pageRef, "pageEnter", ".sales-detail-reveal");
+
 
   const businessId = useUIStore((s) => s.activeBusinessId);
   const financialYearId = useUIStore((s) => s.activeFinancialYearId);
@@ -186,6 +186,12 @@ export function SalesInvoiceDetailPage() {
     businessId && financialYearId ? { businessId, financialYearId } : null;
 
   const detailQuery = useSalesInvoiceDetail(scope, invoiceId);
+  useReveal(
+    pageRef,
+    "pageEnter",
+    ".sales-detail-reveal",
+    detailQuery.isSuccess,
+  );
   const issueMutation = useIssueSalesInvoice(scope);
   const cancelMutation = useCancelSalesInvoice(scope);
   const duplicateMutation = useDuplicateSalesInvoice(scope);

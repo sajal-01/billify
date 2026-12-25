@@ -408,7 +408,7 @@ export function PurchaseBillDetailPage() {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const pageRef = useRef<HTMLElement | null>(null);
-  useReveal(pageRef, "pageEnter", ".purchase-detail-reveal");
+
 
   const businessId = useUIStore((s) => s.activeBusinessId);
   const financialYearId = useUIStore((s) => s.activeFinancialYearId);
@@ -416,6 +416,12 @@ export function PurchaseBillDetailPage() {
     businessId && financialYearId ? { businessId, financialYearId } : null;
 
   const detailQuery = usePurchaseBillDetail(scope, billId);
+  useReveal(
+    pageRef,
+    "pageEnter",
+    ".purchase-detail-reveal",
+    detailQuery.isSuccess,
+  );
   const postMutation = usePostPurchaseBill(scope);
   const cancelMutation = useCancelPurchaseBill(scope);
   const convertMutation = useConvertDocument(scope);

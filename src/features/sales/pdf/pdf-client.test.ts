@@ -34,3 +34,16 @@ it("retries a failed local font load and shares initialization across exports", 
     fetchFont.mockRestore();
   }
 });
+
+it.each([
+  ["https://example.invalid/private.png", /access to URL denied/i],
+  ["private-file.png", /access to local file denied/i],
+])("rejects non-bundled image resources: %s", async (image, error) => {
+  await expect(
+    renderDocDefinitionToBytes({
+      defaultStyle: { font: "NotoSans" },
+      images: { external: image },
+      content: [{ image: "external" }],
+    }),
+  ).rejects.toThrow(error);
+});
