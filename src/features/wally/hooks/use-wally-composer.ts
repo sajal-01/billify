@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
 import { createContext, useContext, useSyncExternalStore } from "react";
-import { EventType } from "@tanstack/ai";
-import { ChatClient, type ConnectConnectionAdapter } from "@tanstack/ai-react";
+import type { ChatClient, ConnectConnectionAdapter } from "@tanstack/ai-react";
 import type { ChatEffort, ChatFailure, Part } from "@/types/generated/bindings";
 import {
   cancelWallyRun,
@@ -38,7 +37,7 @@ export function createWallySession(
   onStarted?: (conversationId: string) => void,
 ) {
   const turns = new Map<string, ComposerState>();
-  const clients = new Map<string, ChatClient>();
+  const runs = new Map<string, { client?: ChatClient; cancelled?: boolean }>();
   const listeners = new Set<() => void>();
   const publish = (id: string, state: ComposerState) => {
     turns.set(id, state);
@@ -47,7 +46,9 @@ export function createWallySession(
 
   async function sendTo(id: string, input: string, effort: ChatEffort) {
     const text = input.trim();
-    if (!text || clients.has(id)) return;
+    if (!text || runs.has(id)) return;
+    const run: { client?: ChatClient; cancelled?: boolean } = {};
+    runs.set(id, run);
     let state: ComposerState = {
       ...IDLE,
       pendingUserText: text,
@@ -57,7 +58,7 @@ export function createWallySession(
     let answer: Part[] = [];
     let activity: Part[] = [];
     const update = (patch: Partial<ComposerState>) => {
-      if (clients.get(id) !== client) return;
+      if (runs.get(id) !== run) return;
       state = { ...state, ...patch };
       publish(id, state);
     };
@@ -65,100 +66,111 @@ export function createWallySession(
       if (state.draft)
         update({ draft: { ...state.draft, parts: [...answer, ...activity] } });
     };
-    const connection: ConnectConnectionAdapter = {
-      async *connect(_messages, _data, signal, run) {
-        const start = await sendWallyMessage(id, text, effort);
-        const nativeId = start.run_id;
-        update({ runId: nativeId, userMessageId: start.user_message.id });
-        let finished = false;
-        let cursor = 0;
-        let textStarted = false;
-        const messageId = `${nativeId}:assistant`;
-        try {
-          if (signal?.aborted) return;
-          onStarted?.(id);
-          yield {
-            type: EventType.RUN_STARTED,
-            threadId: run.threadId,
-            runId: run.runId,
-          };
-          while (!signal?.aborted) {
-            const poll = await pollWallyRun(nativeId, cursor);
-            if (signal?.aborted) return;
-            cursor = poll.next_cursor;
-            let delta = "";
-            const nextActivity: Part[] = [];
-            for (const chunk of poll.chunks) {
-              if (chunk.type === "text") delta += chunk.delta;
-              if (
-                chunk.type === "activity" &&
-                chunk.part.type !== "reasoning"
-              ) {
-                nextActivity.push(chunk.part);
-              }
-            }
-            if (nextActivity.length) {
-              activity = [...activity, ...nextActivity];
-              updateParts();
-            }
-            if (delta) {
-              if (!textStarted) {
-                textStarted = true;
-                yield {
-                  type: EventType.TEXT_MESSAGE_START,
-                  messageId,
-                  role: "assistant",
-                };
-              }
-              yield { type: EventType.TEXT_MESSAGE_CONTENT, messageId, delta };
-            }
-            if (poll.finished || poll.failure) {
-              finished = true;
-              outcome.failure = poll.failure;
-              if (textStarted)
-                yield { type: EventType.TEXT_MESSAGE_END, messageId };
-              if (poll.failure && poll.failure.code !== "AI_CANCELLED") {
-                yield {
-                  type: EventType.RUN_ERROR,
-                  message: poll.failure.message,
-                  runId: run.runId,
-                };
-              } else {
-                yield {
-                  type: EventType.RUN_FINISHED,
-                  threadId: run.threadId,
-                  runId: run.runId,
-                };
-              }
-              return;
-            }
-            await new Promise<void>((resolve) => setTimeout(resolve, POLL_MS));
-          }
-        } finally {
-          if (!finished) await cancelWallyRun(nativeId).catch(() => undefined);
-          await closeWallyRun(nativeId).catch(() => undefined);
-        }
-      },
-    };
     let error: Error | undefined;
-    const client = new ChatClient({
-      threadId: id,
-      connection,
-      onMessagesChange(messages) {
-        const last = messages[messages.length - 1];
-        answer = (last?.role === "assistant" ? last.parts : []).flatMap(
-          (part): Part[] =>
-            part.type === "text" ? [{ type: "text", text: part.content }] : [],
-        );
-        updateParts();
-      },
-      onError(failure) {
-        error = failure;
-      },
-    });
-    clients.set(id, client);
     publish(id, state);
     try {
+      const { ChatClient, EventType } = await import("../lib/chat-sdk");
+      if (runs.get(id) !== run || run.cancelled) return;
+      const connection: ConnectConnectionAdapter = {
+        async *connect(_messages, _data, signal, run) {
+          const start = await sendWallyMessage(id, text, effort);
+          const nativeId = start.run_id;
+          update({ runId: nativeId, userMessageId: start.user_message.id });
+          let finished = false;
+          let cursor = 0;
+          let textStarted = false;
+          const messageId = `${nativeId}:assistant`;
+          try {
+            if (signal?.aborted) return;
+            onStarted?.(id);
+            yield {
+              type: EventType.RUN_STARTED,
+              threadId: run.threadId,
+              runId: run.runId,
+            };
+            while (!signal?.aborted) {
+              const poll = await pollWallyRun(nativeId, cursor);
+              if (signal?.aborted) return;
+              cursor = poll.next_cursor;
+              let delta = "";
+              const nextActivity: Part[] = [];
+              for (const chunk of poll.chunks) {
+                if (chunk.type === "text") delta += chunk.delta;
+                if (
+                  chunk.type === "activity" &&
+                  chunk.part.type !== "reasoning"
+                ) {
+                  nextActivity.push(chunk.part);
+                }
+              }
+              if (nextActivity.length) {
+                activity = [...activity, ...nextActivity];
+                updateParts();
+              }
+              if (delta) {
+                if (!textStarted) {
+                  textStarted = true;
+                  yield {
+                    type: EventType.TEXT_MESSAGE_START,
+                    messageId,
+                    role: "assistant",
+                  };
+                }
+                yield {
+                  type: EventType.TEXT_MESSAGE_CONTENT,
+                  messageId,
+                  delta,
+                };
+              }
+              if (poll.finished || poll.failure) {
+                finished = true;
+                outcome.failure = poll.failure;
+                if (textStarted)
+                  yield { type: EventType.TEXT_MESSAGE_END, messageId };
+                if (poll.failure && poll.failure.code !== "AI_CANCELLED") {
+                  yield {
+                    type: EventType.RUN_ERROR,
+                    message: poll.failure.message,
+                    runId: run.runId,
+                  };
+                } else {
+                  yield {
+                    type: EventType.RUN_FINISHED,
+                    threadId: run.threadId,
+                    runId: run.runId,
+                  };
+                }
+                return;
+              }
+              await new Promise<void>((resolve) =>
+                setTimeout(resolve, POLL_MS),
+              );
+            }
+          } finally {
+            if (!finished)
+              await cancelWallyRun(nativeId).catch(() => undefined);
+            await closeWallyRun(nativeId).catch(() => undefined);
+          }
+        },
+      };
+      const client = new ChatClient({
+        threadId: id,
+        connection,
+        onMessagesChange(messages) {
+          const last = messages[messages.length - 1];
+          answer = (last?.role === "assistant" ? last.parts : []).flatMap(
+            (part): Part[] =>
+              part.type === "text"
+                ? [{ type: "text", text: part.content }]
+                : [],
+          );
+          updateParts();
+        },
+        onError(failure) {
+          error = failure;
+        },
+      });
+      run.client = client;
       await client.sendMessage(text);
     } catch (failure) {
       error =
@@ -166,7 +178,7 @@ export function createWallySession(
           ? failure
           : new Error("Wally could not complete the reply.");
     } finally {
-      if (clients.get(id) === client) {
+      if (runs.get(id) === run) {
         const failure =
           outcome.failure && outcome.failure.code !== "AI_CANCELLED"
             ? outcome.failure
@@ -188,7 +200,7 @@ export function createWallySession(
                 error: failure,
               }
             : null;
-        clients.delete(id);
+        runs.delete(id);
         publish(id, { ...state, draft, runId: null });
         onFinished(id);
       }
@@ -205,15 +217,18 @@ export function createWallySession(
     },
     sendTo,
     stop(id: string | null) {
-      const runId = id ? turns.get(id)?.runId : null;
+      if (!id) return;
+      const run = runs.get(id);
+      const runId = turns.get(id)?.runId;
       if (runId) void cancelWallyRun(runId).catch(() => undefined);
-      else if (id) clients.get(id)?.stop();
+      else if (run?.client) run.client.stop();
+      else if (run) run.cancelled = true;
     },
     dispose() {
-      const active = [...clients.values()];
-      clients.clear();
+      const active = [...runs.values()];
+      runs.clear();
       turns.clear();
-      for (const client of active) client.stop();
+      for (const run of active) run.client?.stop();
     },
   };
 }

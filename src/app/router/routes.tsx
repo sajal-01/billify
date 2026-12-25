@@ -23,30 +23,69 @@ import { AuthPage } from "@/features/auth/AuthPage";
 import { RecoverAccountPage } from "@/features/auth/RecoverAccountPage";
 import { RouteError } from "@/components/common/ErrorBoundary";
 import { useSetupStatus } from "@/features/setup/api/setup-api";
-import { SetupWizardPage } from "@/features/setup/pages/SetupWizardPage";
 import { useUIStore } from "@/stores/ui-store";
 
-// Small list pages stay eager so the first paint of a register is not blocked
-// by a second network/chunk round trip.
-import { SalesPage } from "@/features/sales/pages/SalesPage";
-import { PurchasesPage } from "@/features/purchases/pages/PurchasesPage";
-import { PartiesPage } from "@/features/parties/pages/PartiesPage";
-import { PaymentsPage } from "@/features/payments/pages/PaymentsPage";
-import { CatalogPage } from "@/features/catalog/pages/CatalogPage";
-import { StockSummaryPage } from "@/features/inventory/pages/StockSummaryPage";
-import { ProductionPage } from "@/features/production/pages/ProductionPage";
-import { NotificationsPage } from "@/features/notifications/NotificationsPage";
-// Reports, Settings and System health stay eager: shell tests navigate to them
-// and assert synchronously after the location change, and a lazy transition
-// keeps the previous page mounted until the chunk resolves.
-import { ReportsPage } from "@/features/reports/pages/ReportsPage";
-import { ExpensesPage } from "@/features/operations/pages/ExpensesPage";
+function lazyPage<K extends string>(
+  load: () => Promise<Record<K, ComponentType>>,
+  name: K,
+) {
+  return lazy(async () => ({ default: (await load())[name] }));
+}
 
-import { SettingsPage } from "@/features/settings/pages/SettingsPage";
-import { SystemHealthPage } from "@/features/system-health/SystemHealthPage";
+// Leave login and the shell eager, but keep feature code off the startup path.
 
-// Heavy editors, detail views and analytics surfaces are split into their own
-// chunks and loaded on navigation.
+const SetupWizardPage = lazyPage(
+  () => import("@/features/setup/pages/SetupWizardPage"),
+  "SetupWizardPage",
+);
+const SalesPage = lazyPage(
+  () => import("@/features/sales/pages/SalesPage"),
+  "SalesPage",
+);
+const PurchasesPage = lazyPage(
+  () => import("@/features/purchases/pages/PurchasesPage"),
+  "PurchasesPage",
+);
+const PartiesPage = lazyPage(
+  () => import("@/features/parties/pages/PartiesPage"),
+  "PartiesPage",
+);
+const PaymentsPage = lazyPage(
+  () => import("@/features/payments/pages/PaymentsPage"),
+  "PaymentsPage",
+);
+const CatalogPage = lazyPage(
+  () => import("@/features/catalog/pages/CatalogPage"),
+  "CatalogPage",
+);
+const StockSummaryPage = lazyPage(
+  () => import("@/features/inventory/pages/StockSummaryPage"),
+  "StockSummaryPage",
+);
+const ProductionPage = lazyPage(
+  () => import("@/features/production/pages/ProductionPage"),
+  "ProductionPage",
+);
+const NotificationsPage = lazyPage(
+  () => import("@/features/notifications/NotificationsPage"),
+  "NotificationsPage",
+);
+const ReportsPage = lazyPage(
+  () => import("@/features/reports/pages/ReportsPage"),
+  "ReportsPage",
+);
+const ExpensesPage = lazyPage(
+  () => import("@/features/operations/pages/ExpensesPage"),
+  "ExpensesPage",
+);
+const SettingsPage = lazyPage(
+  () => import("@/features/settings/pages/SettingsPage"),
+  "SettingsPage",
+);
+const SystemHealthPage = lazyPage(
+  () => import("@/features/system-health/SystemHealthPage"),
+  "SystemHealthPage",
+);
 const DashboardPage = lazy(() =>
   import("@/features/dashboard/DashboardPage").then((m) => ({
     default: m.DashboardPage,
@@ -137,7 +176,11 @@ const ProductionOrderDetailPage = lazy(() =>
     default: m.ProductionOrderDetailPage,
   })),
 );
-const SupportPage = lazy(() => import("@/features/support/SupportPage").then((m) => ({ default: m.SupportPage })));
+const SupportPage = lazy(() =>
+  import("@/features/support/SupportPage").then((m) => ({
+    default: m.SupportPage,
+  })),
+);
 const WallyPage = lazy(() =>
   import("@/features/wally/pages/WallyPage").then((m) => ({
     default: m.WallyPage,
@@ -242,14 +285,14 @@ export const routes: RouteObject[] = [
     children: [
       {
         path: "setup",
-        element: readyElement(<SetupWizardPage />),
+        element: lazyElement(SetupWizardPage),
       },
       {
         element: <AppShell />,
         children: [
           { index: true, element: lazyElement(DashboardPage) },
-          { path: "system-health", element: readyElement(<SystemHealthPage />) },
-          { path: "sales", element: readyElement(<SalesPage />) },
+          { path: "system-health", element: lazyElement(SystemHealthPage) },
+          { path: "sales", element: lazyElement(SalesPage) },
           { path: "pos", element: lazyElement(PosPage) },
           { path: "sales/new", element: lazyElement(SalesInvoiceEditorPage) },
           {
@@ -264,7 +307,7 @@ export const routes: RouteObject[] = [
             path: "sales/:invoiceId/edit",
             element: lazyElement(SalesInvoiceEditorPage),
           },
-          { path: "purchases", element: readyElement(<PurchasesPage />) },
+          { path: "purchases", element: lazyElement(PurchasesPage) },
           {
             path: "purchases/new",
             element: lazyElement(PurchaseBillEditorPage),
@@ -277,10 +320,10 @@ export const routes: RouteObject[] = [
             path: "purchases/:billId/edit",
             element: lazyElement(PurchaseBillEditorPage),
           },
-          { path: "parties", element: readyElement(<PartiesPage />) },
+          { path: "parties", element: lazyElement(PartiesPage) },
           { path: "parties/:partyId", element: lazyElement(PartyDetailPage) },
-          { path: "items", element: readyElement(<CatalogPage />) },
-          { path: "inventory", element: readyElement(<StockSummaryPage />) },
+          { path: "items", element: lazyElement(CatalogPage) },
+          { path: "inventory", element: lazyElement(StockSummaryPage) },
           {
             path: "inventory/transfers",
             element: lazyElement(StockTransferPage),
@@ -301,7 +344,7 @@ export const routes: RouteObject[] = [
             path: "inventory/:itemId",
             element: lazyElement(ItemStockLedgerPage),
           },
-          { path: "production", element: readyElement(<ProductionPage />) },
+          { path: "production", element: lazyElement(ProductionPage) },
           { path: "production/boms/new", element: lazyElement(BomEditorPage) },
           {
             path: "production/boms/:bomId/edit",
@@ -319,18 +362,18 @@ export const routes: RouteObject[] = [
             path: "production/orders/:orderId/edit",
             element: lazyElement(ProductionOrderEditorPage),
           },
-          { path: "payments", element: readyElement(<PaymentsPage />) },
+          { path: "payments", element: lazyElement(PaymentsPage) },
           { path: "reminders", element: lazyElement(RemindersPage) },
           { path: "banking", element: lazyElement(BankingPage) },
-          { path: "reports", element: readyElement(<ReportsPage />) },
-          { path: "expenses", element: readyElement(<ExpensesPage />) },
+          { path: "reports", element: lazyElement(ReportsPage) },
+          { path: "expenses", element: lazyElement(ExpensesPage) },
           { path: "support", element: lazyElement(SupportPage) },
-          { path: "settings", element: readyElement(<SettingsPage />) },
+          { path: "settings", element: lazyElement(SettingsPage) },
           {
             path: "settings/data-backup",
             element: <Navigate to="/settings?section=data-backup" replace />,
           },
-          { path: "notifications", element: readyElement(<NotificationsPage />) },
+          { path: "notifications", element: lazyElement(NotificationsPage) },
           { path: "wally", element: lazyElement(WallyPage) },
           {
             path: "*",

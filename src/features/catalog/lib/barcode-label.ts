@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
+import { renderDocDefinitionToBytes } from "@/features/sales/pdf/pdf-client";
 import { renderCode128Svg } from "./code128";
 
 export interface BarcodeLabelItem {
@@ -14,35 +15,6 @@ export interface BarcodeLabelItem {
 const MAX_LABELS = 300;
 const COLUMNS = 3;
 
-interface PdfMakeClient {
-  createPdf: (docDefinition: TDocumentDefinitions) => {
-    getBuffer: () => Promise<Uint8Array>;
-  };
-  addFonts: (fonts: Record<string, unknown>) => void;
-  addVirtualFileSystem?: (vfs: Record<string, string>) => void;
-}
-
-let fontsRegistered = false;
-
-async function getPdfMakeClient(): Promise<PdfMakeClient> {
-  const mod = (await import("pdfmake/build/pdfmake")) as unknown as {
-    default?: PdfMakeClient;
-  } & PdfMakeClient;
-  const pdfMake =
-    mod.default && typeof mod.default.createPdf === "function"
-      ? mod.default
-      : mod;
-  if (!fontsRegistered) {
-    const { getBundledPdfFonts } = await import("@/features/sales/pdf/fonts");
-    const bundled = getBundledPdfFonts();
-    if (typeof pdfMake.addVirtualFileSystem === "function") {
-      pdfMake.addVirtualFileSystem(bundled.vfs);
-    }
-    pdfMake.addFonts(bundled.fonts);
-    fontsRegistered = true;
-  }
-  return pdfMake;
-}
 
 function labelCell(item: BarcodeLabelItem): Content {
   const svg = renderCode128Svg(item.barcode, {
@@ -134,7 +106,5 @@ export async function generateBarcodeLabelsPdfBytes(
     ],
   };
 
-  const pdfMake = await getPdfMakeClient();
-  const buffer = await pdfMake.createPdf(docDefinition).getBuffer();
-  return new Uint8Array(buffer);
+  return renderDocDefinitionToBytes(docDefinition);
 }

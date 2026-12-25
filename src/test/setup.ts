@@ -3,7 +3,29 @@
 
 import "@testing-library/jest-dom/vitest";
 import { cleanup, configure } from "@testing-library/react";
-import { afterEach } from "vitest";
+import { afterEach, vi } from "vitest";
+
+// Vitest has no asset server. Fetch the original TTF bytes via data URLs in PDF tests.
+vi.mock(
+  "@/assets/fonts/NotoSans-Regular.ttf?url",
+  () => import("@/assets/fonts/NotoSans-Regular.ttf?inline"),
+);
+vi.mock(
+  "@/assets/fonts/NotoSans-Bold.ttf?url",
+  () => import("@/assets/fonts/NotoSans-Bold.ttf?inline"),
+);
+vi.mock(
+  "@/assets/fonts/NotoSans-Italic.ttf?url",
+  () => import("@/assets/fonts/NotoSans-Italic.ttf?inline"),
+);
+vi.mock(
+  "@/assets/fonts/NotoSansDevanagari-Regular.ttf?url",
+  () => import("@/assets/fonts/NotoSansDevanagari-Regular.ttf?inline"),
+);
+vi.mock(
+  "@/assets/fonts/NotoSansDevanagari-Bold.ttf?url",
+  () => import("@/assets/fonts/NotoSansDevanagari-Bold.ttf?inline"),
+);
 
 // Tests can override this without losing the default when restoring globals.
 Reflect.set(globalThis, "__BILLIFY_DEV__", false);

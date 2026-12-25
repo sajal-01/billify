@@ -46,6 +46,21 @@ export default defineConfig(({ command, isPreview }) => {
       sourcemap: false,
       emptyOutDir: true,
       copyPublicDir: appEnv !== "release",
+      reportCompressedSize: appEnv !== "release",
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            // Keep the shared runtime separate without preloading lazy vendors.
+            includeDependenciesRecursively: false,
+            groups: [
+              {
+                name: "react-runtime",
+                test: /node_modules[\\/](react|react-dom|react-router|scheduler)[\\/]/,
+              },
+            ],
+          },
+        },
+      },
     },
     plugins: [
       react(),

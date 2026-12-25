@@ -54,6 +54,16 @@ function Transcript({ conversationId }: { conversationId: string }) {
   );
 }
 
+it("does not start a native run if stopped while the chat client loads", async () => {
+  const session = createWallySession(vi.fn());
+  const sending = session.sendTo("new-chat", "Show stock", "fast");
+  expect(session.snapshot("new-chat").draft?.status).toBe("streaming");
+  session.stop("new-chat");
+  await sending;
+  expect(sendWallyMessage).not.toHaveBeenCalled();
+  expect(session.snapshot("new-chat").draft).toBeNull();
+});
+
 it("keeps streaming into the same chat when its transcript remounts", async () => {
   const onStarted = vi.fn();
   const onFinished = vi.fn();

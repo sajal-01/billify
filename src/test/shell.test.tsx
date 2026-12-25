@@ -229,9 +229,11 @@ it("updates system health backup status after a confirmed manual backup", async 
   await user.click(screen.getByRole("link", { name: "Data & Backup" }));
   expect(router.state.location.pathname).toBe("/settings");
   expect(router.state.location.search).toBe("?section=data-backup");
-  const create = await screen.findByRole("button", {
-    name: "Create manual backup",
-  });
+  const create = await screen.findByRole(
+    "button",
+    { name: "Create manual backup" },
+    { timeout: 10_000 },
+  );
   await user.click(create);
   let dialog = within(screen.getByRole("dialog"));
   await user.click(
@@ -538,7 +540,7 @@ it("navigates and changes theme and language through the keyboard palette", asyn
   await user.keyboard("{Enter}");
   await waitFor(() => expect(router.state.location.pathname).toBe("/sales"));
   expect(
-    within(screen.getByRole("main")).getByRole("heading", {
+    await within(screen.getByRole("main")).findByRole("heading", {
       name: "Sales Invoices",
     }),
   ).toBeInTheDocument();
@@ -577,6 +579,9 @@ it("returns the page scroll area to the top when navigating", async () => {
   expect(router.state.location.hash).toBe("");
 
   await act(() => router.navigate("/reports"));
+  expect(
+    await within(page).findByRole("heading", { name: "Accounting & Reports" }),
+  ).toBeVisible();
   expect(page.scrollTop).toBe(0);
 });
 

@@ -1,11 +1,7 @@
 // Copyright (c) 2026-27 tectune.in. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Billify-Commercial
 
-import type {
-  TDocumentDefinitions,
-  TFontDictionary,
-  TVirtualFileSystem,
-} from "pdfmake/interfaces";
+import { renderDocDefinitionToBytes } from "./pdf-client";
 import {
   buildInvoicePdfCopiesDefinition,
   buildPrintablePdfCopiesDefinition,
@@ -28,37 +24,6 @@ import type {
   SalesInvoiceDto,
 } from "@/types/generated/bindings";
 
-interface PdfMakeClient {
-  createPdf: (docDefinition: TDocumentDefinitions) => {
-    getBuffer: () => Promise<Uint8Array>;
-  };
-  addFonts: (fonts: TFontDictionary) => void;
-  addVirtualFileSystem?: (vfs: TVirtualFileSystem) => void;
-}
-
-let fontsRegistered = false;
-
-async function getPdfMakeClient(): Promise<PdfMakeClient> {
-  const mod = (await import("pdfmake/build/pdfmake")) as unknown as {
-    default?: PdfMakeClient;
-  } & PdfMakeClient;
-  const pdfMake =
-    mod.default && typeof mod.default.createPdf === "function"
-      ? mod.default
-      : mod;
-
-  if (!fontsRegistered) {
-    const { getBundledPdfFonts } = await import("./fonts");
-    const bundled = getBundledPdfFonts();
-    if (typeof pdfMake.addVirtualFileSystem === "function") {
-      pdfMake.addVirtualFileSystem(bundled.vfs);
-    }
-    pdfMake.addFonts(bundled.fonts);
-    fontsRegistered = true;
-  }
-
-  return pdfMake;
-}
 
 export interface GenerateInvoicePdfInput {
   invoice: SalesInvoiceDto;
@@ -80,14 +45,6 @@ export interface GenerateInvoicePdfInput {
   einvoiceQrSvg?: string | null;
 }
 
-async function renderDocDefinitionToBytes(
-  docDef: TDocumentDefinitions,
-): Promise<Uint8Array> {
-  const pdfMake = await getPdfMakeClient();
-  const created = pdfMake.createPdf(docDef);
-  const buf = await created.getBuffer();
-  return new Uint8Array(buf);
-}
 
 export async function generateSalesInvoicePdfBytes(
   input: GenerateInvoicePdfInput,

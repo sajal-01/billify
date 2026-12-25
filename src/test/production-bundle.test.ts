@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Manifest } from "vite";
 import { expect, it } from "vitest";
 
 const projectRoot = process.cwd();
@@ -30,6 +31,68 @@ function listJsFiles(directory: string): string[] {
   return files;
 }
 
+function checkReleaseBudgets(outDir: string, jsFiles: string[]) {
+  const manifest = JSON.parse(
+    readFileSync(join(outDir, ".vite/manifest.json"), "utf8"),
+  ) as Manifest;
+  const initial = new Set<string>();
+  function visit(key: string) {
+    if (initial.has(key)) return;
+    initial.add(key);
+    for (const dependency of manifest[key].imports ?? []) visit(dependency);
+  }
+  visit("index.html");
+  const initialBytes = [...initial].reduce(
+    (sum, key) => sum + statSync(join(outDir, manifest[key].file)).size,
+    0,
+  );
+  expect(
+    initialBytes,
+    "entry and all statically imported JavaScript",
+  ).toBeLessThan(1_150_000);
+
+  const pdfEngine = "node_modules/pdfmake/build/pdfmake.js";
+  for (const key of [
+    pdfEngine,
+    "src/features/sales/pdf/fonts.ts",
+    "src/features/wally/lib/chat-sdk.ts",
+    "src/features/reports/pages/ReportsPage.tsx",
+    "src/features/sales/pages/SalesPage.tsx",
+    "src/features/settings/pages/SettingsPage.tsx",
+  ]) {
+    expect(manifest[key]?.isDynamicEntry, key).toBe(true);
+    expect(initial.has(key), `${key} should not load at startup`).toBe(false);
+  }
+
+  const pdfEngineFile = join(outDir, manifest[pdfEngine].file);
+  for (const file of jsFiles) {
+    // The upstream browser engine is prebuilt and cannot be split by module.
+    expect(statSync(file).size, file).toBeLessThan(
+      file === pdfEngineFile ? 900_000 : 500_000,
+    );
+  }
+  const emitted = readdirSync(join(outDir, "assets"));
+  for (const name of [
+    "NotoSans-Regular",
+    "NotoSans-Bold",
+    "NotoSans-Italic",
+    "NotoSansDevanagari-Regular",
+    "NotoSansDevanagari-Bold",
+  ]) {
+    const matches = emitted.filter(
+      (file) => file.startsWith(`${name}-`) && file.endsWith(".ttf"),
+    );
+    expect(matches, `one binary asset for ${name}`).toHaveLength(1);
+    const asset = readFileSync(join(outDir, "assets", matches[0]));
+    const source = readFileSync(
+      join(projectRoot, "src/assets/fonts", `${name}.ttf`),
+    );
+    expect(asset.equals(source), `${name} is byte-for-byte unchanged`).toBe(
+      true,
+    );
+  }
+}
+
 it.each(["development", "production", "release"])(
   "includes only the expected features in the %s bundle on the dev update feed",
   (appEnv) => {
@@ -37,7 +100,14 @@ it.each(["development", "production", "release"])(
     try {
       const result = spawnSync(
         process.execPath,
-        [viteBin, "build", "--outDir", outDir, "--emptyOutDir"],
+        [
+          viteBin,
+          "build",
+          "--outDir",
+          outDir,
+          "--emptyOutDir",
+          ...(appEnv === "release" ? ["--manifest"] : []),
+        ],
         {
           cwd: projectRoot,
           env: {
@@ -95,7 +165,9 @@ it.each(["development", "production", "release"])(
           "support search UI",
         ).toBe(false);
         expect(bundle.includes("vitest"), "test runner code").toBe(false);
+        checkReleaseBudgets(outDir, jsFiles);
         expect(readdirSync(outDir).sort()).toEqual([
+          ".vite",
           "assets",
           "font-licenses.txt",
           "gintee-icon.png",
@@ -111,6 +183,13 @@ it.each(["development", "production", "release"])(
           "gintee-light-nobg.png",
           "gintee-splash.svg",
         ]);
+        for (const logo of readdirSync(join(outDir, "logo")).filter((file) =>
+          file.endsWith(".png"),
+        )) {
+          expect(statSync(join(outDir, "logo", logo)).size, logo).toBeLessThan(
+            100_000,
+          );
+        }
       }
     } finally {
       rmSync(outDir, { recursive: true, force: true });
