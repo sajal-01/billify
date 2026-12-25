@@ -4,17 +4,14 @@
 import type { TDocumentDefinitions } from "pdfmake/interfaces";
 
 async function loadPdfClient() {
-  const [mod, { files, pdfFonts }] = await Promise.all([
-    import("pdfmake/build/pdfmake"),
+  const [{ createPdfEngine }, { files, pdfFonts }] = await Promise.all([
+    import("./pdf-engine"),
     import("./fonts").then(async ({ loadPdfFontFiles, pdfFonts }) => ({
       files: await loadPdfFontFiles(),
       pdfFonts,
     })),
   ]);
-  const pdfMake = mod.default ?? mod;
-  pdfMake.addVirtualFileSystem(files);
-  pdfMake.addFonts(pdfFonts);
-  return pdfMake;
+  return createPdfEngine(files, pdfFonts);
 }
 
 let client: ReturnType<typeof loadPdfClient> | undefined;

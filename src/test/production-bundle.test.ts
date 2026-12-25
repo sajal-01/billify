@@ -11,37 +11,42 @@ import {
   statSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
+import { gunzipSync } from "node:zlib";
 import type { Manifest } from "vite";
 import { expect, it } from "vitest";
 
 const projectRoot = process.cwd();
 const viteBin = join(projectRoot, "node_modules", "vite", "bin", "vite.js");
 
-function listJsFiles(directory: string): string[] {
+function listFiles(directory: string): string[] {
   const files: string[] = [];
   for (const entry of readdirSync(directory)) {
     const fullPath = join(directory, entry);
     if (statSync(fullPath).isDirectory()) {
-      files.push(...listJsFiles(fullPath));
-    } else if (/\.(?:js|mjs)$/.test(entry)) {
+      files.push(...listFiles(fullPath));
+    } else {
       files.push(fullPath);
     }
   }
   return files;
 }
 
-function checkReleaseBudgets(outDir: string, jsFiles: string[]) {
+function checkReleaseBudgets(outDir: string) {
   const manifest = JSON.parse(
     readFileSync(join(outDir, ".vite/manifest.json"), "utf8"),
   ) as Manifest;
-  const initial = new Set<string>();
-  function visit(key: string) {
-    if (initial.has(key)) return;
-    initial.add(key);
-    for (const dependency of manifest[key].imports ?? []) visit(dependency);
+  function staticImports(entry: string): Set<string> {
+    const seen = new Set<string>();
+    function visit(key: string) {
+      if (seen.has(key)) return;
+      seen.add(key);
+      for (const dependency of manifest[key].imports ?? []) visit(dependency);
+    }
+    visit(entry);
+    return seen;
   }
-  visit("index.html");
+  const initial = staticImports("index.html");
   const initialBytes = [...initial].reduce(
     (sum, key) => sum + statSync(join(outDir, manifest[key].file)).size,
     0,
@@ -51,7 +56,7 @@ function checkReleaseBudgets(outDir: string, jsFiles: string[]) {
     "entry and all statically imported JavaScript",
   ).toBeLessThan(1_150_000);
 
-  const pdfEngine = "node_modules/pdfmake/build/pdfmake.js";
+  const pdfEngine = "src/features/sales/pdf/pdf-engine.ts";
   for (const key of [
     pdfEngine,
     "src/features/sales/pdf/fonts.ts",
@@ -64,11 +69,23 @@ function checkReleaseBudgets(outDir: string, jsFiles: string[]) {
     expect(initial.has(key), `${key} should not load at startup`).toBe(false);
   }
 
-  const pdfEngineFile = join(outDir, manifest[pdfEngine].file);
-  for (const file of jsFiles) {
-    // The upstream browser engine is prebuilt and cannot be split by module.
-    expect(statSync(file).size, file).toBeLessThan(
-      file === pdfEngineFile ? 900_000 : 500_000,
+  const pdfDependencies = staticImports(pdfEngine);
+  for (const name of ["pdf-fontkit", "pdf-kit"]) {
+    const key = [...pdfDependencies].find((key) => manifest[key].name === name);
+    expect(key, `separate ${name} chunk`).toBeDefined();
+    if (key) {
+      expect(initial.has(key), `${name} should not load at startup`).toBe(
+        false,
+      );
+      expect(
+        staticImports(key).has(pdfEngine),
+        `${name} must initialize before the PDF engine`,
+      ).toBe(false);
+    }
+  }
+  for (const file of listFiles(outDir)) {
+    expect(statSync(file).size, relative(outDir, file)).toBeLessThanOrEqual(
+      500_000,
     );
   }
   const emitted = readdirSync(join(outDir, "assets"));
@@ -79,13 +96,16 @@ function checkReleaseBudgets(outDir: string, jsFiles: string[]) {
     "NotoSansDevanagari-Regular",
     "NotoSansDevanagari-Bold",
   ]) {
-    const matches = emitted.filter(
-      (file) => file.startsWith(`${name}-`) && file.endsWith(".ttf"),
-    );
+    const matches = emitted.filter((file) => file.startsWith(`${name}-`));
     expect(matches, `one binary asset for ${name}`).toHaveLength(1);
-    const asset = readFileSync(join(outDir, "assets", matches[0]));
+    const file = matches[0];
+    const stored = readFileSync(join(outDir, "assets", file));
+    const asset = file.endsWith(".ttfgz") ? gunzipSync(stored) : stored;
     const source = readFileSync(
       join(projectRoot, "src/assets/fonts", `${name}.ttf`),
+    );
+    expect(file.endsWith(source.byteLength > 500_000 ? ".ttfgz" : ".ttf")).toBe(
+      true,
     );
     expect(asset.equals(source), `${name} is byte-for-byte unchanged`).toBe(
       true,
@@ -123,7 +143,9 @@ it.each(["development", "production", "release"])(
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       const assetsDir = join(outDir, "assets");
       expect(existsSync(assetsDir)).toBe(true);
-      const jsFiles = listJsFiles(assetsDir);
+      const jsFiles = listFiles(assetsDir).filter((file) =>
+        /\.(?:js|mjs)$/.test(file),
+      );
       expect(jsFiles.length).toBeGreaterThan(0);
       const bundle = jsFiles
         .map((file) => readFileSync(file, "utf8"))
@@ -165,7 +187,7 @@ it.each(["development", "production", "release"])(
           "support search UI",
         ).toBe(false);
         expect(bundle.includes("vitest"), "test runner code").toBe(false);
-        checkReleaseBudgets(outDir, jsFiles);
+        checkReleaseBudgets(outDir);
         expect(readdirSync(outDir).sort()).toEqual([
           ".vite",
           "assets",

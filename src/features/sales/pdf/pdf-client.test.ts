@@ -14,6 +14,10 @@ it("retries a failed local font load and shares initialization across exports", 
       content: [
         { text: "Invoice ₹10" },
         { text: "रसीद", font: "NotoSansDevanagari", bold: true },
+        {
+          image:
+            "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABAQMAAAAl21bKAAAABlBMVEUAAAD///+l2Z/dAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==",
+        },
       ],
     });
   try {
