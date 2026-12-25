@@ -1,17 +1,18 @@
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
+import { gzipPdfFonts, pdfMakeShims } from "./scripts/vite-pdf.ts";
 
 export default defineConfig({
   define: {
     __APP_ENV__: JSON.stringify("production"),
-
   },
-  plugins: [react()],
+  plugins: [react(), pdfMakeShims("node"), gzipPdfFonts()],
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },
   test: {
+    server: { deps: { inline: ["pdfmake"] } },
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.{test,spec}.{ts,tsx}"],
