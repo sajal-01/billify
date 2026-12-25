@@ -33,3 +33,66 @@ jobs:
         env:
           APP_ENV: release
           BILLIFY_BUILD_CHANNEL: dev
+
+  android:
+    name: Android ARM64 APK (unsigned)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - name: Install the Android SDK and NDK used by Gintee
+        shell: pwsh
+        run: |
+          if (-not $env:ANDROID_HOME) { throw 'Android SDK is not installed on this runner.' }
+          $sdkManager = Join-Path $env:ANDROID_HOME 'cmdline-tools/latest/bin/sdkmanager.bat'
+          if (-not (Test-Path -LiteralPath $sdkManager)) {
+            $sdkManager = (Get-Command sdkmanager.bat -ErrorAction Stop).Source
+          }
+          1..100 | ForEach-Object { 'y' } | & $sdkManager "--sdk_root=$env:ANDROID_HOME" --licenses
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to accept Android SDK licenses.' }
+          & $sdkManager "--sdk_root=$env:ANDROID_HOME" --install --channel=3 'platforms;android-37.2' 'build-tools;37.0.0' 'ndk;30.0.16248370'
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to install Android SDK packages.' }
+          "NDK_HOME=$(Join-Path $env:ANDROID_HOME 'ndk/30.0.16248370')" >> $env:GITHUB_ENV
+      - run: npm ci
+      - name: Build Android release APK without signing secrets
+        run: npm run build:release:android -- --apk --target aarch64 --ci
+        env:
+          BILLIFY_BUILD_CHANNEL: production
+          GINTEE_ANDROID_DISTRIBUTION: sideload
+      - name: Check the APK contains the ARM64 app and LiteRT libraries
+        shell: python
+        run: |
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          apks = list(Path('src-tauri/gen/android/app/build/outputs/apk').rglob('release/*.apk'))
+          if len(apks) != 1:
+              raise SystemExit(f'Expected one Android release APK, got {len(apks)}: {apks}')
+
+          required = {'lib/arm64-v8a/libgintee_lib.so', 'lib/arm64-v8a/liblitert-lm.so'}
+          with ZipFile(apks[0]) as archive:
+              missing = required.difference(archive.namelist())
+          if missing:
+              raise SystemExit(f'Android release APK is missing: {", ".join(sorted(missing))}')
+          print(f'Checked ARM64 libraries in {apks[0]}')
+      - name: Upload unsigned APK for inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: gintee-android-arm64-unsigned
+          path: src-tauri/gen/android/app/build/outputs/apk/**/release/*.apk
+          if-no-files-found: error
+          retention-days: 7
