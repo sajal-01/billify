@@ -4,7 +4,7 @@ resolver = "2"
 
 [package]
 name = "gintee"
-version = "0.1.2"
+version = "0.1.3"
 description = "Gintee – invoicing and inventory for Indian MSMEs"
 authors = ["you"]
 edition = "2024"
