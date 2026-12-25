@@ -92,6 +92,9 @@ android {
     }
     buildTypes {
         getByName("debug") {
+            if (providers.environmentVariable("GINTEE_DEBUG_DISTRIBUTION").orNull == "1") {
+                applicationIdSuffix = ".debug"
+            }
             buildConfigField("boolean", "ON_DEVICE_AI_ENABLED", "true")
             manifestPlaceholders["usesCleartextTraffic"] = "true"
             isDebuggable = true

@@ -29,7 +29,8 @@
     "build:release:web": "node scripts/build-app.mjs release web",
     "build:release:desktop": "node scripts/build-app.mjs release desktop",
     "build:release:android": "node scripts/build-app.mjs release android",
-    "release:stage": "powershell.exe -NoProfile -File scripts/release.ps1 -BuildOnly"
+    "release:stage": "powershell.exe -NoProfile -File scripts/release.ps1 -BuildOnly",
+    "release:workflow": "powershell.exe -NoProfile -File scripts/release-workflow.ps1"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

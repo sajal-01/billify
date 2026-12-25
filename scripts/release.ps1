@@ -34,6 +34,7 @@ param(
     [switch]$DryRun,
     [switch]$BuildOnly,
     [switch]$SkipAndroid,
+    [switch]$RequireAndroid,
     [ValidateSet("dev", "production")]
     [string]$Channel = "production"
 )
@@ -194,14 +195,7 @@ $Version = $Version.Trim()
 if ($Version -notmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$') {
     throw "Invalid version '$Version'. Expected semver MAJOR.MINOR.PATCH (for example 1.2.3)."
 }
-$versionParts = $Version.Split('.')
-$major = [int]$versionParts[0]
-$minor = [int]$versionParts[1]
-$patch = [int]$versionParts[2]
-if ($minor -gt 99 -or $patch -gt 99) {
-    throw "Invalid version '$Version'. Minor and patch must be 0..99 so the Android versionCode stays unique."
-}
-$versionCode = $major * 10000 + $minor * 100 + $patch
+
 
 $Title = $Title.Trim()
 $Description = $Description.Trim()
@@ -341,8 +335,13 @@ foreach ($envName in $androidEnvNames) {
 $hasAndroidEnv = ($missingAndroidEnv.Count -eq 0)
 $hasAndroidKeystoreProps = Test-Path -LiteralPath $keystorePropertiesPath -PathType Leaf
 $willBuildAndroid = (-not $SkipAndroid) -and ($hasAndroidEnv -or $hasAndroidKeystoreProps)
-if ($willBuildAndroid -and $tauri.bundle.android.versionCode -ne $versionCode) {
-    throw "Android versionCode in tauri.conf.json must be $versionCode. Sync the version before tagging."
+if ($RequireAndroid -and -not $willBuildAndroid) {
+    throw "This workflow requires a signed Android APK. Configure Android signing and do not pass -SkipAndroid."
+}
+$versionCode = $tauri.bundle.android.versionCode
+if ($willBuildAndroid -and (($versionCode -isnot [int] -and $versionCode -isnot [long]) -or
+    $versionCode -lt 1 -or $versionCode -gt 2100000000)) {
+    throw "Set bundle.android.versionCode in tauri.conf.json to an integer between 1 and 2100000000."
 }
 
 # Signing env check (never prints values).

@@ -16,11 +16,12 @@ const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, "..");
 
 const PACKAGE_JSON = path.join(repoRoot, "package.json");
+const PACKAGE_LOCK = path.join(repoRoot, "package-lock.json");
 const TAURI_CONF = path.join(repoRoot, "src-tauri", "tauri.conf.json");
 const CARGO_TOML = path.join(repoRoot, "src-tauri", "Cargo.toml");
 
 function parseArgs(argv) {
-  const args = { version: null, help: false };
+  const args = { version: null, androidCode: null, help: false };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--help" || arg === "-h") {
@@ -28,6 +29,11 @@ function parseArgs(argv) {
     } else if (arg === "--version" || arg === "-v") {
       args.version = argv[i + 1];
       i += 1;
+    } else if (arg === "--android-code") {
+      args.androidCode = argv[++i];
+      if (!/^\d+$/.test(args.androidCode ?? "")) {
+        throw new Error("--android-code requires a positive integer");
+      }
     } else if (arg.startsWith("--version=")) {
       args.version = arg.slice("--version=".length);
     } else {
@@ -59,6 +65,19 @@ function syncPackageJson(version) {
   JSON.parse(next);
   if (next !== original) writeUtf8(PACKAGE_JSON, next);
   return previous;
+}
+
+function syncPackageLock(version) {
+  const original = readUtf8(PACKAGE_LOCK);
+  const next = original.replace(
+    /^(\{\s*"name":\s*"[^"]+",\s*"version":\s*")[^"]+("[\s\S]*?"packages":\s*\{\s*"":\s*\{\s*"name":\s*"[^"]+",\s*"version":\s*")[^"]+/,
+    (_, root, workspace) => `${root}${version}${workspace}${version}`,
+  );
+  const lock = JSON.parse(next);
+  if (lock.version !== version || lock.packages?.[""]?.version !== version) {
+    throw new Error("package-lock.json: could not sync the root versions");
+  }
+  if (next !== original) writeUtf8(PACKAGE_LOCK, next);
 }
 
 function detectIndent(text) {
@@ -132,7 +151,7 @@ function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) {
     process.stdout.write(
-      "Usage: node scripts/sync-version.mjs [--version X.Y.Z]\n" +
+      "Usage: node scripts/sync-version.mjs [--version X.Y.Z] [--android-code N]\n" +
         "Without --version the version is read from package.json.\n",
     );
     return;
@@ -146,8 +165,23 @@ function main() {
   if (!validateSemver(version)) {
     throw new Error(`Invalid version "${version}": expected semver X.Y.Z`);
   }
-  const versionCode = androidVersionCode(version);
+  const currentTauri = JSON.parse(readUtf8(TAURI_CONF));
+  const currentCode = currentTauri.bundle?.android?.versionCode ?? 0;
+  const versionCode =
+    args.androidCode !== null
+      ? Number(args.androidCode)
+      : currentTauri.version === version && currentCode > 0
+        ? currentCode
+        : Math.max(androidVersionCode(version), currentCode + 1);
+  if (
+    !Number.isInteger(versionCode) ||
+    versionCode < 1 ||
+    versionCode > 2100000000
+  ) {
+    throw new Error("Android versionCode must be between 1 and 2100000000");
+  }
 
+  syncPackageLock(version);
   const packagePrevious = syncPackageJson(version);
   const tauri = syncTauriConf(version, versionCode);
   const cargoPrevious = syncCargoToml(version);

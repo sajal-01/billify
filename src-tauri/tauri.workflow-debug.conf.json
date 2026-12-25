@@ -1,0 +1,8 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Gintee Debug",
+  "identifier": "com.tectune.gintee.debug",
+  "bundle": {
+    "createUpdaterArtifacts": false
+  }
+}
